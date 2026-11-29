@@ -40,8 +40,10 @@ on:
 permissions:
   contents: read
 
+# one lane per kind of run: the daily cron (now hours late) used to share a group with manual runs and could cancel
+# a 45-minute re-baseline that someone had just approved
 concurrency:
-  group: ui-shots
+  group: ui-shots-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:

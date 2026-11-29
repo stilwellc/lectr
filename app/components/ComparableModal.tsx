@@ -478,7 +478,11 @@ export default function ComparableModal({
   // (mounted below, only when wantsArchive); block the band until it lands so
   // the pool isn't computed against a truncated corpus. Watches are also
   // `object` but their frozen `called` path never touches the archive.
-  const wantsArchive = lot.category === 'object' && isSportsScienceObject(lot);
+  // (Nov 29) OFF. The band that needed the archive is gone (`band` below is a constant null and bandPoolLots is read
+  // nowhere), but the loader was still mounted for every sports/science object lot: it downloaded the sold archive
+  // (15 shards, ~3.6 MB each compressed), held the comp rows on a skeleton until it landed, and when it failed printed
+  // "couldn't be loaded" over comps that had already resolved. Nothing here reads it, so nothing here fetches it.
+  const wantsArchive: boolean = false && lot.category === 'object' && isSportsScienceObject(lot);
   const [archive, setArchive] = useState<{ allLotsWithArchive: AuctionLot[]; archiveLoaded: boolean; archiveError: boolean }>({
     allLotsWithArchive: allLots,
     archiveLoaded: false,

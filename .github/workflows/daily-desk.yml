@@ -22,6 +22,10 @@ on:
     - cron: '17 12 * * *'
   workflow_dispatch:
     inputs:
+      trigger:
+        description: "'cron-worker' when dispatched by the scheduled Worker (workers/cron-trigger); leave 'manual' by hand"
+        type: string
+        default: manual
       dry_run:
         description: 'Render and log only — send nothing; upload the renders as the daily-desk-preview artifact'
         type: boolean
