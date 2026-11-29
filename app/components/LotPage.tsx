@@ -1580,7 +1580,7 @@ export default function LotPage({ lotId, initialLot }: {
             <div className="ns-well lectr-lot-note">
               <div className="ns-well-label">How these prices read</div>
               <div className="ns-well-body">
-                Realized prices — winning bid plus buyer&rsquo;s premium. Goldin publishes no estimates.
+                Realized prices — winning bid plus buyer&rsquo;s premium. {lot.auctionHouse} publishes no estimates.
               </div>
             </div>
           )}

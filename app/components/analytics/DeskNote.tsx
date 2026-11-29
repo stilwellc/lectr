@@ -4,16 +4,19 @@ import Link from 'next/link';
 import Flick from '../Flick';
 import type { Market } from '../../constants';
 import { MARKETS } from '../../constants';
+import { POSTS } from '../../blog/posts';
 
-/** current-quarter desk notes, per market — update when new notes publish;
- *  a market absent from the map (and 'all') shows nothing */
-const NOTE_SLUG: Partial<Record<Market, string>> = {
-  art: 'q2-2026-art',
-  design: 'q2-2026-design',
-  watches: 'q2-2026-watches',
-  sports: 'q2-2026-sports',
-  science: 'q2-2026-science',
-};
+/** the market's NEWEST quarterly note, read off the shelf (app/blog/posts): a hand-kept map here still pointed at the
+ *  Q2 notes a month after the Q3 notes were published. A market with no note (and 'all') shows nothing. */
+const NOTE_SLUG: Partial<Record<Market, string>> = (() => {
+  const out: Partial<Record<Market, string>> = {};
+  const byDate = POSTS.filter(p => /^q\d-\d{4}-/.test(p.slug)).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+  for (const p of byDate) {
+    const m = p.slug.replace(/^q\d-\d{4}-/, '') as Market;
+    if (!(m in out)) out[m] = p.slug;
+  }
+  return out;
+})();
 
 /**
  * DeskNote — a one-line cross-link to the market's current-quarter note from
