@@ -118,6 +118,8 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
       - name: Unit tests
+        env:
+          CI_REQUIRE_DATA: '1'   # the served JSON was pulled above: a data test with nothing to read is a failure here
         run: npm test
       - name: Lint
         run: npm run lint

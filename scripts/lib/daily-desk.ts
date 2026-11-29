@@ -90,6 +90,18 @@ export const SEND_HOUR = 7;
 export function isSendHour(nowMs: number, tz: string): boolean {
   return Number(new Date(nowMs).toLocaleString('en-US', { timeZone: tz, hour: 'numeric', hour12: false })) % 24 >= SEND_HOUR;
 }
+/** THE EDITION DAY (Nov 29 2026): the New York date of the paper a run belongs to. An edition opens at SEND_HOUR and
+ *  stays open until the next one does, so the day is the date of (now - SEND_HOUR hours) in New York. GitHub has started
+ *  these jobs up to 11 h late; a run that slips past midnight New York used to read "before 7 AM" and skip as a success,
+ *  and nobody was mailed that day. Now it still belongs to the edition it was meant to send, and email_prefs.last_sent_on
+ *  (stamped with this day) keeps it to once per reader. Before 7 AM it is yesterday's edition: sent already, so nothing
+ *  goes out early either. */
+export function editionDayOf(nowMs: number, tz: string): string {
+  return new Date(nowMs - SEND_HOUR * 3_600_000).toLocaleDateString('en-CA', { timeZone: tz });
+}
+/** the served book's age limit for a send. The nightly publishes once a day and has run up to ~11 h late, so a healthy
+ *  book can be ~30 h old when the paper goes; past this the pipeline has missed a night and the bids are not today's. */
+export const MAX_BOOK_AGE_H = 36;
 /** the engine's weekly record prints only on this many graded calls */
 export const RECORD_MIN_N = 5;
 const DAY_MS = 86_400_000;

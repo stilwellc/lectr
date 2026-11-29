@@ -19,7 +19,7 @@ import { ARTISTS, ARTIST_LABEL } from '../app/constants';
 import { buildIdf, buildVectors } from '../app/lib/similarity';
 import { groupRepeatSales, repeatSaleEligible, withVectors } from './lib/repeat-sale';
 import { buildMakerIndicesParallel } from './lib/maker-pool';
-import { buildCompCandidateIndex, compCandidates, type CompCandidateIndex, resolveComps, estimateValueEx, setCalibration, setTimeIndex, setHouseBias, setEngineFlags, getEngineFlags, noEstGateOf, buyerFields, vsBidRead, floorAtBid, pullTowardBid, isNewReleaseCard, vsBidLive, VSBID_WINDOW_DAYS, quantile, knownKey, ENGINE_VERSION, ENGINE_FLAGS_CANDIDATE, CARD_THIN, type ValueResult, type AbstainReason } from '../app/lib/value';
+import { buildCompCandidateIndex, compCandidates, type CompCandidateIndex, resolveComps, estimateValueEx, setCalibration, setTimeIndex, setHouseBias, setEngineFlags, getEngineFlags, noEstGateOf, buyerFields, vsBidRead, floorAtBid, pullTowardBid, isNewReleaseCard, vsBidLive, VSBID_WINDOW_DAYS, quantile, knownKey, compAllInUsd, ENGINE_VERSION, ENGINE_FLAGS_CANDIDATE, CARD_THIN, type ValueResult, type AbstainReason } from '../app/lib/value';
 import { fitCardCalibration, cardGate, CARD_GATE, CARD_BAND_WIDE_Q, type CardResidual, type CardCalibration } from '../app/lib/cards-gate';
 import { inferHammerUsd } from '../app/lib/premiums';
 import { playerRowTag } from '../app/lib/player-rows';
@@ -647,6 +647,13 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
   // a self-contradiction under a trust product. Ship the rows themselves for
   // every signal-carrying lot; the comps modal lazy-fetches this file.
   if (!opts.evalOnly) {
+    // (Nov 29) a row prints the price the engine COUNTED: resolveComps prices
+    // every comp with compAllInUsd, so a hammer-basis row (Julien's, the struts
+    // houses) must ship grossed to all-in too. Shipping the raw hammer put a
+    // comps median on the page that matched none of the sales listed under it
+    // ($1,120 over rows of $896 / $1,004 / $2,509) and no row was marked as it.
+    const evidencePriceUsd = (s: AuctionLot): number =>
+      compAllInUsd(s as Parameters<typeof compAllInUsd>[0]) || s.priceUsd || 0;
     const soldByIdEv = new Map<string, AuctionLot>();
     for (const g of Array.from(soldByArtist.values())) for (const s of g) soldByIdEv.set(String(s.id), s);
     const byLot: Record<string, { i: string; t: string; h: string; d: string; p: number }[]> = {};
@@ -658,12 +665,12 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
       if (!v || (!(v.signal && !v.signal.label.startsWith('at')) && !enginePoolOf(v as Parameters<typeof enginePoolOf>[0]))) continue;
       const rows = (v.poolIds || [])
         .map(id => soldByIdEv.get(String(id)))
-        .filter((s): s is AuctionLot => !!s && ((s as { realizedUsd?: number }).realizedUsd || s.priceUsd || 0) > 0)
+        .filter((s): s is AuctionLot => !!s && evidencePriceUsd(s) > 0)
         .slice(0, 10)
         .map(s => ({
           i: String(s.id), t: (s.title || '').slice(0, 90), h: String(s.auctionHouse || ''),
           d: String(s.saleDate || '').slice(0, 10),
-          p: Math.round((s as { realizedUsd?: number }).realizedUsd || s.priceUsd || 0),
+          p: Math.round(evidencePriceUsd(s)),
         }));
       if (rows.length) { byLot[String(lot.id)] = rows; evLots++; }
     }
