@@ -28,14 +28,16 @@ import { athleteIn, ATHLETES } from './lib/athlete-roster';
 
 // ── SPORTS — a signed jersey/ball/photo of an athlete is sports memorabilia.
 // Broad athlete/discipline signal; routeSportsLot does the fine routing.
-const SPORTS = /\b(baseball|basketball|football\b|nfl|nba|mlb|nhl|hockey|soccer|world cup|olympic|olympics|boxing|heavyweight|wrestling|golf|pga|masters tournament|tennis|wimbledon|nascar|(?<!new )jersey|game[- ]worn|game[- ]used|rookie|babe ruth|mickey mantle|muhammad ali|michael jordan|wayne gretzky|jackie robinson|lou gehrig|pel[eé]\b|jesse owens)\b/i;
+// (Nov 29) Olympic Studios (Hendrix) and the National Boxing Stadium (Led Zeppelin) are venues, not sports
+const SPORTS = /\b(baseball|basketball|football\b|nfl|nba|mlb|nhl|hockey|soccer|world cup|olympic(?! (?:studios?|sound))|olympics|boxing(?! stadium)|heavyweight|wrestling|golf|pga|masters tournament|tennis|wimbledon|nascar|(?<!new )jersey|game[- ]worn|game[- ]used|rookie|babe ruth|mickey mantle|muhammad ali|michael jordan|wayne gretzky|jackie robinson|lou gehrig|pel[eé]\b|jesse owens)\b/i;
 
 // ── NATURAL HISTORY → meteorites / fossils
 const METEORITE = /\b(meteorite|meteoritic|pallasite|chondrite|tektite|impactite|lunar meteorite|martian meteorite|widmanst[aä]tten)\b/i;
 const FOSSIL = /\b(fossil|fossilized|dinosaur|[a-z]+saurus|tyrannosaur\w*|triceratops|raptor|ammonite|trilobite|megalodon|mammoth|mastodon|amber inclusion|petrified|skeleton|skull cast|prehistoric)\b/i;
 
 // ── SPACE → space-exploration
-const SPACE = /\b(nasa|apollo|gemini|skylab|soyuz|sts-\d+|cosmonauts?|astronauts|robbins medals?|moonwalkers?|mercury (?:seven|7)|vostok|voskhod|lunokhod|luna-\d+|spacehab|space station|mir space station|apollo-soyuz|space (?:race|program|exploration)|mercury (program|capsule|mission)|astronaut|cosmonaut|spaceflight|spacecraft|space shuttle|lunar module|moon landing|moonwalk|flown to the moon|flown in space|space[- ]flown|saturn v|rocket engine|mission patch|robbins medal|spacesuit|space suit|neil armstrong|buzz aldrin|john glenn|yuri gagarin|scott carpenter|jim lovell|gus grissom|wally schirra|alan shepard|michael collins)\b/i;
+// (Nov 29) "Marvin Gaye 'Apollo Theatre' poster" was filed under space exploration
+const SPACE = /\b(nasa|apollo(?! theat(?:re|er))|gemini|skylab|soyuz|sts-\d+|cosmonauts?|astronauts|robbins medals?|moonwalkers?|mercury (?:seven|7)|vostok|voskhod|lunokhod|luna-\d+|spacehab|space station|mir space station|apollo-soyuz|space (?:race|program|exploration)|mercury (program|capsule|mission)|astronaut|cosmonaut|spaceflight|spacecraft|space shuttle|lunar module|moon landing|moonwalk|flown to the moon|flown in space|space[- ]flown|saturn v|rocket engine|mission patch|robbins medal|spacesuit|space suit|neil armstrong|buzz aldrin|john glenn|yuri gagarin|scott carpenter|jim lovell|gus grissom|wally schirra|alan shepard|michael collins)\b/i;
 
 // ── COMPUTING / TECH + hard-science documents → science-tech
 // (Nov 29) a bare "alto" read as the Xerox Alto: "Bob Seger: Alto Reed's Stage-Used Takamine ... Guitar" was filed

@@ -78,3 +78,29 @@ test('filing: a saxophonist named Alto is not a Xerox Alto; a gold snuff-box is 
   assert.equal(T('A Swiss gold and enamel étui, Geneva, circa 1800'), DROP);
   assert.equal(T('A George III gold-mounted tortoiseshell snuff box'), DROP);
 });
+
+import { dedupeChristiesIdSchemes } from '../lib/id-aliases';
+import { houseAllInFactor } from '../../app/lib/premiums';
+test("Christie's: an online-only lot crawled as <sale>.<lot> is the same row as its object id", () => {
+  const url = 'https://onlineonly.christies.com/sso?ObjectID=24248.11&LotNumber=11';
+  const lots = [
+    { id: 'christies-24248.11', auctionHouse: "Christie's", status: 'sold', title: 'Grand vase aux danseurs', url, priceUsd: 44800 },
+    { id: 'christies-auc-6615202', auctionHouse: "Christie's", status: 'sold', title: 'PABLO PICASSO (1881-1973)', url, priceUsd: 44800 },
+    { id: 'christies-24248.12', auctionHouse: "Christie's", status: 'sold', title: 'Another', url: url.replace('24248.11', '24248.12') },
+  ] as Record<string, unknown>[];
+  const r = dedupeChristiesIdSchemes(lots);
+  assert.equal(r.pairs, 1);
+  assert.equal(lots.length, 2);
+  assert.ok(lots.some(l => l.id === 'christies-6615202'));
+  assert.ok(lots.some(l => l.id === 'christies-24248.12'), 'a dot-scheme lot with no twin is left alone');
+  assert.equal(r.aliases['christies-24248.11'], 'christies-6615202');
+  assert.equal(dedupeChristiesIdSchemes(lots).pairs, 0, 'idempotent');
+});
+
+test('premiums and venues', () => {
+  assert.equal(houseAllInFactor('NFL Auction', 1000), 1);
+  assert.equal(houseAllInFactor("Hake's", 1000), 1.2);
+  assert.equal(houseAllInFactor('Huggins & Scott', 1000), 1.2);
+  assert.notEqual(routeRRLot("Marvin Gaye 'Apollo Theatre' concert poster"), 'space-exploration');
+  assert.equal(routeRRLot('Apollo 11 flown mission patch'), 'space-exploration');
+});

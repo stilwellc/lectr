@@ -74,10 +74,33 @@ const aliasesOf = (r: Row): string[] => (Array.isArray(r.idAliases) ? (r.idAlias
  */
 export function dedupeChristiesIdSchemes(lots: Row[]): { pairs: number; aliases: Record<string, string> } {
   const byObj = new Map<string, number[]>();
+  // (Nov 29 2026) THE THIRD SCHEME. An online-only lot is also crawled as `christies-<sale>.<lot>` ("christies-24248.11"),
+  // which the object-id pattern above does not read, so every such lot was published twice: 75 pairs on the live book,
+  // both rows sold at the same price on the same day, both feeding comps, medians and the accuracy ledger (the "art
+  // drift" warning of Nov 23 was one Picasso ceramics sale counted twice). Both rows carry the same
+  // `ObjectID=<sale>.<lot>` in their URL: that value joins a dot-scheme row to its object id, and a join made on it is
+  // certain (the titles of the two crawls differ, so the title check below would refuse it).
+  const saleLotOf = (r: Row): string | null => {
+    const m = /[?&]ObjectID=(\d+\.\d+)/i.exec(String(r.url || ''));
+    return m ? m[1] : (/^christies-(\d+\.\d+)$/.exec(String(r.id || '')) || [])[1] || null;
+  };
+  const objBySaleLot = new Map<string, string>();
+  for (const r of lots) {
+    if (r.auctionHouse !== "Christie's") continue;
+    const n = christiesObjectIdOf(String(r.id || ''));
+    const sl = n ? saleLotOf(r) : null;
+    if (n && sl) objBySaleLot.set(sl, n);
+  }
+  const byUrl = new Set<number>();
   for (let i = 0; i < lots.length; i++) {
     const r = lots[i];
     if (r.auctionHouse !== "Christie's") continue;
-    const n = christiesObjectIdOf(String(r.id || ''));
+    let n = christiesObjectIdOf(String(r.id || ''));
+    if (!n) {
+      const sl = saleLotOf(r);
+      n = (sl && objBySaleLot.get(sl)) || null;
+      if (n) byUrl.add(i);
+    }
     if (n) (byObj.get(n) || byObj.set(n, []).get(n)!).push(i);
   }
   const drop = new Set<number>();
@@ -93,7 +116,7 @@ export function dedupeChristiesIdSchemes(lots: Row[]): { pairs: number; aliases:
       return (lots[a].id === canonical ? 0 : 1) - (lots[b].id === canonical ? 0 : 1);
     });
     const keep = lots[sorted[0]];
-    const twins = sorted.slice(1).filter(j => sameChristiesLot(keep, lots[j]));
+    const twins = sorted.slice(1).filter(j => byUrl.has(j) || byUrl.has(sorted[0]) || sameChristiesLot(keep, lots[j]));
     if (!twins.length) return;
     pairs++;
     const ids = new Set<string>(aliasesOf(keep));
