@@ -6,6 +6,9 @@ import { flaggedLots } from './lot/flagged';
 import { encodeRefPath } from './ref/ref-path';
 import { PAGE_MAKERS } from './lib/entity/retired';
 import { staticPlayers, staticOthers } from './lib/seo-entities';
+import { POSTS } from './blog/posts';
+
+const POST_DATE = new Map(POSTS.map(p => [p.slug, p.date]));
 
 /** dossier slugs from the served build data (same fs pattern as flagged.ts) */
 function drillPaths(): string[] {
@@ -56,7 +59,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...liveMarkets.map(k => `/makers/m/${k}`)];
   const now = new Date().toISOString().slice(0, 10);
   return [
-    ...staticRoutes.map(r => ({ url: `${BASE}${r}`, lastModified: now, changeFrequency: 'daily' as const, priority: r === '' ? 1 : 0.7 })),
+    // a NOTE's date is the day it was published (app/blog/posts), not tonight's build: every one of the 1,640 URLs
+    // used to carry the build date, a quarter-old note included, so the field told a crawler nothing
+    ...staticRoutes.map(r => ({ url: `${BASE}${r}`, lastModified: POST_DATE.get(r.replace(/^\/blog\//, '')) && r.startsWith('/blog/') ? POST_DATE.get(r.replace(/^\/blog\//, ''))! : now, changeFrequency: r.startsWith('/blog/') ? 'monthly' as const : 'daily' as const, priority: r === '' ? 1 : 0.7 })),
     ...PAGE_MAKERS.map(slug => ({ url: `${BASE}/makers/${slug}`, lastModified: now, changeFrequency: 'daily' as const, priority: 0.6 })),
     // the player / entity dossiers by their STATIC aliases (/p, /e — app/lib/
     // seo-entities): the query URLs (/player?id=, /entity?id=) all ship one

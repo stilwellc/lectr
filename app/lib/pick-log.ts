@@ -247,7 +247,9 @@ export function pickFieldsOf(lot: AuctionLot): Pick<PickEntry, 'lot' | 'v' | 'mb
   return out;
 }
 
-const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+// the READER'S calendar day, as every desk module counts days. It was the UTC day: a pick seen at 6 PM and again at
+// 8 PM New York the same evening straddles midnight UTC and read "shown (2 days)".
+const dayOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /** log one pass of a shown list (`rank` is 0-based). A lot already logged
  *  keeps its first-shown time and best rank; what lectr said is refreshed

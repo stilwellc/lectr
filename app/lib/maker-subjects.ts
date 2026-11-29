@@ -152,7 +152,9 @@ function read(l: SubjectLot): LotSubject | null {
     // (Oct 10) one row per SPECIES: "Dark Charizard", "Blaine's Charizard",
     // "Charizard VMAX" and "Mega Charizard X ex" are all Charizard (the card
     // name split 105 live Charizard lots over 30 rows)
-    const sp = pokemonSpeciesOf(line.name);
+    // a card name cut at its dash ("Umbreon VMAX –", "Special Delivery Charizard –") is still that species: the dash
+    // kept 42 names (927 sold lots) out of the merge, and Charizard ran over seven rows
+    const sp = pokemonSpeciesOf(line.name.replace(/\s*[–—-]\s*$/, ''));
     return { key: `k:${norm(sp)}`, name: sp, kind: 'pokemon', playerSlug: null };
   }
   // (r5) a signed card catalogued under Autographs ("Signed 1989 Score #645 Randy Johnson Rookie") — the card's player

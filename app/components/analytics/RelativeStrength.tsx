@@ -82,7 +82,7 @@ function ReadCell({ r, value }: { r: DrillRow; value: number }) {
   const dir = value >= 0 ? 'up' : 'down';
   return (
     <span className="ray-rs-read" data-dir={dir}>
-      <span className="num">{value >= 0 ? '+' : ''}{value.toFixed(0)}%{r.readType === 'index' ? '/yr' : ''}</span>
+      <span className="num">{Math.round(value) > 0 ? '+' : ''}{Math.round(value) === 0 ? '0' : value.toFixed(0)}%{r.readType === 'index' ? '/yr' : ''}</span>
       {r.readType === 'index' && r.index ? (
         <span className="sub">{r.index.horizon} {r.index.changePct >= 0 ? '+' : ''}{r.index.changePct.toFixed(0)}% [{r.index.ciLoPct.toFixed(0)}, {r.index.ciHiPct.toFixed(0)}]</span>
       ) : (

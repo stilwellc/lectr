@@ -27,7 +27,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     id: 'flags',
     term: 'Flags',
     short: 'Live lots whose comparable sales sit well above the house estimate, at odds the record backs. lectr’s one certified call.',
-    long: 'A lot is flagged when the median of its comparable sales is at least 1.3× the house estimate AND, historically, at least half of the calls at that comp-to-estimate ratio sold above the high estimate. A flag says the estimate looks low — it does not say the lot will be cheap: flagged lots have tended to hammer above their estimate. The Flags are the only lane ranked by odds and the only one with a replayed record.',
+    long: 'A lot is flagged when the median of its comparable sales is at least 1.3× the house estimate AND, historically, at least 45% of the calls at that comp-to-estimate ratio hammered above the high estimate. A flag says the estimate looks low — it does not say the lot will be cheap: flagged lots have tended to hammer above their estimate. The Flags are the only lane ranked by odds and the only one with a replayed record.',
     seeAlso: { label: 'The value desk', href: '/value' },
   },
   {
@@ -48,7 +48,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     id: 'odds',
     term: 'odds',
     short: 'Of past calls at this comp-to-estimate ratio, the share that sold above the high estimate. Refit nightly from the record.',
-    long: 'Odds are a calibration, not a forecast for this one lot: lectr groups its past calls by how far the comps sat above the estimate and measures how often each group beat the high estimate. A lot inherits the rate of its group. Many lots share the same bucket, which is why the same figure repeats down a board. Odds below 50% never flag.',
+    long: 'Odds are a calibration, not a forecast for this one lot: lectr groups its past calls by how far the comps sat above the estimate and measures how often each group beat the high estimate. A lot inherits the rate of its group. Many lots share the same bucket, which is why the same figure repeats down a board. Odds below 45% never flag.',
     seeAlso: { label: 'The record', href: '/receipts' },
   },
   {

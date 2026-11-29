@@ -111,7 +111,7 @@ Mechanics by job: [`docs/data-pipeline.md`](docs/data-pipeline.md).
 
 ## The engine
 
-**One comparability engine** ([`app/lib/comps.ts`](app/lib/comps.ts)) feeds the lot signal, the comparables view and the crawl-time precompute. It uses a 26-form taxonomy with hard gates on form, size and model, so a Daytona never comps a Datejust and an LC2 never comps a Chandigarh chair. It adds a same-edition fast path, an IQR dispersion guard and four confidence tiers.
+**One comparability engine** ([`app/lib/comps.ts`](app/lib/comps.ts)) feeds the lot signal, the comparables view and the crawl-time precompute. It uses a 42-form taxonomy with hard gates on form, size and model, so a Daytona never comps a Datejust and an LC2 never comps a Chandigarh chair. It adds a same-edition fast path, an IQR dispersion guard and four confidence tiers.
 
 **Multiple lanes.** Flags, the Gap and the Sleepers are separate reads with separate records, defined once in [`app/lib/lanes.ts`](app/lib/lanes.ts). See [`docs/ENGINE_LANES.md`](docs/ENGINE_LANES.md) and [`docs/ENGINE_SPEC_V2.md`](docs/ENGINE_SPEC_V2.md).
 

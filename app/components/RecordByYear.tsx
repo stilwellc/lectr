@@ -80,7 +80,7 @@ export default function RecordByYear({ backtest }: { backtest: Backtest }) {
         </div>
         <FigCap>
           Median realized price vs estimate midpoint, flagged against unflagged lots, by hammer year — the shaded band is
-          the edge. Every settled sale replayed nightly; {last?.year ? `through ${last.year}` : 'full history'} · all-in, as bought.
+          the edge. New closes are added nightly and the whole history is replayed weekly; {last?.year ? `through ${last.year}` : 'full history'} · all-in, as bought.
         </FigCap>
       </div>
     </section>

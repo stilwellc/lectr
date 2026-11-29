@@ -43,7 +43,11 @@ export const typoBudget = (w: string) => (/\d/.test(w) || w.length < 4 ? 0 : w.l
 /** nicknames + card-year shorthand applied, folded, split into words */
 export function rewriteQuery(q: string): { words: string[]; typing: boolean } {
   // a dot stays inside a number ('145.022', '9.5'), nowhere else
-  let s = ` ${fold(q).replace(/'/g, '').replace(/[^a-z0-9.]+/g, ' ').replace(/(^|\s)\.+|\.+(?=\s|$)/g, ' ').replace(/([a-z])\.+([a-z])/g, '$1 $2').replace(/\s+/g, ' ').trim()} `;
+  // (Nov 29) an apostrophe is a SEPARATOR, as the titles and the index split it (o'neal → o + neal). It used to be
+  // deleted, so "o'neal" became "oneal", matched nothing, and was then "typo-fixed" to another word: a search for
+  // Shaquille O'Neal returned an Oneil Cruz jersey, and Georgia O'Keeffe returned nothing. Only the apostrophe that
+  // opens a two-digit year ('86 fleer) is dropped.
+  let s = ` ${fold(q).replace(/(^|\s)['’](?=\d\d\b)/g, '$1').replace(/[^a-z0-9.]+/g, ' ').replace(/(^|\s)\.+|\.+(?=\s|$)/g, ' ').replace(/([a-z])\.+([a-z])/g, '$1 $2').replace(/\s+/g, ' ').trim()} `;
   for (const [from, to] of ALIASES) {
     if (s.includes(` ${from} `)) s = s.replace(` ${from} `, ` ${to} `);
   }

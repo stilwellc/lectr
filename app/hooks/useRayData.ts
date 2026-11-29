@@ -530,7 +530,20 @@ function loadRayData(): Promise<RayPayload> {
     const statsData = statsR.status === 'fulfilled' ? statsR.value : null;
     const backtest = btR.status === 'fulfilled' ? (btR.value as Backtest) : null;
 
-    const built = assembleCore(settled, metaData);
+    let built = assembleCore(settled, metaData);
+    if (!built && settled[2].status !== 'fulfilled') {
+      // (Nov 29) ONE failed read of upcoming.json used to drop straight to the "older deploy" path below: fourteen
+      // corpus shards (hundreds of MB), and a session left with no market, no tape and no demand. It is asked for
+      // once more, past every cache, before anything that drastic.
+      try {
+        const r = await fetch(`/data/ray/upcoming.json?retry=${Date.now()}`, { cache: 'reload' });
+        if (r.ok) {
+          settled = settled.slice();
+          settled[2] = { status: 'fulfilled', value: await r.json() };
+          built = assembleCore(settled, metaData);
+        }
+      } catch { /* the fallback below still stands */ }
+    }
     if (built) {
       const { core, up } = built;
       eagerLiveIds = new Set((up.lots || []).map(l => l.id));

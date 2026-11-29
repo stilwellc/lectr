@@ -27,6 +27,25 @@ export interface RecordLead {
   sub: string;
 }
 
+/** WHAT THE RECORD COVERS, counted from the record itself: the markets that hold replayed flags (lower-case labels),
+ *  and the years the flags span. null where the record does not say. Every surface that prints the record prints this
+ *  beside it — the replayed flags are art and design lots only, and no flag is older than 2006. */
+export function recordCoverage(bt: { byMarket?: Record<string, { flagged?: { n?: number } } | undefined>; series?: { year: number; flaggedMedianPct?: number | null; unflaggedMedianPct?: number | null; nFlagged?: number | null }[] } | null | undefined):
+  { markets: string | null; partial: boolean; years: [number, number] | null; lost: { year: number; n: number | null }[]; nYears: number } {
+  const byM = bt?.byMarket || {};
+  const keys = Object.keys(byM).filter(k => k !== 'all');
+  const covered = keys.filter(k => (byM[k]?.flagged?.n || 0) > 0);
+  const label = (k: string) => (MARKETS.find(m => m.key === k)?.label || k).toLowerCase();
+  const rows = (bt?.series || []).filter(r => r.flaggedMedianPct != null && r.unflaggedMedianPct != null);
+  return {
+    markets: covered.length ? covered.map(label).join(' + ') : null,
+    partial: covered.length > 0 && covered.length < keys.length,
+    years: rows.length ? [rows[0].year, rows[rows.length - 1].year] : null,
+    lost: rows.filter(r => !((r.flaggedMedianPct as number) > (r.unflaggedMedianPct as number))).map(r => ({ year: r.year, n: r.nFlagged ?? null })),
+    nYears: rows.length,
+  };
+}
+
 /** the record publishes at this many replayed flags */
 export const RECORD_MIN_N = 100;
 

@@ -17,11 +17,16 @@
 const FLAT: Record<string, number> = {
   'Goldin': 1.22,          // measured 1.220 (2022-24 rows run 1.20)
   'REA': 1.175,            // derived from increment quantization
-  'Huggins & Scott': 1.195,
+  'Huggins & Scott': 1.20,   // (Nov 29) 1.195 inverted 14% of 2025+ prices to a round bid; 1.20 inverts 100% (n 4,256)
   'SCP': 1.20,
   'Lelands': 1.20,
   'Memory Lane': 1.20,
-  'Love of the Game': 1.195,
+  'Love of the Game': 1.20,  // (Nov 29) as Huggins & Scott: 22% → 100% (n 791)
+  "Hake's": 1.20,           // (Nov 29) had no entry, so the 1.25 assumption: 26% → 100% (n 249)
+  // no buyer's premium: the price IS the bid (99% and 95% of prices are round bids at 1.00; they read 1.25 by default,
+  // so a $1,000 max bid was printed as $800)
+  'NFL Auction': 1.00,
+  'MLB Auctions': 1.00,
   'RR Auction': 1.25,
   'Wright': 1.25,          // measured 1.250 (undated fallback — DATED_PREMIUMS has the eras)
   'Rago': 1.25,

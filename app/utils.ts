@@ -502,7 +502,7 @@ export function formatMoneyAxis(n: number): string {
 }
 
 export function formatPrice(n: number): string {
-  if (n >= 1_000_000_000) return `$${(n / 1_000_000_000).toFixed(2)}B`;
+  if (n >= 999_995_000) return `$${(n / 1_000_000_000).toFixed(2)}B`;
   // 999,500 and up rounds to a thousand thousands: that is $1.00M, not "$1000K"
   if (n >= 999_500) return `$${(n / 1_000_000).toFixed(2)}M`;
   if (n >= 10_000) return `$${(n / 1_000).toFixed(0)}K`;

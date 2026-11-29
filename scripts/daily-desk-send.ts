@@ -39,7 +39,7 @@ import type { EntityDetail } from '../app/lib/entity/model';
 import { baseId } from './lib/push-plan';
 import { makerLineOf } from '../app/lib/lot-labels';
 import { lotFollowOf } from '../app/lib/lot-follow';
-import { planDesk, laneOf, lastSaleOf, recentOf, leadingNameOf, ownedMakerOf, editionDayOf, MAX_BOOK_AGE_H, type WatchRow, type SoldRow, type LastSale, type ReceiptsIn, type BacktestIn } from './lib/daily-desk';
+import { planDesk, laneOf, lastSaleOf, recentOf, leadingNameOf, ownedMakerOf, editionOf, SEND_HOUR, MAX_BOOK_AGE_H, type WatchRow, type SoldRow, type LastSale, type ReceiptsIn, type BacktestIn } from './lib/daily-desk';
 import { renderDesk } from './lib/daily-desk-html';
 
 const SB = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
@@ -107,7 +107,8 @@ async function loadLive(): Promise<AuctionLot[]> {
   const j = await loadServed<{ lots?: AuctionLot[]; generatedAt?: string; lastCrawl?: string }>('upcoming.json', true);
   // A paper is dated today, so its bids must be. A book the pipeline has not refreshed in MAX_BOOK_AGE_H is a missed
   // night: nothing is sent and the run is red, instead of yesterday's bids going out under today's date.
-  const stamp = Date.parse(j?.generatedAt || j?.lastCrawl || '');
+  // lastCrawl, not generatedAt: an assemble-only rebuild refreshes generatedAt over bids that are still the last crawl's
+  const stamp = Date.parse(j?.lastCrawl || j?.generatedAt || '');
   const ageH = (Date.now() - stamp) / 3_600_000;
   if (!FORCE && !DRY && !(ageH <= MAX_BOOK_AGE_H)) {
     throw new Error(`the served book is ${Number.isFinite(ageH) ? `${ageH.toFixed(1)} h old` : 'undated'} (limit ${MAX_BOOK_AGE_H} h) — not sending a paper on stale bids`);
@@ -128,6 +129,7 @@ async function loadNameSold(ids: ReadonlySet<string>): Promise<{ sold: Map<strin
   return { sold, recent };
 }
 
+let REFUSED = 0;
 interface Recipient { user_id: string; email: string; unsub_token: string; last_sent_on: string | null }
 
 async function send(to: string, subject: string, html: string, text: string, unsubUrl: string, idem: string): Promise<boolean | null> {
@@ -141,7 +143,12 @@ async function send(to: string, subject: string, html: string, text: string, uns
     }),
     signal: AbortSignal.timeout(30_000),
   });
-  if (!res.ok) { warn(`resend ${res.status} ${(await res.text()).slice(0, 200)}`); return res.status === 429 || res.status >= 500 ? null : false; }
+  if (!res.ok) {
+    warn(`resend ${res.status} ${(await res.text()).slice(0, 200)}`);
+    if (res.status === 429 || res.status >= 500) return null;
+    REFUSED++;   // a 4xx is this address or this message, for good: retrying it, or failing the job on it daily, helps no one
+    return false;
+  }
   return true;
 }
 /** one reader's send, retried on a rate limit or a Resend 5xx (the idempotency key is the same, so a retry cannot double) */
@@ -160,7 +167,11 @@ async function main() {
   // Two cron lines (11:17 and 12:17 UTC) so one is 7 AM New York in either half of the year. Whichever run comes first
   // at or after 7 AM sends; every later run finds last_sent_on already on this edition and sends nothing. A run that
   // GitHub starts so late it is past midnight New York still belongs to the edition it was meant to send (editionDayOf).
-  const today = editionDayOf(now, TZ);
+  const edition = editionOf(now, TZ);
+  // an AUTOMATED run (GitHub's cron, or the on-time Worker's dispatch) holds between 4 and 7 AM; a run by hand never does
+  const automated = process.env.GITHUB_EVENT_NAME === 'schedule' || process.env.DD_TRIGGER === 'cron-worker';
+  if (automated && !edition.send && !FORCE) { console.log(`[daily-desk] before ${SEND_HOUR} AM in ${TZ} — the later run sends today's paper`); return; }
+  const today = edition.day;
   const dateLabel = new Date(`${today}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
 
   // 1 · who asked for it
@@ -276,7 +287,10 @@ async function main() {
   }
   console.log(`[daily-desk] sent ${sent} · skipped ${skipped} (nothing on the desk) · failed ${failed}`);
   // ANY reader the paper did not reach turns the job red (it used to need every send to fail: 1 sent and 50 refused was green)
-  if (failed) process.exitCode = 1;
+  // ...except a reader the mail service REFUSES outright (a dead address): reported as an error on the run page every
+  // day until it is dealt with, but it does not fail the job, or one bad address would keep the paper red for good.
+  if (REFUSED) console.log(`::error title=Daily Desk::${REFUSED} reader(s) refused by the mail service (4xx) — see the warnings above`);
+  if (failed > REFUSED || (failed && !sent)) process.exitCode = 1;
 }
 
 // A run that dies before the loop (Supabase down, the book unreadable or stale) mailed nobody: that is a failure, and it

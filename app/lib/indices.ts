@@ -75,11 +75,18 @@ export function buildMarketSeries(lots: AuctionLot[], label: string): MarketSeri
   // and tcg read 100% sell-through in every quarter. A sold lot now counts toward sell-through only in a quarter where
   // ITS house also reported at least one unsold lot — the only evidence that the house's list is the whole sale.
   // A market whose houses never report an unsold lot gets no sell-through series (the n >= 6 floor drops it).
-  const reportsUnsold = new Set<string>();
+  // "reports its unsold lots" is at least 5 of them AND at least 3% of the house's lots that quarter: one stray
+  // unsold row used to admit a whole house-quarter (REA 2026 Q3: 776 sold, 1 unsold), and sports still read 99.7%.
+  const hq = new Map<string, { sold: number; unsold: number }>();
   for (const l of lots) {
-    if (l.status !== 'bought_in') continue;
-    const q = QUARTER(l.saleDate); if (q) reportsUnsold.add(`${l.auctionHouse}|${q}`);
+    const q = QUARTER(l.saleDate); if (!q) continue;
+    const k = `${l.auctionHouse}|${q}`;
+    const c = hq.get(k) || hq.set(k, { sold: 0, unsold: 0 }).get(k)!;
+    if (l.status === 'bought_in') c.unsold++;
+    else if (l.status === 'sold' && (l.realizedUsd || 0) > 0) c.sold++;
   }
+  const reportsUnsold = new Set<string>();
+  hq.forEach((c, k) => { if (c.unsold >= 5 && c.unsold >= 0.03 * (c.sold + c.unsold)) reportsUnsold.add(k); });
   const volByQ = new Map<string, number>();
   const soldByQ = new Map<string, number>();
   const biByQ = new Map<string, number>();

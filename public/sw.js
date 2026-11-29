@@ -260,7 +260,14 @@ async function revalidate(netP, key, clientId) {
   } catch (_) { noteOffline(clientId); return; }
   if (!v) return; // an unversioned deploy is never cached
   const ready = (await readState()).gen === v.ver || await buildGen(v, slicesIn(html));
-  if (!ready) return;
+  if (!ready) {
+    // (Nov 29) the new deploy's book could not be built (storage nearly full, a file that would not parse, a deploy
+    // that moved mid-build). Nothing was invalidated, so every later visit kept painting the OLD page and book, with
+    // no offline line and no update offer, until the copy aged out a week on. The cached pages are dropped instead:
+    // the next navigation goes to the network.
+    if (v.ver !== (await readState()).gen) await caches.delete(PAGES).catch(() => {});
+    return;
+  }
   const st = await readState();
   if (st.gen !== v.ver) return;
   const pages = await caches.open(PAGES);
@@ -341,7 +348,11 @@ async function onImmutable(event) {
   const res = await fetch(req);
   if (okBasic(res)) {
     event.waitUntil(c.put(req, res.clone()).then(() => trim(STATIC, STATIC_MAX)).catch(() => {}));
-  } else if (res.status === 404 && clientGen.get(event.clientId) && clientGen.get(event.clientId) !== 'net') {
+  // (Nov 29) `!== 'net'`, not "is a known cached tab": the tab map lives in this worker's memory, and the browser stops
+  // an idle worker after about 30 seconds. On its next start the map is empty, so a cached tab asking for a chunk its
+  // deploy no longer has got a bare 404 and the lazy route failed silently. An unknown tab is treated as cached (the
+  // reload happens once per session, so a tab that really is on the network cannot loop).
+  } else if (res.status === 404 && clientGen.get(event.clientId) !== 'net') {
     // this tab runs a cached page whose deploy is gone — drop the pages and
     // let the tab reload onto the network copy (it reloads once per session)
     event.waitUntil((async () => {
@@ -422,7 +433,10 @@ async function onSlice(event) {
   const res = await fetch(req);
   const st = await readState();
   if (okBasic(res) && isJson(res) && (st.gen === ver || building.has(ver))) {
-    event.waitUntil(caches.open(name).then(c => c.put(req.url, res.clone())).catch(() => {}));
+    // cloned NOW: by the time caches.open answers, `res` has been handed to respondWith and its body is locked, so
+    // the clone threw (swallowed below) and the slice was never stored
+    const copy = res.clone();
+    event.waitUntil(caches.open(name).then(c => c.put(req.url, copy)).catch(() => {}));
   }
   return res;
 }
@@ -527,7 +541,8 @@ self.addEventListener('notificationclick', (event) => {
       if (new URL(w.url).origin === self.location.origin && 'focus' in w) {
         await w.focus();
         if ('navigate' in w) return w.navigate(path).catch(() => self.clients.openWindow(path));
-        return;
+        // a window that cannot be navigated was only focused, and the lot the notification was about never opened
+        return self.clients.openWindow(path);
       }
     }
     return self.clients.openWindow(path);

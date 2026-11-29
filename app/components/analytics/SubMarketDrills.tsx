@@ -49,7 +49,7 @@ function readCell(r: DrillRow) {
     const v = r.index.changePct;
     return (
       <span className="ray-dr-read" data-dir={v >= 0 ? 'up' : 'down'}>
-        <span className="num">{v >= 0 ? '+' : ''}{v.toFixed(0)}%</span>
+        <span className="num">{Math.round(v) > 0 ? '+' : ''}{Math.round(v) === 0 ? '0' : v.toFixed(0)}%</span>
         <span className="ci">{r.index.horizon} [{r.index.ciLoPct.toFixed(0)}, {r.index.ciHiPct.toFixed(0)}]</span>
       </span>
     );
@@ -58,7 +58,7 @@ function readCell(r: DrillRow) {
     const v = r.demandNow;
     return (
       <span className="ray-dr-read" data-dir={v >= 0 ? 'up' : 'down'}>
-        <span className="num">{v >= 0 ? '+' : ''}{v.toFixed(0)}%</span>
+        <span className="num">{Math.round(v) > 0 ? '+' : ''}{Math.round(v) === 0 ? '0' : v.toFixed(0)}%</span>
         <span className="tag">vs estimate</span>
       </span>
     );

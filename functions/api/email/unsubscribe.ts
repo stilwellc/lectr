@@ -35,14 +35,14 @@ function tokenOf(req: Request): string | null {
 
 export async function onRequestGet({ request }: Ctx): Promise<Response> {
   const t = tokenOf(request);
-  if (!t) return page('Link not recognised', '<p>This unsubscribe link is incomplete. You can turn the Daily Desk off any time under Account on <a href="/profile#account">your desk</a>.</p>', 400);
+  if (!t) return page('Link not recognized', '<p>This unsubscribe link is incomplete. You can turn the Daily Desk off any time under Account on <a href="/profile#account">your desk</a>.</p>', 400);
   return page('Stop the Daily Desk email?', `<p>You&rsquo;ll stop getting the morning email of your desk. Your watches, follows and record stay as they are.</p>
 <form method="post" action="/api/email/unsubscribe?t=${t}"><button type="submit">Unsubscribe</button></form>`);
 }
 
 export async function onRequestPost({ request, env }: Ctx): Promise<Response> {
   const t = tokenOf(request);
-  if (!t) return page('Link not recognised', '<p>This unsubscribe link is incomplete.</p>', 400);
+  if (!t) return page('Link not recognized', '<p>This unsubscribe link is incomplete.</p>', 400);
   const sb = (env.SUPABASE_URL || '').replace(/\/$/, '');
   const key = env.SUPABASE_ANON_KEY || '';
   if (!sb || !key) return page('Try again shortly', '<p>We couldn&rsquo;t reach the account service. You can also turn the email off under Account on <a href="/profile#account">your desk</a>.</p>', 503);

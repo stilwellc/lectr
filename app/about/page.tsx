@@ -9,6 +9,7 @@ import { MARKETS, MAKER_MARKETS, ARTIST_MARKET, type Market } from '../constants
 import { craftTitle } from '../utils';
 import meta from '../../public/data/ray/meta.json';
 import backtest from '../../public/data/ray/backtest.json';
+import { recordCoverage } from '../lib/record-lead';
 import market from '../../public/data/ray/market.json';
 import refs from '../../public/data/ray/refs.json';
 import proof from './proof-cases.json';
@@ -41,7 +42,7 @@ export const metadata: Metadata = seoMeta({
   title: 'What is lectr — the auction market, priced',
   // Derived, not typed: a previous revision hardcoded the corpus count here
   // and it drifted 772 lots stale within two nightlies.
-  description: `lectr reads every published estimate against every realised hammer across ${meta.sources.length} auction houses and three decades — ${Number(meta.totalSold).toLocaleString('en-US')} settled lots — and prices what comes next. The corpus, the value engine, the replayed record, and what it refuses to say.`,
+  description: `lectr reads every published estimate against every realized hammer across ${meta.sources.length} auction houses and three decades — ${Number(meta.totalSold).toLocaleString('en-US')} settled lots — and prices what comes next. The corpus, the value engine, the replayed record, and what it refuses to say.`,
   path: '/about',
   image: '/og/page/about.png',
 });
@@ -55,6 +56,7 @@ const pct = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}%`;
 /* ── figures, all read from the shipped payloads ─────────────────────────── */
 const F = backtest.flagged;
 const U = backtest.unflagged;
+const COVER = recordCoverage(backtest as Parameters<typeof recordCoverage>[0]);
 const edgeAllIn = F.medianPerfPct - U.medianPerfPct;
 
 const marketsRec = market.markets as Record<string, { label?: string; n?: number }>;
@@ -115,7 +117,7 @@ const RECORD_ROWS = [
     edge: pts((F.hammerBeatPct ?? F.beatHighPct) - (U.hammerBeatPct ?? U.beatHighPct)),
   },
   {
-    k: 'Failed to sell', note: 'lower is better — the flag does not chase no-sales',
+    k: 'Failed to sell', note: 'lower is better — no more no-sales than the control',
     lo: U.failToSellPct, hi: F.failToSellPct, fmt: (v: number) => `${v}%`, edge: pts(U.failToSellPct - F.failToSellPct),
   },
 ];
@@ -347,7 +349,8 @@ function OutcomeCurve({ dist }: { dist: typeof distribution }) {
         Where every replayed lot landed against its estimate, as a share of its own arm — the two
         arms differ in size, so raw counts would draw flagged larger in every bin including the
         losing ones. Flagged sits further right, and is below the estimate <b>less</b> often than the
-        control: the edge is not bought by taking more risk.
+        control.{fN !== F.n ? <> This chart is the wider set: every flag at every house that sold ({fN.toLocaleString()} flags), where the
+        record above counts only the {F.n.toLocaleString()} at houses that also publish what did not sell.</> : null}
       </figcaption>
     </figure>
   );
@@ -533,7 +536,7 @@ function LiveBand({ book }: { book: LiveBook }) {
           <span className="live-called" style={{ width: `${Math.max(share, 0.35)}%` }} />
         </div>
         <div className="live-legend">
-          <span><b>{fmt(book.total - book.called)}</b> no call — the comparable pool doesn&rsquo;t clear the bar</span>
+          <span><b>{fmt(book.total - book.called)}</b> no directional call — priced at market, or no usable pool of comparable sales</span>
           <span className="live-legend-on"><b>{book.called}</b> called &middot; {share.toFixed(1)}% of the book{asOf && <> &middot; as of {asOf}</>}</span>
         </div>
 
@@ -731,7 +734,7 @@ export default function AboutPage() {
             Comparable-sales pricing is only as good as the pool behind it, and auction results are
             scattered across houses that publish in different shapes, purge lots when a sale closes,
             and rarely keep a machine-readable archive. lectr holds all of it in one schema — every
-            lot normalised to a dated FX rate, a declared price basis, and a structured identity, so
+            lot normalized to a dated FX rate, a declared price basis, and a structured identity, so
             a 1994 Geneva watch sale and a lot closing tonight are the same kind of object.
           </>}>
           <CoverageChart rows={COVERAGE} />
@@ -742,7 +745,7 @@ export default function AboutPage() {
             Settled records per house by sale year, then by market. The faint segment is coverage
             that exists but is thin — Christie&rsquo;s has a single lot dated 1989 against 1,331 in
             1991 — so early depth is shown as early depth, not rounded up. Nothing here is licensed:
-            every row was crawled, normalised and reconciled lot by lot.{' '}
+            every row was crawled, normalized and reconciled lot by lot.{' '}
             <Link href="/blog/q2-2026-science" className="deck-more">What that reconciliation looks like <Flick size={11} /></Link>
           </p>
         </Sec>
@@ -773,7 +776,8 @@ export default function AboutPage() {
 
         <Sec ord="3" label="The record" title={<>The whole thesis, replayed against history.</>}
           lede={<>
-            {fmt(F.n)} flagged calls and {fmt(U.n)} unflagged controls, each scored on what the lot
+            {fmt(F.n)} flagged calls and {fmt(U.n)} unflagged controls{COVER.markets && COVER.partial ? <> — {COVER.markets} lots, the
+            markets whose houses publish what did not sell{COVER.years ? <>, {COVER.years[0]}&ndash;{COVER.years[1]}</> : null} —</> : null} each scored on what the lot
             actually did next. Two bases are published side by side, because they answer different
             questions: <b style={{ color: 'var(--color-fg)' }}>all-in</b> is what a buyer paid,
             including the house&rsquo;s premium; <b style={{ color: 'var(--color-fg)' }}>at hammer</b> strips
@@ -823,8 +827,8 @@ export default function AboutPage() {
               sale that came after.
             </p>
             <p className="statement-foot">
-              Flagged lots also failed to sell less often than unflagged ones. The edge is not bought
-              with risk.
+              Flagged lots failed to sell about as often as unflagged ones ({F.failToSellPct}% against {U.failToSellPct}%).
+              The edge is not bought with more no-sales.
             </p>
           </div>
         </section>

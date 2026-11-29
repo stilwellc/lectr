@@ -75,11 +75,12 @@ test('entities wire: the main tier carries the tail\'s ledger names per market (
 
 test('a closed results-pending lot lists but counts nowhere (QA2 Q4)', () => {
   const now = Date.now();
-  const today = new Date(now).toISOString().slice(0, 10);
   const yesterday = new Date(now - 864e5).toISOString().slice(0, 10);
   const lots = [
     { id: 'p1', status: 'upcoming', artist: 'rolex', saleDate: yesterday, saleDateTime: `${yesterday}T14:00:00Z`, resultsPending: true, auctionHouse: 'Phillips' },
-    { id: 'p2', status: 'upcoming', artist: 'rolex', saleDate: today, resultsPending: false, auctionHouse: 'Phillips', saleDateTime: new Date(now + 6 * 3600e3).toISOString() },
+    // the DAY is the day of the close time: with `today` here the two disagreed between 18:00 and 24:00 UTC (the close,
+    // six hours on, was already tomorrow), and the test could fail on an evening run
+    { id: 'p2', status: 'upcoming', artist: 'rolex', saleDate: new Date(now + 6 * 3600e3).toISOString().slice(0, 10), resultsPending: false, auctionHouse: 'Phillips', saleDateTime: new Date(now + 6 * 3600e3).toISOString() },
   ];
   assert.equal(isOnBlock(lots[0] as never), false);
   assert.deepEqual(getUpcomingCounts(lots as never), { rolex: 1 });

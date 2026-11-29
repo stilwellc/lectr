@@ -51,7 +51,11 @@ test('readAllSegmentsLean: same rows/order as readAllSegments minus _v/_saleMs; 
   io.writeSegment('alpha', rows.slice(0, 3));
   io.writeSegment('beta', rows.slice(3));
   fs.writeFileSync(path.join(io.SEGMENTS_DIR, 'corrupt.ndjson.gz'), Buffer.concat([zlib.gzipSync('{"id":"ok"}\n'), Buffer.from('not gzip')]));
-  const lean = await io.readAllSegmentsLean();
+  // a corrupt segment stops the read (Nov 29: it used to be skipped and the night published without that house)...
+  await assert.rejects(() => io.readAllSegmentsLean(), /corrupt/);
+  // ...unless a recovery run says, by hand, that it knows what it is losing: then it drops whole, never in part
+  process.env.RAY_ALLOW_CORRUPT_SEGMENT = '1';
+  const lean = await io.readAllSegmentsLean().finally(() => { delete process.env.RAY_ALLOW_CORRUPT_SEGMENT; });
   const want = io.readAllSegments().map(r => { const o = { ...r }; delete o._v; delete o._saleMs; return o; });
   assert.deepEqual(lean, want);
   assert.deepEqual(lean.map(r => Object.keys(r)), want.map(r => Object.keys(r)), 'key order kept');

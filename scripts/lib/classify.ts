@@ -1405,14 +1405,18 @@ const DECORATIVE_TROPHY_RE = /\b(?:military|hunting|game|wall|musical|deer|stag|
 // Jean-Marie Tiron, Paris, 1766" (Christie's, The Blaquier Arrieta Collection) led the home page's sports table as
 // the "largest Sports Memorabilia estimate this week". A box, an étui, or anything described by its maker's MARK or a
 // French court style is decorative art, with no tracked home here.
-const DECORATIVE_ARTS_RE = /\bsnuff[- ]?box(?:es)?\b|\btabati[èe]res?\b|\bbonbonni[èe]res?\b|\b[ée]tuis?\b|\bn[ée]cessaires?\b|\bvinaigrettes?\b|\bobjets? de vertu\b|\bmark of\b|\b(?:louis (?:xiv|xv|xvi)|george (?:i|ii|iii)|r[ée]gence|empire|regency)\b[^.;]{0,60}\b(?:gold|silver|silver-gilt|enamel|ormolu|porcelain)\b/i;
+// Named BOXES and small objects only. (A first version also matched a bare "mark of" and any Georgian / Empire /
+// Regency gold or silver, which evicted real awards: "The 1926 Ascot Gold Cup: a silver-gilt trophy, mark of Garrard",
+// a "1930 British Empire Games Gold Winner's Medal".) And a title that names an award is never evicted by this rule.
+const DECORATIVE_ARTS_RE = /\bsnuff[- ]?box(?:es)?\b|\btabati[èe]res?\b|\bbonbonni[èe]res?\b|(?<![A-Za-zÀ-ÿ])[ée]tuis?(?![A-Za-zÀ-ÿ])|(?<![A-Za-zÀ-ÿ])n[ée]cessaires?(?![A-Za-zÀ-ÿ])|\bvinaigrettes?\b|\bobjets? de vertu\b|\bpatch[- ]box(?:es)?\b|\bcarnets? de bal\b/i;
+const NAMED_AWARD_RE = /\b(?:troph(?:y|ies)|cups?|medals?|medallions?|awards?|games|champion\w*|salvers?|statuettes?|plaques?|shields?|belts?|prizes?)\b/i;
 export function generalistNotATrophy(l: ClassifyLot): string | null {
   if (l.artist !== 'trophies-awards' || !GENERALIST_HOUSES.has(l.auctionHouse || '')) return null;
   const t = String(l.title || '');
   // an athlete / sports-sale piece stays a sports lot (a Beckham print)
   if (isSportsEvidence(t, String(l.saleName || ''))) return null;
   if (/\bgreen jacket\b/i.test(t) && !/\b(?:masters|augusta|golf)\b/i.test(t)) return DROP;
-  if (PORTRAIT_RE.test(t) || ANTIQUE_GEM_RE.test(t) || DECORATIVE_TROPHY_RE.test(t) || DECORATIVE_ARTS_RE.test(t)) return DROP;
+  if (PORTRAIT_RE.test(t) || ANTIQUE_GEM_RE.test(t) || DECORATIVE_TROPHY_RE.test(t) || (DECORATIVE_ARTS_RE.test(t) && !NAMED_AWARD_RE.test(t))) return DROP;
   return null;
 }
 

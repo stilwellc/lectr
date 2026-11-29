@@ -1059,7 +1059,7 @@ ${FEEDSHEET_CSS}
         {/* ONE persistent polite region (a region that mounts with its text
             is never announced): the count a filter change lands on */}
         <span role="status" aria-live="polite">
-          {isFiltered ? <>{shown.toLocaleString()} of {total.toLocaleString()}</> : (countLabel ?? <>{pending ? '—' : total.toLocaleString()} lots</>)}
+          {isFiltered ? <>{shown.toLocaleString()} of {total.toLocaleString()}</> : (countLabel ?? <>{pending ? '—' : total.toLocaleString()} {!pending && total === 1 ? 'lot' : 'lots'}</>)}
         </span>
         {isFiltered ? (
           <>

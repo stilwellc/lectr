@@ -71,6 +71,7 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           DAILY_DESK_FROM: ${{ vars.DAILY_DESK_FROM || 'lectr <desk@lectr.bid>' }}
+          DD_TRIGGER: ${{ inputs.trigger }}
         run: >
           npx tsx scripts/daily-desk-send.ts
           ${{ inputs.dry_run && '--dry-run --preview-dir out/daily-desk' || '' }}

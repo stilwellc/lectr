@@ -208,7 +208,9 @@ function archiveSpelling(t: string, sh: Shard): string | null {
   const budget = /\d/.test(t) || t.length < 4 ? 0 : t.length < 6 ? 1 : 2;
   if (!budget) return null;
   const own = sh[t]?.length ?? 0;
-  if (own >= 5) return null;
+  // (Nov 29) a word the archive HOLDS is never replaced. It used to be swapped for a neighbour 20x more common, and
+  // only the neighbour was read: "phalle" (Niki de Saint Phalle) became "phase" and her sales could not be found.
+  if (own > 0) return null;
   let best: string | null = null, bestD = budget + 1, bestN = 0;
   for (const k of Object.keys(sh)) {
     if (k === t || k[0] !== t[0] || Math.abs(k.length - t.length) > budget) continue;
