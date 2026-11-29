@@ -39,3 +39,14 @@ test('editionDayOf: a run past midnight New York still belongs to the edition it
   assert.equal(editionDayOf(Date.parse('2026-07-04T10:59:00Z'), tz), '2026-07-03');
   assert.ok(MAX_BOOK_AGE_H >= 30);
 });
+
+import { formatPrice } from '../../app/utils';
+import { fmtUsd } from '../../app/lib/fmt-usd';
+test('prices: one decimal under $10K, and a thousand thousands is a million', () => {
+  // the public record printed a $2,416 call against a $1,623 hammer as "$2K" and "$2K"
+  assert.equal(formatPrice(2416), '$2.4K'); assert.equal(formatPrice(1623), '$1.6K');
+  assert.equal(formatPrice(1499), '$1.5K'); assert.equal(formatPrice(3000), '$3K');
+  assert.equal(formatPrice(18_400), '$18K'); assert.equal(formatPrice(850), '$850');
+  assert.equal(formatPrice(999_700), '$1.00M'); assert.equal(fmtUsd(999_700), '$1.00M');
+  assert.equal(formatPrice(6548), fmtUsd(6548));
+});

@@ -17,6 +17,8 @@ export default function RecordByYear({ backtest }: { backtest: Backtest }) {
   // THE EDGE BAND — the story is the DISTANCE between the lines; shade it.
   // A range area (unflagged → flagged) prints the edge as a green wash the
   // way a lab shades the region between treatment and control.
+  // counted, not asserted (the line used to say "and do" over a chart with 2008 under the control)
+  const lostYears = raw.filter(p => !((p.flaggedMedianPct as number) > (p.unflaggedMedianPct as number))).map(p => p.year);
   const data = raw.map(p => ({ ...p, edge: [p.unflaggedMedianPct, p.flaggedMedianPct] as [number, number] }));
   const last = data[data.length - 1];
 
@@ -25,7 +27,7 @@ export default function RecordByYear({ backtest }: { backtest: Backtest }) {
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 10 }}>
         <h2 className="ray-h2" style={{ margin: 0 }}>The record, year by year</h2>
         <span style={{ fontSize: 13.5, color: 'var(--color-text-faint)' }}>
-          median result vs estimate — flagged lots should beat unflagged every year, and do
+          median result vs estimate — flagged lots should beat unflagged every year{lostYears.length ? `; they did in ${raw.length - lostYears.length} of ${raw.length} (not ${lostYears.join(', ')})` : ', and do'}
         </span>
       </div>
       <div className="glass glass-quiet" style={{ padding: '18px 12px 8px 0' }}>

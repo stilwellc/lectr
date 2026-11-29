@@ -503,8 +503,12 @@ export function formatMoneyAxis(n: number): string {
 
 export function formatPrice(n: number): string {
   if (n >= 1_000_000_000) return `$${(n / 1_000_000_000).toFixed(2)}B`;
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(0)}K`;
+  // 999,500 and up rounds to a thousand thousands: that is $1.00M, not "$1000K"
+  if (n >= 999_500) return `$${(n / 1_000_000).toFixed(2)}M`;
+  if (n >= 10_000) return `$${(n / 1_000).toFixed(0)}K`;
+  // (Nov 29) one decimal under $10K, as fmtUsd prints. Whole thousands made $1,499 "$1K" and $1,500 "$2K", and on the
+  // public record a call of $2,416 against a hammer of $1,623 read "$2K" and "$2K" beside a 49% miss.
+  if (n >= 1_000) return `$${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
   return `$${Math.round(n).toLocaleString()}`;
 }
 

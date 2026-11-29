@@ -74,7 +74,7 @@ export default function PushOptIn() {
         <button type="button" className="ck-warn-btn ck-account-btn" disabled={busy} onClick={turnOff}>Turn off</button></>;
       break;
     case 'off':
-      line = <>Notify this device {what}. No email, ever ·{' '}
+      line = <>Notify this device {what} ·{' '}
         <button type="button" className="ck-warn-btn ck-account-btn" disabled={busy} onClick={turnOn}>{busy ? 'Asking your browser…' : 'Turn on notifications'}</button></>;
       break;
     case 'ios-install':
