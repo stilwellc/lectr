@@ -16,7 +16,7 @@ import { fsKeyOf, fsUrl, FS_VERSION, fsVersion } from '../lib/first-screen';
  *
  * crossOrigin="anonymous" matches fetch()'s default cors/same-origin
  * credentials mode so the browser reuses the preload (no double fetch).
- * ALL FIVE are preloaded because useRayData awaits them in a single
+ * ALL of the book's files are preloaded because useRayData awaits them in a single
  * Promise.allSettled — first paint gates on the SLOWEST of the set, so
  * preloading a subset just makes the unlisted ones start late and become the
  * gate. meta.json versions the phase-2 shard URLs.
@@ -27,6 +27,11 @@ export const RAY_PRELOADS = [
   '/data/ray/stats.json',
   '/data/ray/meta.json',
   '/data/ray/backtest.json',
+  // (Nov 29) the hook awaits EIGHT files in one allSettled (useRayData BOOK_FILES); these three were not listed, so
+  // they started only after hydration and were, by this component's own reasoning, the gate
+  '/data/ray/close-board.json',
+  '/data/ray/receipts.json',
+  '/data/ray/close-k.json',
 ] as const;
 
 /** routes that never read the live book (static, build-time figures) */

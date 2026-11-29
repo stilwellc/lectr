@@ -8,6 +8,9 @@ export const metadata: Metadata = seoMeta({
   path: '/player',
   // a query shell: no canonical (see seoMeta)
   canonical: false,
+  // and not indexed (Nov 29): /player?id=… answers 200 with this one generic head for every id, so each id was an
+  // indexable duplicate. The dossiers' own addresses (/p/…, /e/…) are the indexed ones. (No child routes inherit this.)
+  noindex: true,
 });
 
 export default function PlayerLayout({ children }: { children: React.ReactNode }) {

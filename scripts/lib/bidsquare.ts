@@ -47,6 +47,7 @@
 // shows up as a log line instead of a silent basis flip.
 // ─────────────────────────────────────────────────────────────────────────────
 import { reportLegHealth, reportAndExit } from './leg-health';
+import { readSegment } from '../corpus-io';
 import type { AuctionLot, LotCategory } from '../../app/types';
 import { assertInvariants } from '../../app/lib/validate';
 import {
@@ -467,17 +468,32 @@ async function harvest(
   conc: number,
   delayMs: number,
   parse: (html: string, url: string) => AuctionLot | null,
-): Promise<{ lots: AuctionLot[]; fetched: number; nulls: number; misses: number }> {
+): Promise<{ lots: AuctionLot[]; fetched: number; nulls: number; misses: number; walled: boolean }> {
   const lots: AuctionLot[] = [];
-  let fetched = 0, nulls = 0, misses = 0;
+  let fetched = 0, nulls = 0, misses = 0, run = 0, walled = false;
   await mapPool(urls, Math.max(1, conc), async (u) => {
+    // THE WALL (Nov 29 2026): since Oct 20 the host answers 403 to everything after ~80 lot pages. The crawl
+    // took each refusal as one missing page and kept asking: 450 more refused requests a night, the wall still
+    // up when it reached /auctions, and so no live lots for 41 nights. WALL_RUN refusals in a row is the wall,
+    // not a missing page: stop asking. What is left counts as missed and the leg says why.
+    if (walled) { misses++; return; }
     const html = await getHtml(u);
     await new Promise(r => setTimeout(r, delayMs));
-    if (!html) { misses++; return; }
+    if (!html) { misses++; if (++run >= WALL_RUN && !walled) { walled = true; console.warn(`[${label}] ${run} pages refused in a row — the host has walled this run; not asking for the rest`); } return; }
+    run = 0;
     fetched++;
     try { const lot = parse(html, u); if (lot) lots.push(lot); else nulls++; } catch { nulls++; }
   }, label);
-  return { lots, fetched, nulls, misses };
+  return { lots, fetched, nulls, misses, walled };
+}
+/** this many page refusals in a row is the host's wall, not a missing lot */
+export const WALL_RUN = 12;
+/** A sold sweep's to-do list: the catalog's lot urls less the lots this segment already holds as SOLD with a price
+ *  (a hammered result does not change), then the cap. Before this the sweep asked for the same first pages every
+ *  night, so against the wall it never got past them; now each night starts where the last one stopped. Pure. */
+export function soldTodo(urls: readonly string[], idPrefix: string, settled: ReadonlySet<string>, cap: number): { todo: string[]; known: number; capped: boolean } {
+  const open = urls.filter(u => { const id = itemIdFromUrl(u); return !(id && settled.has(`${idPrefix}-${id}`)); });
+  return { todo: open.slice(0, cap), known: urls.length - open.length, capped: open.length > cap };
 }
 
 export async function crawlBidsquare(cfg: BidsquareHouse, opts: CrawlOpts): Promise<void> {
@@ -494,18 +510,23 @@ export async function crawlBidsquare(cfg: BidsquareHouse, opts: CrawlOpts): Prom
   console.log(`[${L}] ${cats.length} past-auction catalogs across ${opts.pastPages} page(s); crawling ${Math.min(opts.auctions, cats.length)}`);
 
   const lots: AuctionLot[] = [];
-  let soldFetched = 0, soldNulls = 0, soldMisses = 0, soldUrlCount = 0, soldUnsold = 0;
+  let soldFetched = 0, soldNulls = 0, soldMisses = 0, soldUrlCount = 0, soldUnsold = 0, soldWalled = false, soldCapped = 0;
+  const settled = new Set<string>();
+  try { for (const r of readSegment(cfg.segment)) if (r.status === 'sold' && (Number(r.realizedUsd) > 0 || Number(r.priceUsd) > 0)) settled.add(String(r.id)); } catch { /* no segment yet: everything is to do */ }
   for (const cu of cats.slice(0, opts.auctions)) {
-    const urls = (await lotUrls(cfg, cu, opts.maxPages, opts.delayMs)).slice(0, opts.cap);
+    if (soldWalled) { console.warn(`  [${L}] ${cu.split('/').slice(-2)[0]}: skipped — the host walled this run`); continue; }
+    const all = await lotUrls(cfg, cu, opts.maxPages, opts.delayMs);
+    const { todo: urls, known, capped } = soldTodo(all, cfg.idPrefix, settled, opts.cap);
     soldUrlCount += urls.length;
-    console.log(`  [${L}] ${cu.split('/').slice(-2)[0]}: ${urls.length} lot urls (cap ${opts.cap})`);
+    if (capped) { soldCapped += all.length - known - urls.length; console.warn(`  [${L}] ${cu.split('/').slice(-2)[0]}: ${all.length - known - urls.length} lot(s) left for the next run (cap ${opts.cap})`); }
+    console.log(`  [${L}] ${cu.split('/').slice(-2)[0]}: ${urls.length} lot urls to fetch (${known} already settled in the segment; cap ${opts.cap})`);
     const ev = eventIdFromCatalogUrl(cu);
     const h = await harvest(`${L}:sold`, urls, opts.conc, opts.delayMs, (html, u) => {
       const lot = parseBidsquareSold(cfg, html, u, ev);
       if (!lot) { const id = itemIdFromUrl(u); if (id && recognizedUnsold(html, id, ldProduct(html, id))) soldUnsold++; }
       return lot;
     });
-    soldFetched += h.fetched; soldNulls += h.nulls; soldMisses += h.misses;
+    soldFetched += h.fetched; soldNulls += h.nulls; soldMisses += h.misses; soldWalled = soldWalled || h.walled;
     console.log(`  [${L}] batch: fetched ${h.fetched} / parsed ${h.lots.length} / null ${h.nulls} / miss ${h.misses}`);
     // INCREMENTAL: persist per auction so a mid-run crash keeps progress — but
     // only past the poison detector (an incremental flush must never bypass it)
@@ -530,7 +551,7 @@ export async function crawlBidsquare(cfg: BidsquareHouse, opts: CrawlOpts): Prom
   // ── LIVE: the running/upcoming catalogs ───────────────────────────────────
   let liveLots: AuctionLot[] = [];
   let liveOk = false;
-  let liveFetchedTotal = 0;
+  let liveFetchedTotal = 0, liveWalled = false;
   if (opts.live) {
     const currentCats = await catalogsFrom(cfg, `${cfg.host}/auctions`);
     // liveOk = the /auctions page ANSWERED with at least one catalog. A "coming
@@ -543,7 +564,7 @@ export async function crawlBidsquare(cfg: BidsquareHouse, opts: CrawlOpts): Prom
       const urls = (await lotUrls(cfg, cu, opts.maxPages, opts.delayMs)).slice(0, opts.cap);
       console.log(`  [${L}] ${cu.split('/').slice(-2)[0]}: ${urls.length} live lot urls (cap ${opts.cap})`);
       const h = await harvest(`${L}:live`, urls, opts.conc, opts.delayMs, (html, u) => parseBidsquareLive(cfg, html, u));
-      liveFetched += h.fetched; liveNulls += h.nulls; liveFetchedTotal += h.fetched;
+      liveFetched += h.fetched; liveNulls += h.nulls; liveFetchedTotal += h.fetched; liveWalled = liveWalled || h.walled;
       console.log(`  [${L}] batch: fetched ${h.fetched} / parsed ${h.lots.length} / null ${h.nulls} / miss ${h.misses}`);
       for (const l of h.lots) liveLots.push(l);
     }
@@ -553,6 +574,8 @@ export async function crawlBidsquare(cfg: BidsquareHouse, opts: CrawlOpts): Prom
       console.error(`[${L}] live leg fetched ${liveFetched} pages and parsed 0 — downgrading liveOk; keeping the prior upcoming snapshot`);
       liveOk = false;
     }
+    // a live leg the host walled part-way holds only the lots it reached: never let that evict the rest
+    if (liveWalled && liveOk) { console.error(`[${L}] live leg walled part-way — keeping the prior upcoming snapshot`); liveOk = false; }
     const lg = liveOnly(liveLots);
     if (lg.dropped) console.log(`[${L}] dropped ${lg.dropped} malformed live lots`);
     liveLots = lg.good;
@@ -562,7 +585,11 @@ export async function crawlBidsquare(cfg: BidsquareHouse, opts: CrawlOpts): Prom
   // ── leg health ────────────────────────────────────────────────────────────
   {
     const reasons: string[] = [];
-    if (opts.live && !liveOk) reasons.push(liveFetchedTotal >= 20 && !liveLots.length ? `live leg fetched ${liveFetchedTotal} pages and parsed 0` : 'live leg NOT ok (no current catalogs answered)');
+    if (opts.live && !liveOk) reasons.push(liveWalled ? 'live leg walled by the host part-way' : liveFetchedTotal >= 20 && !liveLots.length ? `live leg fetched ${liveFetchedTotal} pages and parsed 0` : 'live leg NOT ok (no current catalogs answered)');
+    // (Nov 29) the SOLD leg was never tested: a house could lose 85% of its result pages and still read healthy
+    if (soldWalled) reasons.push(`sold leg walled by the host: ${soldMisses} of ${soldUrlCount} result pages not fetched`);
+    else if (soldUrlCount >= 20 && soldMisses > 0.2 * soldUrlCount) reasons.push(`sold leg missed ${soldMisses} of ${soldUrlCount} result pages`);
+    if (soldCapped) console.warn(`[${L}] ${soldCapped} result page(s) held over by --cap; the next run takes them (settled lots are skipped)`);
     reportLegHealth({ house: cfg.segment, ok: reasons.length === 0, fetched: soldFetched + liveFetchedTotal, parsed: lots.length + soldUnsold + liveLots.length, settled: lots.length, reason: reasons.join('; ') || null });
   }
 

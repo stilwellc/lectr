@@ -68,12 +68,23 @@ function stripMoney(l: Record<string, unknown>) {
 }
 
 // ── page plumbing ──────────────────────────────────────────────────────────
+/** why pages failed, by HTTP status (or 'network'): printed with the totals. Before Nov 29 a failed page left no trace
+ *  at all — 109 of 109 failed for nights and the log could not say whether that was a 403 wall, a 404 or a timeout. */
+const GET_FAILS: Record<string, number> = {};
 async function get(url: string): Promise<{ finalUrl: string; html: string } | null> {
-  try {
-    const r = await fetch(url, { headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(30000) });
-    if (!r.ok) return null;
-    return { finalUrl: r.url, html: await r.text() };
-  } catch { return null; }
+  let why = 'network';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(30000) });
+      if (r.ok) return { finalUrl: r.url, html: await r.text() };
+      why = String(r.status);
+      // a refusal or a missing page will not change on a second ask; a rate limit or a server error may
+      if (r.status !== 429 && r.status < 500) break;
+    } catch (e) { why = (e as Error)?.name === 'TimeoutError' ? 'timeout' : 'network'; }
+    await new Promise(res => setTimeout(res, 1500 * (attempt + 1)));
+  }
+  GET_FAILS[why] = (GET_FAILS[why] || 0) + 1;
+  return null;
 }
 
 /** Parse the FULL `window.chrComponents = {…}` assignment (onlineonly pages).
@@ -231,11 +242,18 @@ async function fetchLotResult(url: string): Promise<RawLot | null> {
   console.log(`\n[resolve] would flip ${flipped.length}/${stuck.length} to sold · $${Math.round(totalUsd).toLocaleString()} total realized`);
   console.log(`[resolve] bought_in (past ${RESULT_PENDING_MS / 86_400_000}d window): ${boughtIn} · still held pending (within window): ${heldPending} · withdrawn on page: ${withdrawn}`);
   console.log(`[resolve] pages failed: ${pagesFailed} · lots left unresolved: ${unresolved}${failedLots.size ? ` (${Array.from(failedLots).slice(0, 5).join(', ')}…)` : ''}`);
+  if (pagesFailed) console.log(`[resolve] failed pages by cause: ${Object.entries(GET_FAILS).map(([k, n]) => `${k} × ${n}`).join(' · ') || '(none recorded)'}`);
+  // A resolver that could not read most of its pages has resolved nothing, and must not read as a clean run: the same
+  // closed lots sat without results night after night under a green step. The exit code is set AFTER the segment is
+  // written below (whatever did resolve is kept); the workflow turns it into a warning on the run page.
+  const blind = stuck.length >= 10 && pagesFailed > 0.5 * stuck.length;
+  if (blind) console.log(`::error title=Christie's results are not being read::${pagesFailed} of ${stuck.length} result pages failed (${Object.entries(GET_FAILS).map(([k, n]) => `${k} × ${n}`).join(', ')}); ${unresolved} closed lot(s) still have no result`);
   for (const f of flipped.slice(0, 20)) {
     console.log(`  ${f.lot.id}  ${f.cur} ${f.native.toLocaleString()} → $${Math.round(f.usd).toLocaleString()}  ${f.lot.artist}  ${(f.lot.title || '').slice(0, 50)}`);
   }
 
   if (!WRITE) { console.log('\n[resolve] dry-run — pass --write to rewrite the christies segment'); return; }
   writeSegment('christies', lots as unknown as Record<string, unknown>[]);
+  if (blind) process.exitCode = 1;
   console.log(`[resolve] wrote ${lots.length} lots to segments/christies.ndjson.gz (local only — nightly owns the R2 push)`);
 })();

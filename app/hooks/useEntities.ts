@@ -69,13 +69,15 @@ export interface PlayerRec {
 
 /* ── module caches (one fetch per session; remounts never refetch) ── */
 const BASE = '/data/ray';
-async function getJson<T>(url: string): Promise<T | null> {
+/** `blip` is called when the read FAILED (network, 5xx) as opposed to the file not being there (404, or the host's
+ *  HTML page for a missing file): a failed read is not an answer and must not be remembered as one */
+async function getJson<T>(url: string, blip?: () => void): Promise<T | null> {
   try {
     const r = await fetch(url);
-    if (!r.ok) return null;
+    if (!r.ok) { if (r.status !== 404) blip?.(); return null; }
     // a host that answers a missing file with an HTML page fails the parse → null
     return (await r.json()) as T;
-  } catch { return null; }
+  } catch { blip?.(); return null; }
 }
 const verOf = (v?: string) => (v ? `?v=${encodeURIComponent(v)}` : '');
 /** a decoded entities file (main or tail) */
@@ -91,12 +93,18 @@ let entitiesMissing = false;
 export function loadEntities(market: Market, ver?: string): Promise<LoadedEntities | null> {
   let p = entitiesP.get(market);
   if (!p) {
-    p = getJson<unknown>(`${BASE}/pages/entities-${market}.json${verOf(ver)}`)
+    // (Nov 29) one dropped request used to set the session-wide entitiesMissing latch and cache the null: every
+    // dossier opened afterwards read "No sold history is filed under ... yet" until a reload. A failed read is now
+    // forgotten (the next open asks again) and only a file that is really absent counts as a build without entities.
+    let failed = false;
+    const q: Promise<LoadedEntities | null> = getJson<unknown>(`${BASE}/pages/entities-${market}.json${verOf(ver)}`, () => { failed = true; })
       .then(j => {
         const ok = readEntitiesFile(j);
-        if (!ok) entitiesMissing = true;
+        if (!ok && failed) { if (entitiesP.get(market) === q) entitiesP.delete(market); }
+        else if (!ok) entitiesMissing = true;
         return ok;
       });
+    p = q;
     entitiesP.set(market, p);
   }
   return p;

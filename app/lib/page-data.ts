@@ -137,18 +137,22 @@ export function markFallbackProjections<T extends { id: string; k: string; d: st
 const BASE = '/data/ray/pages';
 const verOf = (v?: string) => (v ? `?v=${encodeURIComponent(v)}` : '');
 
-async function getJson<T>(url: string): Promise<T | null> {
+/** null = not there (404: an older data build without this file) OR a failed read. The two are told apart for the
+ *  caches below through `blip`: a 404 is an answer and is kept for the session; a network error or a 5xx is not, and
+ *  the cache forgets it. (Nov 29: one dropped request used to be cached as "no such file" until a reload, which pushed
+ *  the lot page and the maker rows onto the 15-shard corpus path for the rest of the session.) */
+async function getJson<T>(url: string, blip?: () => void): Promise<T | null> {
   try {
     const r = await fetch(url);
-    if (!r.ok) return null;
+    if (!r.ok) { if (r.status !== 404) blip?.(); return null; }
     return (await r.json()) as T;
-  } catch { return null; }
+  } catch { blip?.(); return null; }
 }
 
 let statsP: Promise<PageStats | null> | null = null;
 /** page-stats.json (~tens of KB) — one fetch per session */
 export function loadPageStats(): Promise<PageStats | null> {
-  if (!statsP) statsP = getJson<PageStats>(`${BASE}/page-stats.json`);
+  if (!statsP) { const p: Promise<PageStats | null> = getJson<PageStats>(`${BASE}/page-stats.json`, () => { if (statsP === p) statsP = null; }); statsP = p; }
   return statsP;
 }
 
@@ -157,7 +161,7 @@ const packP = new Map<string, Promise<Record<string, LotPack> | null>>();
 function bucketFile<T>(cache: Map<string, Promise<T | null>>, kind: string, id: string, ver?: string): Promise<T | null> {
   const b = bucketOf(id);
   let p = cache.get(b);
-  if (!p) { p = getJson<T>(`${BASE}/${kind}-${b}.json${verOf(ver)}`); cache.set(b, p); }
+  if (!p) { const q: Promise<T | null> = getJson<T>(`${BASE}/${kind}-${b}.json${verOf(ver)}`, () => { if (cache.get(b) === q) cache.delete(b); }); p = q; cache.set(b, p); }
   return p;
 }
 
@@ -189,7 +193,8 @@ export async function loadLotFromShard(id: string, ver?: string): Promise<{ lot:
   if (!p) {
     const file = code >= 100 ? `sold-archive-${code - 100}.json` : `lots-${code}.json`;
     // the shard paths are immutable-cached and ?v=-busted like useRayData's
-    p = getJson<AuctionLot[]>(`/data/ray/${file}${verOf(ver)}`);
+    const q: Promise<AuctionLot[] | null> = getJson<AuctionLot[]>(`/data/ray/${file}${verOf(ver)}`, () => { if (shardP.get(code) === q) shardP.delete(code); });
+    p = q;
     shardP.set(code, p);
   }
   const rows = await p;
@@ -203,7 +208,7 @@ const makerP = new Map<string, Promise<AuctionLot[] | null>>();
 export function loadMakerLots(slug: string, shards: number, ver?: string): Promise<AuctionLot[] | null> {
   let p = makerP.get(slug);
   if (!p) {
-    p = Promise.all(Array.from({ length: shards }, (_, i) => getJson<AuctionLot[]>(`${BASE}/maker-${slug}-${i}.json${verOf(ver)}`)))
+    p = Promise.all(Array.from({ length: shards }, (_, i) => getJson<AuctionLot[]>(`${BASE}/maker-${slug}-${i}.json${verOf(ver)}`, () => { makerP.delete(slug); })))
       .then(parts => {
         if (parts.some(x => !x)) return null;
         const rows = ([] as AuctionLot[]).concat(...(parts as AuctionLot[][]));

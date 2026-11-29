@@ -1,0 +1,41 @@
+// Nov 29 2026 audit: the pure pieces of the crawler and paper fixes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newYorkOffset } from '../lib/sale-day';
+import { soldTodo, WALL_RUN } from '../lib/bidsquare';
+import { editionDayOf, MAX_BOOK_AGE_H, SEND_HOUR } from '../lib/daily-desk';
+
+test('newYorkOffset: standard time in December, daylight time in July, and the right side of both changeovers', () => {
+  assert.equal(newYorkOffset('2026-12-12', 21), '-05:00'); // the Love of the Game close that was stamped -04:00
+  assert.equal(newYorkOffset('2026-07-04', 21), '-04:00');
+  assert.equal(newYorkOffset('2026-03-07', 20), '-05:00'); // the day before clocks go forward (Mar 8 2026)
+  assert.equal(newYorkOffset('2026-03-09', 20), '-04:00');
+  assert.equal(newYorkOffset('2026-10-31', 20), '-04:00'); // the day before clocks go back (Nov 1 2026)
+  assert.equal(newYorkOffset('2026-11-02', 20), '-05:00');
+});
+
+test('soldTodo: lots the segment already holds as sold are not asked for again; the cap applies to what is left', () => {
+  const url = (n: number) => `https://x.example/auctions/house/lot-title-${n}`;
+  const urls = [1, 2, 3, 4, 5].map(url);
+  const ids = urls.map(u => u.match(/(\d+)$/)![1]);
+  const all = soldTodo(urls, 'scp', new Set(), 10);
+  assert.equal(all.todo.length, 5); assert.equal(all.known, 0); assert.equal(all.capped, false);
+  const some = soldTodo(urls, 'scp', new Set([`scp-${ids[0]}`, `scp-${ids[1]}`]), 2);
+  assert.deepEqual(some.todo, [url(3), url(4)]); assert.equal(some.known, 2); assert.equal(some.capped, true);
+  assert.ok(WALL_RUN >= 5 && WALL_RUN <= 30);
+});
+
+test('editionDayOf: a run past midnight New York still belongs to the edition it was meant to send', () => {
+  const tz = 'America/New_York';
+  assert.equal(SEND_HOUR, 7);
+  // 7:00 AM EST on Nov 29 = 12:00 UTC: today's edition opens
+  assert.equal(editionDayOf(Date.parse('2026-11-29T12:00:00Z'), tz), '2026-11-29');
+  // 6:59 AM: still yesterday's edition (sent already, so nothing goes early)
+  assert.equal(editionDayOf(Date.parse('2026-11-29T11:59:00Z'), tz), '2026-11-28');
+  // GitHub fires the 11:17 UTC cron 18 h late: 12:30 AM New York on the 30th is still the 29th's paper
+  assert.equal(editionDayOf(Date.parse('2026-11-30T05:30:00Z'), tz), '2026-11-29');
+  // summer: 7 AM EDT = 11:00 UTC
+  assert.equal(editionDayOf(Date.parse('2026-07-04T11:00:00Z'), tz), '2026-07-04');
+  assert.equal(editionDayOf(Date.parse('2026-07-04T10:59:00Z'), tz), '2026-07-03');
+  assert.ok(MAX_BOOK_AGE_H >= 30);
+});

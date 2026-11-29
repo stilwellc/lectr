@@ -69,6 +69,17 @@ export function buildMarketSeries(lots: AuctionLot[], label: string): MarketSeri
   // EXCLUDES cards: we only ingest SOLD cards (Goldin publishes no bought-in for
   // them), so counting them would read a false 100%. Objects have real
   // sold+bought_in, so their sell-through stays honest.
+  //
+  // (Nov 29 2026) The cards exclusion was one case of a wider fault: ANY house that publishes only its sold lots
+  // (Goldin, RR, Lelands, SCP — every non-card lot of theirs too) counted as "offered and sold", so sports, culture
+  // and tcg read 100% sell-through in every quarter. A sold lot now counts toward sell-through only in a quarter where
+  // ITS house also reported at least one unsold lot — the only evidence that the house's list is the whole sale.
+  // A market whose houses never report an unsold lot gets no sell-through series (the n >= 6 floor drops it).
+  const reportsUnsold = new Set<string>();
+  for (const l of lots) {
+    if (l.status !== 'bought_in') continue;
+    const q = QUARTER(l.saleDate); if (q) reportsUnsold.add(`${l.auctionHouse}|${q}`);
+  }
   const volByQ = new Map<string, number>();
   const soldByQ = new Map<string, number>();
   const biByQ = new Map<string, number>();
@@ -76,7 +87,7 @@ export function buildMarketSeries(lots: AuctionLot[], label: string): MarketSeri
     const q = QUARTER(l.saleDate); if (!q) continue;
     if (l.status === 'sold' && (l.realizedUsd || 0) > 0) {
       volByQ.set(q, (volByQ.get(q) || 0) + 1);
-      if (l.artist !== 'sports-cards') soldByQ.set(q, (soldByQ.get(q) || 0) + 1);
+      if (l.artist !== 'sports-cards' && reportsUnsold.has(`${l.auctionHouse}|${q}`)) soldByQ.set(q, (soldByQ.get(q) || 0) + 1);
     } else if (l.status === 'bought_in') {
       biByQ.set(q, (biByQ.get(q) || 0) + 1);
     }
