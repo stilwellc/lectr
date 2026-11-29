@@ -37,7 +37,9 @@ import { tokenize, shardOf, type SoldDoc, type RefSale, type SearchMeta } from '
 import { encodeRefPath } from '../app/ref/ref-path';
 import type { AuctionLot } from '../app/types';
 
-const BLOCK = 1000;
+// 2000 rows a file (was 1000, Nov 29 2026): the export stood at 18,175 files against Cloudflare Pages' 20,000 cap, and
+// 711 of them were these blocks. The client reads the block size from search-meta.json, so nothing else changes.
+const BLOCK = 2000;
 // a two-char shard heavier than this splits into three-char shards
 const SPLIT_BYTES = 160_000;
 const COMMON_DF = 15000;
