@@ -120,7 +120,7 @@ async function main() {
   let sel = 0;
   for (const c of chunks(users, 100)) {
     for (;;) {
-      try { watches.push(...await restAll<Watch>(`saved_lots?select=${SELECTS[sel]}&user_id=in.${inList(c)}`)); break; } catch (e) {
+      try { watches.push(...await restAll<Watch>(`saved_lots?select=${SELECTS[sel]}&user_id=in.${inList(c)}&order=user_id,lot_id`)); break; } catch (e) {
         if ((e as { status?: number }).status !== 400 || sel === SELECTS.length - 1) throw e;
         sel++;
       }
@@ -174,7 +174,7 @@ async function main() {
   // 5 · the ledger: what each user already heard
   const sent = new Set<string>();
   for (const c of chunks(users, 100)) {
-    for (const r of await restAll<{ user_id: string; lot_id: string; kind: Kind }>(`push_log?select=user_id,lot_id,kind&user_id=in.${inList(c)}`)) {
+    for (const r of await restAll<{ user_id: string; lot_id: string; kind: Kind }>(`push_log?select=user_id,lot_id,kind&user_id=in.${inList(c)}&order=user_id,lot_id,kind`)) {
       sent.add(dedupeKey(r.user_id, r.lot_id, r.kind));
     }
   }
@@ -205,7 +205,7 @@ async function main() {
   let delivered = 0, errors = 0;
   for (const p of plan) {
     const devices = (subsByUser.get(p.userId) || []).filter(s => !pruned.includes(s.id));
-    let anyOk = false, anyTransient = false;
+    let anyOk = false, anyTransient = false, anyHard = false;
     for (const s of devices) {
       try {
         await webpush.sendNotification(
@@ -221,13 +221,16 @@ async function main() {
         else {
           failed.set(s.id, (failed.get(s.id) || 0) + 1);
           if (what === 'retry') anyTransient = true;
-          else { errors++; warn(`push ${code} for sub ${s.id}: ${String((e as { body?: string }).body || (e as Error).message).slice(0, 160)}`); }
+          else { errors++; anyHard = true; warn(`push ${code} for sub ${s.id}: ${String((e as { body?: string }).body || (e as Error).message).slice(0, 160)}`); }
         }
       }
     }
-    // logged when ANY device took it, or when nothing transient is left to
-    // retry (every device pruned / permanently refused) — never re-nag
-    if (anyOk || !anyTransient) for (const lotId of p.lotIds) logRows.push({ user_id: p.userId, lot_id: lotId, kind: p.kind });
+    // logged when ANY device took it, or when every device is gone (pruned).
+    // A push that every device REFUSED with a hard error (a rotated VAPID key,
+    // a bad payload) was not heard: it is not logged, so the next run tries
+    // again and the warning above keeps saying why. (It used to be logged as
+    // sent, and the alert was never retried.)
+    if (anyOk || (!anyTransient && !anyHard)) for (const lotId of p.lotIds) logRows.push({ user_id: p.userId, lot_id: lotId, kind: p.kind });
   }
 
   // 8 · book-keeping (each step best-effort)
@@ -266,5 +269,13 @@ async function main() {
 
 main().catch(e => {
   if (STRICT) { console.error('[push-send] fatal', e); process.exit(1); }
-  warn(`push-send skipped this run: ${(e as Error).message}`);
+  const msg = (e as Error).message;
+  // The tables are missing: push is switched on in the build (VAPID keys are set, the Account page offers it) but the
+  // database half was never applied, so no one can subscribe and nothing can send. An ERROR on the run page, not a
+  // warning nobody reads: this sat unnoticed for weeks. The run stays green (the night's data must still publish).
+  if (/PGRST205|Could not find the table/.test(msg)) {
+    console.log(`::error title=push is offered on the site but cannot work::${msg} — apply supabase/migrations/0008_return_loop.sql and 0009_growth_loop.sql in the Supabase SQL editor`);
+    return;
+  }
+  warn(`push-send skipped this run: ${msg}`);
 });

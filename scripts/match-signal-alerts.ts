@@ -140,7 +140,7 @@ async function main() {
   if (!url || !key) { console.log('[signal-alerts] SUPABASE_URL / SUPABASE_SERVICE_KEY not set — skipping'); return; }
 
   // every user's watched lots (service key bypasses RLS — server-side only)
-  const saved = await restAll('saved_lots?select=user_id,lot_id,signal_pct,saved_artist&order=lot_id');
+  const saved = await restAll('saved_lots?select=user_id,lot_id,signal_pct,saved_artist&order=lot_id,user_id');
   if (!saved.length) { console.log('[signal-alerts] no saved lots anywhere — nothing to do'); return; }
 
   // existing synthetic searches (marker query._signal), keyed per user

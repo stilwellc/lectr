@@ -631,19 +631,7 @@ export function Colophon({ lotCount, houseCount, record, lastCrawl }: {
               <Link href="/blog">Notes from the desk</Link>
             </span>
           </div>
-          <div className="ray-close-line" style={{ '--row-i': 2 } as React.CSSProperties}>
-            <span className="ray-close-line-k">Partner site</span>
-            <span className="ray-close-line-links">
-              <a
-                href="https://starling-6s1.pages.dev"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ray-close-starling"
-              >
-                Starling — the same book on eBay <span aria-hidden="true">↗</span>
-              </a>
-            </span>
-          </div>
+          {/* (Nov 29) the "Partner site" row is gone: its link opened a password page for every visitor */}
         </div>
 
         {/* the imprint — the maker signs last, small, next to the edition line */}

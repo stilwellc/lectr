@@ -108,8 +108,11 @@ const RECORD_ROWS = [
     edge: pts((F.hammerMedianPct ?? 0) - (U.hammerMedianPct ?? 0)),
   },
   {
-    k: 'Cleared the high estimate', note: 'share of lots that beat the top of the range',
-    lo: U.beatHighPct, hi: F.beatHighPct, fmt: (v: number) => `${v}%`, edge: pts(F.beatHighPct - U.beatHighPct),
+    // (Nov 29) AT THE HAMMER. The estimate is a hammer figure; the all-in price clears it on the buyer's premium
+    // alone, which is how this row read 65% while /value printed 46% for the same measure.
+    k: 'Cleared the high estimate · at hammer', note: 'share of lots whose hammer beat the top of the range',
+    lo: U.hammerBeatPct ?? U.beatHighPct, hi: F.hammerBeatPct ?? F.beatHighPct, fmt: (v: number) => `${v}%`,
+    edge: pts((F.hammerBeatPct ?? F.beatHighPct) - (U.hammerBeatPct ?? U.beatHighPct)),
   },
   {
     k: 'Failed to sell', note: 'lower is better — the flag does not chase no-sales',
@@ -369,12 +372,16 @@ function RecordYears({ series }: { series: SeriesRow[] }) {
   const ticks: number[] = [];
   for (let v = lo; v <= hi; v += 20) ticks.push(v);
   const years = rows.map((r) => r.year).filter((yr) => yr % 5 === 0);
+  // counted from the series, never asserted: the sentence said "every one of the 21 years" over a chart that showed
+  // 2008 (seven flagged lots) under the control
+  const lost = rows.filter((r) => !(r.flaggedMedianPct > r.unflaggedMedianPct));
+  const wonText = lost.length ? `${rows.length - lost.length} of the ${rows.length} years` : `every one of the ${rows.length} years`;
 
   return (
     <figure className="yrs">
       <div className="dist-plot">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="dist-svg" role="img"
-             aria-label={`Median result versus estimate by sale year, ${rows[0].year} to ${rows[rows.length - 1].year}. The flagged line sits above the unflagged control in every year.`}>
+             aria-label={`Median result versus estimate by sale year, ${rows[0].year} to ${rows[rows.length - 1].year}. The flagged line sits above the unflagged control in ${wonText}.`}>
           {ticks.map((t) => (
             <line key={t} x1="0" y1={y(t)} x2={W} y2={y(t)} className={t === 0 ? 'dist-zero-h' : 'dist-grid'} />
           ))}
@@ -395,8 +402,8 @@ function RecordYears({ series }: { series: SeriesRow[] }) {
       </div>
       <figcaption className="dist-cap">
         Median result against estimate by sale year, {rows[0].year}&ndash;{rows[rows.length - 1].year}. The flagged
-        line clears the control in <b>every one of the {rows.length} years</b> on record, through two
-        crashes and a boom — the edge is not an artifact of one regime.
+        line clears the control in <b>{wonText}</b> on record, through two
+        crashes and a boom{lost.length ? <> — it trailed in {lost.map((r) => `${r.year} (${r.nFlagged ?? 'few'} flagged lots)`).join(', ')}</> : null} — the edge is not an artifact of one regime.
       </figcaption>
     </figure>
   );

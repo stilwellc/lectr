@@ -108,9 +108,11 @@ export function rewriteHead(html: string, m: ShareMeta): string {
   const meta = (attr: 'property' | 'name', key: string, val: string) => {
     const re = new RegExp(`<meta ${attr}="${key}" content="[^"]*"\\s*/?>`, 'g');
     const tag = `<meta ${attr}="${key}" content="${esc(val)}"/>`;
-    head = re.test(head) ? head.replace(re, tag) : head + tag;
+    // a FUNCTION replacer: as a string, `tag` had its `$&`, `$'` and `$$` read as replacement patterns, so a lot
+    // title with a dollar sign before a quote spliced the rest of the head into the attribute
+    head = re.test(head) ? head.replace(re, () => tag) : head + tag;
   };
-  head = head.replace(/<title>[^<]*<\/title>/, `<title>${esc(m.title)}</title>`);
+  head = head.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(m.title)}</title>`);
   meta('name', 'description', m.description);
   meta('property', 'og:title', m.title);
   meta('property', 'og:description', m.description);
@@ -119,7 +121,9 @@ export function rewriteHead(html: string, m: ShareMeta): string {
   meta('name', 'twitter:title', m.title);
   meta('name', 'twitter:description', m.description);
   if (m.image) {
-    if (!m.card) head = head.replace(/<meta property="og:image:(?:width|height)" content="[^"]*"\s*\/?>/g, '');
+    // a house photo is not the site card: drop the card's size AND type claims (image/png, 1200x630 were left
+    // standing beside a .jpg of unknown size)
+    if (!m.card) head = head.replace(/<meta (?:property="og:image:(?:width|height|type)"|name="twitter:image:(?:width|height|type)") content="[^"]*"\s*\/?>/g, '');
     meta('property', 'og:image', m.image);
     meta('property', 'og:image:alt', m.imageAlt);
     meta('name', 'twitter:image', m.image);

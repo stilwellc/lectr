@@ -12,6 +12,7 @@ import { assertInvariants } from '../app/lib/validate';
 import { classifySports, pseudoArtist, readAuth, stampRealizedUsd, stampUpcomingUsd, writeMergedSegment, writeMergedSegmentWithLive, settledOnly, liveOnly, purgeFromSegment } from './lib/sports-crawl';
 import { readSegment } from './corpus-io';
 import { reportLegHealth, reportAndExit } from './lib/leg-health';
+import { newYorkOffset } from './lib/sale-day';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
@@ -262,8 +263,9 @@ function endToDateTime(endLine: string): string | null {
   if (!m) return null;
   let h = parseInt(m[4], 10) % 12;
   if (/pm/i.test(m[6])) h += 12;
-  const off = m[7] && /edt/i.test(m[7]) ? '-04:00' : '-05:00';
-  return `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}T${String(h).padStart(2, '0')}:${m[5]}:00${off}`;
+  // the house's own "EDT"/"EST" label is not trusted (see newYorkOffset): these houses are all on New York time
+  const ymd = `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  return `${ymd}T${String(h).padStart(2, '0')}:${m[5]}:00${newYorkOffset(ymd, h)}`;
 }
 
 /** One gallery page in a THROWAWAY context (CF grants each context one clean

@@ -177,6 +177,9 @@ function useAlertsStore(): AlertsSnapshot {
 /** the account the device's saved searches were last carried into (module-
  *  wide: every mounted useSavedSearches runs the carry effect) */
 let carriedFor: string | null = null;
+/** fired on this tab's window whenever a saved search / follow is added or removed */
+const SEARCHES_CHANGED = 'lectr:saved-searches-changed';
+function announceSearches() { if (typeof window !== 'undefined') window.dispatchEvent(new Event(SEARCHES_CHANGED)); }
 
 export function useSavedSearches() {
   const { user } = useAuth();
@@ -198,6 +201,15 @@ export function useSavedSearches() {
   }, [user?.id]);
 
   useEffect(() => { refresh(); }, [refresh]);
+  // (Nov 29) the list lives in each mounted hook, and a dozen are mounted at once (every Follow button and chip, the
+  // desk, Signals). A follow made through one refreshed only that one: the desk's picks and every other button stayed
+  // stale until a reload. Every change now tells the others, and they read the list again.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const on = () => { refresh(); };
+    window.addEventListener(SEARCHES_CHANGED, on);
+    return () => window.removeEventListener(SEARCHES_CHANGED, on);
+  }, [refresh]);
 
   // (Oct 11) searches saved on this device while signed out ride into the
   // account once per sign-in (app/lib/local-searches) — a failed insert
@@ -232,8 +244,9 @@ export function useSavedSearches() {
     // 'exists', not an error, and it closes the two-tabs / double-tap race the
     // old select-then-insert check left open.
     const { error } = await supabase.from('saved_searches').insert({ user_id: user.id, name, query });
-    if (error) return error.code === '23505' ? 'exists' : 'error';
-    refresh();
+    // 'exists' from the database means THIS tab's list was stale: read it again, so the button stops offering a follow
+    if (error) { if (error.code === '23505') { announceSearches(); return 'exists'; } return 'error'; }
+    announceSearches();
     return 'saved';
   }, [user, searches, refresh]);
 
@@ -246,8 +259,12 @@ export function useSavedSearches() {
     // them seen first; the FK cascade (supabase/migrations/0003) also removes
     // them where applied, but this works regardless.
     await supabase.from('alerts').update({ seen: true }).eq('search_id', id);
-    await supabase.from('saved_searches').delete().eq('id', id);
+    const { error } = await supabase.from('saved_searches').delete().eq('id', id);
+    // a delete that failed left the search in the database, still matching every night: put it back on screen
+    // (the announce re-reads the list) and say so through the return value
     invalidateAlerts();
+    announceSearches();
+    return !error;
   }, []);
 
   return { searches, ready, save, remove, refresh };

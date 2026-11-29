@@ -22,6 +22,10 @@ on:
     - cron: '17 12 * * *'
   workflow_dispatch:
     inputs:
+      trigger:
+        description: "'cron-worker' when dispatched by the scheduled Worker (workers/cron-trigger); leave 'manual' by hand"
+        type: string
+        default: manual
       dry_run:
         description: 'Render and log only — send nothing; upload the renders as the daily-desk-preview artifact'
         type: boolean
@@ -50,13 +54,23 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts
+      # (Nov 29) THE REPO IS PUBLIC, and so are its run logs. `only` (a reader's address) used to be handed to the send
+      # step as plain env, which GitHub prints at the top of the step: the address sat in the log for 90 days. It is
+      # read from the event file here, masked, and only then exported — every later mention prints as ***.
+      # A dry run renders readers' private desks into an artifact anyone signed in to GitHub can download, so it now
+      # needs `only` (one reader, the owner reviewing his own edition).
+      - name: Recipient (masked) and dry-run guard
+        run: |
+          only=$(jq -r '.inputs.only // empty' "$GITHUB_EVENT_PATH")
+          dry=$(jq -r '.inputs.dry_run // false' "$GITHUB_EVENT_PATH")
+          if [ -n "$only" ]; then echo "::add-mask::$only"; echo "DD_ONLY=$only" >> "$GITHUB_ENV"; fi
+          if [ "$dry" = "true" ] && [ -z "$only" ]; then echo "::error::dry_run needs \`only\` — a dry run uploads the rendered edition, and every reader's desk must not go into a public artifact"; exit 1; fi
       - name: Send the Daily Desk
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           DAILY_DESK_FROM: ${{ vars.DAILY_DESK_FROM || 'lectr <desk@lectr.bid>' }}
-          DD_ONLY: ${{ inputs.only }}
         run: >
           npx tsx scripts/daily-desk-send.ts
           ${{ inputs.dry_run && '--dry-run --preview-dir out/daily-desk' || '' }}
@@ -64,7 +78,7 @@ jobs:
           ${DD_ONLY:+--only "$DD_ONLY"}
       - name: Upload the dry-run renders
         if: ${{ inputs.dry_run }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: daily-desk-preview
           path: out/daily-desk

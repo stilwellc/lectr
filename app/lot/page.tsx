@@ -23,8 +23,10 @@ function LotFromQuery() {
   // by Cloudflare to this shell (audit-urls §4D) — the app router still says
   // /lot, so the id must be read off the real location. Flagged ids never
   // reach here (their static pages are pinned above the rewrite).
+  // a malformed percent (/lot/abc%) made decodeURIComponent throw during render: the whole page fell to the global
+  // error screen. The raw segment is used instead and the page says the lot is not on the book.
   const pathId = typeof window !== 'undefined'
-    ? decodeURIComponent((window.location.pathname.match(/^\/lot\/(.+?)\/?$/) || [])[1] || '')
+    ? (() => { const raw = (window.location.pathname.match(/^\/lot\/(.+?)\/?$/) || [])[1] || ''; try { return decodeURIComponent(raw); } catch { return raw; } })()
     : '';
   const asked = queryId || pathId;
   // (W16) ONE LOT, ONE ID: an id the build collapsed into another lot's row

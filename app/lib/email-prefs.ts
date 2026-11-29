@@ -15,11 +15,12 @@ export function useDailyEmail(user: User | null): { state: DailyState; busy: boo
   const [state, setState] = useState<DailyState>('loading');
   const [busy, setBusy] = useState(false);
   const [lastSentOn, setLastSentOn] = useState<string | null>(null);
+  const uid = user?.id;
   useEffect(() => {
     let live = true;
-    if (!supabase || !user) { setState('unavailable'); return; }
+    if (!supabase || !uid) { setState('unavailable'); return; }
     setState('loading');
-    supabase.from('email_prefs').select('daily,last_sent_on').eq('user_id', user.id).maybeSingle()
+    supabase.from('email_prefs').select('daily,last_sent_on').eq('user_id', uid).maybeSingle()
       .then(({ data, error }) => {
         if (!live) return;
         if (error) { setState('unavailable'); return; }
@@ -27,7 +28,9 @@ export function useDailyEmail(user: User | null): { state: DailyState; busy: boo
         setLastSentOn(typeof data?.last_sent_on === 'string' ? data.last_sent_on.slice(0, 10) : null);
       });
     return () => { live = false; };
-  }, [user]);
+    // the ID, not the user object: Supabase hands back a new object on every token refresh, and each one blanked the
+    // switch to 'loading' and re-read it (a toggle in flight could be overwritten by that stale read)
+  }, [uid]);
   const set = useCallback((on: boolean) => {
     if (!supabase || !user) return;
     const prev = state;

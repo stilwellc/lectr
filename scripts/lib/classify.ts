@@ -1401,13 +1401,18 @@ const objectCatchAll = (house: string | null | undefined): 'memorabilia' | 'spor
 const PORTRAIT_RE = /\bportrait\b|\bhalf[- ]length\b|\bbust[- ]length\b|\bthree[- ]quarter[- ]length\b|\boil on (?:canvas|panel|board)\b/i;
 const ANTIQUE_GEM_RE = /\bring[- ]?stones?\b|\bintaglios?\b|\bcameos?\b|\b(?:roman|greek|hellenistic|etruscan|egyptian|byzantine|sasanian|parthian)\b[^.;]{0,40}\b(?:rings?|gems?|seals?|carnelian|jasper|chalcedony|garnet)\b/i;
 const DECORATIVE_TROPHY_RE = /\b(?:military|hunting|game|wall|musical|deer|stag|sheep|antler|boar|chamois)\s+troph(?:y|ies)\b|\btroph(?:y|ies)\s+(?:frame|relief|of arms|mount)\b|\btroph[ée]es?\s+(?:militaire|d'armes|de chasse)\b|\bantlers?\b/i;
+// (Nov 29 2026) objets de vertu and goldsmiths' work: "A Louis XV three-colour gold and enamel snuff-box, mark of
+// Jean-Marie Tiron, Paris, 1766" (Christie's, The Blaquier Arrieta Collection) led the home page's sports table as
+// the "largest Sports Memorabilia estimate this week". A box, an étui, or anything described by its maker's MARK or a
+// French court style is decorative art, with no tracked home here.
+const DECORATIVE_ARTS_RE = /\bsnuff[- ]?box(?:es)?\b|\btabati[èe]res?\b|\bbonbonni[èe]res?\b|\b[ée]tuis?\b|\bn[ée]cessaires?\b|\bvinaigrettes?\b|\bobjets? de vertu\b|\bmark of\b|\b(?:louis (?:xiv|xv|xvi)|george (?:i|ii|iii)|r[ée]gence|empire|regency)\b[^.;]{0,60}\b(?:gold|silver|silver-gilt|enamel|ormolu|porcelain)\b/i;
 export function generalistNotATrophy(l: ClassifyLot): string | null {
   if (l.artist !== 'trophies-awards' || !GENERALIST_HOUSES.has(l.auctionHouse || '')) return null;
   const t = String(l.title || '');
   // an athlete / sports-sale piece stays a sports lot (a Beckham print)
   if (isSportsEvidence(t, String(l.saleName || ''))) return null;
   if (/\bgreen jacket\b/i.test(t) && !/\b(?:masters|augusta|golf)\b/i.test(t)) return DROP;
-  if (PORTRAIT_RE.test(t) || ANTIQUE_GEM_RE.test(t) || DECORATIVE_TROPHY_RE.test(t)) return DROP;
+  if (PORTRAIT_RE.test(t) || ANTIQUE_GEM_RE.test(t) || DECORATIVE_TROPHY_RE.test(t) || DECORATIVE_ARTS_RE.test(t)) return DROP;
   return null;
 }
 

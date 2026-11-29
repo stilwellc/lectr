@@ -40,6 +40,7 @@ import { overEstimatePct } from '../app/utils';
 import { bucketOf, markFallbackProjections, flagOutcomesByMarket, type PageStats, type LotPack, type PackRow, type SettledCallRow, type FlagOutcomeRow } from '../app/lib/page-data';
 import type { AuctionLot } from '../app/types';
 import { enginePoolOf } from '../app/lib/engine-pool';
+import { compAllInUsd } from '../app/lib/value';
 
 export interface PageStatsOpts {
   /** id → the corpus row an engine pool may name off the served book (the
@@ -203,6 +204,16 @@ export async function emitPageStats(opts: PageStatsOpts = {}): Promise<void> {
   // the whole pool's prices, ascending — the /value call plate's PriceBand
   const pricesOf = (pool: AuctionLot[]) => pool.map(l => Math.round(l.priceUsd || 0)).filter(p => p > 0).sort((a, b) => a - b);
   const top12 = (pool: AuctionLot[]) => [...pool].sort(byDateDesc).slice(0, 12).map(rowOf);
+  // (Nov 29) the ENGINE'S pool prints on the engine's basis. resolveComps prices
+  // a comp with compAllInUsd, so a hammer-basis row (Julien's, the struts houses)
+  // counted at hammer x premium; printing its raw hammer put a comps median over
+  // rows none of which it matched. Engine-pool rows and their price list carry
+  // the all-in figure the median was taken from. (The band pool, pack.b, is a
+  // plain median of priceUsd and keeps priceUsd.)
+  const engineUsd = (l: AuctionLot): number =>
+    Math.round(compAllInUsd(l as Parameters<typeof compAllInUsd>[0]) || l.priceUsd || 0);
+  const enginePricesOf = (pool: AuctionLot[]) => pool.map(engineUsd).filter(p => p > 0).sort((a, b) => a - b);
+  const engineTop12 = (pool: AuctionLot[]) => [...pool].sort(byDateDesc).slice(0, 12).map(l => ({ ...rowOf(l), priceUsd: engineUsd(l) }) as PackRow);
 
   const SPORTS_ID_SLUGS = new Set(['sports-cards', 'game-used', 'trophies-awards', 'tickets-passes', 'sports-memorabilia']);
   // comps.ts objectIdentityKey, mirrored — used ONLY to pre-bucket candidates
@@ -251,7 +262,7 @@ export async function emitPageStats(opts: PageStatsOpts = {}): Promise<void> {
         const ep = enginePoolOf(lot.value);
         if (ep) {
           const pool = ep.ids.map(id => soldById.get(id)).filter((x): x is AuctionLot => !!x);
-          pack.c = { n: ep.n, med: ep.med, form: lot.formKey || null, kind: 'form', resolved: pool.length, rows: top12(pool), ps: pricesOf(pool) };
+          pack.c = { n: ep.n, med: ep.med, form: lot.formKey || null, kind: 'form', resolved: pool.length, rows: engineTop12(pool), ps: enginePricesOf(pool) };
           // engine pools draw on the corpus-only tier too — fill the rest below
           if (pool.length < ep.ids.length) {
             engineGaps.push({ c: pack.c, ids: ep.ids, found: pool });
@@ -306,7 +317,7 @@ export async function emitPageStats(opts: PageStatsOpts = {}): Promise<void> {
       let filled = 0;
       for (const g of engineGaps) {
         const pool = g.ids.map(id => soldById.get(id) || got.get(id)).filter((x): x is AuctionLot => !!x);
-        if (pool.length > g.found.length) { g.c.resolved = pool.length; g.c.rows = top12(pool); g.c.ps = pricesOf(pool); filled++; }
+        if (pool.length > g.found.length) { g.c.resolved = pool.length; g.c.rows = engineTop12(pool); g.c.ps = enginePricesOf(pool); filled++; }
       }
       log(`off-wire engine rows: ${got.size}/${offWire.size} resolved from the corpus → ${filled} calls filled`);
     }

@@ -36,6 +36,11 @@ export const SCHEDULE: Record<string, Dispatch[]> = {
   '17 4 * * *': [{ workflow: 'nightly.yml', inputs: { trigger: 'cron-worker' } }],
   // the intraday close-day board, every 4h, clear of the nightly's start
   '43 2,6,10,14,18,22 * * *': [{ workflow: 'close-board.yml', inputs: { trigger: 'cron-worker' } }],
+  // the Daily Desk: 7 AM New York is 11:00 UTC in summer and 12:00 in winter, so both; the send is once per reader
+  // per edition day (scripts/lib/daily-desk editionDayOf), so the second is a no-op. GitHub's own cron ran these
+  // 5-11 h late: "every morning at 7" arrived mid-afternoon.
+  '2 11 * * *': [{ workflow: 'daily-desk.yml', inputs: { trigger: 'cron-worker' } }],
+  '2 12 * * *': [{ workflow: 'daily-desk.yml', inputs: { trigger: 'cron-worker' } }],
 };
 
 export function plan(cron: string): Dispatch[] {

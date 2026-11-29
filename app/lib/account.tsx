@@ -238,6 +238,13 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(!authEnabled); // ready immediately when auth is off
   const [entries, setEntries] = useState<SavedEntry[]>([]);
+  /** after a keep-existing save: read the account's row for this lot back into the tab, so a row that already existed
+      (saved on another device, with its owned / paid / note) shows as it is, not as the blank one this tab assumed */
+  const adoptCloudRow = useCallback((userId: string, lotId: string) => {
+    if (!supabase) return;
+    supabase.from('saved_lots').select('*').eq('user_id', userId).eq('lot_id', lotId).maybeSingle()
+      .then(({ data }) => { if (data) setEntries(prev => prev.map(p => (p.id === lotId ? rowToEntry(data as Record<string, unknown>) : p))); });
+  }, []);
   const [savedReady, setSavedReady] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [loginPurpose, setLoginPurpose] = useState<'save' | 'follow'>('save');
@@ -337,8 +344,27 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
               if (upgrades.length) ({ error: upgradeError } = await upsertSaved(user.id, upgrades, { onConflict: 'user_id,lot_id' }));
             }
           }
-          if (!error && !upgradeError) writeStored([]);
-          else { console.error('[account] migration upsert failed, keeping local:', (error || upgradeError)!.message); migratedRef.current = false; }
+          // (Nov 29) the carry-over row has no max_usd / result_dismissed (entryToRow), so a walk-away price or a
+          // cleared result set while signed out was dropped here and the device copy then wiped. They follow in
+          // their own writes: a max only where the account has none (the cloud row stays authoritative), a
+          // dismissal as-is (it only ever turns on). A database without the column (0010 / 0012 not applied)
+          // answers with a missing-column error, which is not a reason to keep the device list.
+          let extrasError = null as { message: string } | null;
+          if (!error && !upgradeError) {
+            const colMissing = (m: string) => NEW_COLS.test(m);
+            for (const e of local) {
+              if (e.maxUsd != null) {
+                const { error: e1 } = await supabase!.from('saved_lots').update({ max_usd: e.maxUsd }).eq('user_id', user.id).eq('lot_id', e.id).is('max_usd', null);
+                if (e1 && !colMissing(e1.message)) extrasError = e1;
+              }
+              if (e.dismissed) {
+                const { error: e2 } = await supabase!.from('saved_lots').update({ result_dismissed: true }).eq('user_id', user.id).eq('lot_id', e.id);
+                if (e2 && !colMissing(e2.message)) extrasError = e2;
+              }
+            }
+          }
+          if (!error && !upgradeError && !extrasError) writeStored([]);
+          else { console.error('[account] migration upsert failed, keeping local:', (error || upgradeError || extrasError)!.message); migratedRef.current = false; }
         }
       }
       const { data, error } = await supabase!.from('saved_lots').select('*').eq('user_id', user.id);
@@ -383,8 +409,9 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
             && (pend.title == null || typeof pend.title === 'string') && (pend.artist == null || typeof pend.artist === 'string')
             && !loaded.some(e => e.id === pend.id)) {
             setEntries(prev => (prev.some(p => p.id === pend.id) ? prev : [...prev, pend]));
-            upsertSaved(user.id, [pend], { onConflict: 'user_id,lot_id' })
-              .then(({ error: e2 }) => { if (e2) console.error('[account] pending-save replay failed:', e2.message); });
+            // ignoreDuplicates: a row that already exists keeps its owned / paid / note (see adoptCloudRow)
+            upsertSaved(user.id, [pend], { onConflict: 'user_id,lot_id', ignoreDuplicates: true })
+              .then(({ error: e2 }) => { if (e2) console.error('[account] pending-save replay failed:', e2.message); else adoptCloudRow(user.id, pend.id); });
           }
         }
       } catch { /* private mode / bad json */ }
@@ -482,8 +509,12 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       const e = entryFromLot(lotId, lot);
       if (fetchInFlight.current) mutationLog.current.set(lotId, e);
       setEntries(prev => (prev.some(p => p.id === lotId) ? prev : [...prev, e]));
-      upsertSaved(user.id, [e], { onConflict: 'user_id,lot_id' })
+      // ignoreDuplicates (Nov 29): this tab's list can be stale (another tab or device saved the lot, marked it
+      // owned, gave it a price paid and a note). A plain upsert then overwrote that row with a blank one. The
+      // star only ever CREATES a row; an existing one is kept and read back into this tab.
+      upsertSaved(user.id, [e], { onConflict: 'user_id,lot_id', ignoreDuplicates: true })
         .then(({ error }) => {
+          if (!error) { adoptCloudRow(user.id, lotId); return; }
           if (error) {
             console.error('[account] save failed:', error.message);
             if (mutationLog.current.get(lotId) === e) mutationLog.current.delete(lotId);
@@ -604,7 +635,14 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnTo() } });
   }, []);
   // Only meaningful in auth mode — never blow away the localStorage-mode list.
-  const signOut = useCallback(async () => { if (!supabase) return; await supabase.auth.signOut(); setEntries([]); migratedRef.current = false; }, []);
+  // (Nov 29) a push subscription belongs to the BROWSER; its server row belongs to the account that turned it on. Left
+  // in place across a sign-out, the next person to sign in on this browser saw "On for this device" while the pushes
+  // still went out for the first account's watchlist. So signing out turns this device's notifications off first.
+  const signOut = useCallback(async () => {
+    if (!supabase) return;
+    try { await (await import('./push')).disablePush(); } catch { /* no push API, or already off */ }
+    await supabase.auth.signOut(); setEntries([]); migratedRef.current = false;
+  }, []);
 
   const openLogin = useCallback((purpose?: unknown) => { setLoginPurpose(purpose === 'follow' ? 'follow' : 'save'); setLoginOpen(true); }, []);
   const closeLogin = useCallback(() => setLoginOpen(false), []);

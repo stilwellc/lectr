@@ -65,4 +65,7 @@ export function sameInterests(a: Interests, b: Interests): boolean {
 }
 
 /** PostgREST's words for "the table is not there yet" (pre-migration 0013) */
-export const NO_TABLE = /user_interests|schema cache|does not exist|relation/i;
+// (Nov 29) it matched ANY error that named the table — a permission failure on a table that exists read as "not
+// there yet" and was swallowed. Only the missing-table answers match now: PostgREST's PGRST205 / "schema cache", and
+// Postgres's 42P01 "relation ... does not exist".
+export const NO_TABLE = /PGRST205|schema cache|42P01|relation "?(public\.)?user_interests"? does not exist/i;

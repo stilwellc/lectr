@@ -8,7 +8,7 @@ compatibility_date = "2026-08-01"
 workers_dev = true
 
 [triggers]
-crons = ["17 4 * * *", "43 2,6,10,14,18,22 * * *"]
+crons = ["17 4 * * *", "43 2,6,10,14,18,22 * * *", "2 11 * * *", "2 12 * * *"]
 
 [vars]
 GITHUB_REPO = "stilwellc/lectr"

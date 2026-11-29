@@ -479,6 +479,19 @@ jobs:
           # rate; 0 = every served sold row (~547k, hours — never nightly).
           RAY_SETTLED_MONTHS: '24'
           RAY_SETTLED_BUDGET_S: '480'
+      # THE ONE-NUMBER GATE, BEFORE PUBLISH (Nov 29 2026). The `tests` job runs
+      # on a checkout with no data, where the live-book test has nothing to
+      # read. So a book whose comps median matched none of its printed sales
+      # was published nightly for 17 days, and deploy.yml — which runs the same
+      # test WITH data — then refused every code deploy and every intraday
+      # close board. Tonight's book is checked here, with the data just built,
+      # and a book that contradicts itself is not published: prod keeps last
+      # night's, this run is red, and the log lists every offending lot.
+      - name: One-number gate on tonight's book (before publish)
+        env:
+          CI_REQUIRE_DATA: '1'
+          RAY_SKIP_MAIN: '1'
+        run: node --import tsx --test app/lib/__tests__/one-number.test.ts
       - name: Check the entity files (advisory)
         continue-on-error: true
         run: npx tsx scripts/emit-entities.ts --check
@@ -797,6 +810,17 @@ jobs:
       # the intraday overlay is no longer in git — carry prod's (newer) copy
       - name: Seed the freshest close-board overlay
         run: node scripts/ci/seed-close-board.mjs
+      # CODE GATE (Nov 29 2026): this job ships main's HEAD, so it carries the
+      # same gate as deploy.yml. Without it the nightly was a way round that
+      # gate: while push deploys were red, code reached prod here unchecked.
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests (with tonight's data)
+        env:
+          CI_REQUIRE_DATA: '1'
+        run: npm test
+      - name: Lint
+        run: npm run lint
       # Tonight's social cards ride inside the export so Instagram can fetch
       # them from lectr.bid/social/. A render failure must never hold the data
       # deploy: continue-on-error, and the `social` job finds no today.json.

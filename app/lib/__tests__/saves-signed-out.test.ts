@@ -41,7 +41,10 @@ test('the signed-out save path is a device save, never a sign-in wall', () => {
   assert.match(src, /if \(!user\) \{ setEntries\(readStored\(\)\); setSavedReady\(true\); return; \}/);
   // …and the one-time carry-over still lifts it into the account on sign-in,
   // clearing the device copy only after a clean upsert
-  assert.match(src, /const local = readStored\(\);[\s\S]*?upsertSaved\(user\.id, local, \{ onConflict: 'user_id,lot_id', ignoreDuplicates: true \}\)[\s\S]*?if \(!error && !upgradeError\) writeStored\(\[\]\);/);
+  assert.match(src, /const local = readStored\(\);[\s\S]*?upsertSaved\(user\.id, local, \{ onConflict: 'user_id,lot_id', ignoreDuplicates: true \}\)[\s\S]*?if \(!error && !upgradeError && !extrasError\) writeStored\(\[\]\);/);
+  // (Nov 29) a max and a cleared result set while signed out ride into the account before the device list is wiped
+  assert.match(src, /update\(\{ max_usd: e\.maxUsd \}\)[\s\S]*?\.is\('max_usd', null\)/);
+  assert.match(src, /update\(\{ result_dismissed: true \}\)\.eq\('user_id', user\.id\)\.eq\('lot_id', e\.id\)/);
 });
 
 test('local saved searches: toggle by query identity, carry only what the account lacks', () => {

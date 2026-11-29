@@ -113,11 +113,19 @@ function evidence(): Record<string, { i: string; p: number }[]> | null {
   try { return (JSON.parse(src('public/data/ray/comp-evidence.json')) as { byLot: Record<string, { i: string; p: number }[]> }).byLot; } catch { return null; }
 }
 
-test('live book: every valued lot prints the engine stamp, through one function', () => {
+test('live book: every valued lot prints the engine stamp, through one function', (t) => {
   const book = liveBook();
-  if (!book) return; // a checkout without the data build
+  if (!book) {
+    // a checkout without the data build. It SHOWS as skipped (it used to return
+    // and count as a pass), and where the data is promised — the nightly's
+    // pre-publish gate, the deploy gate — its absence is a failure.
+    assert.ok(process.env.CI_REQUIRE_DATA !== '1', 'CI_REQUIRE_DATA=1 but public/data/ray/upcoming.json is not there');
+    t.skip('no served data in this checkout');
+    return;
+  }
   const ev = evidence();
   let valued = 0, called = 0, medChecked = 0, medExact = 0;
+  const offMedian: string[] = [];
   for (const lot of book) {
     const f = lotFace(lot);
     const v = lot.value as (NonNullable<AuctionLot['value']> & { expectedHammerUsd?: number; houseFactor?: number }) | null | undefined;
@@ -145,8 +153,10 @@ test('live book: every valued lot prints the engine stamp, through one function'
         if (pool.some(r => Math.round(r.p) === Math.round(ep.med))) medExact++;
         // a row re-priced since the engine read it (FX / premium re-crawl)
         // is still the median's row — within 5%, and medianRowId names it
-        assert.ok(medianRowId(pool.map(r => ({ id: r.i, priceUsd: r.p })), ep.med) != null,
-          `${lot.id}: comps median ${ep.med} is not one of the pool's sales ${pool.map(r => r.p).join(',')}`);
+        // every offender is collected and reported together: one bad row must
+        // not hide the next, and the fix needs the whole list
+        if (medianRowId(pool.map(r => ({ id: r.i, priceUsd: r.p })), ep.med) == null)
+          offMedian.push(`${lot.id}: comps median ${ep.med} is not one of the pool's sales ${pool.map(r => r.p).join(',')}`);
       }
     }
 
@@ -168,6 +178,7 @@ test('live book: every valued lot prints the engine stamp, through one function'
       assert.equal(f.value!.range, `${fmtFace(vd.bandLo)}–${fmtFace(vd.bandHi)}`, lot.id);
     } else assert.equal(f.value, null, lot.id);
   }
+  assert.equal(offMedian.length, 0, `${offMedian.length} lot(s) print a comps median that is none of their listed sales:\n  ${offMedian.slice(0, 40).join('\n  ')}`);
   assert.ok(valued > 100, `valued ${valued}`);
   assert.ok(called > 10, `called ${called}`);
   assert.ok(medChecked > 50, `median-in-pool checked on ${medChecked}`);

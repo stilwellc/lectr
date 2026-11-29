@@ -37,6 +37,7 @@ import { routeRRLot } from './rr-auction';
 import { ARTIST_MARKET } from '../app/constants';
 import { writeSegment, readSegment } from './corpus-io';
 import { reportLegHealth } from './lib/leg-health';
+import { newYorkOffset } from './lib/sale-day';
 
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const BASE = 'https://www.rrauction.com';
@@ -285,16 +286,14 @@ function toLot(r: RawLot, slug: string, saleId: string, saleName: string, arch?:
     saleDate = `${y}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
   }
   // close TIMESTAMP when the countdown printed a clock — RR is US Eastern;
-  // DST by month (Mar–Oct ≈ EDT −04:00, else EST −05:00) is within a minute
-  // of truth for countdown purposes and never claims more than it knows
+  // New York's offset on that day, from the zone database (newYorkOffset)
   let saleDateTime: string | null = null;
   if (!arch && r.endsClock && saleDate) {
     const cm = r.endsClock.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
     if (cm) {
       let h = Number(cm[1]) % 12;
       if (/pm/i.test(cm[3])) h += 12;
-      const mo = Number(saleDate.slice(5, 7));
-      const off = mo >= 3 && mo <= 10 ? '-04:00' : '-05:00';
+      const off = newYorkOffset(saleDate.slice(0, 10), h);
       saleDateTime = `${saleDate}T${String(h).padStart(2, '0')}:${cm[2]}:00${off}`;
     }
   }

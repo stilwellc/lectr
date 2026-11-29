@@ -125,3 +125,16 @@ export function saleDayOf(house: string, stamp: string | null | undefined, ctx: 
   const tz = saleTimeZone(house, ctx);
   return tz ? localParts(ms, tz).day : utcDay(ms);
 }
+
+/** New York's UTC offset on a calendar day, at a local hour: '-04:00' in daylight time, '-05:00' in standard time.
+ *  (Nov 29 2026) Two crawlers guessed it: one trusted the "EDT/EST" label a house printed (Love of the Game printed
+ *  EDT on a December close, so 1,381 lots closed an hour early on the site), one went by month number (March and
+ *  November each change part-way through). The zone database is asked instead. */
+export function newYorkOffset(ymd: string, hour = 12): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  // the instant is within an hour of the wall time asked about, which is enough everywhere but the changeover hour
+  const at = new Date(Date.UTC(y, (m || 1) - 1, d || 1, hour + 5));
+  const name = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', timeZoneName: 'shortOffset' })
+    .formatToParts(at).find(p => p.type === 'timeZoneName')?.value || '';
+  return /-4/.test(name) ? '-04:00' : '-05:00';
+}

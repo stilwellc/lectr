@@ -17,10 +17,10 @@
  * INERT without keys: needs SUPABASE_URL + SUPABASE_SERVICE_KEY (+ RESEND_API_KEY
  * to send). With no Resend key it renders and logs (and writes --preview-dir).
  * QUIET FAILURE like push-send: a failure is a ::warning:: and exit 0
- * (--strict exits 1).
+ * (any reader not reached, or a run that dies before sending, exits 1).
  *
  *   npx tsx scripts/daily-desk-send.ts [--dry-run] [--preview-dir out/dd] [--only <email or uuid>]
- *                                      [--force] [--strict] [--upcoming public/data/ray/upcoming.json]
+ *                                      [--force] [--upcoming public/data/ray/upcoming.json]
  * --preview-dir writes <user_id>.html + .txt per recipient (the workflow's
  * dry_run uploads them as the daily-desk-preview artifact); --only takes
  * the recipient's address or user id (--only-user still works); --force
@@ -39,7 +39,7 @@ import type { EntityDetail } from '../app/lib/entity/model';
 import { baseId } from './lib/push-plan';
 import { makerLineOf } from '../app/lib/lot-labels';
 import { lotFollowOf } from '../app/lib/lot-follow';
-import { planDesk, laneOf, lastSaleOf, recentOf, leadingNameOf, ownedMakerOf, isSendHour, SEND_HOUR, type WatchRow, type SoldRow, type LastSale, type ReceiptsIn, type BacktestIn } from './lib/daily-desk';
+import { planDesk, laneOf, lastSaleOf, recentOf, leadingNameOf, ownedMakerOf, editionDayOf, MAX_BOOK_AGE_H, type WatchRow, type SoldRow, type LastSale, type ReceiptsIn, type BacktestIn } from './lib/daily-desk';
 import { renderDesk } from './lib/daily-desk-html';
 
 const SB = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
@@ -52,7 +52,6 @@ const TZ = 'America/New_York';
 const arg = (n: string, d: string) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
 const flag = (n: string) => process.argv.includes(`--${n}`);
 const DRY = flag('dry-run') || !RESEND;
-const STRICT = flag('strict');
 const FORCE = flag('force');
 const ONLY = arg('only', '') || arg('only-user', '');
 const PREVIEW = arg('preview-dir', '');
@@ -105,7 +104,15 @@ async function loadServed<T>(rel: string, required = false): Promise<T | null> {
   }
 }
 async function loadLive(): Promise<AuctionLot[]> {
-  const j = await loadServed<{ lots?: AuctionLot[] }>('upcoming.json', true);
+  const j = await loadServed<{ lots?: AuctionLot[]; generatedAt?: string; lastCrawl?: string }>('upcoming.json', true);
+  // A paper is dated today, so its bids must be. A book the pipeline has not refreshed in MAX_BOOK_AGE_H is a missed
+  // night: nothing is sent and the run is red, instead of yesterday's bids going out under today's date.
+  const stamp = Date.parse(j?.generatedAt || j?.lastCrawl || '');
+  const ageH = (Date.now() - stamp) / 3_600_000;
+  if (!FORCE && !DRY && !(ageH <= MAX_BOOK_AGE_H)) {
+    throw new Error(`the served book is ${Number.isFinite(ageH) ? `${ageH.toFixed(1)} h old` : 'undated'} (limit ${MAX_BOOK_AGE_H} h) — not sending a paper on stale bids`);
+  }
+  console.log(`[daily-desk] book generated ${j?.generatedAt || j?.lastCrawl || '(no stamp)'}${Number.isFinite(ageH) ? ` · ${ageH.toFixed(1)} h old` : ''}`);
   return j?.lots || [];
 }
 /** the followed names' settled side (last hammer + recent rows): one detail bucket per name, each bucket read once */
@@ -123,7 +130,7 @@ async function loadNameSold(ids: ReadonlySet<string>): Promise<{ sold: Map<strin
 
 interface Recipient { user_id: string; email: string; unsub_token: string; last_sent_on: string | null }
 
-async function send(to: string, subject: string, html: string, text: string, unsubUrl: string, idem: string): Promise<boolean> {
+async function send(to: string, subject: string, html: string, text: string, unsubUrl: string, idem: string): Promise<boolean | null> {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${RESEND}`, 'Content-Type': 'application/json', 'Idempotency-Key': idem },
@@ -134,18 +141,27 @@ async function send(to: string, subject: string, html: string, text: string, uns
     }),
     signal: AbortSignal.timeout(30_000),
   });
-  if (!res.ok) { warn(`resend ${res.status} ${(await res.text()).slice(0, 200)}`); return false; }
+  if (!res.ok) { warn(`resend ${res.status} ${(await res.text()).slice(0, 200)}`); return res.status === 429 || res.status >= 500 ? null : false; }
   return true;
+}
+/** one reader's send, retried on a rate limit or a Resend 5xx (the idempotency key is the same, so a retry cannot double) */
+async function sendWithRetry(...a: Parameters<typeof send>): Promise<boolean> {
+  for (let i = 0; i < 3; i++) {
+    const r = await send(...a).catch(e => { warn(`resend: ${(e as Error).message}`); return null; });
+    if (r !== null) return r;
+    await new Promise(res => setTimeout(res, 2_000 * (i + 1) ** 2));
+  }
+  return false;
 }
 
 async function main() {
   if (!SB || !KEY) { console.log('[daily-desk] no SUPABASE_URL/SUPABASE_SERVICE_KEY — skipping (inert)'); return; }
   const now = Date.now();
-  // the schedule fires at 11:00 and 12:00 UTC so one lands at 7 AM New York through DST; the other is skipped
-  // (a manual run is never)
-  if (process.env.GITHUB_EVENT_NAME === 'schedule' && !isSendHour(now, TZ)) { console.log(`[daily-desk] before ${SEND_HOUR} AM in ${TZ} — the later cron line sends today`); return; }
-  const today = new Date(now).toLocaleDateString('en-CA', { timeZone: TZ });
-  const dateLabel = new Date(now).toLocaleDateString('en-US', { timeZone: TZ, weekday: 'long', month: 'short', day: 'numeric' });
+  // Two cron lines (11:17 and 12:17 UTC) so one is 7 AM New York in either half of the year. Whichever run comes first
+  // at or after 7 AM sends; every later run finds last_sent_on already on this edition and sends nothing. A run that
+  // GitHub starts so late it is past midnight New York still belongs to the edition it was meant to send (editionDayOf).
+  const today = editionDayOf(now, TZ);
+  const dateLabel = new Date(`${today}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
 
   // 1 · who asked for it
   let rcpt = (await (await rest('rpc/email_daily_recipients', { method: 'POST', body: '{}' })).json()) as Recipient[];
@@ -165,7 +181,7 @@ async function main() {
   let sel = 0;
   for (const c of chunks(users, 100)) {
     for (;;) {
-      try { watches.push(...await restAll<Watch>(`saved_lots?select=${SELECTS[sel]}&user_id=in.${inList(c)}`)); break; } catch (e) {
+      try { watches.push(...await restAll<Watch>(`saved_lots?select=${SELECTS[sel]}&user_id=in.${inList(c)}&order=user_id,lot_id`)); break; } catch (e) {
         if ((e as { status?: number }).status !== 400 || sel === SELECTS.length - 1) throw e;
         sel++;
       }
@@ -188,7 +204,13 @@ async function main() {
         interests.set(r.user_id, { markets: r.markets ?? [], price: { minUsd: n(r.min_usd), maxUsd: n(r.max_usd) } });
       }
     }
-  } catch (e) { warn(`user_interests not readable (${(e as Error).message}) — picks run without markets / stated ranges`); }
+  } catch (e) {
+    const msg = (e as Error).message;
+    // the table is missing in the database: every reader's picks ignore the markets and price range they set. An ERROR
+    // on the run page (it was a warning for weeks); the paper still goes out.
+    if (/PGRST205|Could not find the table/.test(msg)) console.log(`::error title=the paper cannot read readers' interests::${msg} — apply supabase/migrations/0013_interests.sql in the Supabase SQL editor`);
+    else warn(`user_interests not readable (${msg}) — picks run without markets / stated ranges`);
+  }
   // 4 · the live book + the block's pool for picks; the market's files; the names' last hammers
   const book = await loadLive();
   const live = new Map(book.map(l => [baseId(l.id), l]));
@@ -233,11 +255,15 @@ async function main() {
       if (!desk) { skipped++; continue; }
       const unsubUrl = `${ORIGIN}/api/email/unsubscribe?t=${encodeURIComponent(r.unsub_token)}`;
       const { html, text } = renderDesk(desk, { origin: ORIGIN, unsubUrl, dateLabel });
-      if (PREVIEW) { fs.writeFileSync(path.join(PREVIEW, `${r.user_id}.html`), html); fs.writeFileSync(path.join(PREVIEW, `${r.user_id}.txt`), text); }
+      // a preview is uploaded as a workflow artifact: it never carries the reader's live unsubscribe token
+      if (PREVIEW) {
+        const redact = (x: string) => x.split(encodeURIComponent(r.unsub_token)).join('preview').split(r.unsub_token).join('preview');
+        fs.writeFileSync(path.join(PREVIEW, `${r.user_id}.html`), redact(html)); fs.writeFileSync(path.join(PREVIEW, `${r.user_id}.txt`), redact(text));
+      }
       if (DRY) { console.log(`[daily-desk] would send "${desk.subject}" to ${r.email.replace(/^(.).*(@.*)$/, '$1…$2')}`); continue; }
       // the idempotency key is the day's, so the scheduled send can never double; a FORCED
       // resend (a review run) carries the run id, else Resend refuses it as a changed body (409)
-      if (await send(r.email, desk.subject, html, text, unsubUrl, `daily-desk/${r.user_id}/${today}${FORCE ? `/${process.env.GITHUB_RUN_ID || Date.now()}` : ''}`)) {
+      if (await sendWithRetry(r.email, desk.subject, html, text, unsubUrl, `daily-desk/${r.user_id}/${today}${FORCE ? `/${process.env.GITHUB_RUN_ID || Date.now()}` : ''}`)) {
         sent++;
         await rest(`email_prefs?user_id=eq.${r.user_id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ last_sent_on: today }) });
       } else {
@@ -249,11 +275,13 @@ async function main() {
     }
   }
   console.log(`[daily-desk] sent ${sent} · skipped ${skipped} (nothing on the desk) · failed ${failed}`);
-  // a send that Resend refused (unverified domain, bad key) turns the job red instead of passing quietly
-  if (failed && !sent) process.exitCode = 1;
+  // ANY reader the paper did not reach turns the job red (it used to need every send to fail: 1 sent and 50 refused was green)
+  if (failed) process.exitCode = 1;
 }
 
+// A run that dies before the loop (Supabase down, the book unreadable or stale) mailed nobody: that is a failure, and it
+// reads as one. (It was a warning and exit 0 unless --strict, which the workflow never passed.)
 main().catch(e => {
-  warn((e as Error).message);
-  process.exit(STRICT ? 1 : 0);
+  console.log(`::error::daily-desk: ${(e as Error).message}`);
+  process.exit(1);
 });

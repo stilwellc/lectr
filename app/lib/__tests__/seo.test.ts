@@ -75,9 +75,9 @@ test('entity facts: the median prints with its n and lens; nothing invented when
   const f = entityFacts(x);
   assert.equal(f.kicker, 'Basketball');
   assert.equal(f.sold, '17,008 sales tracked');
-  assert.equal(f.median, 'past-year median $2K (n=2,098)');
+  assert.equal(f.median, 'past-year median $2.2K (n=2,098)');
   assert.equal(f.record, 'record $10.09M (2022)');
-  assert.match(entityDescription(x), /past-year median \$2K \(Sports Cards · Singles, n=2,098\)/);
+  assert.match(entityDescription(x), /past-year median \$2\.2K \(Sports Cards · Singles, n=2,098\)/);
   const bare = entityFacts({ ...x, e: { ...x.e, med12m: null, med12mN: null, record: null } });
   assert.equal(bare.median, null);
   assert.equal(bare.record, null);

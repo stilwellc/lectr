@@ -24,7 +24,9 @@
  * The subject readers are app/lib/maker-subjects (lotSubjectOf), which folds
  * subject.ts, subject-groups.ts and lot-labels.ts — never duplicated here.
  */
-import { marketOf, MAKER_MARKETS, ARTIST_LABEL, type Market } from '../../constants';
+import { marketOf, MAKER_MARKETS, MARKETS, ARTIST_LABEL, type Market } from '../../constants';
+
+const KNOWN_MARKETS: ReadonlySet<string> = new Set(MARKETS.map(m => m.key));
 import { isMisattributed } from '../attribution';
 import { lotSubjectOf } from '../maker-subjects';
 import { publicFigureCanon, publicFigureHome } from '../player-name';
@@ -135,6 +137,9 @@ export function parseEntityId(id: string): ParsedEntityId | null {
     case 'st:': {
       const bar = rest.indexOf('|');
       if (bar <= 0) return null;
+      // the market must be one of ours: /entity?id=sj:zzz|k:x used to be accepted, fetched pages/entities-zzz.json
+      // (a 404) and tripped the session-wide "no entities on this build" latch for every dossier opened after it
+      if (!KNOWN_MARKETS.has(rest.slice(0, bar))) return null;
       const subjectKey = rest.slice(bar + 1);
       const pre = subjectKey.slice(0, subjectKey.indexOf(':'));
       return {

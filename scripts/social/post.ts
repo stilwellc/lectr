@@ -138,7 +138,9 @@ async function main() {
   const already = ledger.posted.find(e => e.date === plan.date);
   const recent = ledger.posted.find(e => e.key === plan.key && e.date >= cutoff);
   if (recent && recent.x && recent.ig) { console.log(`[social] ${plan.key} already posted on ${recent.date} — skipping`); return; }
-  const entry: Entry = already || { date: plan.date, type: plan.type, key: plan.key, x: null, ig: null };
+  // (Nov 29) a key that went out on ONE network already (X took it, Instagram failed) keeps that half when it comes up
+  // again on a later date: the new entry used to start with both empty and X posted the same card twice.
+  const entry: Entry = already || { date: plan.date, type: plan.type, key: plan.key, x: recent?.x ?? null, ig: recent?.ig ?? null };
   if (!already) ledger.posted.push(entry);
 
   const xReady = !DRY && XK.key && XK.secret && XK.token && XK.tokenSecret;
@@ -173,7 +175,10 @@ async function main() {
     } catch (e) { console.error('[social] IG failed:', redact((e as Error).message)); }
   }
 
-  ledger.posted = ledger.posted.filter(e => e.date >= new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10));
+  // THE LEDGER IS WHAT WAS POSTED. A dry night (no keys set) used to be written here too: 67 entries nobody ever saw,
+  // each one burning its lot as "posted in the last 21 days" and adding one to the card's folio number ("No. 68" on an
+  // account with no posts). An entry with neither network on it is not kept.
+  ledger.posted = ledger.posted.filter(e => (e.x || e.ig) && e.date >= new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10));
   await writeLedger(ledger);
   if (xReady && !entry.x) process.exitCode = 1;
   if (igReady && !entry.ig) process.exitCode = 1;

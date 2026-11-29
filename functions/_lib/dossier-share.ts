@@ -42,7 +42,7 @@ export async function dossierPreview(ctx: PagesCtx, keyOf: (id: string) => strin
   const id = url.searchParams.get('id');
   if (!id || !page.ok || !isUnfurler(request.headers.get('user-agent'))) return page;
   try {
-    const key = keyOf(id);
+    const key = keyOf(id.trim());
     const row = (await shardOf(ctx, url.origin, shareShardOf(key)))?.[key];
     if (!row) return page;
     const [title, description, image] = row;

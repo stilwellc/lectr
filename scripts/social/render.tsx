@@ -510,7 +510,9 @@ export async function renderTonight(opts: { force?: PostType; exclude?: Set<stri
   const memory = rememberFlags(d, await getJson<FlagMemory>('flags', {}));
   await putJson('flags', memory);
   const exclude = opts.exclude || new Set<string>();
-  const ledger = await getJson<{ posted: { date: string; key: string }[] }>('ledger', { posted: [] });
+  const ledgerAll = await getJson<{ posted: { date: string; key: string; x?: unknown; ig?: unknown }[] }>('ledger', { posted: [] });
+  // only what actually went out counts (entries from dry nights are still in the stored ledger until the next live run)
+  const ledger = { posted: ledgerAll.posted.filter(e => e.x || e.ig) };
   const cut = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10);
   for (const e of ledger.posted) if (e.date >= cut) exclude.add(e.key);
   const post = pickTonight(d, exclude, opts.force, memory);

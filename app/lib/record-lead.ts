@@ -38,12 +38,21 @@ export function recordLead(bt: RecordLike | null | undefined, scope?: { key: str
       return { pct: s.medPct, basis: 'all-in', n: s.n, scope: scope.key, sub: `${scope.label} flags realized vs estimate, all-in, bought-ins counted · n\u00a0${s.n.toLocaleString()}` };
     }
   }
+  // (Nov 29) THE RECORD SAYS WHAT IT COVERS. Every replayed flag is an art or a design lot (the houses that publish
+  // their unsold lots); watches, sports, science and culture have none. A market page with no flags of its own used to
+  // print the all-market figure as if it were that market's: it now has no record yet. And the all-market figure
+  // names the markets it is made of.
+  const byM = bt.byMarket || {};
+  const covered = Object.keys(byM).filter(k => k !== 'all' && (byM[k]?.flagged?.n || 0) > 0);
+  if (scope && scope.key !== 'all' && covered.length && !covered.includes(scope.key)) return null;
+  const of = covered.length && covered.length < Object.keys(byM).filter(k => k !== 'all').length
+    ? ` · ${covered.map(k => (MARKETS.find(m => m.key === k)?.label || k).toLowerCase()).join(' + ')} only` : '';
   const F = bt.flagged;
   if (!(F.n >= RECORD_MIN_N)) return null;
   if (F.hammerMedianPct != null) {
-    return { pct: F.hammerMedianPct, basis: 'hammer', n: F.n, scope: null, sub: `hammer vs estimate · all-in ${fmtSignedPct(F.medianPerfPct)} · n\u00a0${F.n.toLocaleString()}` };
+    return { pct: F.hammerMedianPct, basis: 'hammer', n: F.n, scope: null, sub: `hammer vs estimate · all-in ${fmtSignedPct(F.medianPerfPct)} · n\u00a0${F.n.toLocaleString()}${of}` };
   }
-  return { pct: F.medianPerfPct, basis: 'all-in', n: F.n, scope: null, sub: `realized vs estimate, all-in, bought-ins counted · n\u00a0${F.n.toLocaleString()}` };
+  return { pct: F.medianPerfPct, basis: 'all-in', n: F.n, scope: null, sub: `realized vs estimate, all-in, bought-ins counted · n\u00a0${F.n.toLocaleString()}${of}` };
 }
 
 /** the scope a market page asks the record for — /value's and /analytics' one label */

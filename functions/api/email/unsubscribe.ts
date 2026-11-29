@@ -18,7 +18,14 @@ function page(title: string, body: string, status = 200): Response {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} — lectr</title>
 <style>body{margin:0;background:#F5F3F1;color:#1A1714;font:16px/1.5 Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}main{max-width:480px;margin:12vh auto;padding:32px 28px;background:#FDFCFC;border-radius:16px}h1{font-weight:300;font-size:28px;letter-spacing:-.02em;margin:0 0 10px}p{color:#6F6A63;margin:0 0 18px}button,a.b{display:inline-block;border:0;border-radius:999px;background:#1A1714;color:#fff;font:500 15px/1 inherit;padding:13px 22px;cursor:pointer;text-decoration:none}a{color:#1A1714}</style></head>
 <body><main><h1>${title}</h1>${body}</main></body></html>`;
-  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  // public/_headers does not reach a Function's response: this one-button form set none of the site's headers and
+  // could be framed by another page. It carries its own now (inline style only, posts to itself, never framed).
+  return new Response(html, { status, headers: {
+    'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex',
+    'strict-transport-security': 'max-age=31536000; includeSubDomains',
+    'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  } });
 }
 
 function tokenOf(req: Request): string | null {
