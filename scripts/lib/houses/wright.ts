@@ -9,6 +9,8 @@ import { fetchWithRetry } from '../fetch-retry';
 import { parseEstimateRange } from '../estimate-range';
 import type { ArtistConfig } from './artists';
 import { DEEP, UA, isSaleDayPast, noteFetched, parseDrop, sleep, stampMoney } from './common';
+import { isWrightItemsHtml, parseWrightItemsHtml, lastItemsPage, knownIdsByUrl, keepKnownIds } from './wright-html';
+import { readSegment } from '../../corpus-io';
 
 // ── Wright/Rago Crawler ──
 // Wright uses Inertia.js (Laravel + Vue). All lot data is in the #app div's data-page attribute.
@@ -137,11 +139,71 @@ async function walkWrightHistory(url: string, firstPage: any, lots: AuctionLot[]
   return added;
 }
 
+/** the wright segment's url → id map, read once per process (the segment holds Wright, Rago and LAMA rows) */
+let knownIds: Map<string, string> | null = null;
+/** rows the segment already holds keep their ids (wright-html IDENTITY); in place */
+export function withKnownIds(lots: AuctionLot[]): AuctionLot[] {
+  if (!knownIds) { try { knownIds = knownIdsByUrl(readSegment('wright')); } catch { knownIds = new Map(); } }
+  const kept = keepKnownIds(lots, knownIds);
+  if (kept) console.log(`  [Wright group] ${kept} lot(s) kept the id the segment already has for their URL`);
+  return lots;
+}
+
+/**
+ * One artist's item cards from a group site. null = the page is not the rebuilt site's (the caller falls back);
+ * otherwise the rows `build` made of the cards (a card `build` returns null for is another house's, or dropped).
+ * The nightly reads page 1 (the 250 newest, as results_grouped was); deep mode walks the rest, capped.
+ */
+export async function crawlGroupItemsHtml(itemsUrl: string, host: string, label: string, build: (item: any) => AuctionLot | null): Promise<AuctionLot[] | null> {
+  const res = await fetchWithRetry(itemsUrl, { headers: { 'User-Agent': UA }, timeoutMs: 30000 });
+  if (!res.ok) { console.log(`  [${label}] items page HTTP ${res.status}`); return null; }
+  const html = await res.text();
+  if (!isWrightItemsHtml(html)) return null;
+  noteFetched('wright');
+  const lots: AuctionLot[] = [];
+  const seen = new Set<number>();
+  const take = (h: string): number => {
+    let n = 0;
+    for (const it of parseWrightItemsHtml(h, host)) {
+      if (seen.has(it.id)) continue;
+      seen.add(it.id); n++;
+      const lot = build(it);
+      if (lot) lots.push(lot);
+    }
+    return n;
+  };
+  const first = take(html);
+  const last = lastItemsPage(html);
+  console.log(`  [${label}] ${first} cards on page 1 of ${last} → ${lots.length} lots`);
+  if (WRIGHT_HISTORY && last > 1) {
+    for (let p = 2; p <= Math.min(last, WRIGHT_MAX_PAGES); p++) {
+      await sleep(600);
+      try {
+        const r2 = await fetchWithRetry(`${itemsUrl}?page=${p}`, { headers: { 'User-Agent': UA }, timeoutMs: 30000 });
+        if (!r2.ok) { console.log(`  [${label}] items page ${p}: HTTP ${r2.status} — stopping`); break; }
+        if (!take(await r2.text())) break;
+      } catch { break; }
+    }
+    console.log(`  [${label}] deep walk: ${lots.length} lots`);
+  }
+  return lots;
+}
+
 export async function crawlWright(artist: ArtistConfig): Promise<AuctionLot[]> {
   if (!artist.wright) return [];
   const lots: AuctionLot[] = [];
   const url = `https://www.wright20.com/artists/${artist.wright}`;
   console.log(`  [Wright] Fetching ${artist.displayName}...`);
+
+  // THE REBUILT SITE (Nov 29 2026, scripts/lib/houses/wright-html): the lots are server-rendered cards at
+  // /artists/<slug>/items. Tried first; a page without those cards falls through to the old Inertia reader below
+  // (kept in case a sibling site has not moved).
+  try {
+    const got = await crawlGroupItemsHtml(`${url}/items`, 'www.wright20.com', 'Wright', it => parseWrightAdvancedItem(it, artist.slug, { idKey: 'id' }));
+    if (got) return fixWrightRagoSessions(withKnownIds(got));
+  } catch (err) {
+    console.error('  [Wright] items page error:', err);
+  }
 
   try {
     const res = await fetchWithRetry(url, {

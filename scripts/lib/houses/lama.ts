@@ -8,7 +8,7 @@ import type { AuctionLot, LotCategory } from '../../../app/types';
 import { fetchWithRetry } from '../fetch-retry';
 import type { ArtistConfig } from './artists';
 import { UA, isSaleDayPast, noteFetched, parseDrop, sleep, stampMoney } from './common';
-import { WRIGHT_HISTORY, WRIGHT_HOUSE_SKIPS, wrightGroupHouseOf } from './wright';
+import { WRIGHT_HISTORY, WRIGHT_HOUSE_SKIPS, wrightGroupHouseOf, crawlGroupItemsHtml, withKnownIds } from './wright';
 
 // ── LAMA (Los Angeles Modern Auctions) ──
 // LAMA joined the Rago/Wright group in 2021 and sells on the SAME Laravel/
@@ -32,6 +32,17 @@ export async function crawlLama(artist: ArtistConfig): Promise<AuctionLot[]> {
   const lots: AuctionLot[] = [];
   const base = `https://www.lamodern.com/artists/${slug}`;
   console.log(`  [LAMA] Fetching ${artist.displayName}...`);
+
+  // THE REBUILT SITE (Nov 29 2026, scripts/lib/houses/wright-html). LAMA's own artist page first; if that is not the
+  // new item-card page, the group's feed on wright20.com, which lists LAMA's lots too (parseLamaItem keeps only
+  // LAMA's: a card's house is the host its link points at). Neither → the old Inertia reader below.
+  try {
+    let got = await crawlGroupItemsHtml(`${base}/items`, 'www.lamodern.com', 'LAMA', it => parseLamaItem(it, artist.slug));
+    if (!got && artist.wright) got = await crawlGroupItemsHtml(`https://www.wright20.com/artists/${artist.wright}/items`, 'www.wright20.com', 'LAMA via Wright', it => parseLamaItem(it, artist.slug));
+    if (got) { noteFetched('lama'); return withKnownIds(got); }
+  } catch (err) {
+    console.error('  [LAMA] items page error:', err);
+  }
 
   const pageItems = (pd: any): any[] => {
     const pr = pd?.props?.results?.primary_results;
