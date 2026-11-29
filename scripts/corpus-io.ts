@@ -242,7 +242,12 @@ export async function readAllSegmentsLean(): Promise<Record<string, unknown>[]> 
         if (Array.isArray(v)) { for (const x of v) rows.push(stripKeys(x, DEAD_SEGMENT_FIELDS)); } else rows.push(v);
       });
     } catch (e) {
-      console.error(`[corpus-io] SEGMENT CORRUPT — skipping ${f}: ${(e as Error).message}`);
+      // (Nov 29 2026) A CORRUPT SEGMENT STOPS THE NIGHT. It used to be skipped with this one line: the night then
+      // published WITHOUT that house's lots, every house under a tenth of the corpus passed the shrink gate, and
+      // status.json still read healthy. Prod keeps last night's book instead, and the run is red.
+      // RAY_ALLOW_CORRUPT_SEGMENT=1 is the deliberate, by-hand way past (a recovery run that knows what it is losing).
+      console.error(`[corpus-io] SEGMENT CORRUPT — ${f}: ${(e as Error).message}`);
+      if (process.env.RAY_ALLOW_CORRUPT_SEGMENT !== '1') throw new Error(`segment ${f} is corrupt (${(e as Error).message}) — refusing to assemble without it; restore it (data-store.sh restore-segment) or set RAY_ALLOW_CORRUPT_SEGMENT=1`);
       continue;
     }
     for (const r of rows) out.push(r);

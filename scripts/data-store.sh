@@ -399,15 +399,15 @@ push() {
   # corpus tar, so anything only inside corpus.tar is reborn empty — the
   # ledger silently reset nightly from Aug 14–24 2026 because of exactly
   # this; grading always saw zero rows).
-  test -f data/corpus/calls-ledger.json.gz && obj_put "latest/calls-ledger.json.gz" "data/corpus/calls-ledger.json.gz" || echo "[data-store] no calls ledger to push"
+  if test -f data/corpus/calls-ledger.json.gz; then obj_put "latest/calls-ledger.json.gz" "data/corpus/calls-ledger.json.gz"; else echo "[data-store] no calls ledger to push"; fi
   # the VALUE TAPE (first value every upcoming lot was served — G5's live
   # forward check) persists the same way: it too lived only inside the corpus
   # tar, so the segments rebuild reset it every night and G5 never graded a row
-  test -f data/corpus/value-tape.json.gz && obj_put "latest/value-tape.json.gz" "data/corpus/value-tape.json.gz" || echo "[data-store] no value tape to push"
+  if test -f data/corpus/value-tape.json.gz; then obj_put "latest/value-tape.json.gz" "data/corpus/value-tape.json.gz"; else echo "[data-store] no value tape to push"; fi
   # the LIVE ACCURACY LEDGER (scripts/accuracy-ledger.ts): it also rides the
   # served payload (data/ray/accuracy-ledger.json); this standalone copy is
   # what tomorrow's run appends its daily rows to (pull-accuracy-ledger)
-  test -s public/data/ray/accuracy-ledger.json && obj_put "latest/accuracy-ledger.json" "public/data/ray/accuracy-ledger.json" || echo "[data-store] no accuracy ledger to push"
+  if test -s public/data/ray/accuracy-ledger.json; then obj_put "latest/accuracy-ledger.json" "public/data/ray/accuracy-ledger.json"; else echo "[data-store] no accuracy ledger to push"; fi
   # the LLM extraction cache (scripts/lib/extract) persists the same way —
   # paid-for results must survive the segments rebuild. Absent until the
   # extraction layer is switched on (ANTHROPIC_API_KEY); then written nightly.
@@ -1034,8 +1034,8 @@ case "${1:-}" in
     obj_get_clean "latest/extract-cache.json.gz" "data/corpus/extract-cache.json.gz" "[data-store] no extraction cache yet (LLM extraction off, or its first night)" || { rm -f data/corpus/extract-cache.json.gz; touch data/corpus/.extract-cache-unreadable; echo "[data-store] WARNING: extraction cache unreadable — running without it, and tonight will NOT overwrite it in R2"; }
     ;;
   push-backtest)
-    test -f public/data/ray/backtest.json && obj_put "latest/backtest.json" "public/data/ray/backtest.json" || echo "[data-store] no backtest.json to push"
-    test -f data/corpus/backtest-state.json.gz && obj_put "latest/backtest-state.json.gz" "data/corpus/backtest-state.json.gz" || echo "[data-store] no backtest state to push"
+    if test -f public/data/ray/backtest.json; then obj_put "latest/backtest.json" "public/data/ray/backtest.json"; else echo "[data-store] no backtest.json to push"; fi
+    if test -f data/corpus/backtest-state.json.gz; then obj_put "latest/backtest-state.json.gz" "data/corpus/backtest-state.json.gz"; else echo "[data-store] no backtest state to push"; fi
     ;;
   prune) prune "${2:-14}" ;;
   list-segment-versions) list_segment_versions "${2:-}" ;;
@@ -1045,7 +1045,7 @@ case "${1:-}" in
   # the per-house crawl ledger (scripts/emit-status.ts): pulled to .prev, the
   # updated one pushed back EVERY night — publish or not (crawl truth)
   pull-ledger) mkdir -p data/qa; obj_get_clean "latest/house-ledger.json" "data/qa/house-ledger.prev.json" "[data-store] no house ledger yet (first night — bootstrap)" ;;
-  push-ledger) test -s data/qa/house-ledger.json && obj_put "latest/house-ledger.json" "data/qa/house-ledger.json" || echo "[data-store] no house ledger to push" ;;
+  push-ledger) if test -s data/qa/house-ledger.json; then obj_put "latest/house-ledger.json" "data/qa/house-ledger.json"; else echo "[data-store] no house ledger to push"; fi ;;
   # the live accuracy ledger's prior (append-only daily rows) — advisory:
   # unreadable → a fresh ledger tonight, rebuilt from the value tape
   pull-accuracy-ledger) mkdir -p data/qa; obj_get_clean "latest/accuracy-ledger.json" "data/qa/accuracy-ledger.prev.json" "[data-store] no accuracy ledger yet (first night)" || { rm -f data/qa/accuracy-ledger.prev.json; echo "[data-store] WARNING: accuracy ledger unreadable — starting fresh (frozen daily rows are rebuilt from the tape where it still holds them)"; } ;;

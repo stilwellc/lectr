@@ -419,12 +419,20 @@ async function main() {
     }
     return hist.length ? hist : undefined;
   };
+  const SOLD_FACTS = ['status', 'saleDate', 'saleDateTime', 'resultsPending', 'realizedUsd', 'realizedNative', 'hammerUsd', 'hammerNative', 'premiumUsd', 'premiumNative', 'hammerPrice', 'premiumPrice', 'priceUsd', 'priceBasis', 'currency'] as const;
   for (const lot of freshLots) {
     const prev = lotMap.get(lot.id);
     const bidHistory = lot.auctionHouse === 'Goldin' ? withSnaps(lot, prev) : undefined;
     if (bidHistory) (lot as AuctionLot & { bidHistory?: Snap[] }).bidHistory = bidHistory;
+    // (Nov 29 2026) A SOLD ROW STAYS SOLD. Results at the login-gated houses are filled by the resolvers; the next
+    // night's crawl sees the same lot without its price again, and "fresh wins" reverted it, for the resolver to flip
+    // back ("corrected from bought_in/unknown: 70", every night). The resolver step is not fatal, so one failed night
+    // published those lots as unsold. A fresh copy that is not itself sold now keeps the price the row already has.
+    const keepSold = !!prev && prev.status === 'sold' && ((prev.realizedUsd || 0) > 0 || (prev.priceUsd || 0) > 0) && lot.status !== 'sold';
+    const soldFacts = keepSold ? Object.fromEntries(SOLD_FACTS.filter(k => (prev as unknown as Record<string, unknown>)[k] !== undefined).map(k => [k, (prev as unknown as Record<string, unknown>)[k]])) : {};
     lotMap.set(lot.id, prev ? {
       ...lot,
+      ...soldFacts,
       medium: lot.medium ?? prev.medium,
       dimensions: lot.dimensions ?? prev.dimensions,
       year: lot.year ?? prev.year,
