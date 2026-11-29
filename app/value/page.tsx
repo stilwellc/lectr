@@ -696,7 +696,7 @@ function OutcomeDistribution({ backtest }: { backtest: Backtest }) {
       </div>
       <FigCap>
         Share of each cohort by realized price vs estimate midpoint, all-in — flagged n {fN.toLocaleString()} against
-        unflagged n {uN.toLocaleString()}, every settled sale replayed nightly. The rightward mass is the edge,
+        unflagged n {uN.toLocaleString()}, new closes added nightly, the whole history replayed weekly. The rightward mass is the edge,
         printed as a distribution rather than a median alone.
       </FigCap>
     </section>
@@ -1366,11 +1366,11 @@ function ValueDesk() {
                     : <>The {activeLabel === 'collectible' ? 'whole' : activeLabel} book is read. <Accent>No lot</Accent> clears the bar tonight.</>}
                   sub={hasFlags
                     ? <>
-                        <b style={{ color: 'var(--color-fg)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{deals.length}</b> flags live ·{' '}
+                        <b style={{ color: 'var(--color-fg)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{deals.length}</b> {deals.length === 1 ? 'flag' : 'flags'} live ·{' '}
                         <span style={{ color: 'var(--color-up)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                           median gap {signalMagnitude('Below Market', Math.round(summary.medianGap))}
                         </span>{' '}
-                        · {formatPrice(summary.totalEst)} at estimate · {summary.artists} makers
+                        · {formatPrice(summary.totalEst)} at estimate · {summary.artists} {summary.artists === 1 ? 'maker' : 'makers'}
                         {summary.soonest && <>{' '}<span style={{ whiteSpace: 'nowrap' }}>· first hammer {formatDate(trueSaleDay(summary.soonest.lot))}</span></>}
                       </>
                     : partial ? <>The engine abstains rather than force a thin call · — live lots read in scope</>
@@ -1503,7 +1503,7 @@ function ValueDesk() {
                          setMarket (pushStates the bare path, flips storage) */
                       <Link href="/value" className="link-action" style={{ color: 'var(--color-fg)' }}
                         onClick={e => { e.preventDefault(); setMarket('all'); }}>
-                        Watch all markets · {allFlagCount} flags live <span className="arrow"><Flick size={10} style={{ marginLeft: 5 }} /></span>
+                        Watch all markets · {allFlagCount} {allFlagCount === 1 ? 'flag' : 'flags'} live <span className="arrow"><Flick size={10} style={{ marginLeft: 5 }} /></span>
                       </Link>
                     )}
                     <Link href={activeKey === 'all' ? '/' : `/analytics/${activeKey}`} className="link-action" style={{ color: 'var(--color-fg)' }}>
@@ -1748,7 +1748,7 @@ function ValueDesk() {
                   title="The record"
                   context="every call replayed against history"
                   serial={(lastCrawl || '').slice(0, 10).replace(/-/g, '') || undefined}
-                  footer="each figure names its basis · refit nightly from the full replay"
+                  footer="each figure names its basis · new closes nightly, full replay weekly"
                   cells={[
                     // (wave 3) lead with the HAMMER — the basis the Flags are
                     // called on; all-in rides the sub line

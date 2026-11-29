@@ -53,7 +53,7 @@ export const POSTS: { slug: string; date: string; title: string; dek: string; hr
     slug: 'q2-2026-watches',
     date: '2026-07-16',
     title: 'Watches in Q2: the deepest tape we track',
-    dek: '1,811 watches sold for $240M at 97–98% sell-through — and the only vertical where the engine publishes a return: Cartier and Rolex up over five years, Patek down over three.',
+    dek: '1,811 watches sold for $240M at 97–98% sell-through.',
   },
   {
     slug: 'q2-2026-design',

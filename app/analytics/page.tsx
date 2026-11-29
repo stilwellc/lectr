@@ -30,7 +30,7 @@ import PortfolioHeader from '../components/analytics/PortfolioHeader';
 import ArtistRankingsTable from '../components/analytics/ArtistRankingsTable';
 import TopSales from '../components/analytics/TopSales';
 import { Colophon } from '../components/Terminal';
-import { recordLead, recordScope, RECORD_MIN_N } from '../lib/record-lead';
+import { recordLead, recordScope, recordCoverage, RECORD_MIN_N } from '../lib/record-lead';
 import meta from '../../public/data/ray/meta.json';
 
 const Distributions = dynamic(() => import('../components/analytics/Distributions'), { ssr: false });
@@ -267,7 +267,7 @@ export default function AnalyticsPage() {
                   vs estimate all-in against {fmtSignedPct(backtest.unflagged.medianPerfPct)} unflagged — an edge that
                 </>
               )}
-              holds in every hammer year since 2000 (FIG. below). Indexes publish only where their 95% interval
+              {(() => { const c = recordCoverage(backtest as Parameters<typeof recordCoverage>[0]); return c.years ? `holds in ${c.nYears - c.lost.length} of the ${c.nYears} years with flags (${c.years[0]}–${c.years[1]}${c.lost.length ? `; not ${c.lost.map(l => l.year).join(', ')}` : ''})` : 'holds across the record'; })()} (FIG. below). Indexes publish only where their 95% interval
               resolves the sign; everything else abstains, and the abstentions are printed.
             </p>
           </div>
@@ -366,8 +366,7 @@ export default function AnalyticsPage() {
               figure={<FigCalib />}
               label="The calibration"
               body={<>What a flag is worth is refit from every nightly replay, recency-weighted and
-                shrunk. The 10&times;+ bucket drops on purpose: extreme comp gaps under-deliver,
-                and the curve says so instead of extrapolating.</>}
+                shrunk toward the market&rsquo;s own rate where a bucket holds few calls.</>}
             />
             <FigureCell
               figure={<FigTape />}

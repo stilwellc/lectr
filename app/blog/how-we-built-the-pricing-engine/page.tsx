@@ -145,7 +145,7 @@ export default function PricingEnginePost() {
             <tbody>
               <tr><td style={td}>title / creator line</td><td style={td}>maker · vertical (the router)</td><td style={td}>which market; the per-maker index</td></tr>
               <tr><td style={td}>reference / model line</td><td style={td}>reference · modelKey (Daytona ≠ Datejust)</td><td style={td}>the within-maker mix control</td></tr>
-              <tr><td style={td}>catalogue wording</td><td style={td}>form (26-form taxonomy) · size · medium · decade</td><td style={td}>the hedonic controls + the comp gate</td></tr>
+              <tr><td style={td}>catalogue wording</td><td style={td}>form (42-form taxonomy) · size · medium · decade</td><td style={td}>the hedonic controls + the comp gate</td></tr>
               <tr><td style={td}>card title</td><td style={td}>_card fingerprint: player · year · set · cardNo · grade</td><td style={td}>the repeat-sales index key</td></tr>
               <tr><td style={td}>native price + sale year</td><td style={td}>USD via a dated FX table</td><td style={td}>every money figure on the site</td></tr>
             </tbody>
@@ -293,9 +293,9 @@ change%  =  100 · ( exp( τ_end − τ_start ) − 1 )`}
           </p>
           <p style={p}>
             That is exactly what the hedonic ROI is the <span style={strong}>absolute</span> check for.
-            When demand is positive but the appreciation trend is meaningfully negative, the lander flags
-            it — <V>roiFlag = &lsquo;beating soft estimates&rsquo;</V> (<V>IndexHero.tsx</V>) — so a buyer
-            reads the heat correctly: it&rsquo;s clearing a softening bar, not real strength. Demand
+            When demand is positive but the appreciation trend is meaningfully negative, the two are read
+            together, so a buyer reads the heat correctly: it&rsquo;s clearing a softening bar, not real
+            strength. Demand
             answers &ldquo;are lots beating the ask?&rdquo;; the hedonic index answers &ldquo;is the ask
             worth beating?&rdquo; The divergence is the interesting part.
           </p>

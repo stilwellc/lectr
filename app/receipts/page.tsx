@@ -14,6 +14,7 @@ import { closeDayOf, getUpcomingCounts, formatPrice, formatDate, craftTitle, fmt
 import { ARTIST_LABEL } from '../constants';
 import { makerLineOf } from '../lib/lot-labels';
 import type { AuctionLot } from '../types';
+import { recordCoverage } from '../lib/record-lead';
 
 /* ============================================================
    /receipts — THE RECORD. Two populations, never blended:
@@ -223,7 +224,7 @@ export default function ReceiptsPage() {
             {F && U && (
               <div className="rcp-block ray-enter">
                 <div className="rcp-head">
-                  <span className="kicker">The replayed record · every estimate-house flag, 26 years of hammers</span>
+                  <span className="kicker">The replayed record · every replayed flag{(() => { const c = recordCoverage(backtest as Parameters<typeof recordCoverage>[0]); return `${c.years ? `, ${c.years[0]}–${c.years[1]}` : ''}${c.markets && c.partial ? ` · ${c.markets} only` : ''}`; })()}</span>
                   <i className="rcp-rule" />
                 </div>
                 <div className="rcp-tiles">
