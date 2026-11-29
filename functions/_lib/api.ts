@@ -45,6 +45,8 @@ const BASE_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
+  // public/_headers does not reach a Function's response, so the API says it itself
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
 };
 // browsers revalidate after 5 min (a 304 is a few bytes); the edge copy is
 // keyed by version, so it can live a day — a new nightly is a new key
@@ -259,11 +261,13 @@ export async function handleApi(request: Request, env: Env, ctx: Ctx = {}, cache
   }
   const etag = `"${store.version}"`;
   const inm = request.headers.get('If-None-Match');
-  if (inm && inm.split(',').map(s => s.trim().replace(/^W\//, '')).includes(etag)) {
-    return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': CLIENT_CC } });
-  }
+  // (Nov 29) the ETag is the corpus version — the same for every resource — and this check used to run BEFORE the
+  // route: any URL sent with it got a 304, a path that does not exist and a malformed one included. Only an answer
+  // that would have been a 200 can be "not modified" now (it is checked in finish, after the route or the cache).
+  const notModified = !!inm && inm.split(',').map(s => s.trim().replace(/^W\//, '')).includes(etag);
   const key = cacheKeyOf(url, store.version);
   const finish = (res: Response, hit: boolean) => {
+    if (notModified && res.status === 200) return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': CLIENT_CC } });
     const h = new Headers(res.headers);
     h.set('ETag', etag);
     h.set('Cache-Control', CLIENT_CC);

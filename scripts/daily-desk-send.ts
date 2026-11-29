@@ -255,7 +255,11 @@ async function main() {
       if (!desk) { skipped++; continue; }
       const unsubUrl = `${ORIGIN}/api/email/unsubscribe?t=${encodeURIComponent(r.unsub_token)}`;
       const { html, text } = renderDesk(desk, { origin: ORIGIN, unsubUrl, dateLabel });
-      if (PREVIEW) { fs.writeFileSync(path.join(PREVIEW, `${r.user_id}.html`), html); fs.writeFileSync(path.join(PREVIEW, `${r.user_id}.txt`), text); }
+      // a preview is uploaded as a workflow artifact: it never carries the reader's live unsubscribe token
+      if (PREVIEW) {
+        const redact = (x: string) => x.split(encodeURIComponent(r.unsub_token)).join('preview').split(r.unsub_token).join('preview');
+        fs.writeFileSync(path.join(PREVIEW, `${r.user_id}.html`), redact(html)); fs.writeFileSync(path.join(PREVIEW, `${r.user_id}.txt`), redact(text));
+      }
       if (DRY) { console.log(`[daily-desk] would send "${desk.subject}" to ${r.email.replace(/^(.).*(@.*)$/, '$1…$2')}`); continue; }
       // the idempotency key is the day's, so the scheduled send can never double; a FORCED
       // resend (a review run) carries the run id, else Resend refuses it as a changed body (409)
