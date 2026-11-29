@@ -50,3 +50,15 @@ test('prices: one decimal under $10K, and a thousand thousands is a million', ()
   assert.equal(formatPrice(999_700), '$1.00M'); assert.equal(fmtUsd(999_700), '$1.00M');
   assert.equal(formatPrice(6548), fmtUsd(6548));
 });
+
+import { routeRRLot } from '../rr-auction';
+import { generalistNotATrophy, DROP } from '../lib/classify';
+test('filing: a saxophonist named Alto is not a Xerox Alto; a gold snuff-box is not a sporting trophy', () => {
+  assert.notEqual(routeRRLot("Bob Seger: Alto Reed's Stage-Used Takamine Electric-Acoustic Guitar"), 'science-tech');
+  assert.equal(routeRRLot('Xerox Alto II Workstation'), 'science-tech');
+  const T = (title: string, saleName = '', house = "Christie's") => generalistNotATrophy({ artist: 'trophies-awards', auctionHouse: house, title, saleName } as never);
+  assert.equal(T('A LOUIS XV THREE-COLOUR GOLD AND ENAMEL SNUFF-BOX MARK OF JEAN-MARIE TIRON (TIRON DE NANTEUIL), PARIS, 1766', 'The Blaquier Arrieta Collection Part I Masterpieces'), DROP);
+  // real awards at a generalist house stay
+  assert.equal(T('A 1966 World Cup winner\'s medal', 'Sporting Memorabilia'), null);
+  assert.equal(T('The Wimbledon Championships silver-gilt trophy cup, 1936'), null);
+});
