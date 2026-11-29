@@ -68,7 +68,12 @@ export function parseWrightItemsHtml(html: string, pageHost: string): WrightHtml
       const dateText = textOf(dateHtml);
       const all = textOf(m[1]);
       // a real sale heading links to its auction; the page has other h3s (filters, counts)
-      if (!/href="[^"]*\/auctions\/\d{4}\/\d{2}\//.test(m[1])) continue;
+      if (!/href="[^"]*\/auctions\/\d{4}\/\d{2}\//.test(m[1])) {
+        // a heading that links somewhere else starts a group that is not a sale: its cards must not inherit the
+        // previous sale's name and date
+        if (/href="/.test(m[1])) sale = { title: '', date: null };
+        continue;
+      }
       sale = { title: (dateText ? all.replace(dateText, '') : all).trim(), date: saleDayOfHeading(dateText || all) };
       continue;
     }

@@ -46,7 +46,10 @@ const HOUSE_ID_SLUGS: Record<AuctionHouse, string[]> = {
   // own clean `lama-` ids (no permalink history to preserve), crawled by
   // crawlLama and filed in the shared `wright` segment (one operator, one
   // crawl job — see corpus-io HOUSE_TO_SEGMENT).
-  LAMA: ['lama'],
+  // 'wright' too (Nov 29 2026): before the group feed's houses were told apart, LAMA lots were minted `wright-<n>` (and
+  // filed under Wright). The rebuilt-site crawler now files them under LAMA and keeps the id the segment already
+  // holds for the lot's URL — a permalink, as with Rago above.
+  LAMA: ['lama', 'wright'],
   Heritage: ['heritage', 'ha'],
   Bonhams: ['bonhams'],
   Hindman: ['hindman'],

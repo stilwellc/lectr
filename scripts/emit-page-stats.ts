@@ -210,8 +210,13 @@ export async function emitPageStats(opts: PageStatsOpts = {}): Promise<void> {
   // rows none of which it matched. Engine-pool rows and their price list carry
   // the all-in figure the median was taken from. (The band pool, pack.b, is a
   // plain median of priceUsd and keeps priceUsd.)
-  const engineUsd = (l: AuctionLot): number =>
-    Math.round(compAllInUsd(l as Parameters<typeof compAllInUsd>[0]) || l.priceUsd || 0);
+  // A SERVED row has realizedUsd / hammerUsd stripped (corpus-io keeps priceUsd only), and compAllInUsd reads
+  // realizedUsd: on those rows it returned 0 and this fell back to the raw hammer, so the fix did nothing for exactly
+  // the rows the lot page prints. The row's price stands in for the field that was stripped.
+  const engineUsd = (l: AuctionLot): number => {
+    const r = l as AuctionLot & { realizedUsd?: number | null };
+    return Math.round(compAllInUsd({ ...r, realizedUsd: r.realizedUsd || l.priceUsd || 0 } as Parameters<typeof compAllInUsd>[0]) || l.priceUsd || 0);
+  };
   const enginePricesOf = (pool: AuctionLot[]) => pool.map(engineUsd).filter(p => p > 0).sort((a, b) => a - b);
   const engineTop12 = (pool: AuctionLot[]) => [...pool].sort(byDateDesc).slice(0, 12).map(l => ({ ...rowOf(l), priceUsd: engineUsd(l) }) as PackRow);
 

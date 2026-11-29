@@ -146,6 +146,15 @@ export function buildFirstScreens(input: FirstScreenInput): Map<string, Omit<Fir
   byBucket.forEach((lots, b) => out.set(`ent-${b}`, { ...common, key: `ent-${b}`, lots }));
   // a slice that would recompute a signal over itself is not a slice
   out.forEach((p, k) => { if (p.lots.some(l => l.signal === undefined)) out.delete(k); });
+  // (Nov 29) each payload carries only ITS lots' intraday bids. Every one of the ~260 payloads used to ship the whole
+  // close board (1,174 entries, 93 KB raw): two thirds of a 142 KB first-screen file, none of it about that file's
+  // lots. The client reads bids[lot id] and generatedAt and nothing else (app/lib/eager-book), so the read is the same.
+  out.forEach(p => {
+    const cb = p.closeBoard;
+    if (!cb?.bids) return;
+    const ids = new Set(p.lots.map(l => l.id));
+    p.closeBoard = { ...cb, bids: Object.fromEntries(Object.entries(cb.bids).filter(([id]) => ids.has(id))) };
+  });
   return out;
 }
 

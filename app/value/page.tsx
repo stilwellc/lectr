@@ -697,7 +697,8 @@ function OutcomeDistribution({ backtest }: { backtest: Backtest }) {
       <FigCap>
         Share of each cohort by realized price vs estimate midpoint, all-in — flagged n {fN.toLocaleString()} against
         unflagged n {uN.toLocaleString()}, new closes added nightly, the whole history replayed weekly. The rightward mass is the edge,
-        printed as a distribution rather than a median alone.
+        printed as a distribution rather than a median alone. This is every flag that sold, at every house; the headline
+        record counts only flags at houses that also publish what did not sell, so its n is smaller.
       </FigCap>
     </section>
   );

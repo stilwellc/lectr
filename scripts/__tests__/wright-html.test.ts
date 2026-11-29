@@ -7,6 +7,7 @@ import path from 'node:path';
 import { parseWrightItemsHtml, isWrightItemsHtml, lastItemsPage, saleDayOfHeading, knownIdsByUrl, keepKnownIds } from '../lib/houses/wright-html';
 import { parseWrightAdvancedItem } from '../lib/houses/wright';
 import { parseLamaItem } from '../lib/houses/lama';
+import { assertInvariants } from '../../app/lib/validate';
 
 const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'wright-items.html'), 'utf8');
 
@@ -57,4 +58,24 @@ test('identity: a lot whose URL the segment already holds keeps that id; a new l
   assert.equal(keepKnownIds(rows, known), 1);
   assert.equal(a.id, 'wright-295567~');
   assert.equal(b.id, before);
+});
+
+test('identity: a LAMA lot first minted under the Wright crawler keeps that id and still passes the id-prefix invariant', () => {
+  const items = parseWrightItemsHtml(html, 'www.wright20.com');
+  const lama = items.map(it => parseLamaItem(it, 'george-nakashima')).filter(Boolean) as NonNullable<ReturnType<typeof parseLamaItem>>[];
+  assert.equal(lama.length, 1);
+  keepKnownIds(lama, knownIdsByUrl([{ id: 'wright-420406', url: lama[0].url }]));
+  assert.equal(lama[0].id, 'wright-420406');
+  assert.equal(lama[0].auctionHouse, 'LAMA');
+  const report = assertInvariants(lama);
+  assert.deepEqual(report.fatal.filter(f => f.startsWith('[6]')), []);
+});
+
+test('a heading that is not a sale does not lend the previous sale to the cards under it', () => {
+  const card = (html.match(/<div\s+class="___item"[\s\S]*?(?=<div\s+class="___item"|<h3[\s>]|$)/) || [''])[0];
+  const page = `<h3><a href="/auctions/2026/12/design"><span class="date">8 December 2026</span>Design</a></h3>${card}<h3><a href="/private-sales">Private sales</a></h3>${card.replace(/artist-item-(\d+)/, 'artist-item-999999')}`;
+  const got = parseWrightItemsHtml(page, 'www.wright20.com');
+  assert.equal(got.length, 2);
+  assert.equal(got[0].session.start_date, '2026-12-08');
+  assert.equal(got[1].session.start_date, null);
 });

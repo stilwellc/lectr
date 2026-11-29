@@ -487,11 +487,12 @@ jobs:
       # close board. Tonight's book is checked here, with the data just built,
       # and a book that contradicts itself is not published: prod keeps last
       # night's, this run is red, and the log lists every offending lot.
-      - name: One-number gate on tonight's book (before publish)
+      # The WHOLE suite, not the one file: fourteen other test files read tonight's data too, and any of them failing
+      # first in the deploy job (after the pointer has moved) would wedge every later deploy the same way.
+      - name: One-number gate + every data-reading test on tonight's book (before publish)
         env:
           CI_REQUIRE_DATA: '1'
-          RAY_SKIP_MAIN: '1'
-        run: node --import tsx --test app/lib/__tests__/one-number.test.ts
+        run: npm test
       - name: Check the entity files (advisory)
         continue-on-error: true
         run: npx tsx scripts/emit-entities.ts --check

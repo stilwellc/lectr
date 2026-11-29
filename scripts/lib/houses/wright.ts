@@ -158,6 +158,12 @@ export async function crawlGroupItemsHtml(itemsUrl: string, host: string, label:
   const res = await fetchWithRetry(itemsUrl, { headers: { 'User-Agent': UA }, timeoutMs: 30000 });
   if (!res.ok) { console.log(`  [${label}] items page HTTP ${res.status}`); return null; }
   const html = await res.text();
+  // the sites sit behind a bot challenge that answers 202 with an empty body: that is "we were not let in", and it is
+  // said, not passed off as "this is not the new site" (which read exactly like the 41 silent nights before)
+  if (res.status === 202 || res.headers.get('x-amzn-waf-action') || !html.trim()) {
+    console.warn(`  [${label}] items page answered a bot challenge (HTTP ${res.status}, ${html.length} bytes) — no lots can be read from here`);
+    return null;
+  }
   if (!isWrightItemsHtml(html)) return null;
   noteFetched('wright');
   const lots: AuctionLot[] = [];
@@ -200,7 +206,9 @@ export async function crawlWright(artist: ArtistConfig): Promise<AuctionLot[]> {
   // (kept in case a sibling site has not moved).
   try {
     const got = await crawlGroupItemsHtml(`${url}/items`, 'www.wright20.com', 'Wright', it => parseWrightAdvancedItem(it, artist.slug, { idKey: 'id' }));
-    if (got) return fixWrightRagoSessions(withKnownIds(got));
+    // no session-level Rago fix here: on these pages a lot's house is the host its own card links to, which is
+    // authoritative (the fix would turn a Wright lot into a Rago one whenever the two houses shared a month and a sale name)
+    if (got) return withKnownIds(got);
   } catch (err) {
     console.error('  [Wright] items page error:', err);
   }

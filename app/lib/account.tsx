@@ -243,7 +243,13 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const adoptCloudRow = useCallback((userId: string, lotId: string) => {
     if (!supabase) return;
     supabase.from('saved_lots').select('*').eq('user_id', userId).eq('lot_id', lotId).maybeSingle()
-      .then(({ data }) => { if (data) setEntries(prev => prev.map(p => (p.id === lotId ? rowToEntry(data as Record<string, unknown>) : p))); });
+      .then(({ data }) => {
+        if (!data) return;
+        const cloud = rowToEntry(data as Record<string, unknown>);
+        // only an entry still as the star left it (blank) takes the account's row: one the reader has since marked
+        // owned, priced or given a max is newer than this read and stays
+        setEntries(prev => prev.map(p => (p.id === lotId && !p.owned && p.paidUsd == null && !p.note && p.maxUsd == null && !p.dismissed ? cloud : p)));
+      });
   }, []);
   const [savedReady, setSavedReady] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);

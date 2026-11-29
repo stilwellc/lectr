@@ -349,7 +349,8 @@ function OutcomeCurve({ dist }: { dist: typeof distribution }) {
         Where every replayed lot landed against its estimate, as a share of its own arm — the two
         arms differ in size, so raw counts would draw flagged larger in every bin including the
         losing ones. Flagged sits further right, and is below the estimate <b>less</b> often than the
-        control: the edge is not bought by taking more risk.
+        control.{fN !== F.n ? <> This chart is the wider set: every flag at every house that sold ({fN.toLocaleString()} flags), where the
+        record above counts only the {F.n.toLocaleString()} at houses that also publish what did not sell.</> : null}
       </figcaption>
     </figure>
   );

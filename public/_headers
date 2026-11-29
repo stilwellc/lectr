@@ -91,3 +91,8 @@
 # is build-time only (next.config reads it from disk); nothing fetches it.
 /data/ray/first/*
   Cache-Control: public, max-age=31536000, immutable
+# the deploy POINTER is not hash-named: it must never be kept for a year (the service worker reads it with no-store,
+# which is the only reason this was not already serving an old deploy's version to anything else that asks)
+/data/ray/first/index.json
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate

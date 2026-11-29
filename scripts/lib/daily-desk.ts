@@ -97,7 +97,25 @@ export function isSendHour(nowMs: number, tz: string): boolean {
  *  (stamped with this day) keeps it to once per reader. Before 7 AM it is yesterday's edition: sent already, so nothing
  *  goes out early either. */
 export function editionDayOf(nowMs: number, tz: string): string {
-  return new Date(nowMs - SEND_HOUR * 3_600_000).toLocaleDateString('en-CA', { timeZone: tz });
+  return editionOf(nowMs, tz).day;
+}
+/** The edition a run belongs to, read off the New York WALL CLOCK (a fixed "now minus seven hours" is an hour out on
+ *  the two days the clocks change), and whether an automated run may send it:
+ *    07:00 and later  -> today's paper, send
+ *    00:00 - 03:59    -> YESTERDAY's paper, send: a run GitHub started so late it crossed midnight
+ *    04:00 - 06:59    -> today's paper, DO NOT send yet. This is the earlier of the two cron lines in the half of the
+ *                       year when 7 AM is the later one (11:02 UTC is 6:02 AM in winter). Without this hold it mailed
+ *                       "yesterday's" edition to every reader not stamped yesterday (a new opt-in, an empty desk, a
+ *                       failed send), and the 7 AM run then mailed them again. */
+export function editionOf(nowMs: number, tz: string): { day: string; send: boolean } {
+  const d = new Date(nowMs);
+  const hour = Number(d.toLocaleString('en-US', { timeZone: tz, hour: 'numeric', hour12: false })) % 24;
+  const today = d.toLocaleDateString('en-CA', { timeZone: tz });
+  if (hour >= SEND_HOUR) return { day: today, send: true };
+  if (hour >= 4) return { day: today, send: false };
+  // the calendar day before `today`, without leaving the calendar (noon UTC of the date, less a day)
+  const prev = new Date(Date.parse(`${today}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  return { day: prev, send: true };
 }
 /** the served book's age limit for a send. The nightly publishes once a day and has run up to ~11 h late, so a healthy
  *  book can be ~30 h old when the paper goes; past this the pipeline has missed a night and the bids are not today's. */
