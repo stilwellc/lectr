@@ -127,3 +127,13 @@ test('W33 is a candidate: the served engine is unchanged, and the candidate tell
   } finally { setEngineFlags(null); }
   assert.equal(lotShapeOf(chairs).count, 1, 'back on the served rules');
 });
+
+import { classifySports } from '../lib/sports-crawl';
+test('sports routing: a ring in a title is not an award, a base is not always a base', () => {
+  const kind = (t: string) => String(classifySports(t, ''));
+  assert.notEqual(kind('1923 W515 "Monarchs Of The Ring" Jack Dempsey PSA 6'), 'trophy-award');
+  assert.equal(kind('1998 New York Yankees World Series Championship Ring'), 'trophy-award');
+  assert.equal(kind('1986 NBA MVP Award Trophy'), 'trophy-award');
+  assert.notEqual(kind('1893 Base Ball Pocket Schedule'), 'equipment');
+  assert.equal(kind('Yankee Stadium Seat'), 'equipment');
+});

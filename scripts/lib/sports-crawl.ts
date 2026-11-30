@@ -383,9 +383,16 @@ export function classifySports(catLabel: string, title: string): SportsCategory 
   const photo = isPhotoTitle(title) || /\b(type (1|i|one)|type-1|photograph|original photo|wire photo|press photo)\b/.test(c);
   if (photo) return /\b(signed|autograph(?:ed)?|inscribed)\b/.test(t) && !isPhotographerSigned(title) ? 'autograph' : 'photograph';
   // (E2) an award OBJECT word — a bare "MVP" names no trophy
-  if (/\b(trophy|trophies|award|ring|medal|plaque|statuette|championship ring|championship belt)\b/.test(both)) return 'trophy-award';
+  // (Nov 29 2026) a bare "ring" is not an award: 'Monarchs Of The Ring' (a 1923 Dempsey card) and a 'Legends of the
+  // Ring' lithograph were filed as trophies. A ring is one when it is a championship / series / bowl ring, or was
+  // presented; "award" needs to be the object, not an RIAA sales award (music).
+  if (/\b(trophy|trophies|medal|plaque|statuette|championship belt)\b/.test(both)
+      || /\b(?:championship|world series|super bowl|stanley cup|nba finals|all[- ]star|hall of fame|players?|salesman'?s?(?: sample)?)\s+rings?\b|\brings?\s+(?:presented|awarded)\b/.test(both)
+      || (/\baward\b/.test(both) && !/\briaa\b|\bgold record\b|\bplatinum (?:record|award)\b/.test(both))) return 'trophy-award';
   if (/\b(program|yearbook|magazine|publication|pennant|scorecard)\b/.test(both) || PUBLICATION_RE.test(title)) return 'program-publication';
-  if (/\b(seat|turnstile|base|stadium|signage|display)\b/.test(both)) return 'equipment';
+  // "base" and "display" alone filed a 'Base Ball Pocket Schedule' and a card set 'plus display box' as stadium
+  // equipment: a base is one when it is game-used or a numbered bag, a display when it is the stadium's
+  if (/\b(seat|turnstile|stadium|signage)\b/.test(both) || /\b(?:game[- ]used|first|second|third|home)\s+base\b|\bstadium display\b/.test(both)) return 'equipment';
   if (/\b(signed|autograph|auto|cut signature|inscribed)\b/.test(both) && !/\bcard\b/.test(c)) return 'autograph';
   if (/\bcard\b/.test(both) || /\b(psa|sgc|bgs|cgc)\s*(gem|mint|nm|ex|vg|good|fair|poor|pr|\d)/.test(both) || /\b(topps|bowman|leaf|fleer|donruss|upper deck|panini|goudey|cracker jack|t20[0-9]|e9[0-9])\b/.test(both)) return 'graded-card';
   // pop-memorabilia (a CULTURE slug) only when the lot reads NON-sport — at a
