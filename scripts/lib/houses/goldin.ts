@@ -11,6 +11,7 @@ import { fetchWithRetry } from '../fetch-retry';
 import { DEEP, UA, noteExpected, noteFetched, parseDrop, sleep, stampMoney } from './common';
 import { saleDayOf } from '../sale-day';
 import { GOLDIN_CARD_MAKERS, GOLDIN_EXCLUDE_GAMES, GOLDIN_EXCLUDE_MISC, GOLDIN_LEAK_NOTE, GOLDIN_POKEMON, goldinRoute } from './routing';
+import { sweepRecord, type GoldinSweep } from './goldin-provisional';
 
 // ── Goldin Crawler ──
 // goldin.co runs bid auctions (no published estimates). Their lots_v2 API is
@@ -108,6 +109,12 @@ export let goldinStatusOk = false;
 // truncates freshGoldinIds — absence from a partial feed is UNKNOWN, not
 // delisted, so eviction is skipped for the run when this is false.
 export let goldinFeedComplete = true;
+
+// What this run's §3b sweep read of each Completed auction's sold list (raw
+// lot ids, before the ingest gates). The merge uses it to take back a
+// PROVISIONAL sale (a last-tracked-bid promotion) once the auction's full sold
+// list is proven not to hold the lot — see houses/goldin-provisional.ts.
+export const goldinSweeps = new Map<string, GoldinSweep>();
 
 /** a close timestamp more than 5 years out is a house placeholder (Goldin
  *  uses 2050-01-01 for lots not yet slotted into an auction), never a date */
@@ -555,20 +562,27 @@ export async function crawlGoldin(): Promise<AuctionLot[]> {
     const PER_AUCTION_CAP = sweepOnly ? 10_000 : 6000;
     let sweptSold = 0;
     for (const a of recentDone) {
+      const seenIds: string[] = [];
+      let seen = 0, listed = Infinity;
+      const endMs = new Date(a.end_timestamp || 0).getTime();
       try {
         let from = 0, total = Infinity, got = 0;
         while (from < Math.min(total, PER_AUCTION_CAP)) {
           const { lots, total: t } = await goldinQuery({ queryType: 'Ending_Soonest', show_only: 'Sold', auction_id: [a.auction_id], size: 100, from });
-          total = t;
+          total = t; listed = t;
           if (!lots.length) break;
+          seen += lots.length;
+          for (const l of lots) if (l?.lot_id) seenIds.push(String(l.lot_id));
           for (const l of lots) if (ingestSold(l, null, true)) { sweptSold++; got++; }
           from += 100;
           await sleep(400);
         }
+        goldinSweeps.set(a.auction_id, sweepRecord({ endMs, total: listed, seen, cap: PER_AUCTION_CAP, failed: false, ids: seenIds }));
         if (Number.isFinite(total) && total > PER_AUCTION_CAP) console.log(`  [Goldin] sold sweep '${(a.title || '').slice(0, 40)}' TRUNCATED: ${total} sold > ${PER_AUCTION_CAP} reachable`);
         if (sweepOnly) console.log(`  [Goldin] sold sweep ${(a.end_timestamp || '').slice(0, 10)} '${(a.title || '').slice(0, 48)}': ${Number.isFinite(total) ? total : 0} sold listed, ${got} ingested`);
       } catch (e) {
         console.log(`  [Goldin] sold sweep '${(a.title || '').slice(0, 40)}' failed:`, e);
+        goldinSweeps.set(a.auction_id, sweepRecord({ endMs, total: listed, seen, cap: PER_AUCTION_CAP, failed: true, ids: seenIds }));
         // a backfill STOPS on the first failed auction (a WAF/403/5xx wall is
         // never retried around) — the crash leaves the segment unwritten
         if (sweepOnly) throw e;

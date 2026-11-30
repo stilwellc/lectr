@@ -44,7 +44,8 @@ import { crawlChristies, crawlChristiesAuctions } from './lib/houses/christies';
 import { enrichChristiesCloseTimes } from './lib/houses/christies-close';
 import { DELAY_MS, HEALTH, INCREMENTAL_MODE_REASON, UA, runPool, sleep, stampMoney } from './lib/houses/common';
 import { enrichLots } from './lib/houses/enrich';
-import { crawlGoldin, goldinCompletedAuctions, goldinFeedComplete, goldinStatusOk } from './lib/houses/goldin';
+import { crawlGoldin, goldinCompletedAuctions, goldinFeedComplete, goldinStatusOk, goldinSweeps } from './lib/houses/goldin';
+import { provisionalVerdict, settleProvisionalUnsold } from './lib/houses/goldin-provisional';
 import { crawlLama } from './lib/houses/lama';
 import { crawlPhillips } from './lib/houses/phillips';
 import { crawlSothebys, crawlSothebysAuctions, enrichSothebysCloseTimes } from './lib/houses/sothebys';
@@ -460,7 +461,7 @@ async function main() {
   const SCIENCE_SET = new Set(['meteorites', 'fossils', 'space-exploration', 'scientific-instruments']);
   const WATCH_SET = new Set(['rolex', 'patek-philippe', 'audemars-piguet', 'omega', 'cartier']);
   const badIds = new Set<string>();
-  let goldinPromoted = 0;
+  let goldinPromoted = 0, goldinTakenBack = 0;
 
   // W11 — GENERALIZE vanished-lot reconciliation to ALL houses (not just
   // Goldin). A non-Goldin lot that stood 'upcoming', whose sale date has now
@@ -570,6 +571,15 @@ async function main() {
         }
       }
     }
+    // A PROVISIONAL Goldin sale (a last-tracked-bid promotion above, on an
+    // earlier night) is taken back once this run read its auction's sold list
+    // in full, days after the close, and the lot is not in it: a bid under the
+    // reserve is not a sale. Same gate as promotion — a verified status fetch.
+    // (houses/goldin-provisional.ts; the row stays in the corpus as unsold.)
+    if (goldinRan && goldinStatusOk && provisionalVerdict(lot, goldinSweeps, nowMs) === 'unsold') {
+      settleProvisionalUnsold(lot as unknown as Record<string, unknown>);
+      goldinTakenBack++;
+    }
     // Watch makers: evict the old Christie's maker-search lots (now superseded
     // by christies-auc-* from the full auction crawler) to avoid double-count.
     if (WATCH_SET.has(lot.artist) && lot.auctionHouse === "Christie's" && !id.startsWith('christies-auc-')) badIds.add(id);
@@ -625,6 +635,7 @@ async function main() {
   if (explicitUnsold) console.log(`[Ray] ${explicitUnsold} lots the house reported unsold kept out of the results-pending hold`);
 
   if (goldinRan) console.log(`[Ray] Goldin: promoted ${goldinPromoted} closed lots to final hammer (last-bid + premium)`);
+  if (goldinTakenBack) console.log(`[Ray] Goldin: ${goldinTakenBack} provisional sales taken back (absent from their auction's full sold list) → unsold`);
   if (reconciledWithdrawn || reconciledUnknown) {
     // NOTE: the global sanitize net below RE-HOLDS any of these still within the
     // 14-day RESULT_PENDING window as upcoming+resultsPending (the safe, don't-
