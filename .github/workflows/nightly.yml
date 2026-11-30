@@ -280,7 +280,7 @@ jobs:
       # Non-fatal (a resolver hiccup must not lose the night's crawl) — but
       # never silent: a failure is a ::warning:: + a job-summary line.
       - name: Resolve gated results
-        if: matrix.house == 'christies' || matrix.house == 'sothebys'
+        if: matrix.house == 'christies' || matrix.house == 'sothebys' || matrix.house == 'phillips'
         run: |
           if npx tsx "scripts/resolve-${RAY_HOUSE}.ts" --write; then exit 0; fi
           msg="resolve-${RAY_HOUSE}.ts failed — tonight's crawl still ships; gated results stay pending until the next run"
