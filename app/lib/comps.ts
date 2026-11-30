@@ -1286,12 +1286,6 @@ export function engineFlagOf(lot: AuctionLot): DeepSignal | null {
   if (fr == null) return null;
   const below = ev.signal.label.startsWith('below');
   if (!below && !ev.signal.label.startsWith('above')) return null;
-  // (Nov 29 2026) A LOT ALREADY BID PAST ITS OWN WALK-AWAY IS NOT "BELOW MARKET". The call is measured against the
-  // estimate; once the bidding has passed the engine's own max bid there is nothing left of it, and the page printed
-  // "Below market +66%" beside "Max bid <= $1.1K" on a lot standing at $1.6K (12 of the 140 below-market flags on the
-  // book that day). Bids on the book are USD, as the max is.
-  const bid = lot.currentBid || 0, max = (ev as { maxBidUsd?: number | null }).maxBidUsd || 0;
-  if (below && max > 0 && bid > max && (!lot.currency || lot.currency === 'USD')) return null;
   return {
     label: below ? 'Below Market' : 'Above Market',
     pct: Math.round((below ? fr - 1 : 1 - fr) * 100),
