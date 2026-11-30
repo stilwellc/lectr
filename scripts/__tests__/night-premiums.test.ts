@@ -1,0 +1,155 @@
+/**
+ * app/lib/premiums.ts — the tier-threshold sweep (Nov 29 2026 audit, item 13).
+ *
+ * A tiered buyer's premium is MARGINAL: rate 1 on the hammer up to the first
+ * threshold, rate 2 on the part above it, and so on. So the premium-inclusive
+ * price must rise with the hammer, must not jump at a threshold, and
+ * hammer → all-in → hammer must come back to the same hammer.
+ *
+ * WHAT THE SWEEP FOUND
+ *   - the ERA-DATED schedules (DATED_TIERED_PREMIUMS: Christie's, Sotheby's,
+ *     every era × sale currency) hold all three properties — tests 1–3;
+ *   - the UNDATED table (TIERED: Phillips and Bonhams always; Christie's and
+ *     Sotheby's when a lot has no saleDate) charges the WHOLE hammer at the
+ *     rate of the band it lands in. One dollar over $1M the all-in price DROPS
+ *     $50k–$80k, and all-in → hammer reads the band off the all-in figure, so
+ *     a $900k hammer comes back as $937k–$960k. The last test states the
+ *     properties for that table and is marked `todo`: it FAILS today.
+ *     It is not fixed here because four existing tests pin the whole-hammer
+ *     numbers (premiums.test.ts: houseAllInFactor("Sotheby's", 1_000_001) =
+ *     1.21, lotAllInFactor(Christie's, 7M) = 1.15, inferHammerUsd(Sotheby's
+ *     2.42M) = 2M; engine-premium-basis.test.ts: Phillips 2.42M → 2M). The
+ *     fix is to read TIERED through allInFromHammer / hammerFromAllIn (same
+ *     published rates); remove `todo` with it.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DATED_TIERED_PREMIUMS, DATED_PREMIUMS, tieredScheduleAt, allInFromHammer, hammerFromAllIn,
+  houseAllInFactorAt, houseHammerFromAllInAt, houseAllInFactor, lotAllInFactor, lotHammerFromAllIn,
+} from '../../app/lib/premiums';
+
+const CENT = 0.01;
+/** hammers around a threshold: well below, a dollar below, a cent either side, on it, a dollar above, well above */
+const around = (t: number) => [t * 0.5, t - 1_000, t - 1, t - CENT, t, t + CENT, t + 1, t + 1_000, t * 1.5];
+
+type Sched = { house: string; from: string; cur: string; rates: number[]; ceilings: number[] };
+const datedSchedules = (): Sched[] => {
+  const out: Sched[] = [];
+  for (const house of Object.keys(DATED_TIERED_PREMIUMS)) for (const era of DATED_TIERED_PREMIUMS[house]) for (const cur of Object.keys(era.ceilings)) {
+    const s = tieredScheduleAt(house, era.from, cur);
+    assert.ok(s, `${house} ${era.from} ${cur}`);
+    out.push({ house, from: era.from, cur, ...s! });
+  }
+  return out;
+};
+
+test('every dated tiered schedule is well-formed: one more rate than thresholds, thresholds ascending, rates descending and published-size', () => {
+  const all = datedSchedules();
+  assert.ok(all.length >= 150, `${all.length} house × era × currency schedules`);
+  for (const s of all) {
+    const tag = `${s.house} ${s.from} ${s.cur}`;
+    assert.equal(s.rates.length, s.ceilings.length + 1, tag);
+    for (let i = 1; i < s.ceilings.length; i++) assert.ok(s.ceilings[i] > s.ceilings[i - 1], `${tag}: thresholds ascend`);
+    for (let i = 1; i < s.rates.length; i++) assert.ok(s.rates[i] < s.rates[i - 1], `${tag}: the rate falls with each band`);
+    for (const r of s.rates) assert.ok(r >= 0.09 && r <= 0.30, `${tag}: rate ${r}`);
+  }
+});
+
+test('dated tiered schedules: the premium-inclusive price rises with the hammer and is continuous at every threshold (within a cent)', () => {
+  let points = 0;
+  for (const s of datedSchedules()) {
+    const tag = `${s.house} ${s.from} ${s.cur}`;
+    for (const t of s.ceilings) {
+      const hs = around(t);
+      const prices = hs.map(h => allInFromHammer(h, s));
+      for (let i = 1; i < hs.length; i++) assert.ok(prices[i] > prices[i - 1], `${tag}: all-in falls between hammer ${hs[i - 1]} and ${hs[i]}`);
+      // a cent of hammer either side of the threshold moves the price by a cent and its premium — never a jump
+      const below = allInFromHammer(t - CENT, s), at = allInFromHammer(t, s), above = allInFromHammer(t + CENT, s);
+      assert.ok(at - below < 2 * CENT && above - at < 2 * CENT, `${tag}: jump at ${t} (${at - below}, ${above - at})`);
+      // marginal, by hand: nothing changes for the hammer below the threshold
+      const i = s.ceilings.indexOf(t);
+      assert.ok(Math.abs((allInFromHammer(t + 1_000, s) - at) - 1_000 * (1 + s.rates[i + 1])) < 1e-6, `${tag}: the part above ${t} is charged at the next rate only`);
+      // the blended factor the engine reads agrees with the price
+      for (const h of hs) {
+        assert.ok(Math.abs(houseAllInFactorAt(s.house, h, s.from, s.cur) * h - allInFromHammer(h, s)) < CENT / 2, `${tag}: factor × hammer at ${h}`);
+        points++;
+      }
+    }
+  }
+  assert.ok(points > 2_000);
+});
+
+test('dated tiered schedules: hammer → all-in → hammer and all-in → hammer → all-in round-trip within a cent, both sides of every threshold', () => {
+  for (const s of datedSchedules()) {
+    const tag = `${s.house} ${s.from} ${s.cur}`;
+    for (const t of s.ceilings) for (const h of around(t)) {
+      const price = allInFromHammer(h, s);
+      assert.ok(Math.abs(hammerFromAllIn(price, s) - h) < CENT, `${tag}: ${h} → ${price} → ${hammerFromAllIn(price, s)}`);
+      assert.ok(Math.abs(houseHammerFromAllInAt(s.house, price, s.from, s.cur) - h) < CENT, `${tag}: house inverse at ${h}`);
+      // from the price side: a price a cent either side of the threshold's price
+      for (const p of [price - CENT, price + CENT]) assert.ok(Math.abs(allInFromHammer(hammerFromAllIn(p, s), s) - p) < CENT, `${tag}: price ${p}`);
+    }
+    // the inverse is monotonic too
+    const t0 = s.ceilings[0], p0 = allInFromHammer(t0, s);
+    assert.ok(hammerFromAllIn(p0 - 1, s) < hammerFromAllIn(p0, s) && hammerFromAllIn(p0, s) < hammerFromAllIn(p0 + 1, s), tag);
+  }
+});
+
+test('a dated USD lot at the tiered houses is continuous through the engine entry points (lotAllInFactor / lotHammerFromAllIn)', () => {
+  for (const house of Object.keys(DATED_TIERED_PREMIUMS)) for (const saleDate of ['2019-06-01', '2024-06-01', '2026-11-29']) {
+    const s = tieredScheduleAt(house, saleDate, 'USD')!;
+    const lot = { auctionHouse: house, saleDate };
+    for (const t of s.ceilings) {
+      let prev = 0;
+      for (const h of around(t)) {
+        const price = lotAllInFactor(lot, h) * h;
+        assert.ok(price > prev, `${house} ${saleDate}: all-in falls at hammer ${h}`);
+        assert.ok(Math.abs(lotHammerFromAllIn(lot, price) - h) < CENT, `${house} ${saleDate}: round trip at ${h}`);
+        prev = price;
+      }
+    }
+  }
+});
+
+test('flat and era-dated flat houses have no threshold: one factor at every hammer, exact inverse', () => {
+  for (const house of ['Goldin', 'REA', 'Wright', 'Rago', 'LAMA', 'RR Auction', 'Bruun Rasmussen', 'NFL Auction', 'Some New House']) {
+    for (const saleDate of [undefined, '2010-06-01', '2026-11-29']) {
+      const lot = { auctionHouse: house, saleDate };
+      const f = lotAllInFactor(lot, 100);
+      for (const h of [999_999, 1_000_000, 1_000_001, 4_500_001, 6_000_001]) {
+        assert.equal(lotAllInFactor(lot, h), f, `${house} ${saleDate}: factor at ${h}`);
+        assert.ok(Math.abs(lotHammerFromAllIn(lot, h * f) - h) < CENT, `${house} ${saleDate}: round trip at ${h}`);
+      }
+    }
+  }
+  for (const house of Object.keys(DATED_PREMIUMS)) for (const [, f] of DATED_PREMIUMS[house]) assert.ok(f >= 1.15 && f <= 1.28, `${house} ${f}`);
+});
+
+// ── the open finding ─────────────────────────────────────────────────────────
+// Undated TIERED table: thresholds where the band changes, per house.
+const UNDATED: Record<string, number[]> = { "Sotheby's": [1_000_000, 4_500_000], "Christie's": [1_000_000, 6_000_000], Phillips: [1_000_000, 4_500_000], Bonhams: [1_000_000] };
+
+test('the undated table really has these thresholds (so the todo below sweeps the right places)', () => {
+  for (const house of Object.keys(UNDATED)) for (const t of UNDATED[house]) {
+    assert.notEqual(houseAllInFactor(house, t - 1), houseAllInFactor(house, t + 1_000_000), `${house}: the rate changes somewhere above ${t}`);
+  }
+});
+
+test('UNDATED tiered table (Phillips, Bonhams, undated Christie\'s / Sotheby\'s): monotonic, continuous at each threshold, round-trip inverse', { todo: 'whole-hammer rate at each band — four existing tests pin those numbers (see the header)' }, () => {
+  const problems: string[] = [];
+  for (const house of Object.keys(UNDATED)) {
+    const lot = { auctionHouse: house };
+    const price = (h: number) => lotAllInFactor(lot, h) * h;
+    for (const t of UNDATED[house]) {
+      const hs = around(t);
+      for (let i = 1; i < hs.length; i++) if (!(price(hs[i]) > price(hs[i - 1]))) problems.push(`${house}: all-in falls from ${price(hs[i - 1]).toFixed(2)} to ${price(hs[i]).toFixed(2)} between hammer ${hs[i - 1]} and ${hs[i]}`);
+      if (Math.abs(price(t + CENT) - price(t)) > 2 * CENT) problems.push(`${house}: jump of ${(price(t + CENT) - price(t)).toFixed(2)} at ${t}`);
+      for (const h of hs) {
+        const back = lotHammerFromAllIn(lot, price(h));
+        if (Math.abs(back - h) > CENT) problems.push(`${house}: hammer ${h} → all-in ${price(h).toFixed(2)} → hammer ${back.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});
