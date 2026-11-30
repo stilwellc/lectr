@@ -449,7 +449,21 @@ function TerminalHome() {
       .sort((a, b) => dealScore(b.lot, b.signal.pct) - dealScore(a.lot, a.signal.pct));
     // one card per thing: a sale that offers the same signed photograph five times is one call, not five
     const dup = new Set<string>(todaysCall ? [callDupKey(todaysCall.lot)] : []);
+    // …and no more than two from one house on the first pass: one house's measured odds can top the whole ranking
+    // (every card was RR Auction), and a briefing that shows one sale is not a market read. A second pass fills
+    // any places left, so a thin day still shows seven.
+    const perHouse = new Map<string, number>();
+    if (todaysCall) perHouse.set(todaysCall.lot.auctionHouse, 1);
+    const held: typeof cands = [];
     for (const x of cands) {
+      if (out.length >= 7) break;
+      const k = callDupKey(x.lot);
+      if (dup.has(k)) continue;
+      const h = x.lot.auctionHouse, n = perHouse.get(h) || 0;
+      if (n >= 2) { held.push(x); continue; }
+      dup.add(k); perHouse.set(h, n + 1); out.push(briefOf(x.lot, x.signal.pct));
+    }
+    for (const x of held) {
       if (out.length >= 7) break;
       const k = callDupKey(x.lot);
       if (dup.has(k)) continue;
