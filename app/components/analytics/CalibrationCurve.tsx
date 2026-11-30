@@ -1,11 +1,12 @@
 'use client';
 
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from 'recharts';
-import FigCap from '../FigCap';
 import type { Backtest } from '../../hooks/useRayData';
-import { FigHead } from './parts';
+import { ChartCard, usePhone } from './parts';
 
 const BUCKET_LABELS = ['<0.6×', '0.6–0.9×', '0.9–1.3×', '1.3–2×', '2–10×', '10×+'];
+/** on a phone each tick names where its bucket STARTS (the step runs from its tick to the next) */
+const BUCKET_SHORT: Record<string, string> = { '<0.6×': '<0.6', '0.6–0.9×': '0.6', '0.9–1.3×': '0.9', '1.3–2×': '1.3', '2–10×': '2', '10×+': '10×+' };
 // cool categorical set (the IndexLab layer palette) — the all-market cohort is
 // the hero and is drawn in INK (gold is for FIG. marks only); per-market
 // cohorts stay distinguishable
@@ -35,6 +36,7 @@ export default function CalibrationCurve({ backtest, bare = false, flagThreshold
   /** draw the 1.3× flag-bar witness at the first flag-eligible bucket */
   flagThreshold?: boolean;
 }) {
+  const phone = usePhone();
   const cal = backtest.calibration;
   if (!cal?.beatRate?.global || cal.beatRate.global.length !== 6) return null;
 
@@ -59,16 +61,16 @@ export default function CalibrationCurve({ backtest, bare = false, flagThreshold
   const ticks: number[] = [];
   for (let t = lo; t <= hi; t += step) ticks.push(t);
   if (ticks[ticks.length - 1] !== hi) ticks.push(hi);
-  const tickStyle = { fontSize: 11.5, fill: 'var(--chart-tick)', fontFamily: 'var(--font-sans), sans-serif' };
+  const tickStyle = { fontSize: phone ? 11 : 11.5, fill: 'var(--chart-tick)', fontFamily: 'var(--font-sans), sans-serif' };
 
   const panel = (
     <div style={{ marginTop: bare ? 0 : 4 }}>
-      <div style={{ height: 260 }}>
+      <div style={{ height: phone ? 210 : 284 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={rows} margin={{ top: 8, right: 88, left: 0, bottom: 2 }}>
+          <LineChart data={rows} margin={{ top: 8, right: phone ? 6 : 88, left: 0, bottom: 2 }}>
             <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
-            <XAxis dataKey="bucket" tick={tickStyle} axisLine={false} tickLine={false} interval={0} />
-            <YAxis domain={[lo, hi]} ticks={ticks} tickFormatter={(v: number) => `${v}%`} tick={tickStyle} axisLine={false} tickLine={false} width={46} />
+            <XAxis dataKey="bucket" tick={tickStyle} axisLine={false} tickLine={false} interval={0} tickFormatter={(v: string) => (phone ? (BUCKET_SHORT[v] ?? v) : v)} />
+            <YAxis domain={[lo, hi]} ticks={ticks} tickFormatter={(v: number) => `${v}%`} tick={tickStyle} axisLine={false} tickLine={false} width={phone ? 38 : 46} />
             {flagThreshold && (
               /* the flag bar: comps ≥1.3× the ask is where a flag becomes
                  legal — the witness stands at the first eligible bucket */
@@ -95,38 +97,45 @@ export default function CalibrationCurve({ backtest, bare = false, flagThreshold
               <Line key={m} type="stepAfter" dataKey={m} stroke={MARKET_COLORS[m]} strokeWidth={1.4} dot={false} isAnimationActive={false} strokeOpacity={0.85} />
             ))}
             <Line type="stepAfter" dataKey="global" stroke={MARKET_COLORS.global} strokeWidth={2} dot={false} isAnimationActive={false}
-              label={(p: { index?: number; x?: number; y?: number }) => (p.index === rows.length - 1 && p.x != null && p.y != null ? (
+              label={(p: { index?: number; x?: number; y?: number }) => (!phone && p.index === rows.length - 1 && p.x != null && p.y != null ? (
                 <text x={p.x + 8} y={p.y + 4} fontSize={11.5} fontFamily="var(--font-sans), sans-serif" fontWeight={500} fill="var(--color-fg)">All markets</text>
               ) : <g />)} />
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <div className="an-key" style={{ paddingLeft: 46 }}>
+      <div className="an-key">
         {drawn.map(m => (
-          <span key={m}><i style={{ background: MARKET_COLORS[m] }} aria-hidden />{NAMES[m]}</span>
+          <span key={m}><i style={{ background: MARKET_COLORS[m] }} aria-hidden /><em>{NAMES[m]}</em></span>
         ))}
+        <span className="an-key-axis">x: comparable sales over the estimate</span>
       </div>
-      <p className="lx-figure-cap" style={{ paddingLeft: 46 }}>
-        Y-axis: the share of lots that beat their high estimate. X-axis: how far the comparable sales run over the asking estimate.
-      </p>
-      <FigCap>
-        Beat rate vs the high estimate by comp-ratio bucket, per market — recency-weighted and shrunk, refit at every
-        nightly replay{cal.n?.toLocaleString ? ` over ${cal.n.toLocaleString()} sales` : ''}. The 10×+ bucket drops on
-        purpose: extreme ratios under-deliver and the curve says so.
-      </FigCap>
     </div>
   );
   if (bare) return panel;
 
-  // NO .rail here: the only mount (analytics' engine section) already sits
-  // inside a rail.
+  // the headline: the first flag-eligible bucket (comps at 1.3–2× the ask)
+  const atFlag = cal.beatRate.global[3];
   return (
-    <figure className="ray-calibration lx-figure" style={{ fontVariantNumeric: 'tabular-nums' }}>
-      <FigHead title="What a flag is worth">
-        The measured chance a lot beats its high estimate, by how far its comparable sales run over the ask, on{' '}
-        {cal.n?.toLocaleString?.() || 'every'} replayed sales. The last bucket (10×+) drops on purpose: extreme gaps under-deliver, and the engine says so.
-      </FigHead>
+    <ChartCard
+      className="ray-calibration"
+      title="What a flag is worth"
+      says={<>The share of lots that beat their high estimate, by how far comparable sales run over the ask.</>}
+      value={typeof atFlag === 'number' ? `${atFlag}%` : undefined}
+      valueNote={scope === 'all' ? 'at 1.3–2× comps' : 'all markets, at 1.3–2×'}
+      how={(
+        <>
+          <p>
+            Beat rate against the high estimate by comp-ratio bucket, per market — recency-weighted and shrunk, refit at every
+            nightly replay{cal.n?.toLocaleString ? ` over ${cal.n.toLocaleString()} sales` : ''}.
+          </p>
+          <p>
+            Y-axis: the share of lots that beat their high estimate, all-in. X-axis: how far the comparable sales run over the
+            asking estimate. The last bucket (10×+) drops on purpose: extreme gaps under-deliver, and the engine says so.
+          </p>
+        </>
+      )}
+    >
       {panel}
-    </figure>
+    </ChartCard>
   );
 }

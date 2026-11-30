@@ -1,0 +1,90 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import Flick from '../Flick';
+import PlateImg from '../PlateImg';
+import type { Post } from '../../blog/posts';
+
+function fmtShort(date: string): string {
+  return new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+const hrefOf = (p: Post) => p.href ?? `/blog/${p.slug}`;
+
+/** the tile of a note that has no lot photo (a method note): a quiet drawn
+ *  index line inside its interval — what those notes are about */
+function MethodMark() {
+  return (
+    <svg viewBox="0 0 48 48" width="44" height="44" fill="none" aria-hidden>
+      <path d="M6 31 C14 27 20 30 27 22 S38 13 42 11 L42 23 C38 25 34 27 27 32 S14 39 6 40 Z" fill="currentColor" opacity=".12" />
+      <path d="M6 36 C14 33 20 35 27 27 S38 18 42 16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function Thumb({ p, cls }: { p: Post; cls: string }) {
+  return (
+    <span className={cls} aria-hidden>
+      {!p.image && <MethodMark />}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {p.image && <PlateImg src={p.image} alt="" referrerPolicy="no-referrer" loading="lazy" />}
+    </span>
+  );
+}
+
+/** The shelf: market chips (state always visible), the newest note as the one
+ *  feature card with its lot photo and three of its own figures, then every
+ *  other note as a cell — photo, market · date, title, one line of dek. A
+ *  chosen market shows that market's notes as cells only. `posts` arrives
+ *  newest first. */
+export default function NotesShelf({ posts }: { posts: Post[] }) {
+  const [market, setMarket] = useState<string>('All');
+  const markets = ['All', ...Array.from(new Set(posts.map(p => p.market)))];
+  const count = (m: string) => (m === 'All' ? posts.length : posts.filter(p => p.market === m).length);
+  const lead = market === 'All' ? posts[0] : null;
+  const cells = market === 'All' ? posts.slice(1) : posts.filter(p => p.market === market);
+
+  return (
+    <>
+      <div className="bx-filter" role="radiogroup" aria-label="Market">
+        {markets.map(m => (
+          <button key={m} type="button" role="radio" aria-checked={market === m} className="lx-chip" onClick={() => setMarket(m)}>
+            {m}<i>{count(m)}</i>
+          </button>
+        ))}
+      </div>
+
+      {lead && (
+        <Link href={hrefOf(lead)} className="bx-lead">
+          <Thumb p={lead} cls={lead.image ? 'bx-lead-img' : 'bx-lead-img bx-lead-img--mark'} />
+          <span className="bx-lead-body">
+            <span className="bx-meta"><span className="lx-chip">{lead.market}</span><span>Latest · {fmtShort(lead.date)}</span></span>
+            <h2 className="bx-lead-t">{lead.title}</h2>
+            <span className="bx-lead-dek">{lead.dek}</span>
+            {lead.stats && (
+              <span className="bx-lead-stats">
+                {lead.stats.map(([k, v]) => (
+                  <span key={k} className="bx-stat"><span className="bx-stat-v">{v}</span><span className="bx-stat-k">{k}</span></span>
+                ))}
+              </span>
+            )}
+            <span className="lx-pill lx-pill--ink bx-lead-go">Read the note <Flick size={12} style={{ marginLeft: 0 }} /></span>
+          </span>
+        </Link>
+      )}
+
+      <div className="bx-grid">
+        {cells.map(p => (
+          <Link key={p.slug} href={hrefOf(p)} className="bx-cell">
+            <Thumb p={p} cls="bx-cell-img" />
+            <span className="bx-cell-body">
+              <span className="bx-meta"><span className="bx-meta-m">{p.market}</span><span aria-hidden>·</span><span>{fmtShort(p.date)}</span></span>
+              <h3 className="bx-cell-t">{p.title}</h3>
+              <span className="bx-cell-dek">{p.dek}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </>
+  );
+}

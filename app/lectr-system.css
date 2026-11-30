@@ -259,3 +259,84 @@
   .live-n, .proof-gap { font-size: 20px !important; }
   .vd-call-gap b, .vd-call b { font-size: 28px !important; }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   THE UPGRADE (Nov 30) — shared pieces every page may use (add-only)
+   ───────────────────────────────────────────────────────────────────────────── */
+:root { --lx-plate: #ffffff; }
+.terminal-shell, .ray-ck-overlay, .ray-feedsheet-scrim, .ray-maker-scrim, .ray-cat-menu { --lx-plate: #ffffff; }
+html:not([data-lectr-light]) :is(.terminal-shell, .ray-ck-overlay, .ray-feedsheet-scrim, .ray-maker-scrim) { --lx-plate: #f1f1f2; }
+
+/* THE IMAGE PLATE — wherever a lot's photo is shown: a neutral white ground,
+   12px corners, the photo set inside it WHOLE (contain), never cropped.
+   Size it by width (it is square) or set its width and height. Put the <img>
+   directly inside; an optional .lx-plate-mono letter shows when there is no
+   photo. Modifiers: .lx-plate--wide (4:3), .lx-plate--tall (4:5). */
+.lx-plate {
+  position: relative; display: flex; align-items: center; justify-content: center; flex: none;
+  aspect-ratio: 1 / 1; overflow: hidden; border-radius: 12px;
+  background: var(--lx-plate); box-shadow: inset 0 0 0 1px var(--lx-line);
+}
+.lx-plate--wide { aspect-ratio: 4 / 3; }
+.lx-plate--tall { aspect-ratio: 4 / 5; }
+.lx-plate > img {
+  position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 7%;
+  object-fit: contain;
+}
+.lx-plate-mono {
+  font-family: var(--font-sans), sans-serif; font-size: 15px; font-weight: 400; line-height: 1; letter-spacing: 0;
+  color: color-mix(in srgb, #1c1917 38%, transparent); text-transform: uppercase;
+}
+
+/* THE SKELETON — a block that is still loading: a slow shimmer in the ink's own
+   tint. .lx-skel on any box; .lx-skel-line for a line of text (set its width). */
+@keyframes lxShimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.lx-skel {
+  background-color: color-mix(in srgb, var(--lx-ink) 5%, transparent);
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--lx-ink) 6%, transparent) 50%, transparent 70%);
+  background-size: 200% 100%; background-repeat: no-repeat;
+  animation: lxShimmer 1.5s ease-in-out infinite;
+  border-radius: 8px;
+}
+.lx-skel-line { display: block; height: 12px; margin-top: 8px; border-radius: 6px; }
+.lx-plate.lx-skel, .lx-plate[data-loading] { border-radius: 12px; }
+.lx-plate[data-loading] {
+  background-image: linear-gradient(100deg, transparent 30%, rgba(28, 25, 23, 0.05) 50%, transparent 70%);
+  background-size: 200% 100%; background-repeat: no-repeat;
+  animation: lxShimmer 1.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .lx-skel, .lx-plate[data-loading] { animation: none; } }
+
+/* THE RING — every link and control answers the keyboard with the same ink
+   ring (zero specificity: a component's own ring still wins) */
+:where(a, button, select, summary, [role="button"], [role="tab"], [role="radio"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--lx-ink); outline-offset: 2px;
+}
+:where(input, textarea):focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 1px; }
+
+/* a chip that is "on" by data-on (links cannot carry aria-pressed) */
+.lx-chip[data-on="true"] { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
+
+/* FOLLOW (components/FollowButton): an outline and a plus when it is not
+   followed; a quiet ink wash and a check when it is. Never gold. */
+.lx-pill.lx-follow { background: transparent; color: var(--lx-ink); }
+.lx-pill.lx-follow[data-on] { background: color-mix(in srgb, var(--lx-ink) 7%, transparent); border-color: transparent; color: var(--lx-ink); }
+.lx-pill.lx-follow:disabled { opacity: 0.6; }
+
+/* a bottom sheet's grip and its round close button */
+.lx-sheet-grip { flex: none; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--color-border-mid, var(--lx-line)); }
+.lx-sheet-close {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+  border: 0; border-radius: 50%; background: transparent; color: var(--lx-ink-2); cursor: pointer;
+}
+.lx-sheet-close:hover { background: var(--color-hover-item, rgba(28, 25, 23, 0.04)); color: var(--lx-ink); }
+
+/* THE SHELL'S MEASURES — for anything that sticks under the nav or sits above
+   the phone tab bar: top: var(--lx-top) (64px on a desktop; 52px on a phone,
+   0 while the phone's bar is scrolled away) and bottom: var(--lx-tabbar-h)
+   (0 on a desktop; the tab bar's height on a phone). */
+:root { --lx-nav-h: 64px; --lx-top: 64px; --lx-tabbar-h: 0px; }
+@media (max-width: 768px) {
+  :root { --lx-nav-h: 52px; --lx-top: 52px; --lx-tabbar-h: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  html[data-lx-nav="hidden"] { --lx-top: 0px; }
+}

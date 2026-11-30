@@ -16,8 +16,7 @@ import React, { useMemo, useState } from 'react';
 import HeroChart, { type HeroLine } from '../../preview/terminal/HeroChart';
 import { resolveHeroLayers, type HeroLayer } from '../../lib/heroLayers';
 import type { MarketData } from '../../hooks/useRayData';
-import FigCap from '../FigCap';
-import { SecHead, marketName } from './parts';
+import { ChartCard, marketNameLc, usePhone } from './parts';
 
 const WINDOWS = [
   { key: '1Y', quarters: 4 },
@@ -27,6 +26,7 @@ const WINDOWS = [
 
 export default function IndexLab({ marketData, scope }: { marketData: MarketData | null; scope: string }) {
   const [tf, setTf] = useState<'1Y' | '3Y' | 'MAX'>('3Y');
+  const phone = usePhone();
   // THE OBSERVATORY UPGRADE (Aug 29): the anchor is the HEDONIC index when
   // the market publishes one — the statistically-defensible read, and its
   // per-quarter confidence interval rides the chart as a shaded ribbon
@@ -95,15 +95,14 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
     return { anchor, main, sub, anchorLast: anchor.points[anchor.points.length - 1].value };
   }, [idx, tf, layerDefs, hasHedonic]);
 
-  // thin history: keep the room (a silent gap reads as a bug) and say why
+  // thin history: keep the card (a silent gap reads as a bug) and say why
   if (!built) {
     return (
-      <section>
-        <SecHead kicker={`${marketName(scope)} · price index`} title="The index laboratory" />
+      <ChartCard title="Price index">
         <p className="lx-note">
           Not enough settled history to chart an index for this market yet — it lights up as quarters accrue.
         </p>
-      </section>
+      </ChartCard>
     );
   }
 
@@ -115,7 +114,7 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
   const key = (label: string, color: string, last: number, kind: HeroLayer['kind'] | 'anchor') => (
     <span key={label}>
       <i style={color ? { background: color } : undefined} aria-hidden />
-      {label}
+      <em>{label}</em>
       <span className={`v${kind === 'volume' || Math.abs(last) < 0.05 ? '' : last > 0 ? ' is-good' : ' is-bad'}`}>{fmtLast(last, kind)}</span>
     </span>
   );
@@ -123,37 +122,56 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
   const lastPt = built.anchor.points[built.anchor.points.length - 1];
   const nSales = built.anchor.points.reduce((s2, p) => s2 + (p.n || 0), 0);
   const hasDemandLayer = [...built.main, ...built.sub].some(x => x.kind === 'demand');
+  const indexName = hasHedonic ? 'Hedonic index' : 'Cohort index';
+  const flat = Math.abs(built.anchorLast) < 0.05;
+  const hasLayers = built.main.length + built.sub.length > 0;
 
   return (
-    <section className="lx-figure">
-      <SecHead
-        kicker={`${marketName(scope)} · price index`}
-        title="The index laboratory"
-        note={hasHedonic
-          ? <>Price change since {first.period} for like-for-like lots (hedonic index, quarterly){nSales > 0 ? <>, on {nSales.toLocaleString()} lots</> : null}. The shaded ribbon is the model&rsquo;s own 95% interval; the coloured lines are this market&rsquo;s sub-markets.</>
-          : <>Price change since {first.period} for like-for-like lots (cohort index, quarterly){nSales > 0 ? <>, on {nSales.toLocaleString()} lots</> : null}. The coloured lines are this market&rsquo;s tracked sub-markets.</>}
-        action={(
-          <span className="an-seg" role="tablist" aria-label="Window">
-            {WINDOWS.map(w => (
-              <button key={w.key} type="button" role="tab" className="lx-chip"
-                aria-selected={tf === w.key} onClick={() => setTf(w.key)}>{w.key === 'MAX' ? 'Max' : w.key}</button>
-            ))}
-          </span>
-        )}
-      />
-      {hedonicAbstain && (
-        <p className="lx-note" style={{ marginBottom: 'var(--s-4)' }}>
-          The hedonic index isn’t drawn over {tf === 'MAX' ? 'the full history' : tf} — {hedonicAbstain}. The cohort index is shown instead.
-        </p>
+    <ChartCard
+      className="an-card--lead"
+      title="Price index"
+      says={<>Like-for-like prices in {scope === 'all' ? 'every market' : marketNameLc(scope)} since {first.period}{hasLayers ? <>; coloured lines are its sub-markets</> : null}.</>}
+      value={fmtLast(built.anchorLast, 'anchor')}
+      tone={flat ? null : built.anchorLast > 0 ? 'good' : 'bad'}
+      valueNote={<>{indexName.toLowerCase()} · {tf === 'MAX' ? `since ${first.period}` : tf}</>}
+      action={(
+        <span className="an-seg" role="tablist" aria-label="Window">
+          {WINDOWS.map(w => (
+            <button key={w.key} type="button" role="tab" className="lx-chip"
+              aria-selected={tf === w.key} onClick={() => setTf(w.key)}>{w.key === 'MAX' ? 'Max' : w.key}</button>
+          ))}
+        </span>
       )}
+      how={(
+        <>
+          {hedonicAbstain && (
+            <p>
+              The hedonic index isn’t drawn over {tf === 'MAX' ? 'the full history' : tf} — {hedonicAbstain}. The cohort index is shown instead.
+            </p>
+          )}
+          <p>
+            {hasHedonic
+              ? <>Hedonic price index, quarterly — log-price regression with reference/form/size/house controls, IRLS-weighted,
+                  refit nightly; the shaded ribbon is the model&rsquo;s own per-quarter 95% interval. Rebased to the window start; {idx.length} quarters on file{nSales > 0 ? <>, {nSales.toLocaleString()} lots in this window</> : null}.</>
+              : <>Like-for-like cohort index, quarterly — each cohort measured against its own average, never chained;
+                  {' '}{idx.length} quarters on file{nSales > 0 ? <>, {nSales.toLocaleString()} lots in this window</> : null}.</>}
+          </p>
+          <p>
+            Y-axis: percent. The index is its change since {first.period} (0% is the starting level)
+            {hasDemandLayer ? <>; a sub-market line with no index of its own is its demand, percent against estimate</> : null}.
+            Figures in the key are each line at {lastPt.period}.
+          </p>
+        </>
+      )}
+    >
       <div className="an-chart">
         <HeroChart
           anchor={built.anchor}
           layers={built.main.map(x => x.line)}
           subLayers={built.sub.map(x => x.line)}
           subLabel={built.sub.length ? (built.sub[0].line.unit === 'count' ? 'sales volume · quarterly' : 'rebased Δ%') : null}
-          height={260}
-          subHeight={72}
+          height={phone ? 220 : 320}
+          subHeight={phone ? 56 : 72}
           compact
           play={false}
           band={hasHedonic}
@@ -161,23 +179,11 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
           zeroNote=""
         />
       </div>
-      <div className="an-key">
-        {key(hasHedonic ? 'Hedonic index' : 'Cohort index', '', built.anchorLast, 'anchor')}
+      <div className={`an-key an-key--cols${[...built.main, ...built.sub].some(x => x.kind === 'volume') ? ' an-key--one' : ''}`}>
+        {key(indexName, '', built.anchorLast, 'anchor')}
         {built.main.map(x => key(x.line.label, x.line.color, x.last, x.kind))}
         {built.sub.map(x => key(x.line.label, x.line.color, x.last, x.kind))}
       </div>
-      <p className="an-foot">
-        Y-axis: percent. The index is its change since {first.period} (0% is the starting level)
-        {hasDemandLayer ? <>; a sub-market line with no index of its own is its demand, percent against estimate</> : null}.
-        Figures in the key are each line at {lastPt.period}.
-      </p>
-      <FigCap>
-        {hasHedonic
-          ? <>Hedonic price index, quarterly — log-price regression with reference/form/size/house controls, IRLS-weighted,
-              refit nightly; the ribbon is the per-quarter 95% CI. Rebased to the window start; {idx.length} quarters on file.</>
-          : <>Like-for-like cohort index, quarterly — each cohort measured against its own average, never chained;
-              {' '}{idx.length} quarters on file.</>}
-      </FigCap>
-    </section>
+    </ChartCard>
   );
 }

@@ -35,7 +35,7 @@ export const colSpec = (k: ColKey) => COLS.find(c => c.k === k)!;
 
 /** the grid template a column set prints on (rides a CSS var) */
 export const gridTemplateOf = (cols: readonly ColKey[]) =>
-  `30px minmax(0,1fr) ${cols.map(k => colSpec(k).width).join(' ')} 18px`;
+  `36px minmax(0,1fr) ${cols.map(k => colSpec(k).width).join(' ')} 18px`;
 
 /* ── THE TREND — complete quarters; a thin quarter (null) breaks the line ── */
 /** (r8) what a row's trend line reads, by its basis — and, where the line's
@@ -130,6 +130,8 @@ const EntityRow = React.memo(function EntityRow({
   // thousands of rows must not each carry a hidden panel in the DOM
   const [opened, setOpened] = useState(isOpen);
   if (isOpen && !opened) setOpened(true);
+  // the plate: the row's flagship photo, else a photo of its first live lot
+  const face = r.hero ?? r.liveLots.find(l => l.imageUrl)?.imageUrl ?? null;
   const cell = (k: ColKey): React.ReactNode => {
     switch (k) {
       case 'live': return (
@@ -152,7 +154,7 @@ const EntityRow = React.memo(function EntityRow({
       case 'curve': return <span key={k} className="mk-cell mk-spark" aria-hidden title={r.spark && sparkReadable(r.spark) ? sparkTitle(r.bundle.s.sparkBasis, r.bundle.s.sparkYoyOff, r.yoy?.basis) : undefined}>{r.spark && sparkReadable(r.spark) ? <Spark values={r.spark} /> : <span className="mk-sparkgap" />}</span>;
       case 'yoy': return (
         <span key={k} className="mk-cell mk-delta" data-dir={yoyDir(r.yoy)} title={yoyTitle(r.yoy)}>
-          {r.yoy ? fmtPct(r.yoy.pct) : '—'}
+          {r.yoy ? <span className="mk-trend" data-dir={yoyDir(r.yoy)}>{fmtPct(r.yoy.pct)}</span> : '—'}
         </span>
       );
       case 'flags': return <span key={k} className="mk-cell mk-flags" data-hot={r.flags > 0 || undefined}>{r.flags > 0 ? r.flags.toLocaleString() : '—'}</span>;
@@ -184,13 +186,18 @@ const EntityRow = React.memo(function EntityRow({
       >
         <span className="mk-mono" aria-hidden>
           <span className="mk-mono-letter">{r.label.charAt(0)}</span>
-          {r.hero && (
-            <img src={sizedImg(httpsImg(r.hero), 120)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
+          {face && (
+            <img src={sizedImg(httpsImg(face), 120)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
               onError={e => e.currentTarget.remove()} />
           )}
         </span>
         <span className="mk-id">
           <span className="mk-name">{r.label}</span>
+          <span className="mk-sub">
+            {r.live > 0
+              ? <>{r.live.toLocaleString()} live{r.flags > 0 ? <> · <b className="mk-sub-flag">{r.flags.toLocaleString()} flagged</b></> : null}</>
+              : r.sold12 > 0 ? `${r.sold12.toLocaleString()} sold in 12 mo` : 'None live'}
+          </span>
           <span className="mk-tags">
             {r.tag && <span className="mk-tag">{r.tag}</span>}
             {r.verified && <span className="mk-tag mk-tag-verified" title={`CI-verified ${r.verified.horizon} move · 95% CI ${Math.round(r.verified.ciLoPct)}% to ${Math.round(r.verified.ciHiPct)}%`}>verified · {r.verified.horizon}</span>}
@@ -200,12 +207,11 @@ const EntityRow = React.memo(function EntityRow({
         </span>
         {cols.map(cell)}
         <span className="mk-go" aria-hidden data-open={isOpen || undefined}><Flick size={10} /></span>
+        {/* the phone cell's right side: ONE figure (the typical sale) and the
+            year-on-year chip — green up, red down, grey when the move is not clear */}
         <span className="mk-mob">
-          <span className="mk-mob-live" data-live={r.live > 0 || undefined}>
-            {r.flags > 0 && <span className="mk-flagdot"><span className="sr-only">{r.flags} flagged, </span></span>}
-            {r.live > 0 ? <>{r.live.toLocaleString()}<i> live</i></> : <i>none live</i>}
-          </span>
-          <span className="mk-mob-sub">{r.median ? `median ${formatPrice(r.median)}` : r.sold12 > 0 ? `${r.sold12.toLocaleString()} sold 12 mo` : ''}</span>
+          <span className="mk-mob-fig" title={medianTitle(r)}>{r.median ? formatPrice(r.median) : <span className="mk-faint">—</span>}</span>
+          {r.yoy && <span className="mk-trend" data-dir={yoyDir(r.yoy)} title={yoyTitle(r.yoy)}>{fmtPct(r.yoy.pct)}</span>}
         </span>
       </div>
 

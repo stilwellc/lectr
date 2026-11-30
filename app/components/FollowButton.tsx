@@ -23,18 +23,16 @@ function FollowPill({ on, busy, name, onClick, short }: { on: boolean; busy: boo
       // the visible word is "Follow", the name rides the accessible label
       aria-label={short ? (on ? `Following ${name}` : `Follow ${name}`) : undefined}
       title={short ? (on ? `Stop following ${name}` : `Follow ${name} — new lots for them shape your For you`) : undefined}
-      className="ray-call-btn ray-call-btn-quiet"
-      style={{
-        cursor: busy ? 'default' : 'pointer',
-        background: on ? 'var(--color-bg-elevated)' : 'var(--color-bg)',
-        color: on ? 'var(--color-fg)' : 'var(--color-fg)',
-        display: 'inline-flex', alignItems: 'center', gap: 7,
-      }}
+      // (Nov 30) the system pill: an outline with a plus when it is not
+      // followed, a quiet ink wash with a check when it is. No gold.
+      className="lx-pill lx-pill--sm lx-follow"
+      data-on={on || undefined}
+      style={{ cursor: busy ? 'default' : 'pointer' }}
     >
-      <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+      <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
         {on
-          ? <path d="M2.5 7.5l3 3 6-7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-          : <path d="M7 1.5v11M1.5 7h11" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />}
+          ? <path d="M2.5 7.5l3 3 6-7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          : <path d="M7 2v10M2 7h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />}
       </svg>
       {on ? 'Following' : short ? 'Follow' : `Follow ${name}`}
     </button>

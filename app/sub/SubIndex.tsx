@@ -1,31 +1,36 @@
 'use client';
 
 /**
- * SubIndex — /sub with no dossier named: the index of every tracked
- * sub-market, grouped by top-level category (the vertical) and then by the
- * taxonomy parent (a watch maker's model families, a sport's kinds, art by
- * kind…). Rows are market.json's drills — the same honesty ladder as every
- * sub-market surface: CI'd index / measured demand / plain descriptive facts;
- * green-red ONLY on real deltas, mono ONLY on % figures.
+ * SubIndex — /sub with no dossier named: the directory of every tracked
+ * sub-market, by top-level market. Rows are market.json's drills — the same
+ * honesty ladder as every sub-market surface: CI'd index / measured demand /
+ * plain descriptive facts; green-red ONLY on real deltas.
  *
- * (Nov 30) One ledger per market with FIXED, labelled columns — Index · vs
- * estimate · Typical — instead of one coloured column that carried four
- * different measures as if they compared. A market switch under the dek
- * narrows the page to one market (it ran twelve phone screens with no way in).
+ * (Nov 30, the upgrade) A directory of TILES in place of the long ledger (it
+ * ran eighteen phone screens): each tile is a lot photo from that sub-market
+ * (where the live book has one), its name, ONE figure (the typical sale) and
+ * its clearest read as a chip — a verified index move, else demand against the
+ * estimate. Every market shows its deepest few with "Show all"; the market
+ * switch narrows the page to one market, grouped by maker / kind.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import ArtistNav from '../components/ArtistNav';
+import MarketIcon from '../components/MarketIcon';
 import { Colophon } from '../components/Terminal';
 import { groupDrillsByParent } from '../components/SubMarketDirectory';
-import { ReadCols, ReadColsHead } from '../components/entity/modules';
 import { useRayData } from '../hooks/useRayData';
 import { useSavedLots } from '../hooks/useSavedLots';
-import { ARTIST_LABEL, MARKETS } from '../constants';
+import { ARTIST_LABEL, ARTIST_MARKET, MARKETS, type Market } from '../constants';
 import { subCatLabel } from '../lib/subcat-labels';
-import type { DrillRow } from '../lib/submarkets';
-import { formatDate, getUpcomingCounts } from '../utils';
+import { drillSlugFor, type DrillRow } from '../lib/submarkets';
+import { signedPct, dirOf } from '../lib/signed';
+import { formatDate, formatPrice, getUpcomingCounts, httpsImg, sizedImg } from '../utils';
 import '../northstar-pages.css';
+import './sub-index.css';
+
+/** tiles a market shows before "Show all" (a phone shows the first four) */
+const TOP_N = 12;
 
 /** a group's printed name: a proper name, never a raw lowercase slug ("cartier") */
 const properName = (t: string): string => {
@@ -44,6 +49,63 @@ const rowName = (r: DrillRow, group: string): string => {
   const cut = base.toLowerCase().endsWith(tail) ? base.slice(0, base.length - tail.length).trim() : base;
   return cut || base;
 };
+
+interface Tile { r: DrillRow; name: string; group: string | null }
+
+/** one sub-market: photo · name · the typical sale · its clearest read */
+function SubTile({ t, img, market }: { t: Tile; img: string | undefined; market: Market }) {
+  const { r } = t;
+  const idx = r.readType === 'index' && r.index ? r.index : null;
+  const dem = r.readType === 'demand' && r.demandNow != null ? r.demandNow : null;
+  const lots = `${r.lots.toLocaleString('en-US')} lots tracked`;
+  // no photo: the plate draws the read's own series (the index level, else
+  // demand against the estimate, by period) — the line behind the chip
+  const line = useMemo(() => {
+    const ser = (idx ? r.indexSeries : dem != null ? r.demandSeries : null) ?? [];
+    // the last 16 periods: a longer run is noise at this size
+    const vals = ser.map(p => p.value).filter(v => Number.isFinite(v)).slice(-16);
+    if (vals.length < 4) return null;
+    const lo = Math.min(...vals), span = (Math.max(...vals) - lo) || 1;
+    return vals.map((v, i) => `${((i / (vals.length - 1)) * 100).toFixed(1)},${(34 - ((v - lo) / span) * 28).toFixed(1)}`).join(' ');
+  }, [r, idx, dem]);
+  return (
+    <Link href={`/sub/${r.slug.replace(':', '/')}`} className="sbx-tile" title={`${r.label} · ${lots}`}>
+      <span className="sbx-plate" aria-hidden>
+        {line ? (
+          <svg className="sbx-plate-line" viewBox="0 0 100 40" preserveAspectRatio="none">
+            <polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </svg>
+        ) : <span className="sbx-plate-mark"><MarketIcon market={market} size={20} /></span>}
+        {img && (
+          <img src={sizedImg(img, 400)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
+            ref={el => { if (el?.complete && el.naturalWidth > 0) el.dataset.on = '1'; }}
+            onLoad={e => { e.currentTarget.dataset.on = '1'; }}
+            onError={e => e.currentTarget.remove()} />
+        )}
+      </span>
+      <span className="sbx-text">
+        <span className="sbx-name">{t.name}</span>
+        {t.group ? <span className="sbx-group">{t.group}</span> : null}
+      </span>
+      <span className="sbx-foot">
+        <span className="sbx-fig" title="Typical sale: the median price of the past 12 months">
+          {r.typicalUsd != null ? formatPrice(r.typicalUsd) : <span className="sbx-none">No typical yet</span>}
+        </span>
+        {idx ? (
+          <span className="sbx-read" title={`Verified index, ${idx.horizon}, 95% interval [${idx.ciLoPct.toFixed(0)}%, ${idx.ciHiPct.toFixed(0)}%]`}>
+            <span className="sbx-chip" data-dir={dirOf(idx.changePct)}>{signedPct(idx.changePct)}</span> index, {idx.horizon}
+          </span>
+        ) : dem != null ? (
+          <span className="sbx-read" title="Median realized price over the house estimate, trailing year">
+            <span className="sbx-chip" data-dir={dirOf(dem)}>{signedPct(dem)}</span> vs estimate
+          </span>
+        ) : (
+          <span className="sbx-read">{r.lots.toLocaleString('en-US')} lots</span>
+        )}
+      </span>
+    </Link>
+  );
+}
 
 export default function SubIndex() {
   const { market, allLots, lastCrawl, totalLots } = useRayData();
@@ -64,92 +126,139 @@ export default function SubIndex() {
       .filter(m => m.key !== 'all' && drills[m.key]?.length)
       .map(m => {
         const rows = drills[m.key];
-        return {
-          key: m.key,
-          label: m.label,
-          tagline: m.tagline,
-          lots: rows.reduce((s, r) => s + r.lots, 0),
-          wells: groupDrillsByParent(rows),
-        };
+        const wells = groupDrillsByParent(rows).map(w => {
+          const group = properName(w.title);
+          return { group, tiles: w.rows.map<Tile>(r => ({ r, name: rowName(r, group), group })) };
+        });
+        const solo = wells.length < 2;
+        // the directory's order: the deepest books first, whatever their group
+        // (a "By form" / "By material" group is a heading, not a name: it prints only as a heading)
+        const flat = wells.flatMap(w => w.tiles.map(t => ({ ...t, group: solo || t.name === t.group || /^by /i.test(t.group ?? '') ? null : t.group })))
+          .sort((a, b) => b.r.lots - a.r.lots);
+        return { key: m.key as Market, label: m.label, n: rows.length, wells, flat };
       });
   }, [market]);
-  const total = sections.reduce((s, v) => s + v.wells.reduce((t, w) => t + w.rows.length, 0), 0);
+  const total = sections.reduce((s, v) => s + v.n, 0);
+
+  // a photo per sub-market: the live book's highest-estimate lot that sits in it
+  const photos = useMemo(() => {
+    const best = new Map<string, { u: string; v: number }>();
+    for (const l of allLots) {
+      if (!l.imageUrl) continue;
+      const d = drillSlugFor(l);
+      if (!d) continue;
+      const v = l.estimateHigh || l.estimateLow || l.currentBid || 0;
+      const hit = best.get(d.slug);
+      if (!hit || v > hit.v) best.set(d.slug, { u: l.imageUrl, v });
+    }
+    const out = new Map<string, string>();
+    best.forEach((b, k) => { const u = httpsImg(b.u); if (u) out.set(k, u); });
+    // a split the lots carry no stamp for (design by material: Walnut, Teak…):
+    // the market's highest-estimate lot whose title names it
+    const want: { slug: string; market: string; re: RegExp }[] = [];
+    for (const sec of sections) for (const t of sec.flat) {
+      if (!out.has(t.r.slug) && /^[A-Za-z]{4,}$/.test(t.name)) want.push({ slug: t.r.slug, market: sec.key, re: new RegExp(`\\b${t.name}\\b`, 'i') });
+    }
+    if (want.length) {
+      const top = new Map<string, { u: string; v: number }>();
+      for (const l of allLots) {
+        if (!l.imageUrl) continue;
+        const m = ARTIST_MARKET[l.artist];
+        for (const w of want) {
+          if (w.market !== m || !w.re.test(l.title || '')) continue;
+          const v = l.estimateHigh || l.estimateLow || l.currentBid || 0;
+          const hit = top.get(w.slug);
+          if (!hit || v > hit.v) top.set(w.slug, { u: l.imageUrl, v });
+        }
+      }
+      top.forEach((b, k) => { const u = httpsImg(b.u); if (u) out.set(k, u); });
+    }
+    return out;
+  }, [allLots, sections]);
+
   // the market switch: every market, or one
   const [only, setOnly] = useState<string>('all');
+  const [openSecs, setOpenSecs] = useState<ReadonlySet<string>>(() => new Set());
   const shown = only === 'all' ? sections : sections.filter(s => s.key === only);
 
   const nav = <ArtistNav activeSlug="analytics" savedCount={savedIds.length} upcomingCounts={upcomingCounts} lastCrawl={lastCrawl ? formatDate(lastCrawl) : undefined} />;
 
   return (
-    <div className="terminal-shell">
+    <div className="terminal-shell sbx-shell">
       {nav}
-      <div className="rail nsp-doss" style={{ minHeight: market === null ? '100dvh' : undefined }}>
-        <div className="nsp-kicker-row">
-          <span className="ns-kicker">The taxonomy · every tracked split</span>
-        </div>
-        <h1 className="nsp-h1">Sub-markets</h1>
-        <p className="nsp-dek">
-          Cards by era and sport, watch model families, art and design kinds, the culture and science collections,
-          each read at the strength its data supports: a verified index move, measured demand against the estimate,
-          or the plain typical price. Where a split can&rsquo;t clear its evidence gate, it isn&rsquo;t here.
-        </p>
+      <div className="rail sbx" style={{ minHeight: market === null ? '100dvh' : undefined }}>
+        <header className="sbx-head">
+          <h1 className="lx-h2 sbx-h1">Sub-markets</h1>
+          <p className="sbx-lede">
+            {total > 0 ? <><b>{total.toLocaleString('en-US')}</b> tracked splits. </> : null}
+            Each shows its typical sale and its clearest read.
+          </p>
+          <details className="sbx-how">
+            <summary>How this is measured</summary>
+            <p>
+              Cards by era and sport, watch model families, art and design kinds, the culture and science collections,
+              each read at the strength its data supports: a verified index move, measured demand against the estimate,
+              or the plain typical price (the median sale of the past 12 months). Where a split can&rsquo;t clear its
+              evidence gate, it isn&rsquo;t here.
+            </p>
+          </details>
+        </header>
 
         {sections.length > 1 && (
-          <div className="nsp-switch" role="group" aria-label="Which market">
+          <div className="sbx-switch" role="group" aria-label="Which market">
             <button type="button" className="lx-chip" aria-pressed={only === 'all'} onClick={() => setOnly('all')}>
-              Every market <i>{total.toLocaleString('en-US')}</i>
+              All <i>{total.toLocaleString('en-US')}</i>
             </button>
             {sections.map(sec => (
               <button key={sec.key} type="button" className="lx-chip" aria-pressed={only === sec.key} onClick={() => setOnly(sec.key)}>
-                {sec.label} <i>{sec.wells.reduce((t, w) => t + w.rows.length, 0).toLocaleString('en-US')}</i>
+                {sec.label} <i>{sec.n.toLocaleString('en-US')}</i>
               </button>
             ))}
           </div>
         )}
 
         {market === null ? (
-          <p className="nsp-note" style={{ marginTop: 28 }}>Loading the sub-market book&hellip;</p>
+          <div className="sbx-grid sbx-skel" aria-busy="true" aria-label="Loading the sub-market book">
+            {Array.from({ length: 8 }, (_, i) => <span key={i} className="sbx-tile"><span className="sbx-plate" /><span className="sbx-skel-l" /><span className="sbx-skel-l" /></span>)}
+          </div>
         ) : sections.length === 0 ? (
-          <p className="nsp-note" style={{ marginTop: 28 }}>No tracked sub-markets in this book yet.</p>
-        ) : shown.map(sec => (
-          <section key={sec.key} id={`sub-${sec.key}`} className="nsp-section ns-plate" aria-label={`${sec.label} sub-markets`}>
-            <div className="nsp-shead">
-              <div>
-                <span className="ns-kicker">{sec.tagline.charAt(0).toUpperCase() + sec.tagline.slice(1)}</span>
-                <h2 className="nsp-h2">
-                  <Link href={`/analytics/${sec.key}`}>{sec.label}</Link>
-                </h2>
+          <p className="sbx-empty">No tracked sub-markets in this book yet.</p>
+        ) : shown.map(sec => {
+          const one = only !== 'all';
+          const open = one || openSecs.has(sec.key);
+          return (
+            <section key={sec.key} id={`sub-${sec.key}`} className="sbx-sec" data-open={open || undefined} aria-label={`${sec.label} sub-markets`}>
+              <div className="sbx-sec-head">
+                <span className="sbx-sec-mark" aria-hidden><MarketIcon market={sec.key} size={15} /></span>
+                <h2 className="lx-h3 sbx-h2"><Link href={`/analytics/${sec.key}`}>{sec.label}</Link></h2>
+                <span className="sbx-sec-n">{sec.n}</span>
+                {!open && sec.n > 4 && (
+                  <button type="button" className="sbx-sec-go" data-wide={sec.n > TOP_N || undefined}
+                    aria-label={`Show all ${sec.n} ${sec.label} sub-markets`}
+                    onClick={() => setOpenSecs(s => new Set(s).add(sec.key))}>
+                    Show all {sec.n}
+                  </button>
+                )}
               </div>
-              <span className="nsp-shctx">
-                {sec.wells.reduce((t, w) => t + w.rows.length, 0)} tracked · {sec.lots.toLocaleString()} lots
-              </span>
-            </div>
-            <ReadColsHead first="Sub-market" />
-            {sec.wells.map(w => {
-              const group = properName(w.title);
-              return (
-                <div key={w.title}>
-                  {sec.wells.length > 1 ? <h3 className="nsp-group">{group}</h3> : null}
-                  <div className="nsp-ledger" style={{ marginTop: 0 }}>
-                    {w.rows.map(r => (
-                      <Link key={r.slug} href={`/sub/${r.slug.replace(':', '/')}`} className="ns-ledger-row nsp-cols" style={{ textDecoration: 'none', color: 'inherit' }}>
-                        <span className="nsp-lk">
-                          <span className="t">{rowName(r, group)}</span>
-                          <span className="nsp-lsub">{r.lots.toLocaleString()} lots</span>
-                        </span>
-                        <ReadCols r={r} />
-                      </Link>
-                    ))}
+              {one && sec.wells.length > 1 ? sec.wells.map(w => (
+                <div key={w.group} className="sbx-well">
+                  <h3 className="sbx-h3">{w.group}</h3>
+                  <div className="sbx-grid">
+                    {w.tiles.map(t => <SubTile key={t.r.slug} t={{ ...t, group: null }} img={photos.get(t.r.slug)} market={sec.key} />)}
                   </div>
                 </div>
-              );
-            })}
-          </section>
-        ))}
+              )) : (
+                <div className="sbx-grid">
+                  {(open ? sec.flat : sec.flat.slice(0, TOP_N)).map(t => <SubTile key={t.r.slug} t={t} img={photos.get(t.r.slug)} market={sec.key} />)}
+                </div>
+              )}
+            </section>
+          );
+        })}
 
-        <div className="nsp-links">
+        <div className="sbx-links">
           <Link href="/analytics" className="lx-pill">The research desk</Link>
-          <Link href="/makers" className="lx-pill">The taxonomy on Makers</Link>
+          <Link href="/makers" className="lx-pill">The makers roster</Link>
         </div>
       </div>
       <Colophon lotCount={totalLots || allLots.length} record={null} />

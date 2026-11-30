@@ -12,7 +12,7 @@ import { fmtSignedPct } from '../utils';
  * above the gray one in EVERY year — this chart lets a skeptic check. Its
  * head says what is measured and on how many lots (the system figure head).
  */
-export default function RecordByYear({ backtest }: { backtest: Backtest }) {
+export default function RecordByYear({ backtest, compact = false }: { backtest: Backtest; /** the chart alone: no section, no head, a one-line caption (the /value record band) */ compact?: boolean }) {
   const raw = (backtest.series || []).filter(p => p.flaggedMedianPct != null && p.unflaggedMedianPct != null);
   if (raw.length < 5) return null;
   // THE EDGE BAND — the story is the DISTANCE between the lines; shade it.
@@ -29,9 +29,7 @@ export default function RecordByYear({ backtest }: { backtest: Backtest }) {
   const nAll = raw.reduce((t, p) => t + (p.nFlagged || 0), 0);
   const headN = backtest.flagged.n;
 
-  return (
-    <section className="rail ray-enter rby">
-      <style dangerouslySetInnerHTML={{ __html: `
+  const css = `
         .rby { padding-top: var(--s-7, 48px); }
         .rby-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s-4, 16px); }
         .rby-head h3 { color: var(--color-fg); }
@@ -40,20 +38,16 @@ export default function RecordByYear({ backtest }: { backtest: Backtest }) {
         .rby-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 0 10px 2px; font-size: 12.5px; color: var(--color-text-faint); }
         .rby-legend > span { white-space: nowrap; }
         .rby-legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
-      ` }} />
-      <div className="rby-head">
-        <h3 className="lx-h3">The record, year by year</h3>
-        <p>
-          Median result against the estimate midpoint, all-in, by hammer year. Flagged lots beat unflagged lots
-          in {raw.length - lostYears.length} of {raw.length} years{lostYears.length ? ` (not ${lostYears.join(', ')})` : ''}.
-          Every flag that sold, at every house: n = {nAll.toLocaleString()}
-          {nAll !== headN ? <> (a wider set than the headline record, n = {headN.toLocaleString()})</> : null}.
-        </p>
-      </div>
-      <div className="glass glass-quiet rby-card">
-        <div style={{ height: 240 }}>
+        .rby-compact { margin: 0; }
+        .rby-compact .rby-legend { padding: 8px 0 0 2px; }
+        .rby-compact figcaption { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--color-text-muted); }
+        @media (max-width: 640px) { .rby-compact { margin-inline: -6px; } .rby-compact figcaption, .rby-compact .rby-legend { margin-inline: 6px; } }
+      `;
+  const chart = (
+    <>
+        <div style={{ height: compact ? 220 : 240 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={data} margin={{ top: 6, right: 70, left: 0, bottom: 2 }}>
+            <ComposedChart data={data} margin={{ top: 6, right: compact ? 62 : 70, left: 0, bottom: 2 }}>
               <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
               <XAxis
                 dataKey="year"
@@ -98,6 +92,35 @@ export default function RecordByYear({ backtest }: { backtest: Backtest }) {
           <span><i style={{ background: 'var(--chart-line-2)' }} />unflagged</span>
           <span>the shaded band is the edge</span>
         </div>
+    </>
+  );
+  if (compact) {
+    return (
+      <figure className="rby-compact">
+        <style dangerouslySetInnerHTML={{ __html: css }} />
+        {chart}
+        <figcaption title={`Every flag that sold, at every house: n = ${nAll.toLocaleString()}${nAll !== headN ? ` (a wider set than the headline record, n = ${headN.toLocaleString()})` : ''}. Replayed weekly${last?.year ? `, through ${last.year}` : ''}.`}>
+          Median result against the estimate, all-in, by hammer year. Flagged beat unflagged
+          in {raw.length - lostYears.length} of {raw.length} years{lostYears.length ? ` (not ${lostYears.join(', ')})` : ''}.
+        </figcaption>
+      </figure>
+    );
+  }
+
+  return (
+    <section className="rail ray-enter rby">
+      <style dangerouslySetInnerHTML={{ __html: css }} />
+      <div className="rby-head">
+        <h3 className="lx-h3">The record, year by year</h3>
+        <p>
+          Median result against the estimate midpoint, all-in, by hammer year. Flagged lots beat unflagged lots
+          in {raw.length - lostYears.length} of {raw.length} years{lostYears.length ? ` (not ${lostYears.join(', ')})` : ''}.
+          Every flag that sold, at every house: n = {nAll.toLocaleString()}
+          {nAll !== headN ? <> (a wider set than the headline record, n = {headN.toLocaleString()})</> : null}.
+        </p>
+      </div>
+      <div className="glass glass-quiet rby-card">
+        {chart}
         <FigCap>
           Median realized price vs estimate midpoint, flagged against unflagged lots, by hammer year. New closes are
           added nightly and the whole history is replayed weekly; {last?.year ? `through ${last.year}` : 'full history'}, all-in (the buyer&rsquo;s premium included).

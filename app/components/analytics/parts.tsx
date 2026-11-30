@@ -5,7 +5,7 @@
  * built from these and from the lx- classes in app/lectr-system.css, so the
  * desk reads as one instrument instead of sixteen cards.
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { MARKETS } from '../../constants';
 
 /** a market key as a reader's name: 'tcg' → 'TCG', 'culture' → 'Pop Culture' */
@@ -47,6 +47,95 @@ export function FigHead({ title, children, action }: {
         {children ? <p>{children}</p> : null}
       </div>
       {action ?? null}
+    </div>
+  );
+}
+
+/** true on a phone-width screen (after mount; the first paint is the desktop
+    value, and every chart here mounts after its data lands) */
+export function usePhone(): boolean {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)');
+    const on = () => setPhone(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
+/** the basis of a figure, one tap away: method, base and caveats live here */
+export function How({ children, label = 'How this is measured' }: { children: React.ReactNode; label?: string }) {
+  return (
+    <details className="an-how">
+      <summary>{label}</summary>
+      <div className="an-how-body">{children}</div>
+    </details>
+  );
+}
+
+/** one chart on the dashboard: a title and its headline figure, ONE sentence,
+    the plot, its key, and the basis behind a disclosure */
+export function ChartCard({ title, value, tone, valueNote, says, action, how, children, className }: {
+  title: React.ReactNode;
+  value?: React.ReactNode;
+  tone?: 'good' | 'bad' | null;
+  /** what the headline figure is, a few words */
+  valueNote?: React.ReactNode;
+  says?: React.ReactNode;
+  action?: React.ReactNode;
+  how?: React.ReactNode;
+  children?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <figure className={`an-card${className ? ` ${className}` : ''}`}>
+      <div className="an-card-head">
+        <h2 className="an-card-h">{title}</h2>
+        {value != null ? (
+          <div className="an-card-fig">
+            {valueNote ? <span className="an-card-vn">{valueNote}</span> : null}
+            <span className={`an-card-v${tone === 'good' ? ' is-good' : tone === 'bad' ? ' is-bad' : ''}`}>{value}</span>
+          </div>
+        ) : null}
+      </div>
+      {says ? <p className="an-card-says">{says}</p> : null}
+      {action ? <div className="an-card-acts">{action}</div> : null}
+      {children}
+      {how ? <How>{how}</How> : null}
+    </figure>
+  );
+}
+
+/** a section of secondary material, closed until asked for; its body mounts
+    only once opened (the deep panels fetch the corpus on mount) */
+export function Fold({ id, title, note, children, bare = false }: {
+  /** the row's anchor: /analytics#<id> opens it on arrival */
+  id: string;
+  title: string;
+  note?: string;
+  children: React.ReactNode;
+  /** the body brings its own rails: render it outside the row's rail */
+  bare?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (window.location.hash === `#${id}`) setOpen(true);
+  }, [id]);
+  const row = (
+    <button type="button" className="an-fold-row" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+      <span className="an-fold-t">{title}</span>
+      {note ? <span className="an-fold-n">{note}</span> : null}
+      <svg className="an-fold-c" width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+        <path d="M3 5.25 7 9.25l4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+  return (
+    <div className="an-fold" id={id} data-open={open ? '' : undefined}>
+      <div className="rail">{row}</div>
+      {open ? (bare ? <div className="an-fold-body">{children}</div> : <div className="rail an-fold-body">{children}</div>) : null}
     </div>
   );
 }

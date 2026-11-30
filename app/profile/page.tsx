@@ -5,7 +5,6 @@ import { retryFullLoad } from '../hooks/useRayData';
 import ArtistNav from '../components/ArtistNav';
 import { Colophon } from '../components/Terminal';
 import CountUp from '../components/CountUp';
-import Masthead from '../components/Masthead';
 import RayEntrance, { RayLoading } from '../components/RayEntrance';
 import ComparableModal from '../components/ComparableModal';
 import { formatDate } from '../utils';
@@ -18,7 +17,8 @@ import { noteScroll, snapFor } from './desk/restore';
 import { KeysChip } from './desk/keyshelp';
 import { useStalled } from './stall';
 import { DeskProvider, useDeskState, useDeskInternals, useDesk, type DeskState } from './desk/provider';
-import { SUB_ANCHORS, TAB_ORDER, mountedSections, missingSection, tabItemsOf, tabOf, EVERY_TAB, type DeskSection, type DeskTab } from './desk/sections';
+import Link from 'next/link';
+import { SUB_ANCHORS, TAB_ORDER, mountedSections, missingSection, unfilledSections, tabItemsOf, tabOf, EVERY_TAB, type DeskSection, type DeskTab } from './desk/sections';
 
 import { LedgerGate } from './desk/rooms/history';
 import Cockpit from './desk/cockpit';
@@ -124,7 +124,8 @@ function MissingLanding({ sections }: { sections: readonly DeskSection[] }) {
  *  archive warnings, then the cockpit */
 function DeskMasthead() {
   const i = useDeskInternals();
-  const { deskView, signedOutView, summary, collection, upcoming, orphanIds, savedIds, fromCache, lastCrawl, deskKicker, tunedLine, hasDeskDetails, changes, tasteLabels, tenure, auth, partialLoadFailed, fullSlow } = i;
+  const { desk } = useDesk();
+  const { deskView, signedOutView, summary, collection, upcoming, orphanIds, savedIds, fromCache, lastCrawl, tunedLine, hasDeskDetails, changes, tasteLabels, tenure, auth, partialLoadFailed, fullSlow } = i;
   const [deskDetails, setDeskDetails] = useState(false);
   const savedLotsN = i.savedLots.length;
   // settled = a result posted (derive.settledShelfOf — the one definition); the pending rows are said beside it
@@ -133,69 +134,74 @@ function DeskMasthead() {
   // signal moved, a bid landed; the basis, taste and tenure lines ride inside
   // it then (the cockpit prints the basis on its own cell either way)
   const changed = hasDeskDetails && (changes.moved > 0 || changes.newBids > 0);
+  // THE HELLO (Nov 30, the upgrade): the date, a greeting by the reader's own
+  // clock, then the desk's statement as ONE line (the same words the big
+  // headline printed) — the page opens like a daily tool, not a title page
+  const nowD = new Date(desk.now);
+  const dateLine = nowD.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const hour = nowD.getHours();
+  const hello = `Good ${hour < 5 ? 'evening' : hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}${i.givenName ? `, ${i.givenName}` : ''}.`;
+  const signedIn = auth.authEnabled && !!auth.user;
+  const initial = (i.givenName || auth.user?.email || 'A').trim().charAt(0).toUpperCase();
+  const top = (
+    <div className="dh-hello-top">
+      <span className="dh-date">{dateLine}{lastCrawl ? <span className="dh-date-read"> · book read {formatDate(lastCrawl)}</span> : null}</span>
+      {signedIn && (
+        <a href="#account" className="dh-avatar" aria-label="Account and settings" title="Account and settings"
+          onClick={e => { e.preventDefault(); jump('account'); }}>{initial}</a>
+      )}
+    </div>
+  );
   return (
-    <section id="desk" className="rail ray-enter ck-desk" style={{ paddingTop: 24 }}>
+    <section id="desk" className="rail ray-enter ck-desk dh-desk">
       {signedOutView ? (
-        <>
-          <Masthead
-            kicker="My desk"
-            title={<>Your desk at the auction.</>}
-            sub={tunedLine ?? 'Tell lectr what you collect and live lots tied to it land in For you.'}
-          />
-          {/* (Nov 30) what signing in adds, said once at the top with the one
-              primary action — it used to be a quiet pill at the page's foot */}
-          <div className="dkx-signin">
-            <p>Kept on this device. Sign in to keep it everywhere and get the Daily Desk.</p>
+        <header className="dh-hello" data-out="">
+          {top}
+          <h1 className="dh-h1">Your desk at the auction.</h1>
+          {/* one sentence on what the desk does; the two ways in */}
+          <p className="dh-statement">{tunedLine ?? 'The lots you watch, picks for what you collect and how your calls did — one page, every morning.'}</p>
+          <div className="dh-actions">
             <button type="button" className="lx-pill lx-pill--ink" onClick={() => auth.signInWithGoogle()}>Sign in with Google</button>
+            <a href="#for-you" className="lx-pill" onClick={e => { e.preventDefault(); jump('for-you'); }}>Tell lectr what you collect</a>
           </div>
-        </>
+        </header>
       ) : !deskView ? (
-        <Masthead
-          kicker={deskKicker}
-          serial={lastCrawl || undefined}
-          title={<>Your desk at the auction.</>}
-          sub="Bookmark a lot anywhere on lectr and it tracks here to the hammer — comps, signals, your record once it settles, your collection when you win."
-        />
+        <header className="dh-hello">
+          {top}
+          <h1 className="dh-h1">{hello}</h1>
+          <p className="dh-statement">Bookmark a lot anywhere on lectr and it tracks here to the hammer.</p>
+        </header>
       ) : (
         <>
-          {/* ══ 0 · THE MASTHEAD — compressed: title + one sub-line; the rest
-              of the old sub-line lives in Desk details ══ */}
-          <Masthead
-            kicker={deskKicker}
-            serial={lastCrawl || undefined}
-            title={(summary.totalEst > 0
+          <header className="dh-hello">
+            {top}
+            <h1 className="dh-h1">{hello}</h1>
+            <p className="dh-statement">
+              {(summary.totalEst > 0
               ? <>
                   Watching{' '}
-                  
-                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    <b style={{ fontVariantNumeric: 'tabular-nums' }}>
                       <CountUp to={summary.totalEst} format={fmtFace} duration={1100} animate={!fromCache} />
-                    </span>
+                    </b>
                   {' '}
                   to the hammer{summary.priced < upcoming.length ? <> across {summary.priced} of {upcoming.length} lots</> : null}.
                 </>
-              // (pass 7) lots on the block lead the morning's headline even without a
-              // sum to print (19 RR autographs with one-sided estimates): the live desk
-              // before the collection line — the collection has its own cell and room
               : upcoming.length > 0
                 ? <>
                     Watching {upcoming.length} {upcoming.length === 1 ? 'lot' : 'lots'} to the hammer{summary.closesToday > 0 ? <>, {summary.closesToday} {summary.closesToday === 1 ? 'closes' : 'close'} today</> : null}.
                   </>
                 : collection.rows.length > 0
-                ? <>Your desk: {collection.rows.length} owned, {settledN} settled{i.pendingResultsN > 0 ? <> · {i.pendingResultsN} awaiting results</> : null}.</>
+                ? <>{collection.rows.length} owned, {settledN} settled{i.pendingResultsN > 0 ? <> · {i.pendingResultsN} awaiting results</> : null}.</>
                 : upcoming.length === 0 && savedLotsN === 0 && orphanIds.length > 0
-                ? <>Your desk: {orphanIds.length} settled {orphanIds.length === 1 ? 'watch' : 'watches'}, resolving results.</>
-                // nothing live: the desk is a record, not a watch — falling
-                // back to savedLots.length claimed "Watching 3 lots to the
-                // hammer" over a sub-line that said "0 live lots"
-                : <>Your desk: {settledN} settled {settledN === 1 ? 'watch' : 'watches'}{i.pendingResultsN > 0 ? <>, {i.pendingResultsN} awaiting results</> : null}, judged under Record.</>)}
-            // (Oct 28) the next hammer, the live count, the results to confirm, the
-            // flags and the total's basis are the cockpit's cells now — on every
-            // tab and every width — so the sub-line keeps only the What-changed fold
-            sub={changed
-              ? <button type="button" className="ck-deskdetails-btn" aria-expanded={deskDetails} aria-controls="desk-details"
+                ? <>{orphanIds.length} settled {orphanIds.length === 1 ? 'watch' : 'watches'}, resolving results.</>
+                // nothing live: the desk is a record, not a watch
+                : <>{settledN} settled {settledN === 1 ? 'watch' : 'watches'}{i.pendingResultsN > 0 ? <>, {i.pendingResultsN} awaiting results</> : null}, judged under Record.</>)}
+              {changed && (
+                <button type="button" className="ck-deskdetails-btn dh-changed" aria-expanded={deskDetails} aria-controls="desk-details"
                   onClick={() => setDeskDetails(v => !v)}>What changed</button>
-              : undefined}
-          />
+              )}
+            </p>
+          </header>
           {/* what changed since the saves, one line each — counts in ink (a count
               has no sign: the lamp is for measured deltas only); then the basis,
               taste and tenure lines the old sub-line carried */}
@@ -238,38 +244,54 @@ function DeskMasthead() {
   );
 }
 
-/** the More rooms: closed to one row each, mounted on the tap */
+/** the More rooms: closed to one card each, mounted on the tap */
 const MORE: ReadonlySet<string> = new Set(['budget', 'signals', 'market', 'history']);
-/** one line on what each More room holds (the row says it before it opens) */
+/** one line on what each room holds (the card says it before it opens) */
 const MORE_HINT: Record<string, string> = {
-  budget: 'your watches by close night against your band',
-  signals: 'what tunes your picks — follows, searches, this device',
-  market: 'the 12-month pulse of the names you follow or own',
-  history: 'the line-item receipt of every settled watch',
+  budget: 'Your watches by close night, against your band',
+  signals: 'What tunes your picks',
+  market: 'The 12-month pulse of your names',
+  history: 'The receipt of every settled watch',
 };
-/** the order the groups read, top to bottom (Today first, the rest folded) */
-const GROUP_ORDER: readonly DeskTab[] = ['today', 'watching', 'for-you', 'week', 'record', 'owned', 'names', 'budget'];
+/** the groups that read as bands down the page, in order: what needs me, what I watch, what lectr sees for me, when it all closes */
+const GROUP_ORDER: readonly DeskTab[] = ['today', 'watching', 'for-you', 'week'];
+/** THE ROOMS (Nov 30, the upgrade): the groups a reader visits, not reads
+ *  daily — each a card in the Rooms grid with its live figure, mounted on
+ *  the tap (the More rooms' own fold, desk/fold Closed) */
+const ROOM_GROUPS: readonly DeskTab[] = ['record', 'owned', 'names'];
+const GROUP_HINT: Partial<Record<DeskTab, string>> = {
+  record: 'Your calls and every settled watch, judged',
+  owned: 'What you own, marked to the market',
+  names: 'Upcoming sales of the names you follow',
+};
+/** the signed-out sign-in line under the picks is the hello's primary pill now (and Account's row) */
+const HIDDEN: ReadonlySet<string> = new Set(['signin', 'becomes']);
+/** an unfilled room that another unfilled card already stands for */
+const FILLS_WITH: Record<string, string> = { edge: 'record', portfolio: 'collection' };
 /** a tab hash (#tab-watching, from an email or an old link) lands on the group's first room */
 function firstRoomOf(group: DeskTab, sections: readonly DeskSection[]): string | null {
   const order = TAB_ORDER[group];
-  const rooms = sections.filter(s => s.tab === group && !EVERY_TAB.has(s.id) && !MORE.has(s.id))
+  const rooms = sections.filter(s => s.tab === group && !EVERY_TAB.has(s.id) && !MORE.has(s.id) && !HIDDEN.has(s.id))
     .sort((a, b) => (order ? order.indexOf(a.id) - order.indexOf(b.id) : 0));
   return rooms[0]?.id ?? sections.find(s => s.tab === group && !EVERY_TAB.has(s.id))?.id ?? null;
 }
 
-/** the More band's own anchor — the section bar's last stop (not a room: no tab resolves it) */
+/** the Rooms band's own anchor — the section bar's last stop (not a room: no tab resolves it) */
 const MORE_ID = 'more';
+const sentence = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
 
-/** the desk: masthead + cockpit → Today → every room folded to its first
- *  screen, each on its own band (alternating grounds: the color break
- *  between rooms) → the More rooms closed to a row → Account; the section
- *  bar reads the bands back (one item per band, in band order) */
+/** the desk: the hello + the dashboard → Today → Watching, For you and the
+ *  week, each folded to its first screen on its own band → THE ROOMS, one
+ *  grid of compact cards (a card's tap mounts its room in place; a room this
+ *  desk doesn't have yet is a card with its one line and its one tap) →
+ *  Account; the section bar reads the bands back, in band order */
 function DeskBody() {
   const { desk, act, narrow } = useDesk();
   const i = useDeskInternals();
   // (perf) the registry runs every room's meta()/when(): once per desk change, not per render
   const sections = React.useMemo(() => mountedSections(desk, i), [desk, i]);
   const groups = React.useMemo(() => tabItemsOf(desk, i), [desk, i]);
+  const unfilled = React.useMemo(() => unfilledSections(desk, i), [desk, i]);
   // a tab hash — the email's "#tab-watching", an old link, the hash the old
   // tab bar left in a reader's address bar — lands on the group's first room
   // (a room hash is useHashLanding's); the browser's back/forward (hashchange)
@@ -298,58 +320,81 @@ function DeskBody() {
   }, [i.landReady, sections]);
   // the ids a jump may name inside a room (the room, its anchors)
   const idsOf = (ids: string[]) => ids.concat(Object.entries(SUB_ANCHORS).filter(([, room]) => ids.includes(room)).map(([a]) => a));
-  const always = sections.filter(s => EVERY_TAB.has(s.id));
+  const always = sections.filter(s => EVERY_TAB.has(s.id) && !HIDDEN.has(s.id));
   // THE COLD DESK (nothing watched, no picks, no names): the rooms that mount
-  // are the invitation — the quick start, the index — and read whole, never
-  // folded to a first screen (a clamped quick start looked broken)
+  // are the invitation — the quick start — and read whole, never folded to a
+  // first screen (a clamped quick start looked broken)
   const cold = !i.deskView && desk.recs.length === 0 && desk.closingPicks.length === 0 && desk.follows.length === 0;
-  // pass 1: one column per group (its fold, its bar item), in the order the desk reads.
+  const roomsOf = (g: DeskTab) => {
+    const order = TAB_ORDER[g];
+    return sections.filter(s => s.tab === g && !EVERY_TAB.has(s.id) && !MORE.has(s.id) && !HIDDEN.has(s.id))
+      .sort((a, b) => (order ? order.indexOf(a.id) - order.indexOf(b.id) : 0));
+  };
+  // the bands: Today whole, then each daily group folded to its first screen.
   // (pass 5) Today and the FIRST folded room mount at once; every fold after
   // them is a seat until the reader is a screen away (desk/fold Clamp `lazy`)
   const barItems: BarItem[] = [];
-  const cols: { g: DeskTab; room: string; node: React.ReactNode }[] = [];
-  let folds = 0;
+  const bands: React.ReactNode[] = [];
+  let folds = 0, band = 0;
   for (const g of GROUP_ORDER) {
-    // Today with nothing to say mounts nothing: no band (the tones alternate
-    // from the first band that shows), no bar item (the bar drops a hidden
-    // band's item on its own too — this keeps the two in step from the data)
+    // Today with nothing to say mounts nothing: no band, no bar item
     if (g === 'today' && !i.todayShows) continue;
-    const order = TAB_ORDER[g];
-    const rooms = sections.filter(s => s.tab === g && !EVERY_TAB.has(s.id) && !MORE.has(s.id))
-      .sort((a, b) => (order ? order.indexOf(a.id) - order.indexOf(b.id) : 0));
+    const rooms = roomsOf(g);
     if (!rooms.length) continue;
     const item = groups.find(t => t.id === g);
     const ids = idsOf(rooms.map(r => r.id));
     const inner = rooms.map(s => { const C = s.Component!; return <C key={s.id} desk={desk} act={act} narrow={narrow} />; });
     barItems.push({ id: g, label: item?.label ?? rooms[0].label, count: item?.count, tone: item?.tone, target: rooms[0].id });
     // Today's foot carries the Daily Desk nudge (a signed-in reader without the paper)
-    cols.push({ g, room: rooms[0].id, node: g === 'today' ? <>{inner}<DailyNudge /></> : <Clamp ids={ids} label={item?.label ?? rooms[0].label} count={item?.count} whole={cold} lazy={folds++ > 0}>{inner}</Clamp> });
+    const node = g === 'today' ? <>{inner}<DailyNudge /></> : <Clamp ids={ids} label={item?.label ?? rooms[0].label} count={item?.count} whole={cold} lazy={folds++ > 0}>{inner}</Clamp>;
+    bands.push(<div key={g} className="dt-band" data-tone={band++ % 2 ? 'b' : 'a'} data-room={rooms[0].id} data-group={g}>{node}</div>);
   }
-  // pass 2: the bands. Record + Collection read side by side at ≥ 900px (one
-  // band, two columns — "how am I doing" in one glance), stacked on a phone;
-  // each keeps its own fold and its own bar item. Alone, either is a band.
-  let band = 0;
-  const bands: React.ReactNode[] = [];
-  const PAIR: readonly DeskTab[] = ['record', 'owned'];
-  const paired = cols.filter(c => PAIR.includes(c.g));
-  for (const c of cols) {
-    if (paired.length === 2 && PAIR.includes(c.g)) {
-      if (c.g !== paired[0].g) continue;   // the second joins the first's band
-      const tone = band++ % 2 ? 'b' : 'a';
-      bands.push(
-        <div key="pair" className="dt-band dt-pair" data-tone={tone} data-pair>
-          {paired.map(p => (
-            <div key={p.g} className="dt-pair-col" data-tone={p.g === 'owned' ? 'ink' : undefined} data-room={p.room} data-group={p.g}>{p.node}</div>
-          ))}
-        </div>,
-      );
-      continue;
-    }
-    const tone = c.g === 'owned' ? 'ink' : band++ % 2 ? 'b' : 'a';
-    bands.push(<div key={c.g} className="dt-band" data-tone={tone} data-room={c.room} data-group={c.g}>{c.node}</div>);
+  // THE ROOMS: the visited groups, then the More rooms — each a card that mounts its room on the tap
+  const cards: React.ReactNode[] = [];
+  for (const g of ROOM_GROUPS) {
+    const rooms = roomsOf(g);
+    if (!rooms.length) continue;
+    const item = groups.find(t => t.id === g);
+    const Mark = rooms[0].mark;
+    cards.push(
+      <Closed key={g} ids={idsOf(rooms.map(r => r.id))} label={item?.label ?? rooms[0].label} count={item?.count} tone={item?.tone} hint={GROUP_HINT[g]}
+        mark={Mark ? <Mark size={16} /> : undefined}>
+        {rooms.map(s => { const C = s.Component!; return <C key={s.id} desk={desk} act={act} narrow={narrow} />; })}
+      </Closed>,
+    );
   }
-  const more = sections.filter(s => MORE.has(s.id));
-  if (more.length > 0) barItems.push({ id: MORE_ID, label: 'More', count: more.length, target: MORE_ID });
+  for (const s of sections.filter(x => MORE.has(x.id))) {
+    const C = s.Component!;
+    const m = s.meta(desk, i);
+    const Mark = s.mark;
+    cards.push(
+      <Closed key={s.id} ids={idsOf([s.id])} label={m?.label ?? s.label} count={m?.count ?? undefined} tone={m?.tone} hint={MORE_HINT[s.id]}
+        mark={Mark ? <Mark size={16} /> : undefined}>
+        <C desk={desk} act={act} narrow={narrow} />
+      </Closed>,
+    );
+  }
+  // a room this desk doesn't have yet (the old "What else your desk becomes"
+  // list): its card says how it fills in one line and carries the one tap
+  const unfilledIds = new Set(unfilled.map(s => s.id));
+  for (const s of unfilled) {
+    if (FILLS_WITH[s.id] && unfilledIds.has(FILLS_WITH[s.id])) continue;
+    const Mark = s.mark;
+    const tap = s.fill!.tap;
+    cards.push(
+      <div key={`fill-${s.id}`} className="dh-room" data-unfilled="" id={`becomes-${s.id}`} title={sentence(s.fill!.text)}>
+        <div className="dh-room-btn">
+          <span className="dh-room-top">{Mark && <span className="dh-room-mark" aria-hidden><Mark size={16} /></span>}</span>
+          <span className="dh-room-name">{s.label}</span>
+          <span className="dh-room-line">{sentence(s.fill!.how.replace(/^it fills /, 'fills '))}</span>
+          {tap.href.startsWith('#')
+            ? <a href={tap.href} className="dh-room-tap" onClick={e => { e.preventDefault(); jump(tap.href.slice(1)); }}>{tap.label} <span aria-hidden>→</span></a>
+            : <Link href={tap.href} className="dh-room-tap">{tap.label} <span aria-hidden>→</span></Link>}
+        </div>
+      </div>,
+    );
+  }
+  if (cards.length > 0) barItems.push({ id: MORE_ID, label: 'Rooms', target: MORE_ID });
   return (
     <>
       <div className="dt-head"><DeskMasthead /></div>
@@ -358,20 +403,10 @@ function DeskBody() {
       {i.landReady && <MissingLanding sections={sections} />}
       <div id="dt-panel" className="dt-panel">
         {bands}
-        {more.length > 0 && (
-          <div id={MORE_ID} className="dt-band dk-more" data-tone={band % 2 ? 'b' : 'a'} data-group={MORE_ID} aria-label="More rooms">
-            <div className="rail dk-more-head"><h3 className="ck-h3 dk-more-h">More</h3><span className="dk-more-sub">{more.length} {more.length === 1 ? 'room' : 'rooms'}, each one tap to open</span></div>
-            {more.map(s => {
-              const C = s.Component!;
-              const m = s.meta(desk, i);
-              const Mark = s.mark;
-              return (
-                <Closed key={s.id} ids={idsOf([s.id])} label={m?.label ?? s.label} count={m?.count ?? undefined} hint={MORE_HINT[s.id]}
-                  mark={Mark ? <Mark size={15} /> : undefined}>
-                  <C desk={desk} act={act} narrow={narrow} />
-                </Closed>
-              );
-            })}
+        {cards.length > 0 && (
+          <div id={MORE_ID} className="dt-band dh-rooms-band" data-tone={band % 2 ? 'b' : 'a'} data-group={MORE_ID} aria-label="Rooms">
+            <div className="rail dh-row-head dh-rooms-head"><h2 className="dh-sec-h">Rooms</h2><span className="dh-row-note">Tap a card to open it here</span></div>
+            <div className="rail dh-rooms">{cards}</div>
           </div>
         )}
       </div>

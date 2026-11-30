@@ -8,7 +8,7 @@ import { ARTISTS, MARKETS } from '../constants';
 import { drillLabelOf } from '../lib/lot-labels';
 import { useMarket, MARKET_PATH } from '../lib/market';
 import { useRayDataWhen } from '../hooks/useRayData';
-import { refLabel } from '../utils';
+import { refLabel, httpsImg, sizedImg } from '../utils';
 import { loadRefList, searchSoldEx, type RefRow, type SoldResult } from '../lib/search-index';
 import {
   buildPaletteIndex, rankPalette, soldQueryOf, categoryItems, warmPaletteLots,
@@ -70,6 +70,39 @@ export function OpenSearchButton({ className, children }: { className?: string; 
   );
 }
 
+/** the reader's last few typed searches — this device only */
+const RECENT_KEY = 'lectr-ck-recent';
+function readRecent(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 6) : [];
+  } catch { return []; }
+}
+function pushRecent(term: string): void {
+  const t = term.trim();
+  if (t.length < 2) return;
+  try {
+    const next = [t, ...readRecent().filter(x => x.toLowerCase() !== t.toLowerCase())].slice(0, 6);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch { /* storage blocked */ }
+}
+
+/** a row's leading mark when it has no photo or face of its own */
+function KindGlyph({ kind }: { kind: Item['kind'] }) {
+  const d = kind === 'sold'
+    ? <><circle cx="12" cy="12" r="7.5" /><path d="M12 8v4.2l2.8 1.7" /></>
+    : kind === 'ref'
+    ? <path d="M9.5 4.5 8 19.5M16 4.5l-1.5 15M5 9.5h14.5M4.5 14.5H19" />
+    : kind === 'sub'
+    ? <><rect x="4.5" y="4.5" width="6.3" height="6.3" rx="1.2" /><rect x="13.2" y="4.5" width="6.3" height="6.3" rx="1.2" /><rect x="4.5" y="13.2" width="6.3" height="6.3" rx="1.2" /><rect x="13.2" y="13.2" width="6.3" height="6.3" rx="1.2" /></>
+    : kind === 'lot'
+    ? <><rect x="4.5" y="5.5" width="15" height="13" rx="2" /><path d="m7.5 15.5 3.2-3.6 2.4 2.4 1.7-1.8 2.7 3" /></>
+    : <path d="M5.5 12h13M13 6.5l5.5 5.5-5.5 5.5" />;
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+  );
+}
+
 /**
  * CommandK — jump anywhere. ⌘K / Ctrl-K (or the OPEN_CK_EVENT window event)
  * opens a palette over sections and every tracked artist (with live-lot
@@ -89,6 +122,9 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
   }, []);
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
+  const [recent, setRecent] = useState<string[]>([]);
+  const seedQ = useRef('');
+  useEffect(() => { if (open) setRecent(readRecent()); }, [open]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -155,7 +191,7 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
       .filter(a => market === 'all' || a.market === market)
       .reduce((s, a) => s + (upcomingCounts[a.slug] || 0), 0);
     return [
-      { label: 'Overview', hint: 'the market', path: homePath, kind: 'section' as const },
+      { label: 'Home', hint: 'the market today', path: homePath, kind: 'section' as const },
       { label: 'Value', hint: 'below-market lots', path: '/value', kind: 'section' as const },
       { label: 'Makers', hint: 'the roster, as demand curves', path: '/makers', kind: 'section' as const },
       { label: 'Analytics', hint: 'market-level intelligence', path: '/analytics', kind: 'section' as const },
@@ -199,11 +235,20 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
     ];
   }, [upcomingCounts, savedCount, market, homePath, marketData]);
 
+  const busyCount = useRef(0);
   // Empty-query BROWSE: sections first, then each live market as a microcap
   // header row followed by its makers — the grouped index the nav dropdown
   // used to carry. The market row itself navigates to the lander.
   const browseItems = useMemo<Item[]>(() => {
     const sections = items.filter(i => i.kind === 'section');
+    // (Nov 30) SUGGESTED: the six makers with the most lots on the block now
+    const busy = MAKERS
+      .filter(a => (upcomingCounts[a.slug] || 0) > 0)
+      .sort((a, b) => (upcomingCounts[b.slug] || 0) - (upcomingCounts[a.slug] || 0))
+      .slice(0, 6)
+      .map(a => items.find(i => i.kind === 'maker' && i.path === makerHref(a.slug)))
+      .filter(Boolean) as Item[];
+    busyCount.current = busy.length;
     const grouped: Item[] = [];
     for (const m of MARKETS.filter(m => m.live && m.key !== 'all')) {
       const makers = MAKERS
@@ -214,8 +259,8 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
       if (marketItem) grouped.push(marketItem);
       grouped.push(...makers);
     }
-    return [...sections, ...grouped];
-  }, [items]);
+    return [...sections, ...busy, ...grouped];
+  }, [items, upcomingCounts]);
 
   // SEARCH (W3, Oct 11 2026) — app/lib/palette-search ranks every source
   // into sections: Go to · Names · On the block · References · Sold archive.
@@ -256,6 +301,14 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
     return rankPalette(q, index, soldNow?.hits || [], soldNow?.total ?? null).sections;
   }, [index, q, soldNow]);
 
+  // a live lot's row wears its photo (the palette's rows carry only a path)
+  const lotImg = useMemo(() => {
+    const m = new Map<string, string>();
+    if (!open) return m;
+    for (const l of upcomingLots) if (l.imageUrl) m.set(`/lot?id=${encodeURIComponent(l.id)}`, l.imageUrl);
+    return m;
+  }, [open, upcomingLots]);
+
   const browsing = q.trim() === '';
   // keyboard nav + Enter index into the SAME flat list that renders
   const shown = useMemo(() => (browsing ? browseItems : sections.flatMap(s => s.rows)), [browsing, browseItems, sections]);
@@ -277,6 +330,14 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
       }
     }
     const onOpenEvent = () => setOpen(true);
+    // a link can open the palette, with a term or without: /#search, /#search=daytona
+    const hash = window.location.hash;
+    if (hash === '#search' || hash.startsWith('#search=')) {
+      setOpen(true);
+      let term = '';
+      try { term = decodeURIComponent(hash.slice(8)); } catch { /* a malformed escape: open empty */ }
+      seedQ.current = term;
+    }
     window.addEventListener('keydown', onKey);
     window.addEventListener(OPEN_CK_EVENT, onOpenEvent);
     return () => {
@@ -291,7 +352,9 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
   useDialogFocus(open, dialogRef, { initial: 'none' });
   useEffect(() => {
     if (open) {
-      setQ('');
+      // empty on every open, unless a link opened it with a term (#search=…)
+      setQ(seedQ.current);
+      seedQ.current = '';
       setIdx(0);
       setTimeout(() => inputRef.current?.focus(), 10);
     }
@@ -317,6 +380,8 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
     const list = listRef.current;
     if (!open || !list) return;
     list.style.maxHeight = '';
+    // a phone's palette is a full-screen sheet: the list fills it
+    if (window.matchMedia('(max-width: 600px)').matches) return;
     const cap = list.clientHeight;
     if (list.scrollHeight <= cap + 1) return;
     const top = list.getBoundingClientRect().top - list.scrollTop;
@@ -331,14 +396,17 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
   function go(item: Item) {
     // the typed term only (never the pick) — on-device (app/lib/recs-signals)
     if (q.trim().length >= 3) recordSignal('search', q);
+    pushRecent(q);
     setOpen(false);
     router.push(item.path);
   }
 
-  function renderRow(item: Item, i: number, className: string, style?: React.CSSProperties) {
+  function renderRow(item: Item, i: number, className: string, keyPrefix = '') {
+    const img = item.kind === 'lot' ? lotImg.get(item.path) : undefined;
+    const head = className.includes('kicker');
     return (
       <button
-        key={`${item.kind}-${item.label}-${item.path}`}
+        key={`${keyPrefix}${item.kind}-${item.label}-${item.path}`}
         id={`ray-ck-opt-${i}`}
         role="option"
         aria-selected={i === idx}
@@ -346,13 +414,21 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
         data-active={i === idx}
         onMouseEnter={() => setIdx(i)}
         onClick={() => go(item)}
-        style={style}
       >
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
-          {(item.kind === 'maker' || item.kind === 'entity') && <ArtistAvatar label={item.label} size={20} />}
-          {item.label}
+        {/* the row's face: the lot's photo, a maker's disc, else a quiet mark */}
+        {!head && (
+          <span className="ray-ck-lead" data-kind={item.kind} aria-hidden="true">
+            {img
+              ? <><KindGlyph kind="lot" /><img src={sizedImg(httpsImg(img), 120)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = 'none'; }} /></>
+              : (item.kind === 'maker' || item.kind === 'entity')
+              ? <ArtistAvatar label={item.label} size={32} />
+              : <KindGlyph kind={item.kind} />}
+          </span>
+        )}
+        <span className="ray-ck-text">
+          <span className="ray-ck-label">{item.label}</span>
+          <span className="ray-ck-hint">{item.hint}</span>
         </span>
-        <span className="ray-ck-hint">{item.hint}</span>
       </button>
     );
   }
@@ -369,57 +445,85 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
         style={{ fontVariantNumeric: 'tabular-nums' }}
         onClick={e => e.stopPropagation()}
       >
-        {/* the header says what can be searched; the close control is a real
+        {/* ONE head row: the field, and a close control that is a real
             button at every width (a phone has no esc key) */}
         <div className="ray-ck-head">
-          <span className="lx-kicker" id="ray-ck-what">Search live lots, makers and players, references, and the sold archive</span>
+          <svg className="ray-ck-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+          <span className="sr-only" id="ray-ck-what">Search live lots, makers and players, references, and the sold archive</span>
+          <input
+            ref={inputRef}
+            className="ray-ck-input"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            placeholder="Search lots, makers, references"
+            aria-label="Search"
+            aria-describedby="ray-ck-what"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="go"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="ray-ck-listbox"
+            aria-activedescendant={shown[idx] ? `ray-ck-opt-${idx}` : undefined}
+            onKeyDown={e => {
+              if (e.key === 'ArrowDown') { e.preventDefault(); setIdx(i => Math.min(i + 1, shown.length - 1)); }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); setIdx(i => Math.max(i - 1, 0)); }
+              // PageDown / PageUp: the next / previous section's first row
+              else if (e.key === 'PageDown' && starts.length) { e.preventDefault(); setIdx(i => starts.find(s => s > i) ?? i); }
+              else if (e.key === 'PageUp' && starts.length) { e.preventDefault(); setIdx(i => [...starts].reverse().find(s => s < i) ?? 0); }
+              else if (e.key === 'Enter' && shown[idx]) { e.preventDefault(); go(shown[idx]); }
+            }}
+          />
+          {q && (
+            <button type="button" className="ray-ck-clear" onClick={() => { setQ(''); inputRef.current?.focus(); }} aria-label="Clear the search">Clear</button>
+          )}
           <button type="button" className="ray-ck-close" onClick={() => setOpen(false)} aria-label="Close search">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
               <path d="M2.5 2.5l9 9M11.5 2.5l-9 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
           </button>
         </div>
-        <input
-          ref={inputRef}
-          className="ray-ck-input"
-          value={q}
-          onChange={e => setQ(e.target.value)}
-          placeholder="Type a name, a reference or a title…"
-          aria-label="Search"
-          aria-describedby="ray-ck-what"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          enterKeyHint="go"
-          role="combobox"
-          aria-expanded="true"
-          aria-controls="ray-ck-listbox"
-          aria-activedescendant={shown[idx] ? `ray-ck-opt-${idx}` : undefined}
-          onKeyDown={e => {
-            if (e.key === 'ArrowDown') { e.preventDefault(); setIdx(i => Math.min(i + 1, shown.length - 1)); }
-            else if (e.key === 'ArrowUp') { e.preventDefault(); setIdx(i => Math.max(i - 1, 0)); }
-            // PageDown / PageUp: the next / previous section's first row
-            else if (e.key === 'PageDown' && starts.length) { e.preventDefault(); setIdx(i => starts.find(s => s > i) ?? i); }
-            else if (e.key === 'PageUp' && starts.length) { e.preventDefault(); setIdx(i => [...starts].reverse().find(s => s < i) ?? 0); }
-            else if (e.key === 'Enter' && shown[idx]) { e.preventDefault(); go(shown[idx]); }
-          }}
-        />
+        {/* the reader's last searches: one tap puts the term back in the field */}
+        {browsing && recent.length > 0 && (
+          <div className="ray-ck-recent" role="group" aria-label="Recent searches">
+            <span className="lx-kicker">Recent</span>
+            <div>
+              {recent.map(t => (
+                <button key={t} type="button" className="lx-chip" onClick={() => { setQ(t); inputRef.current?.focus(); }}>{t}</button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="ray-ck-list" role="listbox" id="ray-ck-listbox" ref={listRef}>
           {shown.length === 0 ? (
             <div className="ray-ck-empty">{soldPending ? 'Searching the sold archive…' : 'Nothing matches.'}</div>
           ) : browsing ? (
-            shown.map((item, i) => {
-              // browse mode renders each market row as a microcap group header
-              // — still a real option (it opens the lander), still in the
-              // keyboard order, just set in the certificate's label voice
-              const isHeader = item.kind === 'market';
-              return renderRow(item, i, isHeader ? 'ray-ck-item kicker' : 'ray-ck-item', isHeader ? { marginTop: 6 } : undefined);
-            })
+            (() => {
+              // browse: "Go to" (the rooms), "Busiest on the block" (the six
+              // makers with the most live lots), then the roster — each market
+              // row a group header that is still a real option (its lander)
+              const nSec = shown.findIndex(x => x.kind !== 'section');
+              const secEnd = nSec < 0 ? shown.length : nSec;
+              const busyEnd = secEnd + busyCount.current;
+              return (
+                <>
+                  <div className="lx-kicker ray-ck-sec">Go to</div>
+                  {shown.slice(0, secEnd).map((item, i) => renderRow(item, i, 'ray-ck-item'))}
+                  {busyEnd > secEnd && <div className="lx-kicker ray-ck-sec">Busiest on the block</div>}
+                  {shown.slice(secEnd, busyEnd).map((item, i) => renderRow(item, secEnd + i, 'ray-ck-item', 'busy-'))}
+                  {shown.slice(busyEnd).map((item, i) => renderRow(item, busyEnd + i, item.kind === 'market' ? 'ray-ck-item kicker' : 'ray-ck-item'))}
+                </>
+              );
+            })()
           ) : (
             sections.map((sec, si) => (
               <div key={sec.key} role="group" aria-labelledby={`ray-ck-sec-${sec.key}`}>
-                <div id={`ray-ck-sec-${sec.key}`} className="kicker lx-kicker ray-ck-sec" style={{ padding: si ? '12px 14px 4px' : '6px 14px 4px' }}>
+                <div id={`ray-ck-sec-${sec.key}`} className="lx-kicker ray-ck-sec">
                   {/* (Nov 30) the count is the number of rows printed; when
                       more matched than fit, it says so ("4 of 5") — the head
                       read "References · 5" over four rows */}
@@ -434,7 +538,7 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
             ))
           )}
           {!browsing && shown.length > 0 && soldPending && (
-            <div className="kicker lx-kicker" style={{ padding: '12px 14px 6px' }}>Searching the sold archive…</div>
+            <div className="lx-kicker ray-ck-sec">Searching the sold archive…</div>
           )}
         </div>
         {/* the keys, on a device that has them (hidden under 600px in CSS) */}

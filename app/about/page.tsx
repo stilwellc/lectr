@@ -166,55 +166,13 @@ const DEMO_MAKER =
 const DEMO_REF = (refs as { refs?: { key: string; n: number }[] }).refs
   ?.slice().sort((a, b) => b.n - a.n)[0]?.key ?? null;
 
-/* ── THE CURVE: the corpus accumulating, 1989 → today ────────────────────
-   Drawn from meta.soldByYear, the same accumulation the OG card plots: the
-   settled part of the hero's "Lots read" total, drawn as it accrued. */
-const CURVE = (() => {
-  const sby = ((meta as Record<string, unknown>).soldByYear ?? {}) as Record<string, number>;
-  const years = Object.keys(sby).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
-  if (years.length < 3) return null;
-  const y0 = years[0], y1 = years[years.length - 1];
-  const W = 1000, H = 220, PAD = 6;
-  let acc = 0;
-  const total = years.reduce((t, y) => t + sby[y], 0);
-  const ptsArr = years.map((y) => {
-    acc += sby[y];
-    return { x: ((y - y0) / (y1 - y0)) * W, y: H - PAD - (acc / total) * (H - PAD * 2) };
-  });
-  const d = ptsArr.map((pt, i) => `${i ? 'L' : 'M'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
-  const last = ptsArr[ptsArr.length - 1];
-  const ticks = [1990, 2000, 2010, 2020].filter((y) => y > y0 && y < y1)
-    .map((y) => ({ y, x: ((y - y0) / (y1 - y0)) * 100 }));
-  return { d, W, H, dotY: (last.y / H) * 100, ticks, y0, y1 };
-})();
-
-/* ── THE TAPE: real settled results as connective tissue ─────────────────
-   Every chip is a comp row already shipped on this page (proof-cases), so the
-   marquee repeats evidence, not decoration — the same lots the calls below
-   were argued from. aria-hidden: it duplicates content that appears, fully
-   readable, in the comp disclosures. */
-const TAPE = (() => {
-  // round-robin across the cases so the tape alternates markets — read
-  // case-by-case it ran three of the same jersey in a row
-  const perCase = proof.cases.map((c) =>
-    ((c as { compRows?: { title: string; house: string; priceUsd: number }[] }).compRows ?? [])
-      .filter((r) => r.priceUsd > 0)
-      .map((r) => ({ t: craftTitle(r.title), h: r.house, p: r.priceUsd })),
-  );
-  const rows: { t: string; h: string; p: number }[] = [];
-  const depth = Math.max(0, ...perCase.map((a) => a.length));
-  for (let i = 0; i < depth; i++) for (const a of perCase) { if (a[i]) rows.push(a[i]); }
-  const seen = new Set<string>();
-  return rows
-    .filter((r) => { const k = `${r.t}|${r.p}`; if (seen.has(k)) return false; seen.add(k); return true; })
-    .map((r) => ({ ...r, t: r.t.length > 44 ? `${r.t.slice(0, 42)}…` : r.t }))
-    .slice(0, 32);
-})();
-
-const CHAPTERS = [
-  ['1', 'Record'], ['2', 'Corpus'], ['3', 'Engine'], ['4', 'Proof'],
-  ['5', 'Restraint'], ['6', 'Graph'], ['7', 'Stakes'],
-] as const;
+/* ── THE EXAMPLE LOT for "How it works" and the proof row ──────────────── */
+const EX = proof.cases.find((x) => (x as { hero?: boolean }).hero) ?? proof.cases[0];
+const EX_TITLE = craftTitle(EX.title);
+const EX_IMG = EX.imageUrl ? sizedImg(httpsImg(EX.imageUrl), 960) : null;
+const EX_COMPS = ((EX as { compRows?: CompRow[] }).compRows ?? []);
+const PROOFS = proof.cases.filter((c) => c.id !== EX.id);
+const HERO_ART = [EX, ...PROOFS].filter((c) => c.imageUrl).slice(0, 3);
 
 /* ── presentation primitives ─────────────────────────────────────────────── */
 
@@ -477,60 +435,6 @@ function CompTable({ comps, pool, label }: { comps: CompRow[]; pool: number; lab
   );
 }
 
-function ProofCase({ c }: { c: typeof proof.cases[number] }) {
-  const paidW = Math.max(6, Math.round((c.realizedUsd / c.ourValueUsd) * 100));
-  const noEstimate = c.houseEstLow == null;
-  const title = craftTitle(c.title);
-  const img = c.imageUrl ? sizedImg(httpsImg(c.imageUrl), 960) : null;
-  const comps = ((c as { compRows?: CompRow[] }).compRows ?? []);
-  return (
-    <div className="proof-card">
-      {/* The object first. A price argument about a physical thing should show
-          the thing. PlateImg unmounts on a dead hotlink so the monogram behind
-          it shows rather than an empty well. */}
-      <div className="proof-shot" aria-hidden>
-        <span className="proof-mono">{(title || '?').charAt(0)}</span>
-        {img && <PlateImg src={img} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-      </div>
-
-      <div className="proof-body">
-        <div className="proof-meta kicker">
-          <span>{c.market} · {c.house} · {String(c.saleDate).slice(0, 10)}</span>
-          {/* Always render the tier, never only the flattering one — the hedge
-              is the point §05 makes. */}
-          <span className={`proof-conf${c.confidence === 'high' ? '' : ' proof-conf-mid'}`}>{c.confidence} confidence</span>
-        </div>
-        <div className="proof-title">{title.length > 76 ? title.slice(0, 74) + '…' : title}</div>
-
-        <div className="proof-figs">
-          <span className="proof-fig">
-            <span className="proof-fig-k kicker">sold for</span>
-            <span className="proof-fig-v">${fmt(c.realizedUsd)}</span>
-          </span>
-          <span className="proof-fig proof-fig-ref">
-            <span className="proof-fig-k kicker">lectr value</span>
-            <span className="proof-fig-v">${fmt(c.ourValueUsd)}</span>
-          </span>
-        </div>
-        <div className="proof-bullet" aria-hidden>
-          <span className="proof-bullet-paid" style={{ width: `${paidW}%` }} />
-          <span className="proof-bullet-ref" />
-        </div>
-
-        <div className="proof-foot">
-          <span className="proof-gap">{Math.abs(c.discountPct)}% under</span>
-          <CompTable comps={comps} pool={c.comps} label={`from ${c.comps} comparable sales`} />
-          <span>
-            {noEstimate
-              ? 'The house published no estimate — ours was the only valuation.'
-              : `House est $${fmt(c.houseEstLow as number)}–$${fmt(c.houseEstHigh as number)}.`}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** TONIGHT'S BOOK — the one live moment in an otherwise retrospective deck:
  *  the same engine pointed at lots that have not sold yet, where the ratio is
  *  the story — §05's restraint stated as tonight's number. */
@@ -584,53 +488,32 @@ function LiveBand({ book }: { book: LiveBook }) {
   );
 }
 
-/** A lot at full width. The product is about objects; the deck should stop and
- *  look at one. */
-function HeroLot({ c }: { c: typeof proof.cases[number] }) {
-  const img = c.imageUrl ? sizedImg(httpsImg(c.imageUrl), 1280) : null;
+/** One proof lot as a card: the photo on a plate, the title, the value
+ *  against the price paid, the gap as a chip; its comps behind a disclosure. */
+function ProofMini({ c }: { c: typeof proof.cases[number] }) {
+  const title = craftTitle(c.title);
+  const img = c.imageUrl ? sizedImg(httpsImg(c.imageUrl), 640) : null;
   const comps = ((c as { compRows?: CompRow[] }).compRows ?? []);
-  if (!img) return null;
   return (
-    <section className="deck-hero">
-      <div className="rail dk-s">
-        <div className="hero-plate">
-          <PlateImg src={img} alt={craftTitle(c.title)} loading="lazy" referrerPolicy="no-referrer" />
-        </div>
-        <p className="hero-cap">
-          <b>{craftTitle(c.title)}</b> · {c.house} · {String(c.saleDate).slice(0, 10)} — lectr priced it at{' '}
-          <b>${fmt(c.ourValueUsd)}</b> from {c.comps} comparable sales. It sold for{' '}
-          <b className="hero-cap-paid">${fmt(c.realizedUsd)}</b>.
+    <article className="ab-proof">
+      <div className="ab-proof-shot" aria-hidden>
+        <span className="proof-mono">{(title || '?').charAt(0)}</span>
+        {img && <PlateImg src={img} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+      </div>
+      <div className="ab-proof-body">
+        <span className="ab-proof-meta">{c.market} · {c.house} · {String(c.saleDate).slice(0, 10)}</span>
+        <h3 className="ab-proof-title">{title}</h3>
+        <p className="ab-proof-line">
+          lectr value <b>${fmt(c.ourValueUsd)}</b> → sold <b>${fmt(c.realizedUsd)}</b>
         </p>
-        <div className="comp-disc-hero">
-          <CompTable comps={comps} pool={c.comps} label={`The ${c.comps} sales it was priced against`} />
+        <div className="ab-proof-foot">
+          <span className="lx-signal is-good">{Math.abs(c.discountPct)}% under</span>
+          {/* Always render the tier, never only the flattering one. */}
+          <span className="ab-proof-conf">{c.confidence} confidence{c.houseEstLow == null ? ' · no house estimate' : ''}</span>
         </div>
+        <CompTable comps={comps} pool={c.comps} label={`${c.comps} comparable sales`} />
       </div>
-    </section>
-  );
-}
-
-function Sec({ ord, title, lede, children }: {
-  /** `label` names the chapter for the reader of this file; the rail prints CHAPTERS */
-  ord: string; label: string; title: React.ReactNode;
-  /** north-star split head: the chapter's opening copy rides the right
-      column beside the light headline (stacks under 900px) */
-  lede?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="deck-slide" id={`ch-${ord}`} data-ch={ord}>
-      <div className="rail dk-s" style={{ position: 'relative' }}>
-        {lede != null ? (
-          <div className="ns-split">
-            <h2 className="deck-h">{title}</h2>
-            <p>{lede}</p>
-          </div>
-        ) : (
-          <h2 className="deck-h">{title}</h2>
-        )}
-        {children}
-      </div>
-    </section>
+    </article>
   );
 }
 
@@ -663,353 +546,421 @@ export default function AboutPage() {
       <ArtistNav activeSlug="about" />
       <DeckFx />
 
-      {/* reading progress — the deck's one fixed instrument besides the rail */}
-      <span className="dk-prog" aria-hidden />
-
-      {/* chapter rail: which slide owns the viewport */}
-      <nav className="dk-rail" aria-label="Chapters">
-        {CHAPTERS.map(([ord, lb]) => (
-          <a key={ord} href={`#ch-${ord}`} data-for={ord}>
-            <i /><span className="dk-rail-lb">{lb}</span>
-          </a>
-        ))}
-      </nav>
-
-      <div style={{ paddingBottom: 56 }}>
-        {/* ── COVER — the brand gets the opening slide ─────────────────── */}
-        <header className="dk-cover" data-ch="00">
-          <div className="rail dk-cover-rail">
-            <div className="dk-kickrow">
-              {/* the quiet kicker voice (north star); the dated serial keeps
-                  the mono instrument register — a data label, not an eyebrow */}
-              <span className="lx-kicker">What is lectr</span>
-              <span className="kicker dk-serial">No. {serial}</span>
-            </div>
-            {/* the hand-drawn mark, writing itself on — the loader's wipe, once */}
-            <img className="dk-mark" src="/brand/lectr-ink-lg.png" alt="lectr" />
-            <h1 className="dk-h1">
-              Every lot arrives with a guess.{' '}
-              <span className="dk-h1-line2">We score it against what sold.</span>
+      <div className="ab" style={{ paddingBottom: 56 }}>
+        {/* ── HERO: one sentence, the result as the big figure, one primary pill ── */}
+        <header className="ab-hero" data-ch="00">
+          <div className="rail ab-hero-grid">
+            <div className="ab-hero-words">
+            <span className="lx-kicker">What is lectr</span>
+            <h1 className="lx-h1 ab-h1">
+              Every lot arrives with a guess. <span>We score it against what sold.</span>
             </h1>
-            <p className="dk-sub">
-              lectr is the intelligence desk for the auction market. It reads every settled result the
-              major houses publish, and prices what comes next against the sales that resemble it.
-            </p>
-            <div className="dk-cover-cta">
-              <Link href="/value" className="lx-pill lx-pill--ink">See today&rsquo;s calls</Link>
-              <a href="#ch-3" className="lx-pill">How it works</a>
-              <span className="dk-free">Public and free. No account needed.</span>
+            {/* THE RESULT — the record's lead figure, with its basis, n, markets and years */}
+            <div className="ab-result">
+              <span className={`ab-result-v${edgeLead > 0 ? ' is-good' : ''}`}>{pts(edgeLead)}</span>
+              <span className="ab-result-w">
+                the edge {HAM ? 'at the hammer' : 'all-in'}: lots lectr flagged against lots it didn&rsquo;t
+              </span>
+              <span className="ab-result-s">n&nbsp;=&nbsp;{fmt(F.n)} replayed flags{COVER_TEXT ? <> · {COVER_TEXT}</> : null}</span>
             </div>
-            {/* ONE corpus total (the footer's), its settled part labelled; the
-                houses counted once; and the RESULT — the record's lead figure,
-                with its basis, n, markets and years. */}
-            <div className="dk-statband lx-stats dk-s">
-              <Stat lead figure={<span data-count><BookTotal fallback={meta.totalLots} /></span>} label="Lots read"
-                note={<><BookTotal fallback={meta.totalSold} field="sold" /> settled results; the rest are live on the book</>} />
-              <Stat lead figure={<span data-count><BookTotal fallback={meta.sources.length} field="sources" format={false} /></span>} label="Auction houses" note="named, with their coverage, below" />
-              <Stat lead good={edgeLead > 0} figure={pts(edgeLead)} label={`The result: flagged vs unflagged, ${HAM ? 'at the hammer' : 'all-in'}`}
-                note={<>n&nbsp;=&nbsp;{fmt(F.n)} replayed flags{COVER_TEXT ? <> · {COVER_TEXT}</> : null}</>} />
+            <div className="ab-cta">
+              <Link href="/value" className="lx-pill lx-pill--ink">See today&rsquo;s calls</Link>
+              <a href="#how" className="ab-link">How it works</a>
+              <span className="ab-free">Public and free. No account needed.</span>
+            </div>
+            </div>
+            {/* three real calls from the proof set below: the object, and how far under the value it sold */}
+            <div className="ab-hero-art" aria-hidden>
+              {HERO_ART.map((c, i) => (
+                <span key={c.id} className="ab-art" data-i={i}>
+                  {c.imageUrl && <PlateImg src={sizedImg(httpsImg(c.imageUrl), 640)} alt="" loading={i === 0 ? 'eager' : 'lazy'} referrerPolicy="no-referrer" />}
+                  <span className="lx-signal is-good">sold {Math.abs(c.discountPct)}% under</span>
+                </span>
+              ))}
             </div>
           </div>
-
-          {/* the corpus accumulating, 1989 → today: the settled results
-              the hero's first stat counts, as a stroke. */}
-          {CURVE && (
-            <div className="dk-curve" aria-hidden>
-              <div className="dk-curve-plot">
-                <svg viewBox={`0 0 ${CURVE.W} ${CURVE.H}`} preserveAspectRatio="none">
-                  <path d={CURVE.d} className="dk-curve-line dk-draw" data-draw-dur="2800" data-draw-delay="500" />
-                </svg>
-                <span className="dk-curve-dot" style={{ top: `${CURVE.dotY}%` }} />
-              </div>
-              <div className="dk-curve-ticks">
-                {CURVE.ticks.map((t) => (
-                  <span key={t.y} style={{ left: `${t.x}%` }}>{t.y}</span>
-                ))}
-              </div>
-              <span className="dk-curve-cap">settled results, accumulated {CURVE.y0} → {CURVE.y1}</span>
-            </div>
-          )}
         </header>
 
-        {/* ── THE TAPE — evidence as connective tissue ─────────────────── */}
-        {TAPE.length > 8 && (
-          <div className="dk-tape" aria-hidden>
-            <div className="dk-tape-track">
-              {[0, 1].map((dup) => TAPE.map((r, i) => (
-                <span className="dk-chip" key={`${dup}-${i}`}>
-                  <i>{r.t}</i>
-                  <em>{r.h}</em>
-                  <b>${fmt(r.p)}</b>
-                  <Flick size={9} style={{ opacity: 0.35, marginLeft: 18, marginRight: 18 }} />
-                </span>
-              )))}
+        {/* ── HOW IT WORKS: three steps on one real lot ── */}
+        <section className="ab-sec" id="how">
+          <div className="rail">
+            <div className="ab-head">
+              <h2 className="lx-h2">How it works</h2>
+              <p className="lx-sec-note">Three steps, on one real lot.</p>
             </div>
-          </div>
-        )}
-
-        <Sec ord="1" label="The record" title={<>The whole thesis, replayed against history.</>}
-          lede={<>
-            {fmt(F.n)} flagged calls and {fmt(U.n)} unflagged controls{COVER.markets && COVER.partial ? <> — {COVER.markets} lots, the
-            markets whose houses publish what did not sell{COVER.years ? <>, {COVER.years[0]}&ndash;{COVER.years[1]}</> : null} —</> : null} each scored on what the lot
-            actually did next. Two bases are published side by side, because they answer different
-            questions: <b style={{ color: 'var(--color-fg)' }}>all-in</b> is what a buyer paid,
-            including the house&rsquo;s premium; <b style={{ color: 'var(--color-fg)' }}>at hammer</b> strips
-            the premium out for a like-for-like comparison against an estimate that never included it.
-          </>}>
-          <OutcomeCurve dist={DIST} />
-
-          {SERIES.length >= 4 && <RecordYears series={SERIES} />}
-
-          <div className="lx-figure-head rec-head">
-            <h3 className="lx-h3">The record in four measures</h3>
-            <p>Unflagged control against lectr-flagged, same replay, same period. n = {fmt(F.n)} flagged, {fmt(U.n)} unflagged{COVER_TEXT ? <>, {COVER_TEXT}</> : null}.</p>
-          </div>
-          <table className="rec-table">
-            <caption className="sr-only">The record: unflagged control versus lectr-flagged, same replay, same period.</caption>
-            <thead>
-              <tr>
-                <th scope="col">Measure</th>
-                <th scope="col" className="rec-num">Control</th>
-                <th scope="col" className="rec-num">Flagged</th>
-                <th scope="col" className="rec-num">Edge</th>
-              </tr>
-            </thead>
-            <tbody className="dk-s">
-              {RECORD_ROWS.map((r) => (
-                <tr key={r.k}>
-                  <th scope="row">
-                    {r.k}
-                    <i>{r.note}</i>
-                  </th>
-                  <td className="rec-num rec-ctrl" data-label="Control">{r.fmt(r.lo)}</td>
-                  <td className="rec-num rec-flag" data-label="Flagged">{r.fmt(r.hi)}</td>
-                  <td className="rec-num rec-edge" data-label="Edge">{r.edge}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <p style={caption}>
-            Bought-in lots are scored as outcomes rather than dropped, so a flag on something that
-            then failed to sell counts against the record. <Link href="/receipts" className="deck-more">See the full record <Flick size={11} /></Link>
-          </p>
-        </Sec>
-
-        {/* ── STATEMENT — the deck inhales: one number, full frame ──────── */}
-        <section className="deck-statement">
-          <div className="rail dk-s">
-            <div className="statement-fig">{edgeLead >= 0 ? '+' : '−'}<span data-count>{String(Math.abs(edgeLead))}</span><span className="statement-unit">points{HAM ? ' at the hammer' : ''}</span></div>
-            <p className="statement-lede">
-              is what separates a lot lectr flagged from one it didn&rsquo;t, replayed against every
-              sale that came after.
-            </p>
-            <p className="statement-foot">
-              n&nbsp;=&nbsp;{fmt(F.n)} flags{COVER_TEXT ? <> · {COVER_TEXT}</> : null}{HAM ? <> · {pts(edgeAllIn)} all-in, the buyer&rsquo;s premium included</> : null}.
-              Flagged lots failed to sell about as often as unflagged ones ({F.failToSellPct}% against {U.failToSellPct}%):
-              the edge is not bought with more no-sales.
-            </p>
+            <div className="ab-how">
+              <figure className="ab-plate">
+                <span className="ab-plate-img">
+                  <span className="proof-mono" aria-hidden>{(EX_TITLE || '?').charAt(0)}</span>
+                  {EX_IMG && <PlateImg src={EX_IMG} alt={EX_TITLE} loading="lazy" referrerPolicy="no-referrer" />}
+                </span>
+                <figcaption>
+                  <b>{EX_TITLE}</b>
+                  <span>{EX.house} · {String(EX.saleDate).slice(0, 10)}</span>
+                </figcaption>
+              </figure>
+              <ol className="ab-steps">
+                <li>
+                  <h3>Read the object</h3>
+                  <p>The catalogue entry is resolved into maker, form, reference, edition and size, so two lots match on what they are, never on how they were described.</p>
+                </li>
+                <li>
+                  <h3>Price it from what sold</h3>
+                  <p>
+                    <b className="ab-fig">${fmt(EX.ourValueUsd)}</b> from {EX.comps} comparable sales, a recency-weighted median, every one dated before this lot sold.
+                  </p>
+                </li>
+                <li>
+                  <h3>Grade it at the hammer</h3>
+                  <p>
+                    It sold for <b className="ab-fig">${fmt(EX.realizedUsd)}</b>{' '}
+                    <span className="lx-signal is-good">{Math.abs(EX.discountPct)}% under the value</span>
+                  </p>
+                </li>
+              </ol>
+            </div>
+            <div className="ab-discs">
+              <CompTable comps={EX_COMPS} pool={EX.comps} label={`The ${EX.comps} sales it was priced against`} />
+              <details className="ab-disc">
+                <summary>The method in full</summary>
+                <div className="ab-disc-in">
+                  <p style={p}>
+                    The engine does not forecast taste. It answers a narrower question with evidence: given
+                    everything that has actually sold, where should this lot clear, and does the house&rsquo;s
+                    estimate agree?
+                  </p>
+                  <div>
+                    <Step n="1" title="Resolve the object"
+                      body={<>Every lot is parsed into a structured identity — maker, form, model line, reference, edition, dimensions, year, materials — not just a title string. Two lots match on what they <em>are</em>, never on how a cataloguer chose to describe them.</>} />
+                    <Step n="2" title="Build the comparable pool"
+                      body={<>Candidates are scored on title similarity <em>and</em> structural agreement, then put through hard gates: a sofa never comps a chair, a Daytona never comps a Datejust. Pools that don&rsquo;t clear the bar are discarded rather than loosened.</>} />
+                    <Step n="3" title="Price it, with dispersion"
+                      body={<>A recency-weighted median over the surviving pool, with a dispersion guard that widens or withdraws the read when comparable sales disagree with each other.</>} />
+                    <Step n="4" title="Call the direction, and rate the confidence"
+                      body={<>The output is a directional read — trading below or above where comparables clear — carried with a confidence tier calibrated against{calN ? <> {fmt(calN)} scored observations</> : ' the replay'}, and a band showing how tightly reads at that tier have historically landed.</>} />
+                  </div>
+                  <p style={caption}>
+                    Validated by temporal holdout: every call is made using only sales dated strictly before
+                    the lot in question, so the record is what the engine would have said at the time —
+                    not what it can explain in hindsight.{' '}
+                    <Link href="/blog/how-we-built-the-pricing-engine" className="deck-more">The method in full <Flick size={11} /></Link>
+                  </p>
+                </div>
+              </details>
+            </div>
           </div>
         </section>
 
-        {/* "It took 35 years to build" overclaimed — lectr didn't spend the
-            years, the record spans them. Same swagger, honest verb. */}
-        <Sec ord="2" label="The corpus" title={<>Depth is the moat. {ARCHIVE_YEARS} years of results, one schema.</>}
-          lede={<>
-            Comparable-sales pricing is only as good as the pool behind it, and auction results are
-            scattered across houses that publish in different shapes, purge lots when a sale closes,
-            and rarely keep a machine-readable archive. lectr holds all of it in one schema — every
-            lot normalized to a dated FX rate, a declared price basis, and a structured identity, so
-            a 1994 Geneva watch sale and a lot closing tonight are the same kind of object.
-          </>}>
-          <CoverageChart rows={COVERAGE} />
-          <div className="cov-split">
-            <CorpusBars bars={CORPUS_BARS} total={CORPUS_BARS.reduce((t, b) => t + b.n, 0)} />
-          </div>
-          <p style={caption}>
-            Settled records per house by sale year, then by market. The faint segment is coverage
-            that exists but is thin — Christie&rsquo;s has a single lot dated 1989 against 1,331 in
-            1991 — so early depth is shown as early depth, not rounded up. Nothing here is licensed:
-            every row was crawled, normalized and reconciled lot by lot.{' '}
-            <Link href="/blog/q2-2026-science" className="deck-more">What that reconciliation looks like <Flick size={11} /></Link>
-          </p>
-        </Sec>
-
-        <Sec ord="3" label="The value engine" title={<>What a lot is worth, argued from the sales that resemble it.</>}
-          lede={<>
-            The engine does not forecast taste. It answers a narrower question with evidence: given
-            everything that has actually sold, where should this lot clear — and does the house&rsquo;s
-            estimate agree?
-          </>}>
-          <div className="dk-s" style={{ margin: '20px 0 0' }}>
-            <Step n="1" title="Resolve the object"
-              body={<>Every lot is parsed into a structured identity — maker, form, model line, reference, edition, dimensions, year, materials — not just a title string. Two lots match on what they <em>are</em>, never on how a cataloguer chose to describe them.</>} />
-            <Step n="2" title="Build the comparable pool"
-              body={<>Candidates are scored on title similarity <em>and</em> structural agreement, then put through hard gates: a sofa never comps a chair, a Daytona never comps a Datejust. Pools that don&rsquo;t clear the bar are discarded rather than loosened.</>} />
-            <Step n="3" title="Price it, with dispersion"
-              body={<>A recency-weighted median over the surviving pool, with a dispersion guard that widens or withdraws the read when comparable sales disagree with each other.</>} />
-            <Step n="4" title="Call the direction, and rate the confidence"
-              body={<>The output is a directional read — trading below or above where comparables clear — carried with a confidence tier calibrated against{calN ? <> {fmt(calN)} scored observations</> : ' the replay'}, and a band showing how tightly reads at that tier have historically landed.</>} />
-          </div>
-          <p style={caption}>
-            Validated by temporal holdout: every call is made using only sales dated strictly before
-            the lot in question, so the record above is what the engine would have said at the time —
-            not what it can explain in hindsight.{' '}
-            <Link href="/blog/how-we-built-the-pricing-engine" className="deck-more">The method in full <Flick size={11} /></Link>
-          </p>
-        </Sec>
-
-        <Sec ord="4" label="The proof" title={<>We said what it was worth. The room paid less.</>}
-          lede={<>
-            The record above is an aggregate. This is what it looks like as individual lots: the
-            engine priced each object from comparable sold evidence, and the hammer came in under
-            that number. Two of the six below carried <b style={{ color: 'var(--color-fg)' }}>no house
-            estimate at all</b> — lectr&rsquo;s figure was the only valuation in existence when the
-            hammer fell.
-          </>}>
-          <div className="proof-grid dk-s">
-            {proof.cases.filter((c) => !(c as { hero?: boolean }).hero).map((c) => <ProofCase key={c.id} c={c} />)}
-          </div>
-          <p style={caption}>
-            <b style={{ color: 'var(--color-text-muted)' }}>How these were chosen.</b> Of {fmt(PROV.targets)} lots sold
-            since 2024 above a $3,000 estimate, the engine priced {fmt(PROV.priced)} from at least eight
-            comparable sold lots at non-low confidence — and {fmt(PROV.hits)} of those cleared 30% or more below
-            the number. That sweep is exhaustive, not a sample; four of the six above are drawn from it,
-            as is the lot below.
-          </p>
-          <p style={caption}>
-            The no-estimate pair come from Goldin and Sotheby&rsquo;s NBA auctions, which publish none.
-            That population has not been swept exhaustively, so no rate is claimed for it.
-          </p>
-        </Sec>
-
-        <HeroLot c={proof.cases.find((x) => (x as { hero?: boolean }).hero) ?? proof.cases[0]} />
-
-        <Sec ord="5" label="Restraint" title={<>The number we are proudest of is how often it says nothing.</>}
-          lede={<>
-            lectr runs an explicit ladder: a confidence-interval
-            index where the data resolves the sign, a measured demand read where coverage allows, and
-            below that, no movement number at all.
-          </>}>
-          <div className="dk-s lx-stats" style={{ margin: '24px 0 0', paddingTop: 22, borderTop: '1px solid var(--hairline)' }}>
-            <Stat figure={<><span data-count>{String(makerPublish)}</span> of <span data-count>{String(makerTotal)}</span></>}
-              label="Makers clear the 95% bar" note="the rest publish no index — the interval doesn't resolve the sign" />
-            <Stat figure={<><span data-count>{String(drillAbstain)}</span> of <span data-count>{String(drillCount)}</span></>}
-              label="Sub-markets abstain" note="tracked and searchable, but carrying no movement claim" />
-          </div>
-          <p style={caption}>
-            Every published figure names its
-            method and its sample size — and when one drifts, it is restated in public rather than
-            quietly patched.{' '}
-            <Link href="/blog/corrections" className="deck-more">The corrections register <Flick size={11} /></Link>
-          </p>
-
-          <div className="scope-note">
-            <span className="lx-kicker" style={{ margin: '0 0 10px' }}>What this does not cover</span>
-            <p style={{ ...caption, margin: 0 }}>
-              lectr reads <b style={{ color: 'var(--color-text-muted)' }}>auction results only</b> — public sales with a
-              published price, at the houses named above. Private treaty, dealer
-              inventory, fixed-price and buy-now listings are deliberately out: a price nobody bid
-              against is not a comparable, and mixing them in would quietly inflate every figure on
-              this page. Fairs, regional and online-only houses are not yet read, so a maker whose
-              market lives largely outside these rooms will show thinner coverage here than it has in
-              the world. Where that is true, the engine abstains rather than extrapolating.
-            </p>
-          </div>
-        </Sec>
-
-        <Sec ord="6" label="The graph" title={<>One lot, linked to everything that explains it.</>}
-          lede={<>
-            A price is not an answer on its own. Every lot resolves into a chain you can walk — and
-            every step of it is a page, not a footnote. The links below open real ones.
-          </>}>
-          {/* Each node links to a LIVE example — the graph as a tour, not a
-              diagram. Targets are derived (DEMO_MAKER must actually publish;
-              DEMO_REF is tonight's deepest dossier) so a link can never demo
-              a claim the data no longer makes. */}
-          <ol className="chain dk-s">
-            <li className="chain-node">
-              <Link className="chain-k" href="/value">The lot</Link>
-              <span className="chain-v">what it was expected to make, what it made, and the call that preceded it</span>
-            </li>
-            <li className="chain-node">
-              <a className="chain-k" href="#ch-4">Its comparables</a>
-              <span className="chain-v">the exact settled sales the call was argued from, each one clickable</span>
-            </li>
-            <li className="chain-node">
-              <Link className="chain-k" href="/analytics">Its sub-market</Link>
-              <span className="chain-v">cards by era and sport, watch families, art kinds, design materials</span>
-            </li>
-            <li className="chain-node">
-              {/* plain <a>, not Link: artist routes ship no RSC .txt payload,
-                  so Link's viewport prefetch 404s in the console sitewide */}
-              <a className="chain-k" href={DEMO_MAKER ? `/${DEMO_MAKER}` : '/makers'}>Its maker</a>
-              <span className="chain-v">a quality-controlled index, published only where the interval resolves</span>
-            </li>
-            <li className="chain-node">
-              <Link className="chain-k" href={DEMO_REF ? `/ref?id=${DEMO_REF}` : '/analytics'}>Its reference</Link>
-              <span className="chain-v">one of {fmt(refCount)} dossiers, each with the full yearly series for that model line</span>
-            </li>
-          </ol>
-
-          <p style={p}>
-            Tracked lots keep permanent addresses. A lot the house purges the moment its sale ends
-            stays resolvable here — with its estimate, its result, and the call that preceded it —
-            which is what makes the archive usable as evidence rather than nostalgia.
-          </p>
-        </Sec>
-
-        <Sec ord="7" label="What it changes" title={<>For the person holding the paddle.</>}
-          lede={<>
-            A price is only useful if it changes what someone does. Four people ask the same question
-            — what does this actually clear at, and how sure can you be — and get four different days
-            out of the answer.
-          </>}>
-          <div className="value-list dk-s">
-            {[
-              {
-                who: 'The specialist',
-                job: 'setting a reserve',
-                before: 'memory, three catalogues, and a feel for the room',
-                after: 'the comparable sales on the page — dated, with their spread — before the consignment conversation',
-              },
-              {
-                who: 'The collector',
-                job: 'deciding what to bid',
-                before: 'the estimate, the atmosphere, and how badly you want it',
-                after: 'where comparable examples actually cleared, which is the difference between conviction and nerve',
-              },
-              {
-                who: 'The lender or insurer',
-                job: 'marking a book',
-                before: 'a valuation letter that cannot be re-derived',
-                after: 'a number defensible line by line — method named, sample size shown, and an abstention where the data will not carry a figure',
-              },
-              {
-                who: 'The seller',
-                job: 'choosing where to consign',
-                before: 'whichever house asked first',
-                after: 'what the object is worth before someone else says, and which house has historically cleared that kind of lot highest',
-              },
-            ].map((r) => (
-              <div className="value-row" key={r.who}>
-                <div className="value-head">
-                  <span className="value-who">{r.who}</span>
-                  <span className="value-job">{r.job}</span>
-                </div>
-                <div className="value-swap">
-                  <span className="value-before"><i>today</i>{r.before}</span>
-                  <span className="value-after"><i>with lectr</i>{r.after}</span>
-                </div>
+        {/* ── THE RECORD: one chart; the table and the histogram fold away ── */}
+        <section className="ab-sec ab-band" id="record">
+          <div className="rail">
+            <div className="ab-head ab-head-row">
+              <div>
+                <h2 className="lx-h2">The record</h2>
+                <p className="lx-sec-note">
+                  {fmt(F.n)} flagged calls and {fmt(U.n)} unflagged controls, each scored on what the lot did next.
+                </p>
               </div>
-            ))}
+              <Link href="/receipts" className="lx-pill lx-pill--sm">See the full record</Link>
+            </div>
+            {SERIES.length >= 4 && <RecordYears series={SERIES} />}
+            <div className="ab-discs">
+              <details className="ab-disc">
+                <summary>The record in four measures</summary>
+                <div className="ab-disc-in">
+                  <p style={{ ...p, fontSize: 14 }}>
+                    Unflagged control against lectr-flagged, same replay, same period. n = {fmt(F.n)} flagged, {fmt(U.n)} unflagged{COVER_TEXT ? <>, {COVER_TEXT}</> : null}
+                    {COVER.markets && COVER.partial ? <> — the markets whose houses publish what did not sell</> : null}.
+                    Two bases are published side by side: <b style={{ color: 'var(--color-fg)' }}>all-in</b> is what a buyer paid,
+                    including the house&rsquo;s premium; <b style={{ color: 'var(--color-fg)' }}>at hammer</b> strips
+                    the premium out for a like-for-like comparison against an estimate that never included it.
+                  </p>
+                  <table className="rec-table">
+                    <caption className="sr-only">The record: unflagged control versus lectr-flagged, same replay, same period.</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Measure</th>
+                        <th scope="col" className="rec-num">Control</th>
+                        <th scope="col" className="rec-num">Flagged</th>
+                        <th scope="col" className="rec-num">Edge</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {RECORD_ROWS.map((r) => (
+                        <tr key={r.k}>
+                          <th scope="row">
+                            {r.k}
+                            <i>{r.note}</i>
+                          </th>
+                          <td className="rec-num rec-ctrl" data-label="Control">{r.fmt(r.lo)}</td>
+                          <td className="rec-num rec-flag" data-label="Flagged">{r.fmt(r.hi)}</td>
+                          <td className="rec-num rec-edge" data-label="Edge">{r.edge}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p style={caption}>
+                    Bought-in lots are scored as outcomes rather than dropped, so a flag on something that
+                    then failed to sell counts against the record. Flagged lots failed to sell about as often as
+                    unflagged ones ({F.failToSellPct}% against {U.failToSellPct}%): the edge is not bought with more no-sales.
+                    {HAM ? <> The lead figure is {pts(edgeLead)} at the hammer; {pts(edgeAllIn)} all-in, the buyer&rsquo;s premium included.</> : null}
+                  </p>
+                </div>
+              </details>
+              <details className="ab-disc">
+                <summary>Where every result landed</summary>
+                <div className="ab-disc-in">
+                  <OutcomeCurve dist={DIST} />
+                </div>
+              </details>
+            </div>
           </div>
-        </Sec>
+        </section>
 
-        {liveBook && <LiveBand book={liveBook} />}
+        {/* ── THE PROOF: the record as individual lots, each with its photo ── */}
+        <section className="ab-sec" id="proof">
+          <div className="rail">
+            <div className="ab-head">
+              <h2 className="lx-h2">The proof, lot by lot</h2>
+              <p className="lx-sec-note">The engine priced each object from comparable sales. The hammer came in under that number.</p>
+            </div>
+          </div>
+          <div className="ab-proofs-wrap">
+            <div className="ab-proofs">
+              {PROOFS.map((c) => <ProofMini key={c.id} c={c} />)}
+            </div>
+          </div>
+          <div className="rail">
+            <div className="ab-discs">
+              <details className="ab-disc">
+                <summary>How these were chosen</summary>
+                <div className="ab-disc-in">
+                  <p style={{ ...caption, marginTop: 0 }}>
+                    Of {fmt(PROV.targets)} lots sold
+                    since 2024 above a $3,000 estimate, the engine priced {fmt(PROV.priced)} from at least eight
+                    comparable sold lots at non-low confidence — and {fmt(PROV.hits)} of those cleared 30% or more below
+                    the number. That sweep is exhaustive, not a sample; four of the six above are drawn from it,
+                    as is the lot in How it works.
+                  </p>
+                  <p style={caption}>
+                    Two of the six carried no house estimate at all: lectr&rsquo;s figure was the only valuation in existence
+                    when the hammer fell. That pair comes from Goldin and Sotheby&rsquo;s NBA auctions, which publish none.
+                    That population has not been swept exhaustively, so no rate is claimed for it.
+                  </p>
+                </div>
+              </details>
+            </div>
+          </div>
+        </section>
 
-        <section className="deck-close">
-          <div className="rail dk-s">
+        {/* ── THE CORPUS: one compact stat row; the coverage charts fold away ── */}
+        <section className="ab-sec ab-band" id="corpus">
+          <div className="rail">
+            <div className="ab-head">
+              <h2 className="lx-h2">The corpus</h2>
+              <p className="lx-sec-note">{ARCHIVE_YEARS} years of auction results, held in one schema. Nothing licensed: every row crawled and reconciled lot by lot.</p>
+            </div>
+            <div className="ab-stats">
+              <div className="lx-stat">
+                <span className="lx-stat-v"><BookTotal fallback={meta.totalLots} /></span>
+                <span className="lx-stat-k">lots read</span>
+              </div>
+              <div className="lx-stat">
+                <span className="lx-stat-v"><BookTotal fallback={meta.totalSold} field="sold" /></span>
+                <span className="lx-stat-k">settled results</span>
+              </div>
+              <div className="lx-stat">
+                <span className="lx-stat-v"><BookTotal fallback={meta.sources.length} field="sources" format={false} /></span>
+                <span className="lx-stat-k">auction houses</span>
+              </div>
+              <div className="lx-stat">
+                <span className="lx-stat-v">{fmt(refCount)}</span>
+                <span className="lx-stat-k">reference dossiers</span>
+              </div>
+            </div>
+            <div className="ab-discs">
+              <details className="ab-disc">
+                <summary>Coverage by house and by market</summary>
+                <div className="ab-disc-in">
+                  <p style={p}>
+                    Comparable-sales pricing is only as good as the pool behind it, and auction results are
+                    scattered across houses that publish in different shapes, purge lots when a sale closes,
+                    and rarely keep a machine-readable archive. lectr holds all of it in one schema — every
+                    lot normalized to a dated FX rate, a declared price basis, and a structured identity, so
+                    a 1994 Geneva watch sale and a lot closing tonight are the same kind of object.
+                  </p>
+                  <CoverageChart rows={COVERAGE} />
+                  <div className="cov-split">
+                    <CorpusBars bars={CORPUS_BARS} total={CORPUS_BARS.reduce((t, b) => t + b.n, 0)} />
+                  </div>
+                  <p style={caption}>
+                    Settled records per house by sale year, then by market. The faint segment is coverage
+                    that exists but is thin — Christie&rsquo;s has a single lot dated 1989 against 1,331 in
+                    1991 — so early depth is shown as early depth, not rounded up.{' '}
+                    <Link href="/blog/q2-2026-science" className="deck-more">What that reconciliation looks like <Flick size={11} /></Link>
+                  </p>
+                </div>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        {/* ── READ MORE: the long material, one disclosure each ── */}
+        <section className="ab-sec" id="more">
+          <div className="rail">
+            <div className="ab-head">
+              <h2 className="lx-h2">Read more</h2>
+            </div>
+            <div className="ab-discs ab-discs-top">
+              <details className="ab-disc">
+                <summary>
+                  <span>What it refuses to say</span>
+                  <i>{makerPublish} of {makerTotal} makers clear the 95% bar</i>
+                </summary>
+                <div className="ab-disc-in">
+                  <p style={p}>
+                    The number we are proudest of is how often it says nothing. lectr runs an explicit ladder: a confidence-interval
+                    index where the data resolves the sign, a measured demand read where coverage allows, and
+                    below that, no movement number at all.
+                  </p>
+                  <div className="lx-stats" style={{ margin: '8px 0 0', paddingTop: 18, borderTop: '1px solid var(--hairline)' }}>
+                    <Stat figure={<>{String(makerPublish)} of {String(makerTotal)}</>}
+                      label="Makers clear the 95% bar" note="the rest publish no index — the interval doesn't resolve the sign" />
+                    <Stat figure={<>{String(drillAbstain)} of {String(drillCount)}</>}
+                      label="Sub-markets abstain" note="tracked and searchable, but carrying no movement claim" />
+                  </div>
+                  <p style={caption}>
+                    Every published figure names its
+                    method and its sample size — and when one drifts, it is restated in public rather than
+                    quietly patched.{' '}
+                    <Link href="/blog/corrections" className="deck-more">The corrections register <Flick size={11} /></Link>
+                  </p>
+                  <div className="scope-note">
+                    <span className="lx-kicker" style={{ margin: '0 0 10px' }}>What this does not cover</span>
+                    <p style={{ ...caption, margin: 0 }}>
+                      lectr reads <b style={{ color: 'var(--color-text-muted)' }}>auction results only</b> — public sales with a
+                      published price, at the houses named above. Private treaty, dealer
+                      inventory, fixed-price and buy-now listings are deliberately out: a price nobody bid
+                      against is not a comparable, and mixing them in would quietly inflate every figure on
+                      this page. Fairs, regional and online-only houses are not yet read, so a maker whose
+                      market lives largely outside these rooms will show thinner coverage here than it has in
+                      the world. Where that is true, the engine abstains rather than extrapolating.
+                    </p>
+                  </div>
+                </div>
+              </details>
+
+              {liveBook && (
+                <details className="ab-disc">
+                  <summary>
+                    <span>Tonight&rsquo;s book</span>
+                    <i>{fmt(liveBook.total)} lots live, {liveBook.called} called</i>
+                  </summary>
+                  <div className="ab-disc-in ab-flat">
+                    <LiveBand book={liveBook} />
+                  </div>
+                </details>
+              )}
+
+              <details className="ab-disc">
+                <summary>
+                  <span>One lot, linked to everything that explains it</span>
+                  <i>{fmt(refCount)} reference dossiers</i>
+                </summary>
+                <div className="ab-disc-in">
+                  <p style={p}>
+                    A price is not an answer on its own. Every lot resolves into a chain you can walk — and
+                    every step of it is a page, not a footnote. The links below open real ones.
+                  </p>
+                  {/* Each node links to a LIVE example. Targets are derived
+                      (DEMO_MAKER must actually publish; DEMO_REF is tonight's
+                      deepest dossier) so a link can never demo a claim the
+                      data no longer makes. */}
+                  <ol className="chain">
+                    <li className="chain-node">
+                      <Link className="chain-k" href="/value">The lot</Link>
+                      <span className="chain-v">what it was expected to make, what it made, and the call that preceded it</span>
+                    </li>
+                    <li className="chain-node">
+                      <a className="chain-k" href="#proof">Its comparables</a>
+                      <span className="chain-v">the exact settled sales the call was argued from, each one clickable</span>
+                    </li>
+                    <li className="chain-node">
+                      <Link className="chain-k" href="/analytics">Its sub-market</Link>
+                      <span className="chain-v">cards by era and sport, watch families, art kinds, design materials</span>
+                    </li>
+                    <li className="chain-node">
+                      {/* plain <a>, not Link: artist routes ship no RSC .txt payload,
+                          so Link's viewport prefetch 404s in the console sitewide */}
+                      <a className="chain-k" href={DEMO_MAKER ? `/${DEMO_MAKER}` : '/makers'}>Its maker</a>
+                      <span className="chain-v">a quality-controlled index, published only where the interval resolves</span>
+                    </li>
+                    <li className="chain-node">
+                      <Link className="chain-k" href={DEMO_REF ? `/ref?id=${DEMO_REF}` : '/analytics'}>Its reference</Link>
+                      <span className="chain-v">one of {fmt(refCount)} dossiers, each with the full yearly series for that model line</span>
+                    </li>
+                  </ol>
+                  <p style={p}>
+                    Tracked lots keep permanent addresses. A lot the house purges the moment its sale ends
+                    stays resolvable here — with its estimate, its result, and the call that preceded it —
+                    which is what makes the archive usable as evidence rather than nostalgia.
+                  </p>
+                </div>
+              </details>
+
+              <details className="ab-disc">
+                <summary>
+                  <span>Who it is for</span>
+                  <i>the specialist, the collector, the lender, the seller</i>
+                </summary>
+                <div className="ab-disc-in">
+                  <div className="value-list">
+                    {[
+                      {
+                        who: 'The specialist',
+                        job: 'setting a reserve',
+                        before: 'memory, three catalogues, and a feel for the room',
+                        after: 'the comparable sales on the page — dated, with their spread — before the consignment conversation',
+                      },
+                      {
+                        who: 'The collector',
+                        job: 'deciding what to bid',
+                        before: 'the estimate, the atmosphere, and how badly you want it',
+                        after: 'where comparable examples actually cleared, which is the difference between conviction and nerve',
+                      },
+                      {
+                        who: 'The lender or insurer',
+                        job: 'marking a book',
+                        before: 'a valuation letter that cannot be re-derived',
+                        after: 'a number defensible line by line — method named, sample size shown, and an abstention where the data will not carry a figure',
+                      },
+                      {
+                        who: 'The seller',
+                        job: 'choosing where to consign',
+                        before: 'whichever house asked first',
+                        after: 'what the object is worth before someone else says, and which house has historically cleared that kind of lot highest',
+                      },
+                    ].map((r) => (
+                      <div className="value-row" key={r.who}>
+                        <div className="value-head">
+                          <span className="value-who">{r.who}</span>
+                          <span className="value-job">{r.job}</span>
+                        </div>
+                        <div className="value-swap">
+                          <span className="value-before"><i>today</i>{r.before}</span>
+                          <span className="value-after"><i>with lectr</i>{r.after}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <section className="deck-close ab-close">
+          <div className="rail">
             <p className="close-line">
               Stop bidding against a guess.
             </p>
@@ -1024,7 +975,7 @@ export default function AboutPage() {
             </div>
             <p style={{ ...caption, marginTop: 26 }}>
               Figures on this page are read from the live corpus at build time, dated{' '}
-              {String(meta.lastCrawl).slice(0, 10)}. They change when the market does. Each quarter is
+              {String(meta.lastCrawl).slice(0, 10)}. Each quarter is
               written up market by market —{' '}
               <Link href="/blog/q2-2026-watches" className="deck-more">watches</Link>,{' '}
               <Link href="/blog/q2-2026-art" className="deck-more">art</Link>,{' '}
@@ -1814,5 +1765,147 @@ const DECK_CSS = `
   }
   @media (min-width: 1180px) {
     .proof-shot { flex-basis: 36%; }
+  }
+
+  /* ══ THE PRODUCT PAGE (Nov 30): hero, three steps on a real lot, the record
+     chart, the proof row, the corpus strip, read-more disclosures, a closer.
+     The long material folds into disclosures; nothing measured was deleted. ══ */
+  .ab { --ab-gap: clamp(56px, 7vw, 96px); }
+  .ab-hero { padding: clamp(40px, 6vw, 88px) 0 clamp(8px, 2vw, 24px); }
+  .ab-h1 { margin-top: 14px; max-width: 18ch; }
+  .ab-h1 span { color: var(--color-text-muted); }
+  .ab-result { display: flex; flex-direction: column; gap: 6px; margin-top: clamp(28px, 4vw, 48px); }
+  .ab-result-v { font-size: clamp(72px, 11vw, 148px); font-weight: 300; letter-spacing: -0.05em; line-height: 0.95; color: var(--color-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ab-result-v.is-good { color: var(--color-up); }
+  .ab-result-w { margin-top: 8px; font-size: 19px; line-height: 1.35; color: var(--color-fg); max-width: 40ch; }
+  .ab-result-s { font-size: 13px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+  .ab-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: clamp(24px, 3vw, 36px); }
+  .ab-cta .lx-pill { min-height: 48px; padding: 0 26px; font-size: 15px; }
+  .ab-link { font-size: 14.5px; color: var(--color-fg); text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--hairline)); text-underline-offset: 4px; }
+  .ab-free { font-size: 13px; color: var(--color-text-muted); }
+
+  .ab-sec { padding: var(--ab-gap) 0 0; scroll-margin-top: 72px; }
+  .ab-band { margin-top: var(--ab-gap); padding-block: clamp(48px, 6vw, 80px); background: var(--color-bg-elevated, var(--color-bg)); border-block: 1px solid var(--hairline); }
+  .ab-band + .ab-sec:not(.ab-band) { padding-top: var(--ab-gap); }
+  .ab-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: clamp(20px, 2.6vw, 32px); }
+  .ab-head .lx-sec-note { max-width: 60ch; }
+  .ab-head-row { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .ab-head-row > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+  /* how it works: the lot's plate beside three steps */
+  .ab-how { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+  .ab-plate { margin: 0; }
+  .ab-plate-img { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; border-radius: 16px; background: #fff; border: 1px solid var(--hairline); overflow: hidden; }
+  .ab-plate-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: clamp(12px, 2vw, 24px); }
+  .ab-plate-img:has(img) .proof-mono { display: none; }
+  .ab-plate figcaption { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; font-size: 13px; color: var(--color-text-muted); }
+  .ab-plate figcaption b { font-size: 15px; font-weight: 450; color: var(--color-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ab-steps { list-style: none; margin: 0; padding: 0; }
+  .ab-steps li { padding: 20px 0; border-top: 1px solid var(--hairline); }
+  .ab-steps li:last-child { border-bottom: 1px solid var(--hairline); }
+  .ab-steps h3 { margin: 0 0 6px; font-size: 19px; font-weight: 400; letter-spacing: -0.012em; color: var(--color-fg); }
+  .ab-steps p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--color-text-secondary); max-width: 52ch; }
+  .ab-fig { font-family: var(--font-mono), monospace; font-size: 17px; font-weight: 400; color: var(--color-fg); font-variant-numeric: tabular-nums; }
+  .ab-steps .lx-signal { margin-left: 6px; vertical-align: 1px; }
+
+  /* disclosures */
+  .ab-discs { margin-top: clamp(22px, 3vw, 34px); border-top: 1px solid var(--hairline); }
+  .ab-discs-top { margin-top: 0; }
+  .ab-disc, .ab-discs > .comp-disc { border-bottom: 1px solid var(--hairline); margin: 0; }
+  .ab-disc > summary, .ab-discs > .comp-disc > summary {
+    position: relative; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; min-height: 54px; padding: 15px 30px 15px 0;
+    cursor: pointer; list-style: none; font-size: 15.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--color-fg);
+  }
+  .ab-disc > summary::-webkit-details-marker { display: none; }
+  .ab-disc > summary i { font-style: normal; font-size: 13px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+  .ab-disc > summary::after, .ab-discs > .comp-disc > summary::after {
+    content: ''; position: absolute; right: 4px; top: 21px; width: 8px; height: 8px;
+    border-right: 1.5px solid var(--color-text-secondary); border-bottom: 1.5px solid var(--color-text-secondary); transform: rotate(45deg);
+    transition: transform .18s ease;
+  }
+  .ab-disc[open] > summary::after, .ab-discs > .comp-disc[open] > summary::after { transform: rotate(-135deg); top: 26px; }
+  .ab-discs > .comp-disc .comp-caret { display: none; }
+  .ab-disc > summary:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+  .ab-disc-in { padding: 4px 0 28px; max-width: 980px; }
+  .ab-disc-in > :first-child { margin-top: 0; }
+  .ab-flat .deck-live { padding: 0; }
+  .ab-flat .rail { padding-inline: 0; max-width: none; }
+  .ab-flat .deck-h { font-size: 22px; line-height: 1.25; }
+  .ab-disc-in .dist, .ab-disc-in .cov { margin-top: 8px; }
+
+  /* the record band keeps one chart */
+  .ab-band .yrs { margin: 0; }
+
+  /* the proof row: a snap-scroller on a phone, a grid on a desktop */
+  .ab-proofs-wrap { max-width: var(--content-max); margin-inline: auto; padding-inline: var(--gutter); }
+  .ab-proofs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  .ab-proof { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--hairline); border-radius: 16px; background: var(--color-bg-elevated, var(--color-bg)); overflow: hidden; }
+  .ab-proof-shot { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; background: #fff; border-bottom: 1px solid var(--hairline); }
+  .ab-proof-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 14px; }
+  .ab-proof-shot:has(img) .proof-mono { display: none; }
+  .ab-proof-body { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px 12px; min-width: 0; }
+  .ab-proof-meta { font-size: 12.5px; color: var(--color-text-muted); text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ab-proof-title { margin: 0; font-size: 15.5px; font-weight: 450; line-height: 1.35; letter-spacing: -0.005em; color: var(--color-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.7em; }
+  .ab-proof-line { margin: 0; font-size: 13.5px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+  .ab-proof-line b { font-family: var(--font-mono), monospace; font-weight: 400; color: var(--color-fg); }
+  .ab-proof-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .ab-proof-conf { font-size: 12.5px; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ab-proof .comp-disc { margin-top: 4px; border-top: 1px solid var(--hairline); }
+  .ab-proof .comp-disc > summary { min-height: 44px; font-size: 13px; }
+
+  /* the corpus: one compact stat row */
+  .ab-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border: 1px solid var(--hairline); border-radius: 16px; background: var(--color-bg); }
+  .ab-stats .lx-stat { padding: 18px 20px; gap: 4px; border-left: 1px solid var(--hairline); }
+  .ab-stats .lx-stat:first-child { border-left: 0; }
+  .ab-stats .lx-stat-v { font-size: 30px; white-space: nowrap; }
+  .ab-stats .lx-stat-k { font-size: 13px; }
+
+  .ab-close { margin-top: var(--ab-gap); }
+
+  @media (max-width: 899px) {
+    .ab-how { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .ab-proofs-wrap { padding-inline: 0; }
+    .ab-proofs {
+      display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+      padding-inline: var(--gutter); scroll-padding-inline: var(--gutter);
+    }
+    .ab-proofs::-webkit-scrollbar { display: none; }
+    .ab-proof { flex: 0 0 min(78vw, 320px); scroll-snap-align: start; }
+  }
+  @media (max-width: 640px) {
+    .ab { --ab-gap: 44px; }
+    .ab-hero { padding: 28px 0 0; }
+    .ab-h1 { margin-top: 10px; }
+    .ab-result { margin-top: 22px; gap: 4px; }
+    .ab-result-v { font-size: 32px; letter-spacing: -0.03em; line-height: 1.05; }
+    .ab-result-w { font-size: 15.5px; margin-top: 2px; }
+    .ab-cta { margin-top: 20px; gap: 10px 16px; }
+    .ab-cta .lx-pill { flex: 1 1 100%; }
+    .ab-band { padding-block: 40px; }
+    .ab-head { margin-bottom: 16px; }
+    .ab-head-row .lx-pill { order: 3; }
+    .ab-plate-img { aspect-ratio: 16 / 10; }
+    .ab-plate figcaption { margin-top: 8px; }
+    .ab-steps li { padding: 14px 0; }
+    .ab-steps h3 { font-size: 17px; margin-bottom: 4px; }
+    .ab-steps p { font-size: 14.5px; }
+    .ab-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ab-stats .lx-stat { padding: 14px 14px; }
+    .ab-stats .lx-stat:nth-child(odd) { border-left: 0; }
+    .ab-stats .lx-stat:nth-child(n+3) { border-top: 1px solid var(--hairline); }
+    .ab-stats .lx-stat-v { font-size: 22px !important; }
+    .ab-disc > summary { font-size: 15px; }
+    .ab-disc > summary i { flex-basis: 100%; }
+  }
+
+  /* the hero's art: three real lots from the proof set, desktop only */
+  .ab-hero-art { display: none; }
+  @media (min-width: 1000px) {
+    .ab-hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; }
+    .ab-hero-art { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .ab-art { position: relative; display: block; aspect-ratio: 1 / 1; border-radius: 16px; background: #fff; border: 1px solid var(--hairline); overflow: hidden; }
+    .ab-art[data-i="0"] { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
+    .ab-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 18px 18px 46px; }
+    .ab-art .lx-signal { position: absolute; left: 12px; bottom: 12px; background: color-mix(in srgb, var(--color-up) 12%, #fff); }
   }
 `;

@@ -16,20 +16,26 @@
 import React, { useMemo, useState } from 'react';
 import HeroChart from '../../preview/terminal/HeroChart';
 import type { MarketData } from '../../hooks/useRayData';
-import { FigHead, heroTicks, YTicks, marketNameLc } from './parts';
+import { ChartCard, heroTicks, YTicks, marketNameLc, usePhone } from './parts';
 
-const CHART_H = 200;
 
 interface Tab {
   id: string;
   label: string;
-  title: string;
+  /** the latest reading and the quarter it is for */
+  value: string;
+  valueNote: string;
+  /** one short sentence */
   says: React.ReactNode;
+  /** the full basis, behind the disclosure */
+  how: React.ReactNode;
   chart: React.ReactNode;
 }
 
 export default function MarketCockpit({ marketData, scope }: { marketData: MarketData | null; scope: string }) {
   const [activeId, setActiveId] = useState('st');
+  const phone = usePhone();
+  const CHART_H = phone ? 200 : 240;
 
   const tabs = useMemo(() => {
     const out: Tab[] = [];
@@ -44,8 +50,10 @@ export default function MarketCockpit({ marketData, scope }: { marketData: Marke
       out.push({
         id: 'st',
         label: 'Sell-through',
-        title: `Sell-through · ${Math.round(last.value)}% in ${last.period}`,
-        says: (
+        value: `${Math.round(last.value)}%`,
+        valueNote: `sold, ${last.period}`,
+        says: <>The share of offered lots that found a buyer, each quarter.</>,
+        how: (
           <>
             The share of offered lots that sold in {where}, each quarter from {win[0].period} to {last.period}
             {offered > 0 ? <>, on {offered.toLocaleString()} lots</> : null}. Unsold lots are counted only where the house publishes them.
@@ -76,8 +84,10 @@ export default function MarketCockpit({ marketData, scope }: { marketData: Marke
         out.push({
           id: 'depth',
           label: 'Sales volume',
-          title: `Sales volume · ${Math.round(last.value).toLocaleString()} in ${last.period}`,
-          says: (
+          value: Math.round(last.value).toLocaleString(),
+          valueNote: `lots sold, ${last.period}`,
+          says: <>Lots sold each quarter: a count of activity, not a price.</>,
+          how: (
             <>
               Lots sold per quarter in {where}, {win[0].period} to {last.period}, on {Math.round(total).toLocaleString()} sales.
               A count of activity, not a price; the quarter in progress is left out.
@@ -100,28 +110,30 @@ export default function MarketCockpit({ marketData, scope }: { marketData: Marke
     }
 
     return out;
-  }, [marketData, scope]);
+  }, [marketData, scope, CHART_H]);
 
   if (!tabs.length) return null;
   // scope changes can retire the active view — fall back to the first
   const tab = tabs.find(t => t.id === activeId) ?? tabs[0];
 
   return (
-    <figure className="ray-mc lx-figure lx-card an-wide">
-      <FigHead
-        title={tab.title}
-        action={tabs.length > 1 ? (
-          <span className="an-seg" role="tablist" aria-label="Liquidity read">
-            {tabs.map(t => (
-              <button key={t.id} type="button" role="tab" className="lx-chip"
-                aria-selected={t.id === tab.id} onClick={() => setActiveId(t.id)}>{t.label}</button>
-            ))}
-          </span>
-        ) : undefined}
-      >
-        {tab.says}
-      </FigHead>
+    <ChartCard
+      className="ray-mc"
+      title={tab.label}
+      says={tab.says}
+      value={tab.value}
+      valueNote={tab.valueNote}
+      action={tabs.length > 1 ? (
+        <span className="an-seg" role="tablist" aria-label="Liquidity read">
+          {tabs.map(t => (
+            <button key={t.id} type="button" role="tab" className="lx-chip"
+              aria-selected={t.id === tab.id} onClick={() => setActiveId(t.id)}>{t.label}</button>
+          ))}
+        </span>
+      ) : undefined}
+      how={<p>{tab.how}</p>}
+    >
       {tab.chart}
-    </figure>
+    </ChartCard>
   );
 }

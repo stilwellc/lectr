@@ -121,18 +121,18 @@ const edgeWhen = (d: DeskData): boolean => d.saved.length > 0;
 /** the tap that fills each room — "Watch" buttons live on this page (the
  *  picks' bookmark), /value has today's below-market lots and tonight's
  *  closers, /receipts the engine's own settled record */
-const WATCH_TAP = { label: 'Watch a lot from For you', href: '#for-you' };
+const WATCH_TAP = { label: 'Watch a lot', href: '#for-you' };
 const FILLS: Record<string, SectionFill> = {
   week: { text: 'every close of yours — watches, picks, the sales of your names — day by day', how: 'it fills as you watch lots and follow names', tap: WATCH_TAP },
   watching: { text: 'your live lots: signals and bids tracked to the hammer', how: 'bookmark any lot on lectr and it lands here', tap: WATCH_TAP },
-  budget: { text: 'your watches grouped by close night against your band, and what the band buys this week', how: 'it fills as you watch lots and set a band', tap: { label: 'Today’s below-market lots', href: '/value' } },
+  budget: { text: 'your watches grouped by close night against your band, and what the band buys this week', how: 'it fills as you watch lots and set a band', tap: { label: 'Below-market lots', href: '/value' } },
   portfolio: { text: 'the pieces you own, re-marked over time against their makers’ sales', how: 'it fills when a settled watch is marked “I won it”', tap: WATCH_TAP },
   market: { text: 'the names you follow or own and their 12-month pulse', how: 'it fills as you follow names', tap: { label: 'Follow a name', href: '/makers' } },
   names: { text: 'the upcoming sales of every name you follow or own, and the names with nothing live', how: 'it fills as you follow names', tap: { label: 'Follow a name', href: '/makers' } },
   record: { text: 'every settled watch judged against its estimate — your eye, measured', how: 'it fills as your watches settle', tap: { label: 'Tonight’s closers', href: '/value?sort=closing' } },
-  edge: { text: 'your calls graded against the hammer, by market, with the receipts', how: 'it fills as your watches settle', tap: { label: 'The engine’s own record', href: '/receipts' } },
+  edge: { text: 'your calls graded against the hammer, by market, with the receipts', how: 'it fills as your watches settle', tap: { label: 'The engine’s record', href: '/receipts' } },
   collection: { text: 'the pieces you own, appraised against the live market nightly', how: 'it fills when a settled watch is marked “I won it”', tap: WATCH_TAP },
-  history: { text: 'the line-item receipt of every settled watch', how: 'it fills as your watches settle', tap: { label: 'The engine’s own record', href: '/receipts' } },
+  history: { text: 'the line-item receipt of every settled watch', how: 'it fills as your watches settle', tap: { label: 'The engine’s record', href: '/receipts' } },
 };
 
 const noPill = (): SectionMeta | null => null;

@@ -20,7 +20,12 @@ import type { AuctionLot } from '../../../types';
 import { RankMark } from '../../../components/marks';
 import { belowSignalOf, feedTone } from '../../../components/LotBrowser';
 import { recNote, type Taste, type Rec } from '../../../lib/recs';
-import { DeskRow, priceFigureOf, rowWhoOf } from '../row';
+import Link from 'next/link';
+import { priceFigureOf, rowWhoOf } from '../row';
+import { Plate } from '../thumb';
+import { imageOf } from '../../../lib/house-images';
+import { lotFace } from '../../../lib/lot-face';
+import { signalWords } from '../../../components/LotCard';
 import { PickFeedback, UndoSeat, usePickFeedback, withUndoSeat } from '../../../components/PickFeedback';
 import QuickStart from '../../../components/QuickStart';
 import { usePricePref, priceText } from '../../../lib/interests';
@@ -82,7 +87,7 @@ export function RecsRoom({ book, deal, compLots, taste, ready, isSaved, onToggle
   // a phone keeps the ⋯ sheet for More like this / Not for me (44px targets)
   const { narrow } = useDesk();
   // the rows the room opens on: six (a desk whose own watches lead the page: three)
-  const page = compact ? 3 : 6;
+  const page = compact ? 4 : 8;
   const [shown, setShown] = useState<number | null>(null);
   const visible = shown ?? page;
   // "More like this / Not for me" — this device only (app/lib/recs-signals)
@@ -130,7 +135,7 @@ export function RecsRoom({ book, deal, compLots, taste, ready, isSaved, onToggle
   return (
     <section id="for-you" className="ray-saved-section rail ray-enter ck-foryou" aria-label="Lots you may like">
       <div className="ns-plate" style={{ paddingTop: 18 }}>
-        <RoomHead mark={<RankMark size={17} />} title="Lots you may like" style={{ marginBottom: cold ? 4 : 16 }}
+        <RoomHead mark={<RankMark size={17} />} title="For you" style={{ marginBottom: cold ? 4 : 12 }}
           help={{ name: 'Lots you may like', body: <>            Every lot on the block is read against what you <b>own</b>, <b>save</b>, <b>follow</b> and <b>search</b> — in
             that order of weight, recent saves louder than old ones. A lot qualifies only through a real tie: the same
             maker, player, Pokémon or subject; the same card in another grade; the same franchise or model line; or,
@@ -188,29 +193,48 @@ export function RecsRoom({ book, deal, compLots, taste, ready, isSaved, onToggle
             {!editing && <button type="button" className="ray-toolbar-pill" style={{ marginTop: 14 }} onClick={() => setEditing(true)}>Add a follow</button>}
           </div>
         ) : (
-          <div className="dk-list ck-picks-list">
+          // (Nov 30, the upgrade) every pick is a PHOTO CARD: the lot on a plate,
+          // the engine's call as a chip over it, the title, ONE line of why it is
+          // here (recNote's short form — the full reason rides in its title), the
+          // figure, then Watch and a quiet Not for me. A phone swipes the row; a
+          // desk reads a grid. The card keeps the row's hooks (j/k, pick_open).
+          <div className="dh-picks ck-picks-list" role="list">
             {seats.map((r, i) => {
               if ('undoSeat' in r) return <UndoSeat key={`undo-${r.undoSeat.id}`} undo={r.undoSeat} onUndo={fb.undoIt} row />;
               const price = priceFigureOf(r.lot);
               const saved = isSaved(r.lot.id);
               const tone = feedTone(r.lot, below.ids, below.hasSig);
+              const name = craftTitle(r.lot.title, r.lot.auctionHouse);
+              const call = lotFace(r.lot).call;
+              const chip = r.flagged || tone === 'up'
+                ? (call && call.label === 'Below Market' ? signalWords(call.text, call.label) : 'Below market')
+                : r.lane === 'discover' ? 'New to you' : null;
+              const href = `/lot?id=${encodeURIComponent(r.lot.id)}`;
+              const who = [rowWhoOf(r.lot), r.lot.auctionHouse].filter(Boolean).join(' · ');
               return (
-                <DeskRow key={r.lot.id} lot={r.lot} pick={r.lot.id} wrap tone={tone}
-                  // the reason is the row's honesty payload — it wraps, never cut
-                  sub={<>{[rowWhoOf(r.lot), r.lot.auctionHouse].filter(Boolean).join(' · ')} · <b>{recNote(r)}</b></>}
-                  subText={[rowWhoOf(r.lot), r.lot.auctionHouse, recNote(r)].filter(Boolean).join(' · ')} figureText={price.fig}
-                  tag={r.lane === 'discover' ? { text: 'New to you' } : r.flagged ? { text: 'Below market', tone: 'up' } : null}
-                  figure={<span data-quiet={price.quiet || undefined}>{price.fig}</span>} figureKind={price.kind} figureSub={price.sub}
-                  decision={<DecisionLine lot={r.lot} estimate={false} abstain="quiet" />}
-                  action={<>
-                    <button type="button" className="ray-toolbar-pill" data-active={saved} aria-pressed={saved} onClick={() => onToggleSave(r.lot.id, r.lot)}
-                      aria-label={saved ? `Stop watching ${craftTitle(r.lot.title, r.lot.auctionHouse)}` : `Watch ${craftTitle(r.lot.title, r.lot.auctionHouse)}`}>
+                <article key={r.lot.id} className="dh-pick" role="listitem" data-nav-row data-pick={r.lot.id}>
+                  <Link href={href} className="dh-pick-photo" tabIndex={-1} aria-hidden>
+                    <Plate src={imageOf(r.lot)} label={r.lot.title} ratio="4 / 3" />
+                    {chip && <span className={r.flagged || tone === 'up' ? 'lx-signal is-good dh-pick-chip' : 'lx-signal dh-pick-chip'}>{chip}</span>}
+                  </Link>
+                  <Link href={href} className="dh-pick-t" data-nav-focus="" title={name}
+                    aria-label={[chip, name, who, recNote(r), `${price.sub ?? ''} ${price.fig}`.trim()].filter(Boolean).join('. ')}>{name}</Link>
+                  <span className="dh-pick-why" title={recNote(r)}>{recNote(r, { short: true })}</span>
+                  <span className="dh-pick-price"><b data-quiet={price.quiet || undefined}>{price.fig}</b>{price.sub ? <i>{price.sub}</i> : null}{r.lot.auctionHouse ? <i>{r.lot.auctionHouse}</i> : null}</span>
+                  <DecisionLine lot={r.lot} estimate={false} abstain="quiet" className="dh-pick-decision" />
+                  <span className="dh-pick-acts">
+                    <button type="button" className={saved ? 'lx-pill lx-pill--sm dh-watch' : 'lx-pill lx-pill--sm lx-pill--ink dh-watch'} data-active={saved} aria-pressed={saved} onClick={() => onToggleSave(r.lot.id, r.lot)}
+                      aria-label={saved ? `Stop watching ${name}` : `Watch ${name}`}>
                       {saved ? 'Watching' : 'Watch'}
                     </button>
                     {narrow
-                      ? <PickMenu lot={r.lot} mark={fb.marks.get(r.lot.id)} onMark={fb.mark} at={i} />
+                      ? <>
+                          <button type="button" className="dh-notforme" onClick={() => fb.mark('less', r.lot, i)} aria-label={`Not for me: ${name}`}>Not for me</button>
+                          <PickMenu lot={r.lot} mark={fb.marks.get(r.lot.id)} onMark={fb.mark} at={i} />
+                        </>
                       : <PickFeedback lot={r.lot} mark={fb.marks.get(r.lot.id)} onMark={fb.mark} at={i} bare />}
-                  </>} />
+                  </span>
+                </article>
               );
             })}
           </div>
@@ -218,7 +242,7 @@ export function RecsRoom({ book, deal, compLots, taste, ready, isSaved, onToggle
 
         {ready && visible < recs.length && (
           <div className="ck-more-row">
-            <button className="ray-show-more" onClick={() => setShown(Math.min(recs.length, visible + 6))}>
+            <button className="ray-show-more" onClick={() => setShown(Math.min(recs.length, visible + 8))}>
               Show more ({recs.length - visible} more {recs.length - visible === 1 ? 'pick' : 'picks'})
             </button>
           </div>

@@ -43,7 +43,7 @@ import { imageOf } from '../lib/house-images';
 import { AwayMark } from '../components/marks';
 import DecisionLine from '../components/DecisionLine';
 import { RoomHead } from './head';
-import { Thumb, SigPill } from './desk/thumb';
+import { Thumb, SigPill, Plate } from './desk/thumb';
 import { StoryViewer } from './desk/story';
 import { useMyMax, MyMax } from './desk/mymax';
 import { DeskRow, CloseFigure, CloseFigureSub, closeFigureOf, useRowNow } from './desk/row';
@@ -138,6 +138,26 @@ function ReadRow({ r, wrap = true }: { r: Row; wrap?: boolean }) {
       // the reader's ceiling, set or passed (MyMax says "bid passed it"), under the clock
       pill={max != null ? <MyMax lot={r.lot} compact /> : undefined}
       attrs={{ 'data-decision': r.decision ? '' : undefined }} />
+  );
+}
+
+/** a top pick as a photo card: the lot on a plate, the engine's flag as a
+ *  chip, the title, one line of why, and when it closes (the row's clock) */
+function TopCard({ r }: { r: Row }) {
+  const clock = closeFigureOf(r.lot, useRowNow());
+  const name = craftTitle(r.lot.title, r.lot.auctionHouse);
+  const href = `/lot?id=${encodeURIComponent(r.lot.id)}`;
+  return (
+    <article className="dh-pick" role="listitem" data-nav-row data-pick={r.lot.id}>
+      <Link href={href} className="dh-pick-photo" tabIndex={-1} aria-hidden>
+        <Plate src={imageOf(r.lot)} label={r.lot.title} ratio="4 / 3" />
+        {r.tone === 'up' && <span className="lx-signal is-good dh-pick-chip">Below market</span>}
+      </Link>
+      <Link href={href} className="dh-pick-t" data-nav-focus="" aria-label={[r.tone === 'up' ? 'Below market' : null, name, r.factText, `closes ${clock.main}`].filter(Boolean).join('. ')}>{name}</Link>
+      <span className="dh-pick-why">{r.factText}</span>
+      <span className="dh-pick-price"><b>{clock.main}</b>{clock.sub ? <i>{clock.sub}</i> : null}</span>
+      {r.decision && <span className="dh-pick-decision">{r.decision}</span>}
+    </article>
   );
 }
 
@@ -336,7 +356,8 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
   const picksList = picks.length > 0 ? (
     <div className="ck-reads" role="group" aria-label={picksLabel}>
       <Head label={picksLabel} />
-      <div className="dk-list">{picks.map(r => <ReadRow key={r.key} r={r} wrap />)}</div>
+      {/* (Nov 30, the upgrade) the strongest picks are photo cards: a swipe row on a phone, three across on a desk */}
+      <div className="dh-picks dh-picks-today" role="list">{picks.map(r => <TopCard key={r.key} r={r} />)}</div>
     </div>
   ) : topLoading ? <TopSeat /> : null;
   const closingList = shown.closing.length > 0 ? (

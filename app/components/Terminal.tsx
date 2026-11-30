@@ -527,17 +527,23 @@ const NS_CLOSE_CSS = `
   .ray-close-lines { margin-top: 0; }
 }
 @media (max-width: 720px) {
-  /* compact footer (Collin: mobile footer way too long) — the two link
-     columns sit side by side, the ledger closes them at full width; every
-     link is a 40px target */
-  .ray-close-in { padding-block: 44px 28px; }
-  .ray-close-thesis { font-size: 26px; }
-  .ray-close-lines { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
-  .ray-close-ledger { grid-column: 1 / -1; }
+  /* THE PHONE FOOTER (Nov 30): the tab bar and its More sheet carry the
+     rooms, so the footer is the thesis, the markets on one wrapping line,
+     and the ledger of what is on file as a two-column grid. One screen's
+     third, not a screen and a half. */
+  .ray-close-in { padding-block: 32px 20px; }
+  .ray-close-grid { gap: 20px; }
+  .ray-close-lines { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .ray-close-desk { display: none; }
   .ray-close-line-k { padding-bottom: 2px; }
-  .ray-close-line-links a { min-height: 40px; font-size: 15px; }
-  .ray-close-facts > div { min-height: 40px; }
-  .ray-close-base { margin-top: 28px; }
+  .ray-close-line-links { flex-direction: row; flex-wrap: wrap; column-gap: 18px; }
+  .ray-close-line-links a { min-height: 36px; font-size: 14.5px; }
+  .ray-close-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }
+  .ray-close-facts > div { min-height: 36px; border-bottom: none; border-top: 1px solid var(--hairline); }
+  .ray-close-facts > .ray-close-fact-wide, .ray-close-facts > div:last-child { grid-column: 1 / -1; }
+  .ray-close-facts dd a { font-family: var(--font-sans), sans-serif; font-size: 13.5px; }
+  .ray-close-base { margin-top: 18px; gap: 6px; }
+  .ray-close-method span + span { display: none; }
 }
 html[data-lectr-light] .ray-close {
   background: none;
@@ -644,7 +650,7 @@ export function Colophon({ lotCount, houseCount, record, lastCrawl }: {
                 <Link href="/culture">Pop Culture</Link>
               </span>
             </div>
-            <div className="ray-close-line" style={{ '--row-i': 1 } as React.CSSProperties}>
+            <div className="ray-close-line ray-close-desk" style={{ '--row-i': 1 } as React.CSSProperties}>
               <span className="ray-close-line-k">The desk</span>
               <span className="ray-close-line-links">
                 <Link href="/value">Value</Link>

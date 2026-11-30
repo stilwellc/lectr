@@ -264,11 +264,15 @@ export function Clamp({ ids, label, count, whole = false, lazy = false, children
   );
 }
 
-/** a room closed to one row; the tap mounts it */
-export function Closed({ ids, label, count, mark, hint, children }: {
+/** a room closed to ONE CARD (Nov 30: a card in the Rooms grid — its mark,
+ *  name, live figure and one line; it was a full-width row); the tap mounts
+ *  the room in place, the card spanning the grid while it is open */
+export function Closed({ ids, label, count, tone, mark, hint, children }: {
   ids: readonly string[];
   label: string;
   count?: React.ReactNode;
+  /** signed ink for a measured delta in the figure (lamp law: only a real sign) */
+  tone?: 'up' | 'down';
   mark?: React.ReactNode;
   /** one line on what the room holds */
   hint?: string;
@@ -280,12 +284,15 @@ export function Closed({ ids, label, count, mark, hint, children }: {
   useOpensOnJump(ids, setOpen);
   const close = () => { backToTop(box.current); setOpen(false); };
   return (
-    <div ref={box} className="dk-closed" data-open={open || undefined}>
-      <button type="button" className="dk-closed-row rail" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}>
-        {mark && <span className="ray-sect-mark" aria-hidden>{mark}</span>}
-        <span className="dk-closed-l">{label}{count != null && <b>{count}</b>}</span>
-        {hint && <span className="dk-closed-h">{hint}</span>}
-        <span className="dk-closed-chev" aria-hidden><i /></span>
+    <div ref={box} className="dh-room" data-open={open || undefined}>
+      <button type="button" className="dh-room-btn" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}>
+        <span className="dh-room-top">
+          {mark && <span className="dh-room-mark" aria-hidden>{mark}</span>}
+          <span className="dh-room-chev" aria-hidden><i /></span>
+        </span>
+        <span className="dh-room-name">{label}</span>
+        {count != null && <span className={tone === 'up' ? 'dh-room-fig is-good' : tone === 'down' ? 'dh-room-fig is-bad' : 'dh-room-fig'}>{count}</span>}
+        {hint && <span className="dh-room-line">{hint}</span>}
       </button>
       {open && (
         <div className="dk-closed-in">

@@ -44,3 +44,25 @@ export function SigPill({ dir, children, title, label }: { dir: 'up' | 'down' | 
   label?: string }) {
   return <span className="ck-sigpill" data-dir={dir} title={title} role={label ? 'img' : undefined} aria-label={label}>{children}</span>;
 }
+
+/** THE PLATE (Nov 30 2026) — a lot's photo at a fixed aspect, whole
+ *  (object-fit: contain) on a white plate with a 12px radius: the dashboard's
+ *  cards, the picks, the week's cells. With no photo the plate stays, quiet,
+ *  with the lot's initial small in its centre — never a wall of letter tiles. */
+export function Plate({ src, label, ratio = '1 / 1', px = 480, className }: {
+  src?: string | null; label?: string | null;
+  /** the plate's aspect (CSS aspect-ratio) */
+  ratio?: string;
+  /** the width the house CDN is asked for */
+  px?: number;
+  className?: string;
+}) {
+  const letter = ((label || '').match(/[A-Za-zÀ-ÿ]/)?.[0] ?? '·').toUpperCase();
+  const u = src ? sizedImg(httpsImg(src), px) : undefined;
+  return (
+    <span className={className ? `dh-plate ${className}` : 'dh-plate'} data-empty={u ? undefined : ''} style={{ aspectRatio: ratio }} aria-hidden>
+      <span className="dh-plate-l">{letter}</span>
+      <PlateImg src={u} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+    </span>
+  );
+}

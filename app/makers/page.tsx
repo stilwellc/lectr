@@ -61,8 +61,10 @@ import './makers.css';
 
 /** rows per group before "Show more" */
 const NO_NAV_COUNTS: Record<string, number> = {};
-const CAP_ONE = 40;
-const CAP_ALL = 8;
+/* (Nov 30) the every-market roster is a directory: each market's top five, then
+   "Show all"; one market on its own opens thirty */
+const CAP_ONE = 30;
+const CAP_ALL = 5;
 const CAP_STEP = 40;
 const NO_CAPS: Partial<Record<Market, number>> = {};
 const SCROLL_KEY = 'mk-scroll:';
@@ -204,6 +206,9 @@ function MakersLedger() {
     setView(v => ({ triage: v.triage.cat || v.triage.sub ? { ...v.triage, cat: null, sub: null } : v.triage, spk: null, lk: [] }));
   }, [activeKey, setView]);
   const [showDisplay, setShowDisplay] = useState(false);
+  // phone: the order, the row filters and the live-lot lenses fold behind one "Filter" control
+  // (null = not yet touched: it opens by itself when a link lands with a filter on)
+  const [foldTouched, setFoldOpen] = useState<boolean | null>(null);
   const deepLinked = useRef(false);
   const deepChecked = useRef(false);
   useEffect(() => {
@@ -369,7 +374,7 @@ function MakersLedger() {
       .filter(m => m.key !== 'all' && (activeKey === 'all' || m.key === activeKey))
       .map(m => {
         const g = visible.filter(r => r.market === m.key);
-        const cap = caps[m.key] ?? (activeKey === 'all' && !MAKER_MARKETS.has(m.key) ? CAP_ALL : CAP_ONE);
+        const cap = caps[m.key] ?? (activeKey === 'all' ? CAP_ALL : CAP_ONE);
         const named = g.filter(r => r.kind !== 'rest');
         const tailN = tailListed ? tailOf(m.key) : 0;
         const namedN = named.length + tailN;
@@ -718,6 +723,9 @@ function MakersLedger() {
   const scopeLabel = useMemo(() => lk.map(id => rowById.get(id)?.label ?? picked.find(r => r.id === id)?.label ?? id.replace(/^[a-z~]+:/, '')).join(' · '), [lk, rowById, picked]);
 
   const set = setView;
+  const foldN = (sort !== 'matters' ? 1 : 0) + (fLive ? 1 : 0) + (fVerified ? 1 : 0) + (fFlagged ? 1 : 0) + (fFollowing ? 1 : 0)
+    + (isTriageActive(triage) ? 1 : 0) + (sportPick ? 1 : 0) + (rowsBy === 'cat' && collection ? 1 : 0);
+  const foldOpen = foldTouched ?? (hydrated && foldN > 0);
   const clearAll = () => set({ q: '', on: false, vi: false, fl: false, fw: false, triage: TRIAGE_DEFAULTS, spk: null, lk: [] });
 
   const lensLead = (
@@ -790,7 +798,7 @@ function MakersLedger() {
           <section className="rail ray-enter mk-top">
             <div className="mk-switch" ref={switchRef}><MarketSwitch compact /></div>
             <header className="mk-head">
-              <h1 className="lx-h2 mk-h1">Every maker, one ledger</h1>
+              <h1 className="lx-h2 mk-h1">{activeKey === 'all' ? 'Every maker, one ledger' : MARKETS.find(m => m.key === activeKey)!.label}</h1>
               <p className="mk-read">
                 <b>{countsPending ? '—' : totalLive.toLocaleString('en-US')}</b> live{filtersOn ? <> of {marketLiveAll.length.toLocaleString('en-US')}</> : null}
                 {(totalFlags > 0 || countsPending) && <> · <b>{countsPending ? '—' : totalFlags.toLocaleString('en-US')}</b> flagged</>}
@@ -807,10 +815,10 @@ function MakersLedger() {
           </section>
 
           {/* ── THE BAR — one search (names AND lots), the body, the order ── */}
-          <div className="mk-bar-wrap" ref={barRef}>
+          <div className="mk-bar-wrap" ref={barRef} data-fold={foldOpen ? 'open' : undefined}>
             <div className="rail mk-bar">
               <label className="mk-search">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
                   <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.5-4.5" />
                 </svg>
                 <input ref={searchRef} type="search" value={q} onChange={e => set({ q: e.target.value })}
@@ -832,6 +840,13 @@ function MakersLedger() {
                   </button>
                 ))}
               </div>
+              <button type="button" className="mk-chip mk-foldbtn" data-on={foldN > 0 || undefined} aria-expanded={foldOpen}
+                aria-label={foldN > 0 ? `Filter and sort, ${foldN} on` : 'Filter and sort'} onClick={() => setFoldOpen(!foldOpen)}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                  <path d="M4 7h16M7 12h10M10 17h4" />
+                </svg>
+                Filter{foldN > 0 ? <i>{foldN}</i> : null}
+              </button>
               {collection && vw === 'names' && (
                 <div className="ray-seg mk-seg mk-by" role="tablist" aria-label="Rows in the collection markets">
                   {([['name', 'By name'], ['cat', 'By category']] as [RowsBy, string][]).map(([k, label]) => (
@@ -907,7 +922,7 @@ function MakersLedger() {
 
           {/* ── THE LENSES + THE TRIAGE — narrow every row's live book (and the
               lots body) at once; the lot-centric lenses open the lots ── */}
-          <div className="rail mk-filters">
+          <div className="rail mk-filters" data-fold={foldOpen ? 'open' : undefined}>
             <TriageBar
               lots={pool.marketPool}
               filters={triage}
@@ -1002,9 +1017,8 @@ function MakersLedger() {
                 {/* the legend: what the marks in a row mean, said once above the rows */}
                 {!followPrompt && groups.length > 0 && (
                   <p className="mk-legend">
-                    <span className="mk-legend-i"><span className="mk-flagdot" aria-hidden /> beside a live count: some of those lots are priced below their comparables</span>
-                    <span className="mk-legend-i mk-legend-wide">n is the number of sales behind a median</span>
-                    <span className="mk-legend-i mk-legend-wide">a blank trend has too few quarters to draw</span>
+                    <span className="mk-legend-i mk-legend-phone" title="The figure is the median sale of the past 12 months; the chip is the change year on year, like for like">Typical sale, past 12 months, and its change year on year</span>
+                    <span className="mk-legend-i mk-legend-wide"><span className="mk-flagdot" aria-hidden /> beside a live count: some of those lots are priced below their comparables</span>
                     <span className="mk-legend-i mk-legend-wide">a column head with a caret sorts</span>
                   </p>
                 )}
@@ -1028,8 +1042,8 @@ function MakersLedger() {
                       <span className="mk-group-rule" aria-hidden />
                       <span className="mk-group-read">
                         {g.flags > 0 && <b className="mk-group-flags">{g.flags.toLocaleString('en-US')} flagged</b>}
-                        {g.live > 0 && <>{g.flags > 0 ? ' · ' : ''}{g.live.toLocaleString('en-US')} on the block</>}
-                        {g.demandNow !== null && <>{g.flags > 0 || g.live > 0 ? ' · ' : ''}{Math.round(g.demandNow) === 0 ? <span title={g.demandQ ? `Median hammer over estimate, the 12 months to the end of ${g.demandQ}` : undefined}>at estimate</span> : <>demand <b data-dir={dirOf(g.demandNow)} title={g.demandQ ? `Median hammer over estimate, the 12 months to the end of ${g.demandQ}` : undefined}>{signedPct(g.demandNow)}</b></>}</>}
+                        {g.live > 0 && <>{g.flags > 0 ? ' · ' : ''}{g.live.toLocaleString('en-US')} live</>}
+                        {g.demandNow !== null && <span className="mk-group-demand">{g.flags > 0 || g.live > 0 ? ' · ' : ''}{Math.round(g.demandNow) === 0 ? <span title={g.demandQ ? `Median hammer over estimate, the 12 months to the end of ${g.demandQ}` : undefined}>at estimate</span> : <>demand <b data-dir={dirOf(g.demandNow)} title={g.demandQ ? `Median hammer over estimate, the 12 months to the end of ${g.demandQ}` : undefined}>{signedPct(g.demandNow)}</b></>}</span>}
                       </span>
                       <div className="mk-cols">
                         <span /><span className="mk-col-name">{nameHead(g.key)}</span>
@@ -1059,7 +1073,9 @@ function MakersLedger() {
                       ))}
                       {g.more > 0 && (
                         <button type="button" className="mkx-live-more mk-more" onClick={() => showMore(g.key, g.moreInTail)}>
-                          Show {Math.min(CAP_STEP, g.more)} more · {g.more.toLocaleString('en-US')} more {g.key === 'sports' ? 'players and sets' : MAKER_MARKETS.has(g.key) ? rosterNoun(g.key, 2) : 'names'}
+                          {g.more <= CAP_STEP
+                            ? <>Show all {g.named.toLocaleString('en-US')} {g.key === 'sports' ? 'players and sets' : MAKER_MARKETS.has(g.key) ? rosterNoun(g.key, 2) : 'names'}</>
+                            : <>Show {CAP_STEP} more <i>of {g.more.toLocaleString('en-US')}</i></>}
                         </button>
                       )}
                     </div>

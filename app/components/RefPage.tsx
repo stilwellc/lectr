@@ -7,12 +7,12 @@
  * ledger rows. The page a bidder reads before trusting an estimate.
  *
  * The SAME template as a maker's dossier (components/entity/EntityPage): a
- * thing with a history and live lots. Kicker → display title → Follow → ONE
- * row of system stats led by the typical sale → what is on the block → the
- * yearly line (the dossier's own chart and rules) → the latest sales.
+ * thing with a history and live lots. What it is → the reference number as
+ * the hero → Follow → photos of its sales → ONE stat card → what is on the
+ * block → what it sells for (the dossier's chart) → its sales as photo cells.
  */
 import { fmtFace } from '../lib/lot-face';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import ArtistNav from './ArtistNav';
 import { LOTPAGE_CSS } from './lotpage-css';
@@ -26,8 +26,8 @@ import { useSavedLots } from '../hooks/useSavedLots';
 // never fetch refs.json twice
 import { useRefs, type RefEntry } from '../hooks/useRefs';
 import { ARTIST_LABEL } from '../constants';
-import { closeDayOf, closeCut, isOnBlock, formatPrice, formatDate, getUpcomingCounts, craftTitle, refLabel, httpsImg, sizedImg } from '../utils';
-import PlateImg from './PlateImg';
+import { closeDayOf, closeCut, isOnBlock, formatPrice, formatDate, getUpcomingCounts, craftTitle, refLabel } from '../utils';
+import { SectionHead, How, HeroStrip, SaleCell, type HeroTile } from './entity/modules';
 import '../northstar-pages.css';
 
 export type { RefEntry };
@@ -43,30 +43,26 @@ function RefLine({ yearly, name }: { yearly: RefEntry['yearly']; name: string })
   const sales = yearly.reduce((t, p) => t + p.n, 0);
   const gaps = axis.length - points.length;
   return (
-    <section className="nsp-section ns-plate" aria-label="Yearly median">
-      <div className="nsp-shead">
-        <div>
-          <span className="ns-kicker">The line</span>
-          <h2 className="nsp-h2">Yearly median, {lo}–{hi}</h2>
-        </div>
-        <span className="nsp-shctx">a year needs 3+ sales · gaps left open</span>
-      </div>
-      <figure className="lx-figure nsp-figure">
-        <div className="lx-figure-head">
-          <p>
-            The median price of what sold each year under this reference: {sales.toLocaleString()} {sales === 1 ? 'sale' : 'sales'} over {points.length} years, one dot a year.
-            {usesLogScale(points) ? ' Log scale: each step up the axis is the same multiple.' : ''}
-          </p>
-        </div>
+    <section className="dz-sec" aria-label="Yearly median">
+      <SectionHead title="What it sells for" ctx={`yearly median, ${lo}–${hi}`} />
+      <figure className="lx-figure dz-card">
         <DossierChart points={points} periods={axis} unit="money" height={220} label={`${name}, yearly median`} />
-        <figcaption className="lx-figure-cap">
-          Realized, buyer&rsquo;s premium included. A level that moves with the mix of what came up, not an appreciation rate.
-          {gaps > 0 ? ` ${gaps} ${gaps === 1 ? 'year' : 'years'} inside the span had fewer than three sales and ${gaps === 1 ? 'is' : 'are'} left as a gap.` : ''}
-        </figcaption>
+        <How>
+          <p>
+            The median price of what sold each year under this reference: {sales.toLocaleString()} {sales === 1 ? 'sale' : 'sales'} over {points.length} years, one dot a year; a year needs three or more sales.
+            {' '}Realized, buyer&rsquo;s premium included. A level that moves with the mix of what came up, not an appreciation rate.
+            {usesLogScale(points) ? ' Log scale: each step up the axis is the same multiple.' : ''}
+            {gaps > 0 ? ` ${gaps} ${gaps === 1 ? 'year' : 'years'} inside the span had fewer than three sales and ${gaps === 1 ? 'is' : 'are'} left as a gap.` : ''}
+          </p>
+        </How>
       </figure>
     </section>
   );
 }
+
+const NO_SUB = () => () => {};
+/** the sales (and the live lots) a reference page opens with; the rest one tap away */
+const CELLS_FIRST = 6;
 
 export default function RefPage({ refKey }: { refKey: string }) {
   const { allLots, lastCrawl, totalLots } = useRayData();
@@ -74,6 +70,8 @@ export default function RefPage({ refKey }: { refKey: string }) {
   const { refs, failed } = useRefs();
   const upcomingCounts = useMemo(() => getUpcomingCounts(allLots), [allLots]);
   const entry = useMemo(() => refs?.find(r => r.key === refKey) || null, [refs, refKey]);
+  const mounted = useSyncExternalStore(NO_SUB, () => true, () => false);
+  const [allSales, setAllSales] = useState(false);
 
   // live lots of this reference currently on the block (client-derived — the
   // slim payload carries `reference` on watch lots)
@@ -134,94 +132,102 @@ export default function RefPage({ refKey }: { refKey: string }) {
     ? (Math.min(...spanYears) === Math.max(...spanYears) ? String(spanYears[0]) : `${Math.min(...spanYears)}–${Math.max(...spanYears)}`)
     : null;
 
+  // THE HERO's photographs: this reference's own sales, the newest first
+  const heroTiles: HeroTile[] = [];
+  for (const r of entry.recent) {
+    if (heroTiles.length >= 5) break;
+    if (!r.img || heroTiles.some(t => t.img === r.img)) continue;
+    heroTiles.push({ key: r.id, img: r.img, href: `/lot?id=${encodeURIComponent(r.id)}`, cap: r.d ? r.d.slice(0, 4) : 'Sold', fig: formatPrice(r.p), title: craftTitle(r.t) });
+  }
+  const sales = allSales || entry.recent.length <= CELLS_FIRST + 2 ? entry.recent : entry.recent.slice(0, CELLS_FIRST);
+
   return (
     <div className="terminal-shell">
       {nav}
       <div className="rail nsp-doss">
         <style dangerouslySetInnerHTML={{ __html: LOTPAGE_CSS }} />
 
-        <div className="nsp-kicker-row">
-          <span className="ns-kicker">
-            <Link href="/makers/m/watches">Watches</Link>
-            {' · '}
-            <Link href={`/makers/${entry.maker}`}>{makerName}</Link>
-            {' · reference'}
-          </span>
-        </div>
-        <div className="nsp-title-row">
+        <p className="dz-crumb">
+          <Link href="/makers/m/watches">Watches</Link>
+          <span>·</span>
+          <Link href={`/makers/${entry.maker}`}>{makerName}</Link>
+          <span>· reference</span>
+        </p>
+        <div className="dz-title-row">
           <h1 className="nsp-h1">{refLabel(entry.ref)}</h1>
-          {ARTIST_LABEL[entry.maker] ? <FollowButton slug={entry.maker} name={makerName} /> : null}
+          {ARTIST_LABEL[entry.maker] ? <FollowButton slug={entry.maker} name={makerName} short /> : null}
         </div>
-        <p className="nsp-dek">
-          Every {makerName} sale lectr has catalogued under this reference{yearSpan ? `, ${yearSpan}` : ''}. Medians, never means.
+        <p className="dz-sub">
+          {makerName}{entry.line ? ` ${refLabel(entry.line)}` : ''} · {entry.n.toLocaleString()} sales catalogued{yearSpan ? `, ${yearSpan}` : ''}
         </p>
 
-        {/* the header figures — the dossier's stat row: the typical sale leads */}
-        <div className="lx-stats nsp-stats" style={{ '--n': 2 + (delta != null ? 1 : 0) + (entry.beatHighPct != null ? 1 : 0) } as React.CSSProperties}>
-          <div className="lx-stat lx-stat--lead">
+        <HeroStrip tiles={heroTiles} show={mounted} ready />
+
+        {/* the header figures — the dossier's stat card: the typical sale leads */}
+        <div className="dz-stats" style={{ '--n': 3 + (delta != null ? 1 : 0) } as React.CSSProperties}>
+          <div className="dz-stat">
             <span className="lx-stat-k">Typical sale</span>
             <span className="lx-stat-v">{formatPrice(typical)}</span>
-            <span className="lx-stat-s">{entry.ttmMedianUsd != null ? 'median of the past 12 months' : `median of all ${entry.n.toLocaleString()} sales`} · realized, buyer&rsquo;s premium included</span>
+            <span className="lx-stat-s">{entry.ttmMedianUsd != null ? '12-mo median' : `median of all ${entry.n.toLocaleString()} sales`}</span>
           </div>
-          <div className="lx-stat">
+          <div className="dz-stat">
             <span className="lx-stat-k">On the block</span>
-            <span className="lx-stat-v">{onBlock.length ? <a href="#on-the-block">{onBlock.length.toLocaleString()} live</a> : 'None live'}</span>
+            <span className="lx-stat-v">{onBlock.length ? <a href="#on-the-block">{onBlock.length.toLocaleString()} live</a> : <span className="lx-stat-v is-words">None live</span>}</span>
             <span className="lx-stat-s">{onBlock.length ? `${liveHouses} ${liveHouses === 1 ? 'house' : 'houses'}` : 'nothing up for sale today'}</span>
           </div>
           {delta != null && (
-            <div className="lx-stat">
+            <div className="dz-stat">
               <span className="lx-stat-k">Against its all-time median</span>
               <span className={`lx-stat-v${delta > 0 ? ' is-good' : delta < 0 ? ' is-bad' : ''}`}>{delta > 0 ? '+' : delta < 0 ? '−' : ''}{Math.abs(delta)}%</span>
-              <span className="lx-stat-s">past-year median {formatPrice(entry.ttmMedianUsd!)} vs {formatPrice(entry.medianUsd)} all-time</span>
+              <span className="lx-stat-s">{formatPrice(entry.ttmMedianUsd!)} now vs {formatPrice(entry.medianUsd)}</span>
             </div>
           )}
-          <div className="lx-stat">
+          <div className="dz-stat">
             <span className="lx-stat-k">Sales on the book</span>
             <span className="lx-stat-v">{entry.n.toLocaleString()}</span>
-            <span className="lx-stat-s">{entry.houses.join(', ')}</span>
+            <span className="lx-stat-s" title={entry.houses.join(', ')}>{entry.houses.length} {entry.houses.length === 1 ? 'house' : 'houses'}</span>
           </div>
           {entry.beatHighPct != null && (
-            <div className="lx-stat">
-              <span className="lx-stat-k">Beat the high estimate</span>
-              <span className="lx-stat-v">{entry.beatHighPct}%</span>
-              <span className="lx-stat-s">of sales with a published estimate</span>
-            </div>
+            <p className="dz-stats-row">
+              <span>Beat the high estimate</span>
+              <span><b>{entry.beatHighPct}%</b>of sales with a published estimate</span>
+            </p>
           )}
+          <How label="How these are measured">
+            <dl style={{ margin: 0, display: 'grid', gap: 10 }}>
+              <div>
+                <dt>Typical sale</dt>
+                <dd>{entry.ttmMedianUsd != null ? 'The median of the past 12 months' : `The median of all ${entry.n.toLocaleString()} sales`}. Realized, buyer&rsquo;s premium included. Medians, never means.</dd>
+              </div>
+              {delta != null && (
+                <div>
+                  <dt>Against its all-time median</dt>
+                  <dd>The past-year median, {formatPrice(entry.ttmMedianUsd!)}, against the median of every sale on the book, {formatPrice(entry.medianUsd)}.</dd>
+                </div>
+              )}
+              <div>
+                <dt>Sales on the book</dt>
+                <dd>Every {makerName} sale lectr has catalogued under this reference{yearSpan ? `, ${yearSpan}` : ''}: {entry.houses.join(', ')}.</dd>
+              </div>
+            </dl>
+          </How>
         </div>
 
         {onBlock.length > 0 && (
-          <section id="on-the-block" className="nsp-section nsp-live ns-plate" aria-label="On the block now">
-            <div className="nsp-shead">
-              <div>
-                <span className="ns-kicker">Live</span>
-                <h2 className="nsp-h2">On the block now, {onBlock.length}</h2>
-              </div>
-              <span className="nsp-shctx">house estimates, hammer basis</span>
+          <section id="on-the-block" className="dz-sec dz-live" aria-label="On the block now">
+            <SectionHead title="On the block" count={onBlock.length} ctx="house estimates, hammer basis" />
+            <div className="dz-cells">
+              {onBlock.slice(0, CELLS_FIRST).map(l => (
+                <SaleCell
+                  key={l.id} img={l.imageUrl} initial={initial} href={`/lot?id=${encodeURIComponent(l.id)}`}
+                  price={l.estimateLow ? `${formatPrice(l.estimateLow)} est.` : 'No estimate'}
+                  title={craftTitle(l.title, l.auctionHouse)}
+                  meta={`${l.auctionHouse} · hammers ${formatDate(closeDayOf(l), { month: 'short', day: 'numeric' })}`}
+                />
+              ))}
             </div>
-            <div className="nsp-rows">
-              {onBlock.slice(0, 6).map(l => {
-                const img = httpsImg(l.imageUrl ?? null);
-                return (
-                  <Link key={l.id} href={`/lot?id=${encodeURIComponent(l.id)}`} className="lectr-lot-comp">
-                    <span className="lectr-lot-comp-thumb" aria-hidden>
-                      <span>{initial}</span>
-                      {img && <PlateImg src={sizedImg(img, 160)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-                    </span>
-                    <span className="lectr-lot-comp-t">
-                      <span className="lectr-lot-comp-title" style={{ display: 'block' }}>{craftTitle(l.title, l.auctionHouse)}</span>
-                      <span className="lectr-lot-comp-meta" style={{ display: 'block' }}>
-                        {l.auctionHouse}{' · hammers '}{formatDate(closeDayOf(l))}
-                      </span>
-                    </span>
-                    <span className="lectr-lot-comp-p">
-                      {l.estimateLow ? `${formatPrice(l.estimateLow)} est.` : '—'}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-            {onBlock.length > 6 ? (
-              <div className="nsp-after">
+            {onBlock.length > CELLS_FIRST ? (
+              <div className="dz-after">
                 <Link href={`/makers/${entry.maker}#upcoming`} className="lx-pill lx-pill--sm">All {onBlock.length} live, in {makerName}&rsquo;s book</Link>
               </div>
             ) : null}
@@ -230,43 +236,26 @@ export default function RefPage({ refKey }: { refKey: string }) {
 
         <RefLine yearly={entry.yearly} name={`${makerName} ${refLabel(entry.ref)}`} />
 
-        <section className="nsp-section ns-plate" aria-label="Latest sales">
-          <div className="nsp-shead">
-            <div>
-              <span className="ns-kicker">Results</span>
-              <h2 className="nsp-h2">{entry.recent.length < entry.n ? 'Latest sales' : 'Every sale'}</h2>
-            </div>
-            <span className="nsp-shctx">{entry.recent.length < entry.n ? `the ${entry.recent.length} most recent · ` : ''}realized, buyer&rsquo;s premium included</span>
-          </div>
-          <div className="nsp-rows">
-            {entry.recent.map(s => (
-              <Link key={s.id} href={`/lot?id=${encodeURIComponent(s.id)}`} className="lectr-lot-comp">
-                <span className="lectr-lot-comp-thumb" aria-hidden>
-                  <span>{initial}</span>
-                  {/* .lectr-lot-comp-thumb is a 40×40 well (LotPage CSS) —
-                      ask the resizer for 160 rather than hauling the 2880 px
-                      master into an avatar (measured 672 KB → ~4 KB each) */}
-                  {/* PlateImg, not a bare <img>: an ORB-blocked host (christies)
-                      fires no error event, so the old onError-only fallback left
-                      a dead opaque box over the monogram. Same well, same fix as
-                      the LotPage/modal comp rows. */}
-                  {s.img && <PlateImg src={sizedImg(httpsImg(s.img)!, 160)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-                </span>
-                <span className="lectr-lot-comp-t">
-                  <span className="lectr-lot-comp-title" style={{ display: 'block' }}>{(s.t || '').length >= 80 ? closeCut(craftTitle(s.t), 1) : craftTitle(s.t)}</span>
-                  <span className="lectr-lot-comp-meta" style={{ display: 'block' }}>
-                    {s.h}{' · '}{formatDate(s.d, { month: 'short', year: 'numeric' })}
-                  </span>
-                </span>
-                <span className="lectr-lot-comp-p">{fmtFace(s.p)}</span>
-              </Link>
+        <section className="dz-sec" aria-label="Latest sales">
+          <SectionHead title={entry.recent.length < entry.n ? 'Latest sales' : 'Every sale'} count={entry.recent.length < entry.n ? null : entry.n} ctx="realized, buyer’s premium included" />
+          <div className="dz-cells">
+            {sales.map(s => (
+              <SaleCell
+                key={s.id} img={s.img} initial={initial} href={`/lot?id=${encodeURIComponent(s.id)}`}
+                price={fmtFace(s.p)}
+                title={(s.t || '').length >= 80 ? closeCut(craftTitle(s.t), 1) : craftTitle(s.t)}
+                meta={`${s.h} · ${formatDate(s.d, { month: 'short', year: 'numeric' })}`}
+              />
             ))}
           </div>
-          {entry.recent.length < entry.n ? (
-            <div className="nsp-after">
+          <div className="dz-after">
+            {sales.length < entry.recent.length ? (
+              <button type="button" className="lx-pill lx-pill--sm" aria-expanded={false} onClick={() => setAllSales(true)}>Show all {entry.recent.length} latest sales</button>
+            ) : null}
+            {entry.recent.length < entry.n ? (
               <Link href={`/makers/${entry.maker}#results`} className="lx-pill lx-pill--sm">The earlier sales, in {makerName}&rsquo;s results</Link>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </section>
 
         <div className="nsp-links">

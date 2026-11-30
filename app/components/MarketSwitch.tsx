@@ -7,84 +7,84 @@ import { useMarket } from '../lib/market';
 import MarketIcon from './MarketIcon';
 
 /**
- * MarketSwitch — THE EXCHANGE RAIL (Aug 2026 redesign; "the door to the app").
+ * MarketSwitch — the market door, one component on every page that scopes by
+ * market (home, /value, /makers, /analytics).
  *
- * Not a row of floating pills: one hairline-framed band, eight markets as
- * fused CELLS on shared hairlines — the index rail of a trading floor. Every
- * cell carries ONE standardized micro-read — the live-lot count (Collin,
- * Aug 22 2026: no % in the rail; one grammar, eight cells) — so the floor
- * hums before you choose. The active cell is marked the same way on every
- * page: an ink bar on its bottom edge, a faint ink wash, the name in ink.
+ * Nov 30 2026 — ONE FORM, TWO SHAPES:
+ *   · a desk (≥900px): a tab strip on a hairline. Icon, name, and on the door
+ *     the live-lot count beside it; the chosen market is ink with an ink rule
+ *     under it. No box, no cells.
+ *   · a phone: a segmented row of pills that scrolls sideways. The chosen
+ *     market is the one filled pill (ink), carries its live count, and is
+ *     scrolled into view.
+ * It was a hairline-framed band of eight fused cells (and, before that, a
+ * 2 x 4 keypad on a phone) with a caption line repeating the choice under it.
  *
- * Total market is the ANCHOR — first cell, wider. Its read is the total live
- * count.
- *
- * ≤899px the rail is ONE line: short names in a row that scrolls sideways
- * (the chosen market is kept in view), with a one-line caption under it on
- * the door: "Watches · 463 live lots".
- *
- * `compact` (inner pages) is the same chassis with the data stripped: one
- * row, no reads, no caption.
+ * Every tab carries ONE standardized read — the live-lot count (Collin,
+ * Aug 22 2026: no % in the rail). `compact` (inner pages) is the same strip
+ * without the counts.
  */
 
 function fmtCount(n: number): string {
   return n.toLocaleString('en-US');
 }
 
-/* THE ONE FORM (Nov 30 2026). The rail's base rules live in globals.css
-   (.ray-rail …); these sit on top of them and travel with the component, so
-   every page that mounts the switch gets the same strip:
-     · one active state everywhere: an ink bar on the cell's bottom edge, a
-       faint ink wash, the name in ink (no gold filament, no halo)
-     · the stray ink rule right of "Total market" is gone (it was the anchor's
-       dark-era shadow), the anchor is parted by the same hairline as the rest
-     · at 899px and under ONE line: short names in a row that scrolls sideways,
-       44px tall, in place of a 2 x 4 keypad
-   Selectors carry `.lx-rail[role]` so they outrank the base and the makers
-   page's own compact rules without !important. */
+/* The rail's base rules live in globals.css (.ray-rail …); these sit on top of
+   them and travel with the component, so every page that mounts the switch
+   gets the same strip. Selectors carry `.lx-rail[role][data-variant]` so they
+   outrank the base and the pages' own compact rules without !important. */
+const R = '.ray-rail.lx-rail[role][data-variant]';
 const RAIL_CSS = `
-.ray-rail.lx-rail[role] { border: 1px solid var(--lx-line); border-radius: 12px; background: var(--lx-raised); box-shadow: none; }
-.ray-rail.lx-rail[role] .ray-rail-cell { border-left-color: var(--lx-line); }
-.ray-rail.lx-rail[role] .ray-rail-anchor { border-right: 0; box-shadow: none; }
-.ray-rail.lx-rail[role] .ray-rail-top { color: var(--lx-ink-3); }
-.ray-rail.lx-rail[role] .ray-rail-name { font-weight: 450; letter-spacing: 0; color: var(--lx-ink-2); }
-.ray-rail.lx-rail[role] .ray-rail-read { letter-spacing: 0; color: var(--lx-ink-3); }
-.ray-rail.lx-rail[role] .ray-rail-read b { font-weight: 500; color: var(--lx-ink-2); }
-.ray-rail.lx-rail[role] .ray-rail-cell:hover .ray-rail-name { color: var(--lx-ink); }
-.ray-rail.lx-rail[role] .ray-rail-cell::before { inset: auto 0 0 0; height: 2px; background: var(--lx-ink); }
-.ray-rail.lx-rail[role] .ray-rail-cell[data-active=true] { background: color-mix(in srgb, var(--lx-ink) 5%, transparent); box-shadow: none; }
-.ray-rail.lx-rail[role] .ray-rail-cell[data-active=true] .ray-rail-name { color: var(--lx-ink); font-weight: 500; }
-.ray-rail.lx-rail[role] .ray-rail-cell[data-active=true] .ray-rail-top { color: var(--lx-ink); }
-.ray-rail.lx-rail[role] .ray-rail-cell[data-active=true] .ray-rail-read { color: var(--lx-ink-3); }
-.ray-rail.lx-rail[role] .ray-rail-cell[data-active=true] .ray-rail-read b { color: var(--lx-ink); }
-.ray-rail.lx-rail[role] .ray-rail-cell:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: -3px; }
-.lx-rail-cap { display: none; }
-@media (min-width: 900px) and (max-width: 1080px) {
-  .ray-rail.lx-rail[role][data-variant=door] .ray-rail-anchor { background: var(--lx-raised); }
+${R} {
+  display: flex; flex-wrap: nowrap; gap: 0 26px; width: auto; min-width: 0;
+  border: 0; border-bottom: 1px solid var(--lx-line); border-radius: 0; background: none; box-shadow: none;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-mask-image: none; mask-image: none;
+}
+${R}::-webkit-scrollbar { display: none; }
+${R} .ray-rail-cell, ${R} .ray-rail-anchor {
+  position: relative; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 7px;
+  min-width: 0; height: 46px; padding: 0 1px; border: 0; background: none; box-shadow: none; filter: none;
+}
+${R} .ray-rail-top { flex-direction: row; align-items: center; gap: 8px; color: var(--lx-ink-3); }
+${R} .ray-rail-top svg { width: 15px; height: 15px; }
+${R} .ray-rail-name { font-size: 14.5px; font-weight: 400; letter-spacing: 0; color: var(--lx-ink-2); }
+/* the count beside the name: the figure alone, in mono (the word is for AT) */
+${R} .ray-rail-read { margin: 0; font-size: 0; letter-spacing: 0; color: var(--lx-ink-3); }
+${R} .ray-rail-read b { font-family: var(--font-mono), monospace; font-size: 12px; font-weight: 400; color: var(--lx-ink-3); }
+${R} .ray-rail-cell:hover { background: none; }
+${R} .ray-rail-cell:hover .ray-rail-name, ${R} .ray-rail-cell:hover .ray-rail-top { color: var(--lx-ink); }
+${R} .ray-rail-cell::before { inset: auto 0 0 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--lx-ink); }
+${R} .ray-rail-cell[data-active=true] { background: none; box-shadow: none; }
+${R} .ray-rail-cell[data-active=true] .ray-rail-name { color: var(--lx-ink); font-weight: 500; }
+${R} .ray-rail-cell[data-active=true] .ray-rail-top { color: var(--lx-ink); }
+${R} .ray-rail-cell[data-active=true] .ray-rail-read b { color: var(--lx-ink-2); }
+${R} .ray-rail-cell:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: -2px; border-radius: 6px; }
+@media (min-width: 900px) and (max-width: 1180px) {
+  ${R} { gap: 0 20px; }
+  ${R} .ray-rail-top svg { display: none; }
 }
 @media (max-width: 899px) {
-  .ray-rail.lx-rail[role] {
-    display: flex; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
-    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  ${R} {
+    gap: 8px; padding: 2px 0; border-bottom: 0;
+    overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scroll-padding-inline: 16px;
   }
-  .ray-rail.lx-rail[role]::-webkit-scrollbar { display: none; }
-  .ray-rail.lx-rail[role] .ray-rail-cell,
-  .ray-rail.lx-rail[role] .ray-rail-anchor {
-    flex: 1 0 auto; height: 44px; min-width: 0; padding: 0 14px;
-    border-top: 0; border-left: 1px solid var(--lx-line);
+  ${R} .ray-rail-cell, ${R} .ray-rail-anchor {
+    height: 40px; padding: 0 15px; border: 1px solid var(--lx-line); border-radius: 999px; background: var(--lx-raised);
+    transition: background .18s ease, border-color .18s ease;
   }
-  .ray-rail.lx-rail[role] .ray-rail-cell:first-child { border-left: 0; }
-  .ray-rail.lx-rail[role] .ray-rail-top { flex-direction: row; gap: 0; }
-  .ray-rail.lx-rail[role] .ray-rail-top svg { display: none; }
-  .ray-rail.lx-rail[role] .ray-rail-name { font-size: 13.5px; }
-  .ray-rail.lx-rail[role] .ray-rail-name-full { display: none; }
-  .ray-rail.lx-rail[role] .ray-rail-name-short { display: inline; }
-  .ray-rail.lx-rail[role] .ray-rail-read { display: none; }
-  .lx-rail-cap {
-    display: block; margin: 8px 2px 0;
-    font-family: var(--font-sans), sans-serif; font-size: var(--t-label, 13px); line-height: 1.4;
-    color: var(--lx-ink-3); font-variant-numeric: tabular-nums;
-  }
+  /* a 40px pill with a 44px touch target */
+  ${R} .ray-rail-cell::after { content: ''; position: absolute; inset: -3px 0; }
+  ${R} .ray-rail-cell::before { display: none; }
+  ${R} .ray-rail-top svg { display: none; }
+  ${R} .ray-rail-name { font-size: 14px; }
+  ${R} .ray-rail-name-full { display: none; }
+  ${R} .ray-rail-name-short { display: inline; }
+  ${R} .ray-rail-read { display: none; }
+  ${R} .ray-rail-cell[data-active=true] { background: var(--lx-ink); border-color: var(--lx-ink); }
+  ${R} .ray-rail-cell[data-active=true] .ray-rail-name { color: var(--lx-ground); font-weight: 450; }
+  ${R} .ray-rail-cell[data-active=true] .ray-rail-read { display: inline; }
+  ${R} .ray-rail-cell[data-active=true] .ray-rail-read b { color: var(--lx-ground); opacity: 0.66; }
+  ${R} .ray-rail-cell:focus-visible { outline-offset: 2px; border-radius: 999px; }
 }
 `;
 
@@ -148,7 +148,6 @@ export default function MarketSwitch({
   };
 
   const door = !compact;
-  const active = MARKETS.find(m => m.key === market) ?? MARKETS[0];
 
   // the one-line phone strip scrolls sideways: keep the chosen market in
   // view. Only the rail's own scrollLeft moves (never scrollIntoView, which
@@ -158,7 +157,8 @@ export default function MarketSwitch({
     if (!rail || rail.scrollWidth <= rail.clientWidth) return;
     const cell = rail.querySelector<HTMLElement>('.ray-rail-cell[data-active="true"]');
     if (!cell) return;
-    rail.scrollLeft = Math.max(0, cell.offsetLeft - (rail.clientWidth - cell.offsetWidth) / 2);
+    const r = rail.getBoundingClientRect(), c = cell.getBoundingClientRect();
+    rail.scrollLeft = Math.max(0, rail.scrollLeft + (c.left - r.left) - (r.width - c.width) / 2);
   }, [market]);
 
   /** the cell's micro-read — one grammar for all eight: "N live" */
@@ -168,17 +168,6 @@ export default function MarketSwitch({
     const n = reads?.[key];
     return n ?? null;
   };
-
-  // THE CAPTION (phone door) — the chosen market and its live count in one
-  // quiet sentence-case line under the strip (it was an uppercase mono
-  // "flap" inside a 2 x 4 keypad).
-  const caption = (() => {
-    if (!door) return null;
-    const n = reads?.[active.key];
-    if (readsPending) return `${active.label} · — live lots`;
-    if (n != null) return `${active.label} · ${fmtCount(n)} live ${n === 1 ? 'lot' : 'lots'}`;
-    return active.label;
-  })();
 
   const rail = (
     <div
@@ -227,12 +216,6 @@ export default function MarketSwitch({
     <>
       <style>{RAIL_CSS}</style>
       {rail}
-      {caption && (
-        // the caption repeats the selected tab's own name + count (already
-        // announced on the tab) — hidden from AT, and outside the tablist so
-        // the tablist owns only tabs
-        <p className="lx-rail-cap" aria-hidden="true">{caption}</p>
-      )}
     </>
   );
 }

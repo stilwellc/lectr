@@ -268,17 +268,6 @@ a.mkc-col-name:hover { text-decoration: underline dotted; text-underline-offset:
      read is a CLEAR move — that move under the median, in the lamp colours.
      The cell is the same YoY cell the desktop grid prints (only the first, if
      the verified column is on too). */
-  .mk-row { row-gap: 0; }
-  .mk-row > .mk-mono, .mk-row > .mk-id { grid-row: 1 / span 2; }
-  .mk-row > .mk-mono { grid-column: 1; }
-  .mk-row > .mk-id { grid-column: 2; }
-  .mk-row > .mk-mob { grid-column: 3; grid-row: 1; }
-  .mk-row:not(:has(> .mk-delta[data-dir])) > .mk-mob { grid-row: 1 / span 2; }
-  .mk-row > .mk-cell.mk-delta[data-dir] { display: block; grid-column: 3; grid-row: 2; text-align: right; font-family: var(--font-mono), monospace; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.5; }
-  .mk-row > .mk-cell.mk-delta[data-dir] ~ .mk-cell.mk-delta { display: none; }
-  .mk-row > .mk-cell.mk-delta[data-dir]::after { content: ' year on year'; font-weight: 400; color: var(--color-text-muted); }
-  .mk-row > .mk-cell.mk-delta[data-dir="up"] { color: var(--color-up); }
-  .mk-row > .mk-cell.mk-delta[data-dir="down"] { color: var(--color-down-text); }
   .mk-legend-wide { display: none; }
   .mk-group-head { min-width: 0; }
   .mk-group-rule { flex: 1 1 8px; min-width: 8px; }
@@ -337,4 +326,146 @@ a.mkc-col-name:hover { text-decoration: underline dotted; text-underline-offset:
   .mkx-live { margin: 12px 4px 0; }
   .mkx-grid { padding: 12px 4px 0; }
   .mkx-actions { padding: 12px 4px 14px; }
+}
+
+/* ════ THE DIRECTORY (Nov 30 2026) — the roster as cells, phone first. A cell is
+   a plate (the maker's lot photo, else a quiet letter), the name over one line
+   (live · flagged), ONE figure (the typical sale) and the year-on-year chip.
+   Each market's rows sit in one raised card; the order, the row filters and the
+   live-lot lenses fold behind one "Filter" control on a phone. ════ */
+
+/* the year-on-year chip: green up, red down, grey when the move is not clear */
+.mk-trend { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--lx-ink) 6%, transparent); color: var(--lx-ink-2); font-family: var(--font-mono), monospace; font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+.mk-trend[data-dir]::before { content: ''; width: 0; height: 0; border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; }
+.mk-trend[data-dir="up"] { background: var(--lx-good-wash); color: var(--lx-good); }
+.mk-trend[data-dir="up"]::before { border-bottom: 5px solid currentColor; }
+.mk-trend[data-dir="down"] { background: var(--lx-bad-wash); color: var(--lx-bad); }
+.mk-trend[data-dir="down"]::before { border-top: 5px solid currentColor; }
+
+/* the rows of a market: one raised card */
+.mk-list { border: 1px solid var(--lx-line); border-radius: var(--r-card); background: var(--lx-raised); overflow: clip; }
+.mk-item { border-bottom-color: var(--lx-line); }
+.mk-mono { width: 36px; height: 36px; border-radius: 10px; border-color: var(--lx-line); background: color-mix(in srgb, var(--lx-ink) 4%, var(--lx-raised)); }
+.mk-mono-letter { font-size: 13px; font-weight: 400; color: var(--lx-ink-3); }
+.mk-row { grid-template-columns: 36px minmax(0, 1fr) auto; min-height: 56px; }
+.mk-name { font-size: 14.5px; }
+.mk-sub { display: none; }
+.mk-more { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 12px; font-size: var(--t-data); font-weight: 450; color: var(--lx-ink); border-top: 1px solid var(--lx-line); }
+.mk-more i { font-style: normal; color: var(--lx-ink-3); font-weight: 400; }
+.mk-more:hover { background: var(--color-hover-item); }
+button.mkx-live-more.mk-more { border-top: 1px solid var(--lx-line); }
+
+/* the group head: the market, its count, its live read */
+.mk-group { margin-bottom: var(--s-6); }
+.mk-group-head { border-bottom: 0; padding: 10px 0 0; }
+.mk-group-mark { width: 28px; height: 28px; border-color: var(--lx-line); background: var(--lx-raised); }
+.mk-group-count { border: 0; padding: 0; font-size: 12.5px; font-weight: 400; color: var(--lx-ink-3); }
+.mk-group-rule { border-top: 0; }
+.mk-group-flags { color: var(--lx-good); font-family: inherit !important; font-weight: 500 !important; }
+.mk-group-head .mk-cols { padding-top: 10px; padding-bottom: 8px; }
+.mk-group:not([data-solo]) .mk-group-head .mk-cols { margin-top: 2px; }
+
+/* the bar */
+.mk-search { height: 40px; padding: 0 14px; gap: 9px; border-color: var(--color-border-mid, var(--lx-line)); color: var(--lx-ink-3); }
+.mk-search input { font-size: 14px; }
+.mk-foldbtn { display: none; align-items: center; gap: 7px; }
+.mk-foldbtn i { font-style: normal; font-family: var(--font-mono), monospace; font-size: 11.5px; opacity: 0.8; }
+.mk-legend { color: var(--lx-ink-3); }
+.mk-flagdot { background: var(--lx-good); }
+
+@media (min-width: 940px) {
+  .mk-row { grid-template-columns: var(--mk-grid); padding: 8px 64px 8px 14px; }
+  .mk-acts { top: 14px; }
+  .mk-delta { display: flex !important; justify-content: flex-end; align-items: center; overflow: visible; }
+  .mk-legend-phone { display: none; }
+  .mk-legend-phone + .mk-legend-wide::before { content: none; }
+}
+
+@media (max-width: 939px) {
+  /* a cell: plate · name over one line · the figure over its chip */
+  .mk-row { grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 12px; padding: 10px 12px; min-height: 64px; }
+  .mk-mono { width: 44px; height: 44px; border-radius: 12px; }
+  .mk-mono-letter { font-size: 15px; }
+  .mk-id { flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+  .mk-name { font-size: 15px; line-height: 1.25; flex: 0 1 auto; }
+  .mk-sub { display: block; flex: 0 0 100%; order: 3; font-size: var(--t-cap); line-height: 1.3; color: var(--lx-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mk-sub-flag { color: var(--lx-good); font-weight: 500; }
+  .mk-tag:not(.mk-tag-verified) { display: none; }
+  .mk-tag-verified { border: 0; padding: 0; font-family: var(--font-sans), sans-serif; font-size: 11.5px; color: var(--lx-ink-3); }
+  .mk-mob { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .mk-mob-fig { font-family: var(--font-mono), monospace; font-size: 14px; font-weight: 500; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--lx-ink); white-space: nowrap; line-height: 1.1; }
+  /* the head is the market's name and read; no column ruler, never pinned */
+  .mk-group .mk-group-head { position: static; padding: 0 2px 10px; gap: 8px; }
+  .mk-group-head .mk-cols { display: none; }
+  .mk-group[data-solo] .mk-group-head { display: none; }
+  .mk-group-demand { display: none; }
+  .mk-group-read { font-size: var(--t-cap); }
+  .mk-legend-wide { display: none; }
+}
+
+@media (max-width: 700px) {
+  .mk-head { flex-direction: column; align-items: flex-start; padding: 0 0 12px; gap: 4px; }
+  .mk-bar-wrap { border-top: 0; border-bottom: 0; background: none; }
+  .mk-bar { gap: 8px; padding-top: 0; padding-bottom: 12px; }
+  .mk-search { flex: 1 1 100%; min-width: 0; height: 46px; padding: 0 16px; }
+  .mk-search input { font-size: 16px; }
+  .mk-kbd { display: none; }
+  .mk-clear { min-width: 32px; min-height: 44px; font-size: 18px; }
+  .mk-body { order: 1; flex: 1 1 0; display: flex; }
+  .mk-body .ray-seg-btn { flex: 1 1 0; min-height: 40px; justify-content: center; text-align: center; }
+  .mk-foldbtn { display: inline-flex; order: 2; flex: none; height: 44px; padding: 0 16px; font-size: var(--t-data); color: var(--lx-ink); border-color: var(--color-border-mid, var(--lx-line)); background: var(--lx-raised); }
+  .mk-foldbtn[data-on] { background: var(--lx-ink); color: var(--lx-ground); }
+  .mk-foldbtn[aria-expanded="true"] { border-color: var(--lx-ink); }
+  .mk-by { order: 3; }
+  .mk-display { order: 4; }
+  .mk-sortsel { order: 5; }
+  /* folded: the order, the row filters and the lenses wait behind "Filter" */
+  .mk-bar-wrap:not([data-fold]) :is(.mk-by, .mk-display, .mk-sortsel) { display: none; }
+  .mk-filters:not([data-fold]) { display: none; }
+  .mk-filters { padding-top: 0; padding-bottom: 6px; }
+  .mk-legend { margin: 0 2px var(--s-4); font-size: 12.5px; }
+  .mk-group { margin-bottom: var(--s-5); }
+  .mk-lotsrow { border-radius: 14px; }
+  .mkx-live { margin: 12px 12px 0; }
+  .mkx-grid { padding: 12px 12px 0; }
+  .mkx-actions { padding: 12px 12px 14px; }
+}
+
+/* the phone tab bar (about 60px + the safe area) owns the bottom edge: the
+   compare tray sits above it, and the page ends with room for it */
+@media (max-width: 640px) {
+  .mkc { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--lx-line); border-bottom: 1px solid var(--lx-line); }
+  .mkc-chip { min-height: 32px; }
+  .mkc-btn { min-height: 36px; }
+  .mk-shell { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* flagged = priced under its comparables = good for the reader: green, in words */
+.mkx-live-flagn, .mkx-lot-flag { color: var(--lx-good); font-weight: 500; }
+.mkx-live { border-color: var(--lx-line); background: var(--lx-ground); }
+.mkx-lot-thumb { border: 1px solid var(--lx-line); background: #fff; }
+.mkx-lot-thumb img { object-fit: contain; background: #fff; }
+.mkx-lot-letter { color: var(--lx-ink-3); font-weight: 400; }
+
+@media (max-width: 700px) {
+  /* a phone cell is the name over one line: the tags wait in the open row */
+  .mk-row .mk-tags { display: none; }
+  .mkx-lot { grid-template-columns: 48px minmax(0, 1fr); padding: 10px 12px; }
+  .mkx-lot-thumb { width: 48px; height: 48px; border-radius: 10px; }
+  .mkx-lot-title { font-size: var(--t-ui); }
+  .mkx-lot-sub { font-size: 12px; }
+  .mkx-lot-est { font-size: 12.5px; font-weight: 500; }
+  .mkx-lot-close { font-size: 11.5px; align-self: center; }
+  .mkx-live-head { padding: 10px 12px; }
+  .mkx-live-sorts .mk-chip { height: 32px; }
+  .mkx-grid p { font-size: 13px; }
+  .mkx-actions .mk-chip { height: 42px; padding: 0 16px; font-size: var(--t-data); }
+  .mkx-act-note { margin-left: 0; flex: 0 0 100%; }
+}
+@media (max-width: 640px) {
+  /* the tray is ONE line that swipes: the picks, then what to do with them */
+  .mkc-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .mkc-bar::-webkit-scrollbar { display: none; }
+  .mkc-bar > * { flex: none; }
+  .mkc-btn { padding: 0 14px; color: var(--lx-ink); }
 }

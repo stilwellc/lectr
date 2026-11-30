@@ -7,10 +7,12 @@
  * /makers row), every median prints with its n, every split speaks the live
  * chips' words (taxonomy lens labels, app/lib/facets keys).
  *
- * Grammar: the north-star dossier set (app/northstar-pages.css — nsp-section,
- * ns-plate, nsp-shead, nsp-ledger / ns-ledger-row, the lectr-lot-comp rows),
- * on the shared system's type and controls (app/lectr-system.css).
- * Nothing here declares a new style.
+ * Grammar (Nov 30 2026, the dossier's next version): the dz- set in
+ * app/northstar-pages.css — a plain section head, tiles (a name, ONE figure,
+ * a trend chip, one grey line), photo cells (a sale as its photograph and its
+ * price), a chart card, and "How this is measured" for everything a figure's
+ * one line cannot hold. The same parts build the watch reference page
+ * (components/RefPage) and the sub-market page (app/sub/SubPage).
  */
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -36,65 +38,106 @@ type Cat = EntityDetail['cats'][number];
 
 /* ── shared bits ───────────────────────────────────────────────────── */
 
-function SectionHead({ kicker, title, ctx }: { kicker: string; title: React.ReactNode; ctx?: React.ReactNode }) {
+/** a section's head: ONE title (a count beside it when it has one) and one grey qualifier */
+export function SectionHead({ title, count, ctx }: { title: React.ReactNode; count?: number | null; ctx?: React.ReactNode }) {
   return (
-    <div className="nsp-shead">
-      <div>
-        <span className="ns-kicker">{kicker}</span>
-        <h2 className="nsp-h2">{title}</h2>
-      </div>
-      {ctx ? <span className="nsp-shctx">{ctx}</span> : null}
+    <div className="dz-shead">
+      <h2 className="dz-h2">{title}{count != null ? <i>{count.toLocaleString('en-US')}</i> : null}</h2>
+      {ctx ? <span className="dz-shctx">{ctx}</span> : null}
     </div>
   );
 }
 
-/** one median cell — the figure with its n, or why there is none */
-function MedCell({ med, n, matched, days }: { med: number | null; n: number; matched?: boolean; days?: number }) {
-  // (r8) a matched grade rung: its n is the cards priced at that grade AND another
-  // (W17) each cell names its window — a matched rung reads the ladder's
-  // years (LADDER_DAYS), a plain cell the past 12 months — beside a row
-  // count that is all-time
-  if (matched) {
-    const yrs = days ? Math.round(days / 365) : null;
-    const win = yrs ? `, ${yrs === 1 ? 'past year' : `past ${yrs} yrs`}` : '';
-    return (
-      <span className="nsp-lval">
-        {med != null
-          ? <><span className="nsp-lsub" style={{ marginLeft: 0 }}>{n.toLocaleString()} {n === 1 ? 'card' : 'cards'}{win}</span><span className="nsp-lv">{formatPrice(med)}</span></>
-          : <span className="nsp-lsub" style={{ marginLeft: 0 }}>{n ? `${n} matched ${n === 1 ? 'card' : 'cards'}${win}, too few to price` : 'no card matched'}</span>}
-      </span>
-    );
-  }
+/** the basis of a figure, one tap away (a phone has no hover for a title attribute) */
+export function How({ label = 'How this is measured', bare, children }: { label?: string; bare?: boolean; children: React.ReactNode }) {
   return (
-    <span className="nsp-lval">
-      {med != null
-        ? <><span className="nsp-lsub" style={{ marginLeft: 0 }}>n={n.toLocaleString()} in 12 mo</span><span className="nsp-lv">{formatPrice(med)}</span></>
-        : <span className="nsp-lsub" style={{ marginLeft: 0 }}>{n ? `${n} in 12 mo, too few to typify` : 'none in 12 mo'}</span>}
-    </span>
+    <details className={`dz-how${bare ? ' is-bare' : ''}`}>
+      <summary>{label}</summary>
+      <div className="dz-how-body">{children}</div>
+    </details>
   );
 }
 
-/** a long ledger shows its first CAP rows and a "Show all N" line (round 7:
- *  the page scans first — nothing is dropped, one tap opens the rest). A
- *  ledger only CAP + 1 long shows whole: a toggle for one row costs more
- *  than the row. */
-const CAP = 5;
-/** (r8, QA3 E1) a phone scrolls every row: its ledgers open on 3, the
- *  results on 3, the context on 2 — each with the same one-tap Show all */
-const PHONE_CAP = 3;
+/* ── the hero strip ── */
+export interface HeroTile { key: string; img: string | null | undefined; href: string | null; cap: string; fig?: string | null; good?: boolean; title?: string }
+
+/** the page's photographs: the record first (wider), then what is live or
+ *  what sold. A photo that fails to load takes its tile with it; while the
+ *  book is still loading the strip holds its height with quiet plates. */
+export function HeroStrip({ tiles, ready, show }: { tiles: HeroTile[]; ready: boolean; show: boolean }) {
+  // a photo's fate by tile key: 'ok' once it has pixels, 'dead' when its host refused it
+  const [fate, setFate] = useState<Record<string, 'ok' | 'dead'>>({});
+  const mark = (k: string, f: 'ok' | 'dead') => setFate(m => (m[k] === f ? m : { ...m, [k]: f }));
+  const live = show ? tiles.filter(t => t.img && fate[t.key] !== 'dead').slice(0, 5) : [];
+  const seen = live.filter(t => fate[t.key] === 'ok').length;
+  // while the book loads (or before the first photo lands) quiet plates hold the strip's height
+  const wait = !ready || (live.length > 0 && seen === 0) ? Math.max(0, 4 - seen) : 0;
+  if (!live.length && !wait) return null;
+  const leadKey = live.find(t => fate[t.key] === 'ok')?.key;
+  return (
+    <div className="dz-hero" data-n={seen + wait}>
+      {live.map(t => {
+        const ok = fate[t.key] === 'ok';
+        const first = t.key === leadKey;
+        const body = (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={sizedImg(httpsImg(t.img)!, 640)} alt="" referrerPolicy="no-referrer"
+              onError={() => mark(t.key, 'dead')}
+              onLoad={e => mark(t.key, e.currentTarget.naturalWidth === 0 ? 'dead' : 'ok')}
+              ref={el => { if (el && el.complete) mark(t.key, el.naturalWidth === 0 ? 'dead' : 'ok'); }}
+            />
+            <span className={`dz-hero-cap${t.good ? ' is-good' : ''}`}>{t.cap}{t.fig ? <b>{t.fig}</b> : null}</span>
+          </>
+        );
+        const cls = `dz-hero-tile${first ? ' is-lead' : ''}${ok ? '' : ' is-pending'}`;
+        return t.href
+          ? <Link key={t.key} href={t.href} className={cls} title={t.title} tabIndex={ok ? undefined : -1} aria-hidden={ok ? undefined : true}>{body}</Link>
+          : <span key={t.key} className={cls} title={t.title} aria-hidden={ok ? undefined : true}>{body}</span>;
+      })}
+      {Array.from({ length: wait }, (_, i) => <span key={`w${i}`} className={`dz-hero-tile is-wait${seen === 0 && i === 0 ? ' is-lead' : ''}`} aria-hidden />)}
+    </div>
+  );
+}
+
+/** a sale (or a live lot) as a photo cell: the plate, the price, the title on
+ *  two lines, one line of meta. `initial`: the page's own name, for the plate
+ *  of a row with no photo. */
+export function SaleCell({ img, price, title, meta, href, initial }: { img: string | null | undefined; price: string; title: string; meta: string; href: string | null; initial: string }) {
+  const src = httpsImg(img ?? null);
+  const body = (
+    <>
+      <span className="dz-plate" aria-hidden>
+        <span>{initial}</span>
+        {src && <PlateImg src={sizedImg(src, 400)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+      </span>
+      <span className="dz-cell-p">{price}</span>
+      <span className="dz-cell-t">{title}</span>
+      <span className="dz-cell-m">{meta}</span>
+    </>
+  );
+  return href
+    ? <Link href={href} className="dz-cell">{body}</Link>
+    : <span className="dz-cell">{body}</span>;
+}
+
+/** a list longer than CAP + 1 shows its first CAP and a "Show all N" pill —
+ *  nothing is dropped, one tap opens the rest. One over the cap shows whole:
+ *  a toggle for one more tile costs more than the tile. */
+const CAP = 6;
 const PHONE_Q = '(max-width: 640px)';
-/** the ledger cap at this width (SSR + first paint: the desktop cap) */
-function useCap(): number { return useMediaQuery(PHONE_Q) ? PHONE_CAP : CAP; }
 function capRows<T>(rows: T[], open: boolean, cap = CAP): T[] {
   return open || rows.length <= cap + 1 ? rows : rows.slice(0, cap);
 }
-function ShowAll({ total, open, onToggle, noun, cap = CAP }: { total: number; open: boolean; onToggle: () => void; noun: string; cap?: number }) {
+export function ShowAll({ total, open, onToggle, noun, cap = CAP }: { total: number; open: boolean; onToggle: () => void; noun: string; cap?: number }) {
   if (total <= cap + 1) return null;
   return (
-    <button type="button" className="nsp-more" aria-expanded={open} onClick={onToggle}
-      style={{ display: 'block', background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
-      {open ? (noun ? `Show fewer ${noun}` : 'Show fewer') : `Show all ${total.toLocaleString()}${noun ? ` ${noun}` : ''}`}
-    </button>
+    <div className="dz-after">
+      <button type="button" className="lx-pill lx-pill--sm" aria-expanded={open} onClick={onToggle}>
+        {open ? (noun ? `Show fewer ${noun}` : 'Show fewer') : `Show all ${total.toLocaleString()}${noun ? ` ${noun}` : ''}`}
+      </button>
+    </div>
   );
 }
 
@@ -105,44 +148,87 @@ const FOLD_N = 100;
 
 export interface SplitRow { key: string; label: string; n: number; med: number | null; n12: number; href?: string | null; live?: number; matched?: boolean; days?: number }
 
-/** a split ledger: one row per lens / facet — sales all-time, the trailing
- *  year's median with its n, and the live lots in that cut (a tap narrows the
- *  live book above to them) */
-function SplitLedger({ rows, onLive, noun = '' }: { rows: SplitRow[]; onLive?: (key: string) => void; noun?: string }) {
+/** a split as tiles: one per lens / facet — its name, the trailing year's
+ *  median, and one grey line (the sales behind it); a cut with live lots
+ *  carries "N live" (a tap narrows the live book above to them) */
+function SplitTiles({ rows, onLive, noun = '' }: { rows: SplitRow[]; onLive?: (key: string) => void; noun?: string }) {
   const [open, setOpen] = useState(false);
-  const cap = useCap();
   return (
     <>
-    <div className="nsp-ledger">
-      {capRows(rows, open, cap).map(r => (
-        <div key={r.key} className="ns-ledger-row">
-          <span className="nsp-lk">
-            {r.href ? <Link href={r.href} className="t" style={{ textDecoration: 'none' }}>{r.label}</Link> : <span className="t">{r.label}</span>}
-            <span className="nsp-lsub">{r.n.toLocaleString()} {r.n === 1 ? 'sale' : 'sales'} all-time</span>
-            {r.live && onLive ? (
-              <button type="button" className="nsp-more" onClick={() => onLive(r.key)}
-                style={{ marginLeft: 10, marginTop: 0, background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
-                {r.live} live &rsaquo;
-              </button>
-            ) : null}
-          </span>
-          <MedCell med={r.med} n={r.n12} matched={r.matched} days={r.days} />
-        </div>
-      ))}
-    </div>
-    <ShowAll total={rows.length} open={open} onToggle={() => setOpen(o => !o)} noun={noun} cap={cap} />
+      <div className="dz-tiles">
+        {capRows(rows, open).map(r => {
+          const yrs = r.days ? Math.round(r.days / 365) : null;
+          const win = yrs ? (yrs === 1 ? 'past year' : `past ${yrs} yrs`) : '';
+          // ONE short line; its window and the all-time count ride the tile's title:
+          // a matched rung reads the ladder's years, a plain cut the past 12 months
+          const sub = r.matched
+            ? (r.n12 ? `${r.n12.toLocaleString()} matched ${r.n12 === 1 ? 'card' : 'cards'}` : 'no card matched')
+            : r.n12 ? `${r.n12.toLocaleString()} sold in 12 mo` : `${r.n.toLocaleString()} sold all-time`;
+          const full = r.matched
+            ? `${sub}${win ? `, ${win}` : ''}`
+            : `${r.med != null ? `median of the past 12 months, n=${r.n12.toLocaleString()}` : r.n12 ? `${r.n12} in 12 mo, too few to typify` : 'none in 12 mo'} · ${r.n.toLocaleString()} ${r.n === 1 ? 'sale' : 'sales'} all-time`;
+          return (
+            <div key={r.key} className="dz-t" title={full}>
+              <span className="dz-t-top">
+                {r.href ? <Link href={r.href} className="dz-t-name">{r.label}</Link> : <span className="dz-t-name">{r.label}</span>}
+                {r.live && onLive ? (
+                  <button type="button" className="dz-t-live" onClick={() => onLive(r.key)} title={`Show the ${r.live} live`}>{r.live} live</button>
+                ) : null}
+              </span>
+              <span className="dz-t-figs">
+                {r.med != null
+                  ? <span className="dz-t-fig">{formatPrice(r.med)}</span>
+                  : <span className="dz-t-fig is-none">Too few to price</span>}
+              </span>
+              <span className="dz-t-sub">{sub}</span>
+            </div>
+          );
+        })}
+      </div>
+      <ShowAll total={rows.length} open={open} onToggle={() => setOpen(o => !o)} noun={noun} />
     </>
   );
 }
 
+/** a sub-market as a tile: its name, the typical sale, the strongest verified
+ *  move as a chip (an index move or measured demand — signed and judged, green
+ *  up / red down; a typical price is a level and stays ink), the lots behind it */
+export function DrillTile({ r, label }: { r: SubMarketRead; label?: string }) {
+  const idx = r.readType === 'index' && r.index ? r.index : null;
+  const dem = r.readType === 'demand' && r.demandNow != null ? r.demandNow : null;
+  return (
+    <Link href={`/sub/${r.slug.replace(':', '/')}`} className="dz-t">
+      <span className="dz-t-top"><span className="dz-t-name">{label ?? r.label}</span></span>
+      <span className="dz-t-figs">
+        {r.typicalUsd != null ? <span className="dz-t-fig" title="Median sale, past 12 months">{formatPrice(r.typicalUsd)}</span> : null}
+        {idx ? (
+          <span className={`dz-chip ${dirOf(idx.changePct) ?? ''}`} title={`verified index, ${idx.horizon}, 95% interval [${idx.ciLoPct.toFixed(0)}%, ${idx.ciHiPct.toFixed(0)}%]`}>{signedPct(idx.changePct)}<i>{idx.horizon} index</i></span>
+        ) : dem != null ? (
+          <span className={`dz-chip ${dirOf(dem) ?? ''}`} title="Median realized price over the house estimate, trailing year">{signedPct(dem)}<i>vs est.</i></span>
+        ) : null}
+        {r.typicalUsd == null && !idx && dem == null ? <span className="dz-t-fig is-none">No verified read</span> : null}
+      </span>
+      <span className="dz-t-sub">{r.lots.toLocaleString()} lots</span>
+    </Link>
+  );
+}
+/** what a drill tile's figures are, once, under the tiles */
+function DrillHow() {
+  return (
+    <How bare label="What the chips mean">
+      <p>The figure is the typical sale: the median of the past 12 months. A green or red chip is a verified move — an index over its horizon, published only when its 95% interval clears the sign, or &ldquo;vs est.&rdquo;, the median realized price over the house estimate in the trailing year. A tile with no chip has no move the evidence can verify.</p>
+    </How>
+  );
+}
+
 const MODULE_HEAD: Record<string, { kicker: string; title: string; noun: string }> = {
-  art: { kicker: 'By medium', title: 'What sells, medium by medium', noun: 'media' },
-  design: { kicker: 'By form', title: 'What sells, form by form', noun: 'forms' },
-  player: { kicker: 'By category', title: 'Cards and the physical record', noun: 'categories' },
-  pokemon: { kicker: 'By era', title: 'Era, grade and language', noun: 'eras' },
-  set: { kicker: 'By era', title: 'What sells from the set', noun: 'eras' },
-  mission: { kicker: 'By object', title: 'What sells from the mission', noun: 'kinds' },
-  subject: { kicker: 'By object', title: 'What kind of object sells', noun: 'kinds' },
+  art: { kicker: 'By medium', title: 'By medium', noun: 'media' },
+  design: { kicker: 'By form', title: 'By form', noun: 'forms' },
+  player: { kicker: 'By category', title: 'By category', noun: 'categories' },
+  pokemon: { kicker: 'By era', title: 'By era, grade and language', noun: 'eras' },
+  set: { kicker: 'By era', title: 'By era', noun: 'eras' },
+  mission: { kicker: 'By object', title: 'By object', noun: 'kinds' },
+  subject: { kicker: 'By object', title: 'By object', noun: 'kinds' },
 };
 
 export function KindModule({ id, kind, subKind, market, slug, label, detail, marketData, liveByLens, onLive, sportKey }: {
@@ -172,27 +258,25 @@ export function KindModule({ id, kind, subKind, market, slug, label, detail, mar
   // one line under the ledger — named, with its n, never dropped
   const shown = rows.filter(r => r.med != null || r.n >= FOLD_N || r.live);
   const folded = rows.filter(r => !shown.includes(r));
+  const notes: string[] = [];
+  if (folded.length) notes.push(`Also ${folded.map(r => `${r.label} (${r.n.toLocaleString()} ${r.n === 1 ? 'sale' : 'sales'})`).join(', ')} — too few in the past 12 months to typify.`);
+  for (const g of facets) if (g.basis === 'matched') notes.push(`${ladderNote(g)}.`);
+  if (id.startsWith('mk:') && market === 'art') notes.push('Each medium is its own median — a print and a painting never share one. The page’s typical sale reads the medium that sold most this year.');
   return (
-    <section className="nsp-section ns-plate" aria-label={head.kicker}>
-      <SectionHead kicker={head.kicker} title={head.title} ctx="sales all-time · median of the past 12 months, n beside it" />
-      {rows.length >= 2 && <SplitLedger rows={shown} onLive={onLive} noun={head.noun} />}
-      {rows.length >= 2 && folded.length > 0 && (
-        <p className="nsp-note">Also {folded.map(r => `${r.label} (${r.n.toLocaleString()} ${r.n === 1 ? 'sale' : 'sales'})`).join(', ')} — too few in the past 12 months to typify.</p>
-      )}
+    <section className="dz-sec" aria-label={head.kicker}>
+      <SectionHead title={head.title} ctx="typical sale = median of the past 12 months" />
+      {rows.length >= 2 && <SplitTiles rows={shown} onLive={onLive} noun={head.noun} />}
       {facets.map((g, i) => (
-        <div key={g.key} style={{ marginTop: rows.length >= 2 || i > 0 ? 24 : 0 }}>
+        <div key={g.key}>
           {rows.length >= 2 || i > 0 || g.label !== head.kicker ? (
-            <span className="nsp-sub-kicker" style={{ marginTop: 0 }} title={g.basis === 'matched' ? ladderNote(g) : undefined}>
-              {g.label}{g.scope ? ` · ${shortLens(g.scope, detail.cats.find(c => c.key === g.scope)?.label || g.scope)} only` : ''}{g.basis === 'matched' ? ' · same cards at each grade' : ''}
+            <span className="dz-sub-h" style={rows.length >= 2 || i > 0 ? undefined : { marginTop: 0 }} title={g.basis === 'matched' ? ladderNote(g) : undefined}>
+              {g.label}<i>{g.scope ? ` · ${shortLens(g.scope, detail.cats.find(c => c.key === g.scope)?.label || g.scope)} only` : ''}{g.basis === 'matched' ? ` · same cards at each grade${g.days ? `, past ${Math.max(1, Math.round(g.days / 365))} ${Math.round(g.days / 365) <= 1 ? 'year' : 'years'}` : ''}` : ''}</i>
             </span>
           ) : null}
-          <SplitLedger rows={g.rows.map(r => ({ key: `${g.key}:${r.key}`, label: r.label, n: r.n, med: r.med12m, n12: r.n12, matched: g.basis === 'matched', days: g.days }))} />
-          {g.basis === 'matched' ? <p className="nsp-note">{ladderNote(g)}.</p> : null}
+          <SplitTiles rows={g.rows.map(r => ({ key: `${g.key}:${r.key}`, label: r.label, n: r.n, med: r.med12m, n12: r.n12, matched: g.basis === 'matched', days: g.days }))} />
         </div>
       ))}
-      {id.startsWith('mk:') && market === 'art' ? (
-        <p className="nsp-note">Each medium is its own median — a print and a painting never share one. The page&rsquo;s typical sale reads the medium that sold most this year.</p>
-      ) : null}
+      {notes.length ? <How bare>{notes.map((n, i) => <p key={i}>{n}</p>)}</How> : null}
     </section>
   );
 }
@@ -204,55 +288,53 @@ function WatchModule({ slug, label, marketData }: { slug: string; label: string;
     .filter(r => r.parent === slug || r.slug.startsWith(`${slug}:`))
     .sort((a, b) => b.lots - a.lots), [marketData, slug]);
   const { refs, failed, retry } = useRefs();
-  const rows = useMemo(() => refsForMaker(refs, slug).filter(r => /\d/.test(r.ref)).slice(0, 8), [refs, slug]);
+  const rows = useMemo(() => refsForMaker(refs, slug).filter(r => /\d/.test(r.ref)).slice(0, 12), [refs, slug]);
   const [famOpen, setFamOpen] = useState(false);
   const [refOpen, setRefOpen] = useState(false);
-  const cap = useCap();
+  const famName = (r: SubMarketRead) => r.label.replace(new RegExp(`\\s*·?\\s*${label}$`), '');
   return (
-    <section className="nsp-section ns-plate" aria-label="Model families and references">
-      <SectionHead kicker="By family" title={`${label}'s model families`} ctx="one measure per column, blank where a family has none · typical = median of the past 12 months" />
-      {families.length ? (
-        <>
-          <ReadColsHead first="Family" />
-          <div className="nsp-ledger">
-            {capRows(families, famOpen, cap).map(r => (
-              <Link key={r.slug} href={`/sub/${r.slug.replace(':', '/')}`} className="ns-ledger-row nsp-cols" style={{ textDecoration: 'none', color: 'inherit' }}>
-                <span className="nsp-lk">
-                  <span className="t">{r.label.replace(new RegExp(`\\s*·?\\s*${label}$`), '')}</span>
-                  <span className="nsp-lsub">{r.lots.toLocaleString()} lots</span>
-                </span>
-                <ReadCols r={r} />
-              </Link>
-            ))}
-          </div>
-        </>
-      ) : <p className="nsp-note">No model family is tracked for {label} yet.</p>}
-      <ShowAll total={families.length} open={famOpen} onToggle={() => setFamOpen(o => !o)} noun="families" cap={cap} />
-      <div>
-        <span className="nsp-sub-kicker">References</span>
+    <>
+      <section className="dz-sec" aria-label="Model families">
+        <SectionHead title="Model families" count={families.length || null} ctx="typical sale, past 12 months" />
+        {families.length ? (
+          <>
+            <div className="dz-tiles">
+              {capRows(families, famOpen).map(r => <DrillTile key={r.slug} r={r} label={famName(r)} />)}
+            </div>
+            <ShowAll total={families.length} open={famOpen} onToggle={() => setFamOpen(o => !o)} noun="families" />
+            <DrillHow />
+          </>
+        ) : <p className="dz-empty">No model family is tracked for {label} yet.</p>}
+      </section>
+      <section className="dz-sec" aria-label="References">
+        <SectionHead title="References" count={rows.length || null} ctx="median of all sales" />
         {failed ? (
-          <p className="nsp-note">The reference book didn&rsquo;t load. <button type="button" className="nsp-more" onClick={retry} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>Try again</button></p>
+          <p className="dz-empty">The reference book didn&rsquo;t load. <button type="button" className="nsp-stat-act" onClick={retry}>Try again</button></p>
         ) : refs === null ? (
-          <p className="nsp-note">Loading the reference book&hellip;</p>
+          <p className="dz-empty">Loading the reference book&hellip;</p>
         ) : rows.length ? (
-          <div className="nsp-ledger">
-            {capRows(rows, refOpen, cap).map(r => (
-              <Link key={r.key} href={`/ref/${slug}/${encodeRefPath(r.ref)}`} className="ns-ledger-row" style={{ textDecoration: 'none', color: 'inherit' }}>
-                <span className="nsp-lk">
-                  <span className="t">{refLabel(r.ref)}</span>
-                  <span className="nsp-lsub">{r.line ? `${refLabel(r.line)} · ` : ''}{r.n.toLocaleString()} sales · {r.houses.length} {r.houses.length === 1 ? 'house' : 'houses'}</span>
-                </span>
-                <span className="nsp-lval">
-                  <span className="nsp-lsub" style={{ marginLeft: 0 }}>median, all sales</span>
-                  <span className="nsp-lv">{formatPrice(r.medianUsd)}</span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        ) : <p className="nsp-note">No reference with a number on it has enough sales yet.</p>}
-        {rows.length ? <ShowAll total={rows.length} open={refOpen} onToggle={() => setRefOpen(o => !o)} noun="references" cap={cap} /> : null}
-      </div>
-    </section>
+          <>
+            <div className="dz-tiles is-photo">
+              {capRows(rows, refOpen).map(r => {
+                const img = httpsImg(r.recent.find(x => x.img)?.img ?? null);
+                return (
+                  <Link key={r.key} href={`/ref/${slug}/${encodeRefPath(r.ref)}`} className="dz-t is-photo">
+                    <span className="dz-plate" aria-hidden>
+                      <span>{label.trim().charAt(0).toUpperCase()}</span>
+                      {img && <PlateImg src={sizedImg(img, 400)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+                    </span>
+                    <span className="dz-t-name">{refLabel(r.ref)}</span>
+                    <span className="dz-t-fig" title="Median, all sales">{formatPrice(r.medianUsd)}</span>
+                    <span className="dz-t-sub" title={`${r.line ? `${refLabel(r.line)} · ` : ''}${r.n.toLocaleString()} sales · ${r.houses.length} ${r.houses.length === 1 ? 'house' : 'houses'}`}>{r.n.toLocaleString()} sales</span>
+                  </Link>
+                );
+              })}
+            </div>
+            <ShowAll total={rows.length} open={refOpen} onToggle={() => setRefOpen(o => !o)} noun="references" />
+          </>
+        ) : <p className="dz-empty">No reference with a number on it has enough sales yet.</p>}
+      </section>
+    </>
   );
 }
 
@@ -323,42 +405,37 @@ export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail
   if (points.length < 3 && lenses.length === 0) return null;
   const sales = points.reduce((t, p) => t + p.n, 0);
   const log = usesLogScale(points);
+  const partialSay = partial ? `${partial.y} so far: ${partial.med != null ? `${formatPrice(partial.med)} over ` : ''}${partial.n.toLocaleString()} ${partial.n === 1 ? 'sale' : 'sales'}` : '';
   return (
-    <section className="nsp-section ns-plate" aria-label="Yearly median">
-      <SectionHead
-        kicker="The line"
-        title={points.length ? `Yearly median, ${axis[0]}–${axis[axis.length - 1]}` : 'Yearly median'}
-        ctx={`${lensLabel} · a year needs 5+ sales · gaps left open`}
-      />
+    <section className="dz-sec" aria-label="Yearly median">
+      <SectionHead title="What it sells for" ctx={points.length ? `yearly median, ${axis[0]}–${axis[axis.length - 1]}` : 'yearly median'} />
       {lenses.length > 1 && (
-        <div className="nsp-pills" role="group" aria-label="Which sales the line reads">
-          <button type="button" className="ray-toolbar-pill" data-active={lens === 'all'} aria-pressed={lens === 'all'} onClick={() => setLens('all')}>Every sale</button>
+        <div className="dz-pills" role="group" aria-label="Which sales the line reads">
+          <button type="button" className="lx-chip" aria-pressed={lens === 'all'} onClick={() => setLens('all')}>Every sale</button>
           {lenses.map(l => (
-            <button key={l.key} type="button" className="ray-toolbar-pill" data-active={lens === l.key} aria-pressed={lens === l.key} onClick={() => setLens(l.key)}>
+            <button key={l.key} type="button" className="lx-chip" aria-pressed={lens === l.key} onClick={() => setLens(l.key)}>
               {shortLens(l.key, l.label)}
             </button>
           ))}
         </div>
       )}
       {points.length >= 2 ? (
-        <figure className="lx-figure nsp-figure">
-          <div className="lx-figure-head">
-            <p>
-              The median price of what sold each year{cur ? ` (${lensLabel.toLowerCase()} only)` : ''}: {sales.toLocaleString()} {sales === 1 ? 'sale' : 'sales'} over {points.length} years, one dot a year.
-              {log ? ' Log scale: each step up the axis is the same multiple, so a quiet year stays readable beside a record one.' : ''}
-            </p>
-          </div>
+        <figure className="lx-figure dz-card">
           <DossierChart points={points} periods={axis} unit="money" height={220} label={`${name}, yearly median, ${lensLabel}`} />
-          <figcaption className="lx-figure-cap">
-            A level that moves with the mix of what came up, not an appreciation rate.
-            {gaps > 0 ? ` ${gaps} ${gaps === 1 ? 'year' : 'years'} inside the span had fewer than five sales and ${gaps === 1 ? 'is' : 'are'} left as a gap.` : ''}
-            {partial ? ` ${partial.y} so far: ${partial.med != null ? `${formatPrice(partial.med)} over ` : ''}${partial.n.toLocaleString()} ${partial.n === 1 ? 'sale' : 'sales'} — not drawn until the year closes.` : ''}
-          </figcaption>
+          <How>
+            <p>
+              The median price of what sold each year{cur ? ` (${lensLabel.toLowerCase()} only)` : ''}: {sales.toLocaleString()} {sales === 1 ? 'sale' : 'sales'} over {points.length} years, one dot a year; a year needs five or more sales.
+              {' '}A level that moves with the mix of what came up, not an appreciation rate.
+              {log ? ' Log scale: each step up the axis is the same multiple, so a quiet year stays readable beside a record one.' : ''}
+              {gaps > 0 ? ` ${gaps} ${gaps === 1 ? 'year' : 'years'} inside the span had fewer than five sales and ${gaps === 1 ? 'is' : 'are'} left as a gap.` : ''}
+              {partialSay ? ` ${partialSay} — not drawn until the year closes.` : ''}
+            </p>
+          </How>
         </figure>
       ) : (
-        <p className="nsp-note">
+        <p className="dz-empty">
           Too few years with five or more sales to draw a line for this cut.
-          {partial ? ` ${partial.y} so far: ${partial.med != null ? `${formatPrice(partial.med)} over ` : ''}${partial.n.toLocaleString()} ${partial.n === 1 ? 'sale' : 'sales'}.` : ''}
+          {partialSay ? ` ${partialSay}.` : ''}
         </p>
       )}
     </section>
@@ -393,37 +470,9 @@ export function dedupeSales(rows: EntityResultRow[]): EntityResultRow[] {
   return out;
 }
 
-/** `href`: the lot id to open (its alias when the table keys it so), null =
- *  no lot page answers for it (r8 lot-resolve) — the row prints unlinked.
- *  `initial`: the page's own name, for the well of a row with no photo (the
- *  title's first character read as a rank: "4", "K", "R") */
-function ResultRow({ row, href, initial }: { row: EntityResultRow; href: string | null; initial: string }) {
-  const t = rowTitle(row.t);
-  const title = t.length >= 119 ? closeCut(t, 119) : t;
-  const img = httpsImg(row.img);
-  const body = (
-    <>
-      <span className="lectr-lot-comp-thumb" aria-hidden>
-        <span>{initial}</span>
-        {img && <PlateImg src={sizedImg(img, 160)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-      </span>
-      <span className="lectr-lot-comp-t">
-        <span className="lectr-lot-comp-title" style={{ display: 'block' }}>{title}</span>
-        <span className="lectr-lot-comp-meta" style={{ display: 'block' }}>
-          {[row.cat, row.h, formatDate(row.d, { month: 'short', year: 'numeric' })].filter(Boolean).join(' · ')}
-        </span>
-      </span>
-      <span className="lectr-lot-comp-p">{formatPrice(row.p)}</span>
-    </>
-  );
-  return row.id && href
-    ? <Link href={`/lot?id=${encodeURIComponent(href)}`} className="lectr-lot-comp">{body}</Link>
-    : <span className="lectr-lot-comp" style={{ cursor: 'default' }}>{body}</span>;
-}
-
-const RESULT_ROWS = 6;
+const RESULT_ROWS = 8;
 /** the rows a results view opens with; the rest of its RESULT_ROWS one tap away */
-const RESULT_FIRST = 4;
+const RESULT_FIRST = 6;
 const LENS_PILL_N = 100;
 
 export function Results({ detail, sold, name, onEvery }: { detail: EntityDetail; sold: number | null; name: string; onEvery?: (() => void) | null }) {
@@ -431,7 +480,7 @@ export function Results({ detail, sold, name, onEvery }: { detail: EntityDetail;
   const lenses = (detail.lensSplit || []).filter(l => l.top.length > 0 && l.n >= LENS_PILL_N).slice(0, 3);
   const [view, setView] = useState<string>('recent');
   const [open, setOpen] = useState(false);
-  const first = useMediaQuery(PHONE_Q) ? PHONE_CAP : RESULT_FIRST;
+  const first = useMediaQuery(PHONE_Q) ? 4 : RESULT_FIRST;
   const rows = useMemo(
     () => dedupeSales(view === 'recent' ? detail.recent : view === 'top' ? detail.top : (lenses.find(l => l.key === view)?.top || [])).slice(0, RESULT_ROWS),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -443,27 +492,40 @@ export function Results({ detail, sold, name, onEvery }: { detail: EntityDetail;
     ? rows.slice().sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.p - a.p))
     : rows.slice().sort((a, b) => b.p - a.p || (a.d < b.d ? 1 : -1));
   const initial = (name || '?').trim().charAt(0).toUpperCase();
+  const lensName = shortLens(view, lenses.find(l => l.key === view)?.label || '').toLowerCase();
+  // one over the opening count shows whole (a pill for one more cell costs more than the cell)
+  const visible = open || sorted.length <= first + 1 ? sorted : sorted.slice(0, first);
   return (
-    <section id="results" className="nsp-section ns-plate" aria-label="Results">
+    <section id="results" className="dz-sec" aria-label="Results">
       <SectionHead
-        kicker="Results"
-        title={view === 'recent' ? 'Latest sales' : view === 'top' ? 'Top results' : `Top results, ${shortLens(view, lenses.find(l => l.key === view)?.label || '').toLowerCase()}`}
+        title={view === 'recent' ? 'Latest sales' : view === 'top' ? 'Top results' : `Top results, ${lensName}`}
         ctx="realized, buyer’s premium included"
       />
-      <div className="nsp-pills" role="group" aria-label="Which results">
-        <button type="button" className="ray-toolbar-pill" data-active={view === 'recent'} aria-pressed={view === 'recent'} onClick={() => setView('recent')}>Latest</button>
-        <button type="button" className="ray-toolbar-pill" data-active={view === 'top'} aria-pressed={view === 'top'} onClick={() => setView('top')}>Top</button>
+      <div className="dz-pills" role="group" aria-label="Which results">
+        <button type="button" className="lx-chip" aria-pressed={view === 'recent'} onClick={() => setView('recent')}>Latest</button>
+        <button type="button" className="lx-chip" aria-pressed={view === 'top'} onClick={() => setView('top')}>Top</button>
         {lenses.length > 1 && lenses.map(l => (
-          <button key={l.key} type="button" className="ray-toolbar-pill" data-active={view === l.key} aria-pressed={view === l.key} onClick={() => setView(l.key)}>
+          <button key={l.key} type="button" className="lx-chip" aria-pressed={view === l.key} onClick={() => setView(l.key)}>
             Top · {shortLens(l.key, l.label)}
           </button>
         ))}
       </div>
-      <div className="nsp-rows">
-        {(open ? sorted : sorted.slice(0, first)).map((r, i) => <ResultRow key={`${r.id}-${i}`} row={r} href={r.id ? linkOf(r.id) : null} initial={initial} />)}
+      <div className="dz-cells">
+        {visible.map((r, i) => {
+          const t = rowTitle(r.t);
+          const href = r.id ? linkOf(r.id) : null;
+          return (
+            <SaleCell
+              key={`${r.id}-${i}`} img={r.img} price={formatPrice(r.p)} initial={initial}
+              title={t.length >= 119 ? closeCut(t, 119) : t}
+              meta={[r.h, formatDate(r.d, { month: 'short', year: 'numeric' })].filter(Boolean).join(' · ')}
+              href={href ? `/lot?id=${encodeURIComponent(href)}` : null}
+            />
+          );
+        })}
       </div>
-      <div className="nsp-after">
-        {!open && sorted.length > first ? (
+      <div className="dz-after">
+        {visible.length < sorted.length ? (
           <button type="button" className="lx-pill lx-pill--sm" aria-expanded={false} onClick={() => setOpen(true)}>
             Show all {sorted.length} {view === 'recent' ? 'latest sales' : 'top results'}
           </button>
@@ -502,26 +564,14 @@ export function Context({ name, detail, marketData, sportKey, discipline, market
     if (market === 'tcg') add('tcg:pokemon-cards');
     return out.slice(0, 4);
   }, [marketData, detail, sportKey, discipline, market]);
-  // phone: the first 2, the rest one tap away (a 3-row context shows whole)
-  const cap = useMediaQuery(PHONE_Q) ? 2 : CAP;
-  const [open, setOpen] = useState(false);
   if (!rows.length) return null;
   return (
-    <section className="nsp-section ns-plate" aria-label="The markets it trades in">
-      <SectionHead kicker="Context" title={`The markets ${name} trades in`} ctx={`sub-market reads across every lot — not ${name}'s own figures`} />
-      <ReadColsHead first="Sub-market" />
-      <div className="nsp-ledger">
-        {capRows(rows, open, cap).map(r => (
-          <Link key={r.slug} href={`/sub/${r.slug.replace(':', '/')}`} className="ns-ledger-row nsp-cols" style={{ textDecoration: 'none', color: 'inherit' }}>
-            <span className="nsp-lk">
-              <span className="t">{r.label}</span>
-              <span className="nsp-lsub">{r.lots.toLocaleString()} lots</span>
-            </span>
-            <ReadCols r={r} />
-          </Link>
-        ))}
+    <section className="dz-sec" aria-label="The markets it trades in">
+      <SectionHead title="The markets it trades in" ctx={`every lot in the sub-market, not ${name}'s own figures`} />
+      <div className="dz-tiles" data-n={rows.length}>
+        {rows.map(r => <DrillTile key={r.slug} r={r} />)}
       </div>
-      <ShowAll total={rows.length} open={open} onToggle={() => setOpen(o => !o)} noun="markets" cap={cap} />
+      <DrillHow />
     </section>
   );
 }

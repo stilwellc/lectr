@@ -16,7 +16,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { MarketData, SubMarketRead } from '../../hooks/useRayData';
 import { signedPct, dirOf } from '../../lib/signed';
-import { SecHead, marketName } from './parts';
+import { How, marketName } from './parts';
 
 type DrillRow = SubMarketRead & { parent: string };
 
@@ -24,29 +24,8 @@ const fmtUsd = (n: number) =>
   n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `$${Math.round(n / 1000)}K` : `$${n.toLocaleString()}`;
 
 const YEARS: Record<string, number> = { '1Y': 1, '3Y': 3, '5Y': 5 };
-const COLLAPSED = 12;
+const COLLAPSED = 8;
 const SPARK_MIN = 6; // fewer points is dots and dashes, not a trend
-
-const CSS = `
-.an-ledger .an-l-name a{color:inherit;text-decoration:none}
-.an-ledger .an-l-name a:hover{text-decoration:underline;text-decoration-color:var(--color-border-mid);text-underline-offset:3px}
-.an-ledger .an-l-spark{width:106px;padding-right:0}
-.an-ledger .an-l-spark svg{display:block;margin-left:auto}
-.an-ledger td.num .sub{font-family:var(--font-sans),sans-serif;white-space:nowrap}
-.an-ledger tbody tr:hover td{background:var(--color-hover-item,rgba(28,25,23,0.03))}
-@media (max-width:700px){
-  .an-ledger,.an-ledger tbody{display:block}
-  .an-ledger thead{display:none}
-  .an-ledger tbody tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:12px 0;border-bottom:1px solid var(--lx-line)}
-  .an-ledger tbody tr:last-child{border-bottom:0}
-  .an-ledger tbody td{border:0;padding:0;min-height:0;text-align:left}
-  .an-ledger tbody tr:hover td{background:none}
-  .an-ledger td.an-l-name{flex:1 1 100%}
-  .an-ledger td.an-l-spark,.an-ledger td:empty{display:none}
-  .an-ledger td[data-k]::before{content:attr(data-k);margin-right:6px;font-family:var(--font-sans),sans-serif;font-size:var(--t-cap);color:var(--lx-ink-3)}
-  .an-ledger td.num .sub{display:inline;margin:0 0 0 6px}
-}
-`;
 
 /** the row's honest series for a 90x24 trend: index rows plot the level
     rebased to change-since-start, demand rows the measured %-vs-estimate
@@ -90,6 +69,14 @@ const perYear = (r: DrillRow): number => {
   return y ? (Math.pow(1 + r.index.changePct / 100, 1 / y) - 1) * 100 : r.index.changePct;
 };
 
+type SortKey = 'best' | 'lots' | 'index' | 'demand' | 'typical';
+const SORT_VALUE: Record<Exclude<SortKey, 'best'>, (r: DrillRow) => number | null> = {
+  lots: r => r.lots,
+  index: r => (r.index ? perYear(r) : null),
+  demand: r => r.demandNow ?? null,
+  typical: r => r.typicalUsd ?? null,
+};
+
 export default function SubMarketDrills({ marketData, scope, parentFilter, title, method, limit, figure }: {
   marketData: MarketData | null; scope: string;
   /** show only rows whose parent matches (e.g. a watch maker's families) */
@@ -97,12 +84,13 @@ export default function SubMarketDrills({ marketData, scope, parentFilter, title
   title?: string; method?: string;
   /** rows shown before "Show all"; pass Infinity to print every row at once */
   limit?: number;
-  /** a chart of the same rows, set between the head and the table */
+  /** a chart of the same rows, set above the table */
   figure?: React.ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: 'best', asc: false });
   const drills = marketData?.drills;
-  const rows = useMemo<DrillRow[]>(() => {
+  const ranked = useMemo<DrillRow[]>(() => {
     if (!drills) return [];
     const pool: DrillRow[] = parentFilter
       ? (drills[scope] || []).filter(r => r.parent === parentFilter)
@@ -115,6 +103,18 @@ export default function SubMarketDrills({ marketData, scope, parentFilter, title
       || (rank(a) === 0 ? perYear(b) - perYear(a) : rank(a) === 1 ? (b.demandNow! - a.demandNow!) : 0)
       || b.lots - a.lots);
   }, [drills, scope, parentFilter]);
+  // a chosen column re-orders the same rows; a row with no such read goes last
+  const rows = useMemo<DrillRow[]>(() => {
+    if (sort.key === 'best') return ranked;
+    const val = SORT_VALUE[sort.key];
+    return ranked.slice().sort((a, b) => {
+      const va = val(a), vb = val(b);
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      return sort.asc ? va - vb : vb - va;
+    });
+  }, [ranked, sort]);
 
   // no table to print: the chart of this market's long series still stands
   if (rows.length < 2) return figure ? <div className="an-l-fig an-l-solo">{figure}</div> : null;
@@ -128,75 +128,127 @@ export default function SubMarketDrills({ marketData, scope, parentFilter, title
   const anyDemand = demand.length > 0;
   const anyTypical = rows.some(r => r.typicalUsd != null);
 
+  const pick = (key: SortKey) => setSort(s => (key === 'best' ? { key, asc: false } : s.key === key ? { key, asc: !s.asc } : { key, asc: false }));
+  const arrow = (key: SortKey) => (sort.key === key ? <span className="an-l-arrow" aria-hidden>{sort.asc ? '↑' : '↓'}</span> : null);
+  const ariaSort = (key: SortKey) => (sort.key === key ? (sort.asc ? 'ascending' : 'descending') : 'none') as 'ascending' | 'descending' | 'none';
+  const th = (key: SortKey, label: string, tip?: string) => (
+    <th className="num" aria-sort={ariaSort(key)} title={tip}>
+      <button type="button" className="an-l-th" onClick={() => pick(key)}>{label}{arrow(key)}</button>
+    </th>
+  );
+  const sorts: [SortKey, string][] = [
+    ['best', 'Strongest'],
+    ['lots', 'Lots'],
+    ...(anyIndex ? [['index', 'Index'] as [SortKey, string]] : []),
+    ...(anyDemand ? [['demand', 'vs estimate'] as [SortKey, string]] : []),
+    ...(anyTypical ? [['typical', 'Typical'] as [SortKey, string]] : []),
+  ];
+
   return (
-    <section>
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <SecHead
-        kicker={`${marketName(scope)} · ${rows.length} sub-markets · ${totalLots.toLocaleString()} lots`}
-        title={title ?? 'Sub-markets'}
-        note={method ?? (
-          <>
-            Every tracked sub-market once, strongest read first
-            {anyIndex ? <>: {nIndex} with a verified index move</> : null}
-            {demand.length >= 2 ? <>{anyIndex ? ', and' : ':'} demand runs from {signedPct(Math.max(...demand))} to {signedPct(Math.min(...demand))} against estimate</> : null}.
-          </>
-        )}
-      />
+    <section className="an-card an-ledger-card">
       {figure ? <div className="an-l-fig">{figure}</div> : null}
+      <div className="an-card-head">
+        <h2 className="an-card-h">{title ?? 'Sub-markets'}</h2>
+      </div>
+      <p className="an-card-says">
+        {method ?? <>{rows.length} tracked in {scope === 'all' ? 'every market' : marketName(scope)}, {totalLots.toLocaleString()} lots. Tap a name for its page.</>}
+      </p>
+      {/* the phone's sort control (a stacked row has no column heads to tap) */}
+      <div className="an-l-sorts" role="group" aria-label="Sort sub-markets">
+        {sorts.map(([k, label]) => (
+          <button key={k} type="button" className="lx-chip" aria-pressed={sort.key === k} onClick={() => pick(k)}>
+            {label}{k !== 'best' ? arrow(k) : null}
+          </button>
+        ))}
+      </div>
       <table className="lx-table an-ledger">
         <thead>
           <tr>
-            <th>Sub-market</th>
-            <th className="num">Lots</th>
+            <th aria-sort={sort.key === 'best' ? 'descending' : 'none'}>
+              <button type="button" className="an-l-th" onClick={() => pick('best')} title="Strongest read first">Sub-market</button>
+            </th>
+            {th('lots', 'Lots')}
             <th className="num">Trend</th>
-            {anyIndex && <th className="num" title="A price index move whose 95% interval resolves the sign">Index</th>}
-            {anyDemand && <th className="num" title="How far sales ran over or under their estimates, trailing year">vs estimate</th>}
-            {anyTypical && <th className="num" title="Median price, last 12 months">Typical</th>}
+            {anyIndex && th('index', 'Index', 'A price index move whose 95% interval resolves the sign')}
+            {anyDemand && th('demand', 'vs estimate', 'How far sales ran over or under their estimates, trailing year')}
+            {anyTypical && th('typical', 'Typical', 'Median price, last 12 months')}
           </tr>
         </thead>
         <tbody>
-          {shown.map(r => (
-            <tr key={r.slug}>
-              <td className="an-l-name">
-                <Link href={`/sub/${r.slug.replace(':', '/')}`}>{r.label}</Link>
-                {scope === 'all' && !parentFilter ? <span className="sub">{marketName(r.vertical)}</span> : null}
-              </td>
-              <td className="num" data-k="Lots">{r.lots.toLocaleString()}</td>
-              <td className="num an-l-spark"><Spark values={sparkValues(r)} /></td>
-              {anyIndex && (
-                <td className="num" data-k="Index">
-                  {r.index ? (
+          {shown.map(r => {
+            // the phone row prints ONE read on the right: the verified index
+            // move, else demand against estimate, else the typical price
+            const lead = r.index
+              ? { v: signedPct(r.index.changePct), t: tone(r.index.changePct), k: `index, ${r.index.horizon}`, tip: `95% CI ${r.index.ciLoPct.toFixed(0)} to ${r.index.ciHiPct.toFixed(0)}` }
+              : r.demandNow != null
+                ? { v: signedPct(r.demandNow), t: tone(r.demandNow), k: 'vs estimate', tip: 'How far sales ran over or under their estimates, trailing year' }
+                : r.typicalUsd != null
+                  ? { v: fmtUsd(r.typicalUsd), t: '', k: 'typical', tip: 'Median price, last 12 months' }
+                  : null;
+            const meta = [
+              scope === 'all' && !parentFilter ? marketName(r.vertical) : null,
+              `${r.lots.toLocaleString()} lots`,
+              lead && lead.k !== 'typical' && r.typicalUsd != null ? `${fmtUsd(r.typicalUsd)} typical` : null,
+            ].filter(Boolean).join(' · ');
+            return (
+              <tr key={r.slug}>
+                <td className="an-l-name">
+                  <Link href={`/sub/${r.slug.replace(':', '/')}`}>{r.label}</Link>
+                  {scope === 'all' && !parentFilter ? <span className="sub an-l-desk">{marketName(r.vertical)}</span> : null}
+                  <span className="sub an-l-meta">{meta}</span>
+                </td>
+                <td className="num an-l-col" data-k="Lots">{r.lots.toLocaleString()}</td>
+                <td className="num an-l-spark an-l-col"><Spark values={sparkValues(r)} /></td>
+                {anyIndex && (
+                  <td className="num an-l-col" data-k="Index">
+                    {r.index ? (
+                      <>
+                        <span className={tone(r.index.changePct).trim() || undefined}>{signedPct(r.index.changePct)}</span>
+                        <span className="sub">{r.index.horizon} · 95% CI {r.index.ciLoPct.toFixed(0)} to {r.index.ciHiPct.toFixed(0)}</span>
+                      </>
+                    ) : null}
+                  </td>
+                )}
+                {anyDemand && (
+                  <td className="num an-l-col" data-k="vs estimate">
+                    {r.demandNow != null ? <span className={tone(r.demandNow).trim() || undefined}>{signedPct(r.demandNow)}</span> : null}
+                  </td>
+                )}
+                {anyTypical && (
+                  <td className="num an-l-col" data-k="Typical">{r.typicalUsd != null ? fmtUsd(r.typicalUsd) : null}</td>
+                )}
+                <td className="num an-l-read" title={lead?.tip}>
+                  {lead ? (
                     <>
-                      <span className={tone(r.index.changePct).trim() || undefined}>{signedPct(r.index.changePct)}</span>
-                      <span className="sub">{r.index.horizon} · 95% CI {r.index.ciLoPct.toFixed(0)} to {r.index.ciHiPct.toFixed(0)}</span>
+                      <span className={`an-l-read-v${lead.t}`}>{lead.v}</span>
+                      <span className="sub">{lead.k}</span>
                     </>
                   ) : null}
                 </td>
-              )}
-              {anyDemand && (
-                <td className="num" data-k="vs estimate">
-                  {r.demandNow != null ? <span className={tone(r.demandNow).trim() || undefined}>{signedPct(r.demandNow)}</span> : null}
-                </td>
-              )}
-              {anyTypical && (
-                <td className="num" data-k="Typical">{r.typicalUsd != null ? fmtUsd(r.typicalUsd) : null}</td>
-              )}
-            </tr>
-          ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
-      {!expanded && rows.length > cap && (
+      {rows.length > cap && (
         <div className="an-more">
-          <button type="button" className="lx-pill lx-pill--sm" onClick={() => setExpanded(true)}>
-            Show all {rows.length} sub-markets
+          <button type="button" className="lx-pill lx-pill--sm" aria-expanded={expanded} onClick={() => setExpanded(e => !e)}>
+            {expanded ? `Show the top ${cap}` : `Show all ${rows.length} sub-markets`}
           </button>
         </div>
       )}
-      <p className="an-foot">
-        Index: a price index move over the horizon shown, printed only where its 95% interval resolves the sign.
-        vs estimate: how far sales ran over or under their estimates, trailing year. Typical: median price, last 12 months.
-        A blank cell means the sub-market has no such read. Each name opens its page.
-      </p>
+      <How>
+        <p>
+          Every tracked sub-market once, strongest read first
+          {anyIndex ? <>: {nIndex} with a verified index move</> : null}
+          {demand.length >= 2 ? <>{anyIndex ? ', and' : ':'} demand runs from {signedPct(Math.max(...demand))} to {signedPct(Math.min(...demand))} against estimate</> : null}.
+        </p>
+        <p>
+          Index: a price index move over the horizon shown, printed only where its 95% interval resolves the sign.
+          vs estimate: how far sales ran over or under their estimates, trailing year. Typical: median price, last 12 months.
+          A blank cell means the sub-market has no such read. Each name opens its page.
+        </p>
+      </How>
     </section>
   );
 }
