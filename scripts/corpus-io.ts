@@ -289,6 +289,8 @@ const STRIP = new Set([
   'bidHistory',
   // the enrichment attempt record (lib/houses/enrich attempt policy)
   'enrichTries',
+  // the house's own "did not sell" marker (lib/sanitize-net) — pipeline-only
+  'unsoldExplicit',
   // measured client-unread (serving audit Jul 31 2026, ~30MB raw): the client
   // renders priceUsd (premiumPrice is a duplicate alias), archived/auctionId/
   // buyerPremium/_pid/_pname/_card/photoMatched are pipeline-only. subCat/
