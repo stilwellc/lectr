@@ -91,6 +91,11 @@ export interface RepeatSaleHorizon {
       complete period the volume rule skipped); a one-earlier read further
       from the point than the CI is wide unpublishes the horizon (Oct 6 2026) */
   endSensitivity?: { end: string; changePct: number }[];
+  /** THE BASIS of a published change (Nov 30 2026): the two periods ('YYYY-Q{n}') it is measured between —
+   *  changePct = series[end] / series[start] − 1. `end` is the last COMPLETE period, never the series' last point
+   *  (the partial current period and thin off-periods are in the series and not in the read). */
+  start?: string;
+  end?: string;
 }
 export interface RepeatSaleResult {
   series: RepeatSalePoint[];
@@ -645,7 +650,7 @@ function computeHorizon(
   if (spread > hiPct - loPct) {
     return { ...notPub(`endpoint-sensitive (one-quarter shift moves the read ${spread.toFixed(1)}pt, wider than the CI ${(hiPct - loPct).toFixed(1)}pt)`), endSensitivity };
   }
-  return { changePct, ciLoPct: loPct, ciHiPct: hiPct, publishable: true, reason: '', endSensitivity };
+  return { changePct, ciLoPct: loPct, ciHiPct: hiPct, publishable: true, reason: '', endSensitivity, start, end };
 }
 
 /** Latest indexed period before the stub whose sold volume is ≥

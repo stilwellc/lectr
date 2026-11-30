@@ -22,7 +22,7 @@
  */
 import type { AuctionLot } from '../types';
 import { similarity, sizeRatio, type IdfTable, type Match } from './similarity';
-import { lotAllInFactor, lotHammerFromAllIn } from './premiums';
+import { lotAllInFactor, lotHammerFromAllIn, setPremiumRules } from './premiums';
 import { weightedMedian, quantileSorted } from './stats';
 import { lotShapeOf, shapesCompatible, isCompExcluded, setShapeRules } from './comps';
 import type { CardGateCell } from './cards-gate';
@@ -340,9 +340,10 @@ export interface EngineFlags {
   lowConfGap?: boolean;
   /** (measured beside W34, NOT served — the next candidate) THE SMALLEST ASKS: an estimate under FLAG_MIN_EST.usd
    *  carries no 'below' read (abstain 'flag:small'). The served record put RR's "$100+" tier at 44.6% over 1,005
-   *  flags since 2021 against 54% above it. The two holdout readings disagree on the 90 flags the rule removes: a
-   *  local replay (Oct 22 corpus) had them beating their adjusted top 54.4% of the time, the workflow on the full
-   *  corpus 38.9% (all flags: 51.5%). n = 90 — not decided. The value is unchanged either way. */
+   *  flags since 2021 against 54% above it. Two holdout readings of the ~90 flags it removes disagreed (54.4% locally,
+   *  38.9% on the workflow) because each was a different stride sample; on the whole holdout population the rule
+   *  removes 1,028 flags that beat their adjusted top 47.2% of the time against 55.0% for the ones it keeps
+   *  (docs/ENGINE_LANES.md section 26). The value is unchanged either way. */
   flagMinEst?: boolean;
   /** (W34) A WATCH WITH NO REFERENCE never claims 'high' confidence: valued off the model name alone its
    *  'high' tier ran 22.5% median error (n 389, since Oct 2023) — the referenced watches' 'low' tier (21.8%; their
@@ -361,6 +362,12 @@ export interface EngineFlags {
    *  value (floorAtBid, at publish and on the client's intraday bids): value.signal = null, abstain
    *  'flag:bid-passed', so the build stamp (engineFlagOf of this value), isFlagged and every surface agree. */
   bidPassed?: boolean;
+  /** (candidate, Nov 30 2026 — NOT served) THE PREMIUM CLIFF: the undated tiered buyer's-premium table (Phillips and
+   *  Bonhams always; Christie's / Sotheby's lots with no saleDate) is read as MARGINAL bands — premiums.ts
+   *  setPremiumRules. Whole-hammer bands drop the all-in price $50k–$80k one dollar past $1M and do not invert.
+   *  Touches only amounts over $1M hammer at those houses: every value, flag ratio and comp hammer under that is
+   *  byte-identical. docs/ENGINE_LANES.md section 27. */
+  premiumMarginal?: boolean;
 }
 /** The engine before the Oct 3 pass (raw-estimate Flags, premium-only
  *  anchor, ungated card tiers) — kept so the harnesses can replay it. */
@@ -531,10 +538,13 @@ export const ENGINE_FLAGS_CURRENT: EngineFlags = ENGINE_FLAGS_W34;
  *  pending — a candidate run then reports a no-op comparison. */
 export const ENGINE_FLAGS_CANDIDATE: EngineFlags = {
   ...ENGINE_FLAGS_CURRENT, version: `${ENGINE_FLAGS_CURRENT.version}+cand`,
-  // the next candidate: the smallest asks (FLAG_MIN_EST.usd). Two readings so far, 90 flags each — a local replay
-  // (Oct 22 corpus) had the removed flags at 54.4%, the workflow on the full corpus at 38.9% — so it is measured
-  // again, alone, before anything is decided (docs/ENGINE_LANES.md section 26)
+  // the smallest asks (FLAG_MIN_EST.usd). The two 90-flag readings (54.4%, 38.9%) were two stride samples of one
+  // population; on all of it the removed flags run 47.2% (n 1,028) against 55.0% kept — read the workflow's
+  // whole-population step, not the +flagMinEst sample line (docs/ENGINE_LANES.md section 26)
   flagMinEst: true,
+  // the premium cliff: the undated tiered table as marginal bands (premiums.ts). A correctness rule — it moves only
+  // amounts over $1M hammer at Phillips / Bonhams / undated Christie's and Sotheby's (section 27)
+  premiumMarginal: true,
 };
 /** THE RULES UNDER MEASUREMENT, ONE AT A TIME. validate-engine prices the holdout once more per key (CURRENT + that
  *  flag alone) so each rule is weighed by itself, whether or not the candidate carries it. `pool`: the rule changes
@@ -543,6 +553,7 @@ export const ENGINE_FLAGS_CANDIDATE: EngineFlags = {
  *  skipped. */
 export const CANDIDATE_FLAG_KEYS: { key: keyof EngineFlags; pool?: true; publishOnly?: true }[] = [
   { key: 'lowConfGap' }, { key: 'flagMinEst' }, { key: 'watchRefConf' }, { key: 'formClasses2', pool: true }, { key: 'bidPassed', publishOnly: true },
+  { key: 'premiumMarginal' },
 ];
 /** THE served engine version (= ENGINE_FLAGS_CURRENT.version) */
 export const ENGINE_VERSION = ENGINE_FLAGS_CURRENT.version;
@@ -552,6 +563,8 @@ export function setEngineFlags(f: EngineFlags | null) {
   // the purity and shape readers live in their own modules: they follow the flag set in force
   setPurityRules({ variants2: !!FLAGS.variants2, shapeQty2: !!FLAGS.shapeQty2, formClasses2: !!FLAGS.formClasses2 });
   setShapeRules({ shapeQty2: !!FLAGS.shapeQty2 });
+  // and the premium schedule (premiumMarginal: the undated tiered table as marginal bands)
+  setPremiumRules({ marginal: !!FLAGS.premiumMarginal });
 }
 export function getEngineFlags(): EngineFlags { return FLAGS; }
 // the purity and shape readers start on the served set's rules
@@ -1064,6 +1077,12 @@ export interface EstimateCarry {
 export const EST_CARRY = { minN: 30, maxFallbackQ: 2 };
 const prevQuarter = (q: string): string => { let y = +q.slice(0, 4), n = +q.slice(5); n--; if (n < 1) { n = 4; y--; } return `${y}Q${n}`; };
 const quartersBetween = (a: string, b: string): number => (+b.slice(0, 4) - +a.slice(0, 4)) * 4 + (+b.slice(5) - +a.slice(5));
+/** (W32) a carry on a thin or fallen-back index earns one notch less confidence. ONE function for the published
+ *  confidence and for the rules that read it before it is stamped (the W34 thin-gap rule). */
+function thinCarryConfidence(confidence: ValueResult['confidence'], carry: EstimateCarry | null): ValueResult['confidence'] {
+  if (!carry || carry.status !== 'thin' || confidence === 'low') return confidence;
+  return confidence === 'high' ? 'medium' : 'low';
+}
 /** The estimate carry of a sale in `market` on `saleDate` to the index's asOf. */
 export function estimateCarryOf(market: string | null | undefined, saleDate: string | null | undefined, ti: TimeIndex | null = TIDX): EstimateCarry {
   const q = quarterKey(saleDate);
@@ -1249,8 +1268,9 @@ export const PARTIAL_HABIT = { fr: 0.8, s: 0.3 };
  *  open-ended estimates alone: 196 at 41.8%; ranges alone: 158 at 48.1% */
 export const LOW_CONF_GAP = { fr: 2, point: 1, band: 1 };
 /** (the next candidate) EngineFlags.flagMinEst: the estimate (mid, hammer USD) under which a lot carries no 'below'
- *  read — the harness sweep (locally 150 / 200 / 250 / 500 all removed flags no worse than the ones they kept; the
- *  full-corpus workflow read the 90 under 200 at 38.9%) */
+ *  read. Estimates sit on a grid: any floor from $101 to $200 removes exactly RR's "$100+" tier (whole holdout
+ *  population: 1,028 flags at 47.2%); $250 and up also removes the "$200+" tier, the best cell (5,298 at 57.0%).
+ *  200 is the top of the stable region (docs/ENGINE_LANES.md section 26) */
 export const FLAG_MIN_EST = { usd: 200 };
 /** (wave 4) EngineFlags.sameWork's bar */
 export const SAME_WORK = { minN: 3, maxAgeY: 3, dimTol: 0.1, w: 0.5 };
@@ -1766,8 +1786,13 @@ export function estimateValueEx(
     // (W34) the two cells of the record where a 'below' read does not carry its claim: the smallest asks
     // (FLAGS.flagMinEst) and a small gap on a low-confidence pool (FLAGS.lowConfGap). The value stands; the call goes.
     if (signal && signal.label === SIGNAL_LABEL.below) {
+      // the rule reads the confidence the value is PUBLISHED with: a carry on a thin index (FLAGS.estCarry, below)
+      // takes one notch off after this point, and a 'medium' read demoted to 'low' kept a flag the rule exists to
+      // withdraw. estCarry is in no served or candidate set (W32, replay only), so `carry` is null and this is the
+      // same confidence on every served lot.
+      const confFinal = thinCarryConfidence(confidence, carry);
       if (FLAGS.flagMinEst && estMid < FLAG_MIN_EST.usd) { signal = null; partial = 'flag:small'; }
-      else if (FLAGS.lowConfGap && confidence === 'low' && flagRatio < LOW_CONF_GAP.fr
+      else if (FLAGS.lowConfGap && confFinal === 'low' && flagRatio < LOW_CONF_GAP.fr
         && (estKind === 'p' ? LOW_CONF_GAP.point : LOW_CONF_GAP.band)) { signal = null; partial = 'flag:thin-gap'; }
     }
   }
@@ -1818,7 +1843,7 @@ export function estimateValueEx(
     predUsd = bp.value; blendW = bp.w;
     // (W32) a carry on a thin or fallen-back index earns one notch less
     // confidence — the band widens with it (valueBand by confidence)
-    if (carry && carry.status === 'thin' && confidence !== 'low') confidence = confidence === 'high' ? 'medium' : 'low';
+    confidence = thinCarryConfidence(confidence, carry);
   } else {
     // The no-estimate market×tier bias (calibration.bias) is FITTED and
     // published but NOT applied: re-scored live (Sep 14 → 27, the same 187

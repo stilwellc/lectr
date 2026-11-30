@@ -291,6 +291,8 @@ const STRIP = new Set([
   'enrichTries',
   // the house's own "did not sell" marker (lib/sanitize-net) — pipeline-only
   'unsoldExplicit',
+  // a late inferred bought-in's one resolve pass (houses/christies carryResultCheck) — pipeline-only
+  'resultCheck', 'resultCheckTries',
   // the day the settled-appraisal pass last read a sold row (lib/settled-appraisal;
   // the served row carries valueAsOf beside a value) — pipeline-only
   'settledReadOn',

@@ -444,6 +444,28 @@ export interface ChristiesAuctionLotState {
   dateTrusted: boolean;
   /** the house itself reports the lot unsold or withdrawn (not inferred from "past, no price") */
   unsoldExplicit: boolean;
+  /** bought in by INFERENCE alone, past the results window (no price on the sale page, the house did not say unsold):
+   *  the lot's own page has not been read. The crawl marks the row `resultCheck: 'due'` so resolve-christies reads it
+   *  once before it settles (a login-gated price never shows on the sale page) */
+  resultUnread?: boolean;
+}
+
+/** THE ONE RESOLVE PASS A LATE BOUGHT-IN IS OWED (Nov 30 2026). A lot first seen more than RESULT_PENDING_MS after its
+ *  live sale went straight to 'bought_in' on the sale page's silence, and resolve-christies only re-read 'upcoming'
+ *  rows — so a price the sale page gates behind a login was never read and the lot stayed unsold for good.
+ *  The marker on tonight's merged row (corpus-only, stripped from the served files):
+ *    'due'   the resolver reads the lot's page once; a price makes it sold, a read with no price makes it 'done'
+ *    'done'  read, settled — the nightly inference does not re-open it
+ *  A row that was ALREADY bought in before the marker existed is left as it is (no backlog of old rows is queued).
+ *  `fresh` = tonight's crawl copy, `prev` = the row the corpus holds. */
+export function carryResultCheck(
+  fresh: { status?: unknown; resultCheck?: unknown },
+  prev: { status?: unknown; resultCheck?: unknown } | undefined,
+): 'due' | 'done' | undefined {
+  if (fresh.status !== 'bought_in' || fresh.resultCheck !== 'due') return undefined;
+  if (prev?.resultCheck === 'due' || prev?.resultCheck === 'done') return prev.resultCheck;
+  if (prev && prev.status === 'bought_in') return undefined;
+  return 'due';
 }
 
 /**
@@ -477,7 +499,7 @@ export function christiesAuctionLotState(lot: any, nowMs: number): ChristiesAuct
   }
   if (lot?.is_unsold === true) return { status: 'bought_in', saleDate: endDate!, resultsPending: false, dateTrusted: true, unsoldExplicit: true };
   if (nowMs - endMs <= RESULT_PENDING_MS) return { status: 'upcoming', saleDate: endDate!, resultsPending: true, dateTrusted: true, unsoldExplicit: false };
-  return { status: 'bought_in', saleDate: endDate!, resultsPending: false, dateTrusted: true, unsoldExplicit: false };
+  return { status: 'bought_in', saleDate: endDate!, resultsPending: false, dateTrusted: true, unsoldExplicit: false, resultUnread: true };
 }
 
 async function christiesAuctionLots(slug: string): Promise<{ lots: any[]; title: string | null }> {
@@ -739,6 +761,8 @@ export async function crawlChristiesAuctions(scope: 'watches' | 'science' | 'spo
         resultsPending,
         // corpus-only: the HOUSE says this lot did not sell (is_unsold / lot_withdrawn) — not our inference
         ...(state.unsoldExplicit ? { unsoldExplicit: true } : {}),
+        // corpus-only: bought in on the sale page's silence — owed one read of its own page (carryResultCheck)
+        ...(state.resultUnread ? { resultCheck: 'due' } : {}),
         url: christiesLotUrl(lot) || `https://www.christies.com/en/auction/${sale}`,
       } as AuctionLot);
       kept++;

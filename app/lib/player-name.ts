@@ -168,7 +168,11 @@ export function canonPlayerName(name: string | null | undefined, title: string):
   for (let i = 0; i < 3; i++) {
     const before = n;
     // a trim stands only when what is left still reads as a name ("Booker T. Washington" keeps its surname)
-    if (n.split(' ').length > 2) { const c = n.replace(RUN_ON_TAIL, '').replace(RUN_ON_LEAD, ''); if (c !== n && ok(c)) n = c; }
+    // one end at a time, the tail first: a lead word is trimmed only off a run still longer than a name, so a given
+    // name that is also a lead word survives its caption ("Early Wynn Cleveland" → "Early Wynn", never "Wynn" —
+    // and never the untrimmed run, which is what both-ends-or-nothing left)
+    if (n.split(' ').length > 2) { const c = n.replace(RUN_ON_TAIL, ''); if (c !== n && ok(c)) n = c; }
+    if (n.split(' ').length > 2) { const c = n.replace(RUN_ON_LEAD, ''); if (c !== n && ok(c)) n = c; }
     const w = n.split(' ');
     if (w.length > 2) {
       const last = w[w.length - 1];

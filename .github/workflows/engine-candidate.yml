@@ -53,6 +53,25 @@ jobs:
             grep -E "candidate|current |promote|medErr|CANDIDATE" data/qa/engine-candidate.log | tail -40
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # (Nov 30 2026) The holdout above is a STRIDE SAMPLE (every step-th lot per market), and a rule that touches one
+      # corner of the book is read on ~90 of its flags: flagMinEst read 54.4% and 38.9% on two corpora a month apart.
+      # This prices the WHOLE population the rule can touch (every holdout lot with an estimate under $600) and prints
+      # the removed flags' precision on all of it, with each stride phase beside it. docs/ENGINE_LANES.md section 26.
+      - name: flagMinEst — the whole population, not the sample
+        if: always()
+        env:
+          NODE_OPTIONS: --max-old-space-size=10240
+        run: |
+          set +e
+          npx tsx scripts/oneoff/qa/flag-min-est-population.ts --out "$RUNNER_TEMP/flag-min-est.ndjson" --minutes 15 2>&1 | tail -4
+          npx tsx scripts/oneoff/qa/flag-min-est-read.ts "$RUNNER_TEMP/flag-min-est.ndjson" | tee data/qa/flag-min-est-population.log
+          {
+            echo '### flagMinEst on the whole holdout population'
+            echo '```'
+            grep -E "^==|all flags|removed at|kept,|samples with" data/qa/flag-min-est-population.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -60,5 +79,6 @@ jobs:
           path: |
             data/qa/validate-engine.json
             data/qa/engine-candidate.log
+            data/qa/flag-min-est-population.log
           retention-days: 30
           if-no-files-found: warn

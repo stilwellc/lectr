@@ -164,13 +164,64 @@ export function adjudicateResultless(raw: RawLot, closeMs: number, nowMs: number
   return { status: 'bought_in', explicit: false };
 }
 
+/** How many nights a 'due' row's page may fail to load before the row settles unread (a dead url must not be asked for ever) */
+export const RESULT_CHECK_MAX_TRIES = 3;
+type ResolveLot = AuctionLot & { resultCheck?: 'due' | 'done'; resultCheckTries?: number };
+
+/** THE ROWS THE RESOLVER READS: a closed lot still 'upcoming' (results pending), and — once — a lot the crawl bought in
+ *  on the sale page's silence alone (`resultCheck: 'due'`, houses/christies carryResultCheck): first seen after the
+ *  results window it never was 'upcoming', so a price the sale page gates behind a login was never read. */
+export function resolveCandidates<T extends { status?: string; saleDate?: string; url?: string; resultCheck?: unknown }>(lots: T[], today: string): T[] {
+  return lots.filter(l => (l.saleDate || '').slice(0, 10) < today && /(?:onlineonly|www)\.christies\.com/.test(l.url || '')
+    && (l.status === 'upcoming' || (l.status === 'bought_in' && l.resultCheck === 'due')));
+}
+
+/** Settle one candidate from what its result page said (`raw` null = the page could not be read). Mutates the row.
+ *  A page that failed keeps the row as it is — never a guess — and a 'due' row is asked again on the next run, at most
+ *  RESULT_CHECK_MAX_TRIES times. A page that was read ends the pass: sold with its price, or settled 'done'. */
+export function settleFromPage(l: AuctionLot, raw: RawLot | null | undefined, nowMs: number): { outcome: 'sold' | 'bought_in' | 'withdrawn' | 'pending' | 'unresolved'; native?: number; cur?: Currency } {
+  const L = l as unknown as Record<string, unknown>;
+  const due = (l as ResolveLot).resultCheck === 'due';
+  if (raw == null) {
+    if (due) {
+      const tries = ((l as ResolveLot).resultCheckTries || 0) + 1;
+      if (tries >= RESULT_CHECK_MAX_TRIES) { L.resultCheck = 'done'; delete L.resultCheckTries; } else L.resultCheckTries = tries;
+    }
+    return { outcome: 'unresolved' };
+  }
+  const realised = parseFloat(String(raw.price_realised ?? ''));
+  if (realised > 0) {
+    // sold: realised is buyer-inclusive → premiumNative; currency from the
+    // display strings; keep the lot's own native estimates when the page has none
+    const cur = parseChristiesCurrency(`${raw.price_realised_txt || ''} ${raw.estimate_txt || ''}`);
+    const estLow = raw.estimate_low != null ? parseFloat(String(raw.estimate_low)) : (l.estLowNative ?? null);
+    const estHigh = raw.estimate_high != null ? parseFloat(String(raw.estimate_high)) : (l.estHighNative ?? null);
+    Object.assign(L, stampSold(cur, l.saleDate, realised, estLow, estHigh));
+    L.status = 'sold';
+    L.resultsPending = false;
+    delete L.unsoldExplicit; delete L.resultCheck; delete L.resultCheckTries;
+    return { outcome: 'sold', native: realised, cur };
+  }
+  const verdict = adjudicateResultless(raw, new Date(l.saleDate).getTime(), nowMs);
+  if (verdict.status === 'pending') return { outcome: 'pending' };
+  L.status = verdict.status;
+  L.resultsPending = false;
+  stripMoney(L);
+  // corpus-only marker: the page itself says the lot did not sell — the crawl's results-pending net must not re-hold it
+  if (verdict.explicit) L.unsoldExplicit = true; else delete L.unsoldExplicit;
+  // the lot's own page has been read: the one pass is spent
+  if (due) L.resultCheck = 'done';
+  delete L.resultCheckTries;
+  return { outcome: verdict.status };
+}
+
 // ── main ───────────────────────────────────────────────────────────────────
 async function main() {
   const lots = readSegment('christies') as unknown as AuctionLot[];
   const today = new Date().toISOString().slice(0, 10);
-  const stuck = lots.filter(l => l.status === 'upcoming' && (l.saleDate || '').slice(0, 10) < today
-    && /(?:onlineonly|www)\.christies\.com/.test(l.url || ''));
-  console.log(`[resolve] ${lots.length} christies lots · ${stuck.length} stuck pending (sale closed, no result)${WRITE ? '' : ' · DRY-RUN'}`);
+  const stuck = resolveCandidates(lots as ResolveLot[], today) as AuctionLot[];
+  const owed = stuck.filter(l => l.status === 'bought_in').length;
+  console.log(`[resolve] ${lots.length} christies lots · ${stuck.length - owed} stuck pending (sale closed, no result) · ${owed} bought in unread (first seen after the results window)${WRITE ? '' : ' · DRY-RUN'}`);
   if (!stuck.length) return;
 
   // group by sale number — christies-<saleNo>.<lotNo> ids / ObjectID sso params
@@ -220,34 +271,22 @@ async function main() {
   const now = Date.now();
   const flipped: { lot: AuctionLot; usd: number; native: number; cur: Currency }[] = [];
   let boughtIn = 0, heldPending = 0, unresolved = 0, withdrawn = 0;
+  let corrected = 0;
   for (const l of stuck) {
+    const wasBoughtIn = l.status === 'bought_in';
     const raw = results.get(l.id);
-    if (raw == null) { unresolved++; continue; } // page failed — keep state, never guess
-    const L = l as unknown as Record<string, unknown>;
-    const realised = parseFloat(String(raw.price_realised ?? ''));
-    if (realised > 0) {
-      // sold: realised is buyer-inclusive → premiumNative; currency from the
-      // display strings; keep the lot's own native estimates when the page has none
-      const cur = parseChristiesCurrency(`${raw.price_realised_txt || ''} ${raw.estimate_txt || ''}`);
-      const estLow = raw.estimate_low != null ? parseFloat(String(raw.estimate_low)) : (l.estLowNative ?? null);
-      const estHigh = raw.estimate_high != null ? parseFloat(String(raw.estimate_high)) : (l.estHighNative ?? null);
-      Object.assign(L, stampSold(cur, l.saleDate, realised, estLow, estHigh));
-      L.status = 'sold';
-      L.resultsPending = false;
-      delete L.unsoldExplicit;
-      flipped.push({ lot: l, usd: (L.realizedUsd as number) || 0, native: realised, cur });
+    const r = settleFromPage(l, raw, now);
+    if (r.outcome === 'unresolved') { unresolved++; continue; } // page failed — keep state, never guess
+    if (r.outcome === 'sold') {
+      if (wasBoughtIn) corrected++;
+      flipped.push({ lot: l, usd: ((l as unknown as Record<string, unknown>).realizedUsd as number) || 0, native: r.native!, cur: r.cur! });
       continue;
     }
-    const verdict = adjudicateResultless(raw, new Date(l.saleDate).getTime(), now);
-    if (raw.lot_withdrawn) withdrawn++;
-    if (verdict.status === 'pending') { heldPending++; continue; }
-    L.status = verdict.status;
-    L.resultsPending = false;
-    stripMoney(L);
-    // corpus-only marker: the page itself says the lot did not sell — the crawl's results-pending net must not re-hold it
-    if (verdict.explicit) L.unsoldExplicit = true; else delete L.unsoldExplicit;
+    if (raw!.lot_withdrawn) withdrawn++;
+    if (r.outcome === 'pending') { heldPending++; continue; }
     boughtIn++;
   }
+  if (owed) console.log(`[resolve] bought in unread: ${owed} read once · ${corrected} had a price on the lot's own page (now sold)`);
 
   const totalUsd = flipped.reduce((s, f) => s + f.usd, 0);
   console.log(`\n[resolve] would flip ${flipped.length}/${stuck.length} to sold · $${Math.round(totalUsd).toLocaleString()} total realized`);

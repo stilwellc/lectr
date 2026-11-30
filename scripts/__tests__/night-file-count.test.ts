@@ -135,3 +135,17 @@ test('search index: a shard is sized by its exact bytes and splits only above 25
   assert.equal(shardOf('ro', split), 'ro', 'a two-char token stays in the two-char file');
   assert.equal(shardOf('patek', split), 'pa');
 });
+
+test('both deploy steps print the count in WARN-ONLY mode: the line cannot fail the step, and it runs before wrangler', () => {
+  for (const wf of ['deploy.yml', 'nightly.yml']) {
+    const y = fs.readFileSync(path.join(process.cwd(), '.github', 'workflows', wf), 'utf8');
+    const lines = y.split('\n').filter(l => l.includes('count-published-files.mjs') && !l.trim().startsWith('#'));
+    assert.equal(lines.length, 1, `${wf}: one count line`);
+    const l = lines[0];
+    assert.match(l, /count-published-files\.mjs out --budget 19000 --warn 17000/, wf);
+    assert.match(l, /\|\| echo "::warning /, `${wf}: a non-zero exit becomes a warning`);
+    assert.match(l, /\|\| true\s*$/, `${wf}: never fails the step`);
+    assert.match(l, /sed 's\/\^::error\/::warning\/'/, `${wf}: the script's own ::error is downgraded`);
+    assert.ok(y.indexOf(l) < y.indexOf('pages deploy out', y.indexOf(l)) && y.indexOf('pages deploy out', y.indexOf(l)) - y.indexOf(l) < 1200, `${wf}: in the deploy step, before the upload`);
+  }
+});

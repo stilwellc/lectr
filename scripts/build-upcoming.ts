@@ -24,6 +24,7 @@ import {
 import { demandSeries, realizedCohortSeries, bidCompetitionSeries } from '../app/lib/demand';
 import { ARTIST_LABEL, marketArtists, marketOf, MARKETS } from '../app/constants';
 import { lotAllInFactor } from '../app/lib/premiums';
+import { cutTitle } from './lib/title-cut';
 import { appendCalls, readCalls, type Call } from './lib/calls-ledger';
 import { hasConditionFlag } from '../app/lib/condition';
 import { gapRead, sleeperRead, valueFloor, validateGapCells, gapCellKey, PROJ_CALL_MARK } from '../app/lib/lanes';
@@ -330,7 +331,7 @@ export function buildUpcoming(dataDir: string, allLots?: AuctionLot[]): Record<s
     .slice(0, 18)
     .map(l => ({
       artist: ARTIST_LABEL[l.artist] || l.artist,
-      title: l.title.length > 44 ? l.title.slice(0, 42) + '…' : l.title,
+      title: cutTitle(l.title, 44),
       price: fmtPrice(l.priceUsd!),
       house: l.auctionHouse,
     }));

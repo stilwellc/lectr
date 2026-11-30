@@ -33,7 +33,12 @@ export interface SubMarketRead {
   label: string;
   vertical: string;
   readType: 'index' | 'demand' | 'descriptive';
-  index: { horizon: string; changePct: number; ciLoPct: number; ciHiPct: number } | null;
+  /** `from` / `to` (repeat-sale reads): the two periods the change is measured between, in indexSeries' own period
+   *  labels — changePct = indexSeries[to] / indexSeries[from] − 1. indexSeries runs PAST `to` (the partial current
+   *  quarter, thin off-quarters) and may skip a quarter, so "the last N points" is not this window: a chart drawn
+   *  under the figure must cut the series at from…to (Rolex Daytona, Nov 30: header +67% for 2021 Q2 → 2026 Q2, the
+   *  last 21 points ran 2021 Q3 → the partial 2026 Q4 and ended at +114%). */
+  index: { horizon: string; changePct: number; ciLoPct: number; ciHiPct: number; from?: string; to?: string } | null;
   // how an 'index' read was produced: 'hedonic' (per-maker log-price regression,
   // for makers with estimates) or 'repeat-sale' (Bailey-Muth-Nourse, mix-immune,
   // for estimate-less markets like cards). null on demand/descriptive reads.
@@ -47,7 +52,9 @@ export interface SubMarketRead {
   // repeat-sale index for cards) as support, never as the index itself.
   bidCompNow: number | null;
   typicalUsd: number | null;
-  record: { usd: number; title: string; date: string | null; house: string | null } | null;
+  /** `id`: the record lot's id when the lot is in the pool (every drill row; a slug row whose record is a lot the
+   *  build holds) — the row links to it. Absent when the record is carried from an earlier stats run. */
+  record: { usd: number; title: string; date: string | null; house: string | null; id?: string } | null;
   lots: number;
   sellThroughPct: number | null;
   estCoverage: number;
@@ -239,6 +246,15 @@ function watchRefKey(l: AuctionLot): string | null {
  *  watch reference. Restricted to edition-structured lots by the caller;
  *  unique originals must never enter this key. */
 
+const periodLabel = (p: string) => p.replace('-Q', ' Q');
+/** the trailing 24 points of a level series, widened back to `start` when the read's window begins before them */
+function seriesWindow<T extends { period: string }>(series: T[], start?: string): T[] {
+  const tail = series.slice(-24);
+  if (!start || !tail.length || tail[0].period <= start) return tail;
+  const i = series.findIndex(p => p.period >= start);
+  return i >= 0 ? series.slice(i) : tail;
+}
+
 /** The one repeat-sale attempt, shared by drills and slug rows: pick the pool's
  *  natural identity (card > watch reference > art edition), require a real pool,
  *  and publish only what the engine's own gates certify. */
@@ -264,8 +280,12 @@ export function tryRepeatSale(sold: AuctionLot[], vertical: string): {
     const hz = rs.horizons?.[h];
     if (hz?.publishable && hz.changePct != null && hz.ciLoPct != null && hz.ciHiPct != null) {
       return {
-        index: { horizon: h, changePct: hz.changePct, ciLoPct: hz.ciLoPct, ciHiPct: hz.ciHiPct },
-        indexSeries: rs.series.slice(-24).map(pt => ({ period: pt.period.replace('-Q', ' Q'), value: pt.value, n: pt.nPairs })),
+        index: {
+          horizon: h, changePct: hz.changePct, ciLoPct: hz.ciLoPct, ciHiPct: hz.ciHiPct,
+          ...(hz.start && hz.end ? { from: periodLabel(hz.start), to: periodLabel(hz.end) } : {}),
+        },
+        // the trailing 24 points, and never fewer than the read's own window (a 5Y read needs its start point)
+        indexSeries: seriesWindow(rs.series, hz.start).map(pt => ({ period: periodLabel(pt.period), value: pt.value, n: pt.nPairs })),
       };
     }
   }
@@ -413,7 +433,7 @@ function buildRead(
   const typicalUsd = ttm.length >= MIN_TYPICAL_SALES ? Math.round(median(ttm)) : null;
   let rec: AuctionLot | null = null;
   for (const l of sold) if (!rec || (l.priceUsd || 0) > (rec.priceUsd || 0)) rec = l;
-  const record = rec ? { usd: rec.priceUsd!, title: rec.title || '', date: rec.saleDate || null, house: rec.auctionHouse || null } : null;
+  const record = rec ? { usd: rec.priceUsd!, title: rec.title || '', date: rec.saleDate || null, house: rec.auctionHouse || null, id: String(rec.id) } : null;
   const denomST = sold.length + boughtIn.length;
   const sellThroughPct = denomST >= 40 ? Math.round((100 * sold.length) / denomST) : null;
   const demand = demandEligibility(sold);
@@ -559,12 +579,20 @@ export function buildSubMarkets(
       : (stats.medianPriceLast12Months && stats.medianPriceLast12Months > 0)
         ? stats.medianPriceLast12Months
         : (stats.avgPriceLast12Months && stats.avgPriceLast12Months > 0 ? stats.avgPriceLast12Months : null);
+    // (Nov 30 2026) the record row carries its lot id whenever the lot is in the pool: stats.json names the record
+    // by price / title / date only, so the row could not link to it. The pool lot that IS the stats record (same
+    // price to the dollar, same day when stats has one) lends its id and its whole title; a record the pool does not
+    // hold (carried from an earlier run) stays as stats has it, without an id.
+    const recLot = (stats.recordPrice && stats.recordPrice > 0)
+      ? sold.find(l => Math.abs((l.priceUsd || 0) - stats.recordPrice!) < 1 && (!stats.recordDate || String(l.saleDate || '').slice(0, 10) === String(stats.recordDate).slice(0, 10))) || null
+      : null;
     const record = (stats.recordPrice && stats.recordPrice > 0)
       ? {
           usd: stats.recordPrice,
-          title: stats.recordTitle || '',
+          title: recLot?.title || stats.recordTitle || '',
           date: stats.recordDate || null,
           house: stats.recordHouse || null,
+          ...(recLot ? { id: String(recLot.id) } : {}),
         }
       : null;
     // volume: prefer the honest stats count (covers the sold-archive the slim

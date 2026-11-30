@@ -17,9 +17,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 import path from 'path';
 import {
-  setEngineFlags, setCalibration, estimateValueEx, floorAtBid, bidPassedOf,
+  setEngineFlags, setCalibration, setTimeIndex, estimateValueEx, floorAtBid, bidPassedOf,
   ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_CANDIDATE, ENGINE_FLAGS_W33, ENGINE_FLAGS_W34, ENGINE_VERSION, CANDIDATE_FLAG_KEYS, LOW_CONF_GAP, FLAG_MIN_EST,
-  type Comp, type EngineCalibration, type EngineFlags, type ValueResult,
+  type Comp, type EngineCalibration, type EngineFlags, type ValueResult, type TimeIndex,
 } from '../value';
 import { objectClassesOf, compBoundaryFault, FORM_RULES_2 } from '../comp-purity';
 import { engineFlagOf } from '../comps';
@@ -75,10 +75,10 @@ test('W34 is the served engine: the four promoted rules on; flagMinEst is the ca
   const { version: _w, ...w34 } = ENGINE_FLAGS_W34; const { version: _x, ...w33 } = ENGINE_FLAGS_W33;
   assert.deepEqual(Object.keys(w34).filter(k => !(k in w33)).sort(), [...SERVED].sort());
   for (const k of Object.keys(w33) as (keyof typeof w33)[]) assert.deepEqual(w34[k], w33[k], `W34 changed a W33 flag: ${k}`);
-  // the candidate is the served engine plus flagMinEst alone
+  // the candidate is the served engine plus the rules under measurement (each also weighed alone)
   assert.equal(ENGINE_FLAGS_CANDIDATE.version, '2026.11.30-w34+cand');
   const { version: _a, ...cand } = ENGINE_FLAGS_CANDIDATE; const { version: _b, ...cur } = ENGINE_FLAGS_CURRENT;
-  assert.deepEqual(Object.keys(cand).filter(k => !(k in cur)), ['flagMinEst']);
+  assert.deepEqual(Object.keys(cand).filter(k => !(k in cur)), ['flagMinEst', 'premiumMarginal']);
   assert.equal(ENGINE_FLAGS_CANDIDATE.flagMinEst, true);
   for (const k of Object.keys(cur) as (keyof typeof cur)[]) assert.deepEqual(cand[k], cur[k], `the candidate changed a served flag: ${k}`);
   assert.equal(CANDIDATE_FLAG_KEYS.find(v => v.key === 'bidPassed')!.publishOnly, true);
@@ -116,6 +116,34 @@ test('lowConfGap: a low-confidence read at 1.6× is withdrawn; at 2.4×, or at m
   // an 'above' read is not this rule's business
   const under = frostComps([200, 205, 210]);
   assert.equal(run(only('lowConfGap'), FROST, under).value!.signal!.label, run(BEFORE, FROST, under).value!.signal!.label);
+});
+
+test('lowConfGap reads the PUBLISHED confidence: a medium pool demoted to low by a thin estimate carry does not keep a flag under 2×', () => {
+  // five tight comps → 'medium' at 1.6×. Under a flag set with estCarry (W32, replay only) a sale read after its
+  // quarter on a thin index is published one notch down — 'low' — and the gap rule must see that
+  const seated = frostComps([800, 800, 820, 790, 810]);
+  const settled = { ...FROST, status: 'sold', saleDate: '2024-11-10' };
+  const flat = Object.fromEntries(['2023Q1', '2023Q2', '2024Q1', '2024Q2', '2024Q4', '2025Q1', '2026Q1', '2026Q2'].map(q => [q, 1]));
+  const thinIndex = (n: number): TimeIndex => ({ asOf: '2026-07-01', marketBySlug: { 'entertainment-memorabilia': 'culture' }, levels: { culture: flat }, lastQ: { culture: '2026Q2' }, n: { culture: Object.fromEntries(Object.keys(flat).map(q => [q, n])) } });
+  const withCarry: EngineFlags = { ...ENGINE_FLAGS_CURRENT, estCarry: true, version: 't+carry' };
+  const at = (flags: EngineFlags | null, n: number) => { setTimeIndex(thinIndex(n)); try { return run(flags, settled, seated).value!; } finally { setTimeIndex(null); } };
+  // a seated index: no demotion, the flag stands
+  const ok = at(withCarry, 400);
+  assert.equal(ok.confidence, 'medium');
+  assert.equal(ok.signal!.label, 'below comparable market');
+  // a thin index: published 'low' at a gap under 2× → withdrawn (it used to keep the flag and be stamped 'low')
+  const thin = at(withCarry, 3);
+  assert.equal(thin.estCarry!.thin, true);
+  assert.equal(thin.confidence, 'low');
+  assert.ok(thin.flagRatio! < LOW_CONF_GAP.fr);
+  assert.equal(thin.signal, null);
+  assert.equal(thin.abstain, 'flag:thin-gap');
+  // the served engine carries nothing: same lot, same thin index, the flag and the tier are untouched
+  const served = at(null, 3);
+  assert.equal(served.estCarry, undefined);
+  assert.equal(served.confidence, 'medium');
+  assert.equal(served.signal!.label, 'below comparable market');
+  assert.ok(!ENGINE_FLAGS_CURRENT.estCarry && !ENGINE_FLAGS_CANDIDATE.estCarry, 'estCarry is in no served or candidate set — the fix moves no served lot');
 });
 
 /* ── B · flagMinEst ───────────────────────────────────────────────────── */
