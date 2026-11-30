@@ -9,7 +9,8 @@ import React from 'react';
 import TodayBand from '../../today';
 import YourMarket from '../../YourMarket';
 import YourSignals from '../../signals';
-import { useDeskInternals, type DeskInternals } from '../provider';
+import { useDesk, useDeskInternals, type DeskInternals } from '../provider';
+import { subjectKey } from '../title';
 import { RoomHead } from '../../head';
 import type { SectionProps, SectionMeta, DeskData } from '../types';
 import { useAgenda, agendaIdsOf } from '../agenda';
@@ -21,16 +22,19 @@ import { useAgenda, agendaIdsOf } from '../agenda';
 
 /* ── TODAY ── */
 export function todayMeta(_desk: DeskData, i: DeskInternals): SectionMeta | null {
-  return i.todayShows ? { id: 'today', label: 'Today' } : null;
+  return i.todayShows ? { id: 'today', label: 'Reads' } : null;
 }
 export function Today(_p: SectionProps) {
   const i = useDeskInternals();
   const { deal, deskView, signedOutView, closingWatches, reads, awayLine, unseenAlerts, todayTop, watchFirst, recsReady } = i;
   const agenda = useAgenda();
   const skip = React.useMemo(() => agendaIdsOf(agenda), [agenda]);
+  const { desk } = useDesk();
+  // the subjects already on the desk: every watched lot, and the picks the agenda prints above this band
+  const watchedSubjects = React.useMemo(() => desk.saved.concat(agenda.picks.slice(0, 3).map(r => r.lot)).map(l => subjectKey(l.title, l.auctionHouse, l.artist)), [desk.saved, agenda.picks]);
   if (deskView) {
     // the agenda at the top of the desk lists the closing watches and the day's picks: the band leaves them to it
-    return <TodayBand skip={skip} loop={deal.loop} closingWatches={closingWatches} reads={reads} away={awayLine} top={todayTop} topLoading={watchFirst && !recsReady} phoneRows={watchFirst ? 2 : 3} picksN={deal.recs.length} />;
+    return <TodayBand skip={skip} loop={deal.loop} closingWatches={closingWatches} reads={reads} away={awayLine} top={todayTop} watchedSubjects={watchedSubjects} topLoading={watchFirst && !recsReady} phoneRows={watchFirst ? 2 : 3} picksN={deal.recs.length} />;
   }
   // signed out: no away facts; a signed-in empty desk keeps its inbox count
   return <TodayBand loop={deal.loop} closingWatches={[]} reads={[]} away={signedOutView ? null : (unseenAlerts > 0 ? awayLine : null)} picksN={deal.recs.length} />;

@@ -44,6 +44,9 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     storageRemove('lectr-light-poc'); // retired POC opt-in key
     setTheme(dark ? 'dark' : 'light');
     setMounted(true);
+    // the page is up: the recovery boot (layout.tsx RECOVER_JS) reads this to tell a page that never
+    // started (a full notice) from a running page that lost one late file (a small one)
+    document.documentElement.setAttribute('data-lectr-up', '');
   }, []);
 
   useEffect(() => {
@@ -106,6 +109,10 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
       }
     };
     const onError = (e: Event) => { if (e.target instanceof HTMLImageElement) fail(e.target); };
+    // photos that have landed since this mounted, and the hosts that answered a hotlink with silence (see sweep)
+    let landed = 0;
+    const silentHosts = new Set<string>();
+    const hostOf = (img: HTMLImageElement) => { try { return new URL(img.currentSrc || img.src).host; } catch { return ''; } };
     // A photo with pixels is marked lit (img[data-lit]: in dark its plate turns from the quiet well to the light
     // plate). The mark is an attribute React did not render, so it is only written on a node React has already
     // hydrated: written earlier (a page still hydrating under Suspense), React reports the extra attribute as a
@@ -135,14 +142,27 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
         // (only a photo on screen can be late: a lazy one below the fold has not been asked for yet)
         const r = img.getBoundingClientRect();
         if (r.bottom < 0 || r.top > window.innerHeight || r.width === 0) { delete img.dataset.lxWait; return; }
-        if (img.dataset.lxWait) img.closest<HTMLElement>('.lx-plate')?.setAttribute('data-noimg', 'wait');
-        else img.dataset.lxWait = '1';
+        // its second look: the plate waits as the quiet monogram. Its fourth (about six seconds on screen with no
+        // bytes: Christie's answers a hotlink with silence): the photo is treated as failed, so its row or card
+        // steps down to the compact no-photo form instead of standing as a letter square (critic 4). A photo that
+        // does land later is put back by the load listener below.
+        // Only once some photo HAS landed on this visit (with none, the connection itself is the likelier cause, and
+        // nothing is dropped for that). The silent host is remembered for this visit, so its next photos step down on their first look
+        // instead of each standing six seconds first; one that loads clears the mark.
+        const looksN = Number(img.dataset.lxWait || 0) + 1;
+        img.dataset.lxWait = String(looksN);
+        const host = hostOf(img);
+        if (host && silentHosts.has(host)) { fail(img); return; }
+        if (looksN >= 4 && landed > 0) { if (host) silentHosts.add(host); fail(img); }
+        else if (looksN >= 2) img.closest<HTMLElement>('.lx-plate')?.setAttribute('data-noimg', 'wait');
       });
     };
     // a plate whose node is reused for a photo that does load is a photo plate again
     const onLoad = (e: Event) => {
       const img = e.target;
       if (!(img instanceof HTMLImageElement) || img.naturalWidth === 0) return;
+      landed++;
+      silentHosts.delete(hostOf(img));
       // DARK: a plate is the quiet dark well until its photo has pixels, and only then the light plate that
       // flatters the object (lectr-system: img[data-lit]). A host that hangs never leaves a white box.
       lit(img, false);

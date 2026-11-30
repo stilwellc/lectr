@@ -83,12 +83,22 @@ export default function TonightsWall({
   // close. The clock is read post-mount so prerender and hydration agree.
   const [evening, setEvening] = useState(false);
   useEffect(() => { setEvening(new Date().getHours() >= 18); }, []);
-  const shown = useMemo(() => {
+  // ONE ROW PER THING (Nov 30, critic 18): an edition sold as several lots ("KAWS · TENSION: one plate" three
+  // times over) used to fill the strip with identical rows. Lots that read the same here (maker + title, same
+  // house) are one row, "3 lots · KAWS · TENSION: one plate", opening the first; the places freed go to other lots.
+  const { shown, groupN } = useMemo(() => {
     const live = items.filter((it) => it.lot.imageUrl && !failed.has(it.lot.id));
-    if (evening) {
-      return [...live].sort((a, b) => (a.lot.saleDate || '').localeCompare(b.lot.saleDate || '')).slice(0, cap);
+    const ordered = evening ? [...live].sort((a, b) => (a.lot.saleDate || '').localeCompare(b.lot.saleDate || '')) : live;
+    const n = new Map<string, number>();
+    const first: WallItem[] = [];
+    const keyOf = (it: WallItem) => `${it.lot.auctionHouse}|${makerLineOf(it.lot).name || ''}|${craftTitle(it.lot.title, it.lot.auctionHouse)}`.toLowerCase();
+    for (const it of ordered) {
+      const k = keyOf(it);
+      if (!n.has(k)) first.push(it);
+      n.set(k, (n.get(k) || 0) + 1);
     }
-    return live.slice(0, cap);
+    const top = first.slice(0, cap);
+    return { shown: top, groupN: new Map(top.map(it => [it.lot.id, n.get(keyOf(it)) || 1])) };
   }, [items, failed, evening, cap]);
 
   if (pending) {
@@ -141,7 +151,8 @@ export default function TonightsWall({
           const est = estLine(it.lot);
           const day = daysWord(closeDayOf(it.lot));
           const closes = /^(today|tomorrow|in )/.test(day) ? day : null;
-          const label = name && !what.toLowerCase().startsWith(name.toLowerCase()) ? `${name} · ${what}` : what;
+          const many = groupN.get(it.lot.id) || 1;
+          const label = `${many > 1 ? `${many} lots · ` : ''}${name && !what.toLowerCase().startsWith(name.toLowerCase()) ? `${name} · ${what}` : what}`;
           const signal = it.flagged && it.pct != null ? callWords(it.lot, it.pct) : null;
           const when = closes ? closes.charAt(0).toUpperCase() + closes.slice(1) : null;
           if (mobile) {

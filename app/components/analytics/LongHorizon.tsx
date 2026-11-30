@@ -25,7 +25,7 @@ import type { MarketData, SubMarketRead } from '../../hooks/useRayData';
 import HeroChart, { HeroLine } from '../../preview/terminal/HeroChart';
 import { LAYER_PALETTE } from '../../lib/heroLayers';
 import Link from 'next/link';
-import { ChartCard, ChartText, usePhone } from './parts';
+import { ChartCard, ChartText, usePhone, STRAIGHT, StraightLines } from './parts';
 import { signedPct, dirOf } from '../../lib/signed';
 import { formatPrice } from '../../utils';
 
@@ -296,7 +296,9 @@ export default function LongHorizon({ marketData, scope }: {
       )}
     >
       <div className="an-chart">
-        <HeroChart anchor={curated.anchor} layers={curated.layers} play={false} height={phone ? 220 : 240} compact hideLineLabels zeroNote="" />
+        <StraightLines>
+        <HeroChart anchor={curated.anchor} layers={curated.layers} play={false} height={phone ? 220 : 240} compact hideLineLabels zeroNote="" {...STRAIGHT} />
+        </StraightLines>
         <ChartText
           lines={[curated.anchor, ...curated.layers].map(l => ({ label: l.label, points: l.points }))}
           fmt={curated.anchor.unit === 'money' ? fmtUsd : isPct ? (v => `${v > 0 ? '+' : ''}${Math.round(v)}%`) : (v => Math.round(v).toLocaleString())}

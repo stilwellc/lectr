@@ -511,11 +511,16 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
         // once-per-session device note follows it there, after that toast has gone, in the same words the rest
         // of the site uses (Watch, your desk) — not a second banner on top of the first.
         if (typeof window !== 'undefined') {
-          window.setTimeout(() => {
+          // (E5) one at a time, and never over a step the reader is in: it waits out the 3s "Watching" toast, and
+          // while the lot page's My max step is open (the bar is taller and the reader is typing) it waits again
+          let tries = 0;
+          const tell = () => {
             try {
+              if (document.querySelector('[data-lp-maxing]') && ++tries < 12) { window.setTimeout(tell, 1500); return; }
               window.dispatchEvent(new CustomEvent('lectr:toast', { detail: { text: 'On this device only · Sign in to sync', href: '/profile', hrefLabel: 'Your desk' } }));
             } catch { /* no toast host: nothing to say */ }
-          }, 4200);
+          };
+          window.setTimeout(tell, 3600);
         }
       }
       return;

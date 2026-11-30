@@ -400,3 +400,15 @@ html:not([data-lectr-light]) .lx-plate:not(:has(img[data-lit])) .lx-plate-mono {
     overflow: visible !important; margin-inline: 0 !important; padding-inline: 0 !important;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   A SECTION THAT DID NOT LOAD (Nov 30, components/SectionBoundary): one line and
+   a Retry pill in the section's place; the rest of the page keeps working.
+   ───────────────────────────────────────────────────────────────────────────── */
+.lx-failed {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
+  margin-block: var(--s-4); padding: 14px 16px; border: 1px dashed var(--lx-line); border-radius: var(--r-md, 16px);
+  max-width: var(--content-max); margin-inline: auto; width: calc(100% - 2 * var(--gutter)); box-sizing: border-box;
+}
+.lx-failed--compact { margin-block: 0; border: 0; border-bottom: 1px solid var(--lx-line); border-radius: 0; width: 100%; padding: 8px var(--gutter); }
+.lx-failed-line { margin: 0; font-size: var(--t-body, 15px); color: var(--lx-ink-2); }

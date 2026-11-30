@@ -288,15 +288,13 @@
 }
 
 /* ── PERFECT (Nov 30): no dash ever prints ─────────────────────────────────── */
-/* a key figure that is a word ("None yet"), and one still waiting on its data */
-.an-kpi-v.is-words { font-size: 22px; font-weight: 400; letter-spacing: -0.01em; line-height: 1.6; color: var(--lx-ink-2); }
+/* a key figure still waiting on its data (one with nothing to say is not printed at all) */
 .an-kpi-wait { display: block; width: 72px; height: 12px; margin: 12px 0; border-radius: 6px; background: color-mix(in srgb, var(--lx-ink) 9%, transparent); }
 /* a closed row's note wraps (two lines at most), never cut mid-word */
 .an-fold-n { white-space: normal; overflow: visible; text-overflow: clip; text-wrap: pretty; }
 .an-fold-t { text-wrap: balance; }
 .an-h1 { text-wrap: balance; }
 @media (max-width: 640px) {
-  .an-kpi-v.is-words { font-size: 19px; line-height: 1.4; }
   .an-kpi-wait { margin: 9px 0; }
 }
 /* inside an opened row the older panels speak the cards' scale: a section is
@@ -392,3 +390,17 @@
 
 /* (Nov 30) a line the chart does not draw (its index is a mix change): a hollow swatch in the key */
 .an-key i.is-off { background: none !important; border: 1px dashed var(--lx-ink-3); box-sizing: border-box; }
+
+/* ── a plate of three or two key figures (a figure with nothing to say is left out) ── */
+.an-kpis[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.an-kpis[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 900px) {
+  /* three on a two-column plate: the first figure takes the top row whole */
+  .an-kpis[data-n="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .an-kpis[data-n="3"] .an-kpi:first-child { grid-column: 1 / -1; }
+  .an-kpis[data-n="3"] .an-kpi:nth-child(n + 2) { border-top: 1px solid var(--lx-line); }
+  .an-kpis[data-n="3"] .an-kpi:nth-child(2) { border-left: 0; }
+  .an-kpis[data-n="3"] .an-kpi:nth-child(3) { border-left: 1px solid var(--lx-line); }
+}
+/* a chart that abstains is one sentence, not a plot */
+.an-card-abstain { margin: var(--s-3) 0 0; max-width: 64ch; font-size: var(--t-body, 15px); line-height: 1.5; color: var(--lx-ink-2); text-wrap: pretty; }

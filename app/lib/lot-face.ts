@@ -107,7 +107,7 @@ export interface FaceCall {
   pct: number;
   /** the engine's flag ratio (null on a legacy crawl-stamped signal) */
   ratio: number | null;
-  /** "4.0×" / "1.4×" / "20%" — signalMagnitude, the capped token (a multiple under comps, an unsigned percent over) */
+  /** "4.0×" / "1.4×" / "64%" / "2.4×" — signalMagnitude, the capped token (a multiple under comps; how far the ask stands over them) */
   text: string;
   confidence: 'very-high' | 'high' | 'medium' | 'low';
   /** the comps median's hammer — the numerator the ratio reads */
@@ -368,6 +368,27 @@ function cardFaceOf(lot: AuctionLot, value: FaceValue | null): FaceCard | null {
     last: last ? { p: last.p, d: last.d } : null,
     note: isCard && value ? allInNote(value.text, fmtFace(value.allIn), pf && pf > 1 ? Math.round((pf - 1) * 100) : null) : null,
   };
+}
+
+/* ── THE ONE STORY (E1, Nov 30 2026) ──────────────────────────────────────
+   A flagged lot printed "3.7× under comps · Comps $28K" beside "Walk-away
+   $7.8K" with nothing between them. Both are true: the call compares what
+   comparable lots SOLD for with the ask; the walk-away is the most lectr would
+   BID, and lectr expects the hammer to land nearer the estimate than the
+   comps. One plain sentence says so, from the lot's own printed figures —
+   the comps at the hammer (the call's basis, `compsHammerUsd`: call-figures
+   compsAtHammerUsd where a surface has it), the expected hammer (value) and
+   the walk-away (maxBid). Nothing is recomputed; a missing figure drops its
+   clause; fewer than two figures → no sentence. */
+export function callStory(face: LotFace, compsHammerUsd: number | null = face.call?.compsHammer ?? null): string | null {
+  const c = compsHammerUsd != null && compsHammerUsd > 0 ? fmtFace(compsHammerUsd) : null;
+  const v = face.value && face.value.hammer > 0 ? face.value.text : null;
+  const w = face.maxBid && face.maxBid.hammer > 0 ? fmtFace(face.maxBid.hammer) : null;
+  if ([c, v, w].filter(Boolean).length < 2) return null;
+  const first = c ? `Comparable lots sold around ${c}. ` : '';
+  if (v && w) return `${first}lectr expects this one to hammer near ${v} and would stop ${v === w ? 'there' : `at ${w}`}.`;
+  if (v) return `${first}lectr expects this one to hammer near ${v}.`;
+  return `${first}lectr would stop at ${w}.`;
 }
 
 /** "lectr value $416 · likely $292–$927" — the one sentence form */

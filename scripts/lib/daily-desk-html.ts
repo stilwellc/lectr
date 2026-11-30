@@ -73,6 +73,7 @@ function row(origin: string, i: DeskItem | PickItem | DeskRow, o: { facts?: stri
 <div style="font:400 13px/1.45 ${FONT};color:${MUTED};padding-top:3px">${esc(meta)}</div>
 ${facts ? `<div style="font:400 13px/1.45 ${FONT};color:${INK};padding-top:4px">${esc(facts)}</div>` : ''}
 ${chips ? `<div style="padding-top:7px">${chips}</div>` : ''}
+${i.sig && i.story ? `<div style="font:400 12.5px/1.45 ${FONT};color:${MUTED};padding-top:6px">${esc(i.story)}</div>` : ''}
 ${o.note ? `<div style="font:400 12.5px/1.45 ${FONT};color:${MUTED};padding-top:6px">${esc(o.note)}</div>` : ''}
 </td></tr></table></td></tr>`;
 }
@@ -352,7 +353,7 @@ function renderText(e: DeskEmail, o: RenderOpts): string {
     `Watching ${g.watching}${g.est ? ` (${g.est} at estimate midpoint${g.estBasis ? ` · ${g.estBasis}` : ''})` : ''} · Next hammer ${g.next ? `${g.next.when}${g.next.time ? ` ${g.next.time}` : ''} — ${g.next.above ? 'first under needs you' : g.next.title}` : '—'} · This week ${g.week} (${g.weekWatches} watches + ${g.weekPicks} picks) · ${g.picks} picks`,
     ...(e.edition.length ? [`In this edition: ${e.edition.join(' · ')}`] : []), ''];
   const metaOf = (i: DeskItem) => [i.maker, i.house, i.est].filter(Boolean).join(' · ');
-  const line = (i: DeskItem | PickItem) => `- ${i.title}${i.when ? ` (${i.when})` : ''}${metaOf(i) ? ` · ${metaOf(i)}` : ''}${i.sig ? ` · ${i.sig.text}` : ''}${i.over ? ` · bid ${i.bid} passed your max` : i.max ? ` · your max ${i.max}` : ''}${'note' in i && i.note ? `\n  ${i.note}` : ''}\n  ${lotUrl(origin, i.id)}`;
+  const line = (i: DeskItem | PickItem) => `- ${i.title}${i.when ? ` (${i.when})` : ''}${metaOf(i) ? ` · ${metaOf(i)}` : ''}${i.sig ? ` · ${i.sig.text}` : ''}${i.over ? ` · bid ${i.bid} passed your max` : i.max ? ` · your max ${i.max}` : ''}${i.sig && i.story ? `\n  ${i.story}` : ''}${'note' in i && i.note ? `\n  ${i.note}` : ''}\n  ${lotUrl(origin, i.id)}`;
   const head = (title: string, sub?: string | null) => { t.push(title.toUpperCase()); if (sub) t.push(sub); };
   const lines = (title: string, items: (DeskItem | PickItem)[]) => {
     if (!items.length) return;
@@ -378,7 +379,7 @@ function renderText(e: DeskEmail, o: RenderOpts): string {
   if (e.pendingResults && e.watched) t.push(`${e.pendingResults} ${e.pendingResults === 1 ? 'result' : 'results'} still waiting on your desk: ${origin}/profile#results`, '');
   head('Your desk today');
   if (e.desk.length) {
-    for (const r of e.desk) t.push(`- ${r.title}${r.when ? ` (${r.when})` : ''}${metaOf(r) ? ` · ${metaOf(r)}` : ''}${[/\bbid\b/.test(r.est) ? '' : [r.bid ? `bid ${r.bid}` : '', r.bids].filter(Boolean).join(' · '), r.moved, r.room, r.sig?.text].filter(Boolean).map(x => ` · ${x}`).join('')}\n  ${lotUrl(origin, r.id)}`);
+    for (const r of e.desk) t.push(`- ${r.title}${r.when ? ` (${r.when})` : ''}${metaOf(r) ? ` · ${metaOf(r)}` : ''}${[/\bbid\b/.test(r.est) ? '' : [r.bid ? `bid ${r.bid}` : '', r.bids].filter(Boolean).join(' · '), r.moved, r.room, r.sig?.text].filter(Boolean).map(x => ` · ${x}`).join('')}${r.sig && r.story ? `\n  ${r.story}` : ''}\n  ${lotUrl(origin, r.id)}`);
     if (e.deskMore) t.push(`  and ${e.deskMore} more: ${origin}/profile#tab-watching`);
     if (e.deskAbove) t.push(`  + the ${e.deskAbove} above under needs you`);
   } else if (e.deskAbove) t.push(`All ${e.deskAbove} of your live ${e.deskAbove === 1 ? 'watch is' : 'watches are'} under needs you.`);

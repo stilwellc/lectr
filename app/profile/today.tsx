@@ -38,7 +38,7 @@ import { closeMsOf } from '../lib/priority';
 import { closeIsTimed } from '../lib/house-tz';
 import { displayMakerOf } from '../lib/maker-subjects';
 import { localToday } from '../utils';
-import { craftTitle } from './desk/title';
+import { craftTitle, onePerSubject, subjectKey } from './desk/title';
 import { formatEstimate, lotSignal } from '../components/LotCard';
 import { imageOf } from '../lib/house-images';
 import { AwayMark } from '../components/marks';
@@ -139,7 +139,8 @@ function ReadRow({ r, wrap = true }: { r: Row; wrap?: boolean }) {
       tone={r.tone === 'up' ? 'up' : undefined}
       // a closing row's tag IS its clock — the figure prints it; the engine's
       // read (the same one the story ring wears) is the only tag it carries
-      tag={closing ? (r.tone === 'up' && r.call ? { text: r.call, tone: 'up' } : null) : { text: r.tag, tone: r.tone }}
+      // ONE CHIP: a "Below market" read's fact already opens on the call in words — the tag would say it twice
+      tag={closing ? (r.tone === 'up' && r.call ? { text: r.call, tone: 'up' } : null) : r.tag === 'Below market' ? null : { text: r.tag, tone: r.tone }}
       figure={<CloseFigure lot={r.lot} />} figureKind="clock" figureSub={<CloseFigureSub lot={r.lot} />}
       // the reader's ceiling, set or passed (MyMax says "bid passed it"), under the clock
       pill={max != null ? <MyMax lot={r.lot} compact /> : undefined}
@@ -266,7 +267,9 @@ function TopSeat() {
   );
 }
 
-export default function TodayBand({ loop, closingWatches, reads, away, top = [], topLoading = false, phoneRows = PER_COL, picksN = 0, results, skip }: {
+export default function TodayBand({ loop, closingWatches, reads, away, top = [], topLoading = false, phoneRows = PER_COL, picksN = 0, results, skip, watchedSubjects }: {
+  /** the subjects of every watched lot (desk/title subjectKey): a top pick is never a clone of one */
+  watchedSubjects?: readonly string[];
   /** lots the agenda at the top of the desk already lists (desk/agenda): they
    *  keep their place in the Tonight strip and leave the rows to it */
   skip?: ReadonlySet<string>;
@@ -314,7 +317,9 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
         decision: <DecisionLine lot={r.lot} when={false} abstain="quiet" style={{ marginTop: 0 }} /> });
     }
     const picks: Row[] = [];
-    for (const r of top) {
+    // ONE PER SUBJECT (desk/title): no pick that is a watched lot at another denomination, no two clones side by side
+    const subj = (l: AuctionLot) => subjectKey(l.title, l.auctionHouse, l.artist);
+    for (const r of onePerSubject(top, x => subj(x.lot), closingWatches.map(subj).concat(watchedSubjects ?? []))) {
       if (!take(r.lot.id)) continue;
       picks.push({ key: `t-${r.lot.id}`, group: 'top', lot: r.lot, tone: r.flagged ? 'up' : undefined, call: flagWords(r.lot, !!r.flagged),
         tag: r.flagged ? (flagWords(r.lot, true) ?? 'For you') : 'For you', fact: pickFact(r), factText: pickFactText(r),
@@ -333,7 +338,7 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
         factText: [whoOf(x.lot), x.lot.auctionHouse, typeof x.fact === 'string' ? x.fact : null].filter(Boolean).join(' · ') });
     }
     return { closing, picks, fresh, rest };
-  }, [loop, closingWatches, reads, top]);
+  }, [loop, closingWatches, reads, top, watchedSubjects]);
   // the Tonight strip keeps every lot that hammers tonight; the rows leave the agenda's lots to it
   const stories = raw.closing;
   const { closing, picks, fresh, rest } = useMemo(() => {
@@ -397,8 +402,8 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
     </div>
   ) : null;
   const readsList = shown.rest.length > 0 ? (
-    <div className="ck-reads" role="group" aria-label="Today's reads">
-      <Head label="Today’s reads" />
+    <div className="ck-reads" role="group" aria-label="On your watches">
+      <Head label="On your watches" />
       <div className="dk-list">{shown.rest.map(r => <ReadRow key={r.key} r={r} />)}</div>
     </div>
   ) : null;
@@ -412,6 +417,9 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
   // (pass 3) nothing closing: the picks take the full width as three rows, the rest under them
   else if (picksList && !closingList) left.push(picksList, freshList, quietPicks, readsList);
   else if (picksList) { left.push(closingList, freshList, quietPicks, readsList); right.push(picksList); }
+  // (Nov 30) one sentence is not a column: with nothing closing and nothing new, the reads take the full width
+  // under it (they floated in a right-hand column beside an empty left one)
+  else if (!closingList && !freshList) left.push(quietPicks, readsList);
   else { left.push(closingList, freshList, quietPicks); right.push(readsList); }
   const leftCol = left.some(Boolean);
   const rightCol = right.some(Boolean);
@@ -425,16 +433,16 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
   ) : null;
 
   return (
-    <section id="today" className="ck-today ray-saved-section rail ray-enter" aria-label="Today">
+    <section id="today" className="ck-today ray-saved-section rail ray-enter" aria-label="Reads">
       <div className="ns-plate" style={{ paddingTop: 18 }}>
       {/* (R5#8) the same head every room opens with — mark, title, (?), the
           while-you-were-away facts as the figure line */}
-      <RoomHead className="ck-today-head" mark={<AwayMark size={17} />} title="Today"
-        help={{ name: 'Today', body: <>
+      <RoomHead className="ck-today-head" mark={<AwayMark size={17} />} title="Reads"
+        help={{ name: 'Reads', body: <>
           What is new for you today, in one list. <b>Closing today</b>: your watches that close today, then picks
           that close before the day ends. {picks.length > 0 && <><b>Top {picks.length} for you</b>: the strongest of your
           picks — the full list follows under Lots you may like, starting after these. </>}<b>New since your last
-          visit</b>: picks first seen after you were last here. <b>Today&rsquo;s reads</b>: what the desk&rsquo;s evidence
+          visit</b>: picks first seen after you were last here. <b>On your watches</b>: what the desk&rsquo;s evidence
           says about your lots today. Under a row, <b>worth up to</b> is the engine&rsquo;s walk-away and the gap to the
           projected close beside it; a row with no such line is one the engine abstained on (too little like it has
           sold) or could not price — no value is implied, high or low. A lot prints in one group only.

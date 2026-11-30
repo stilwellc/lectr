@@ -6741,6 +6741,13 @@ html:not([data-lectr-light]) .dh-plate > img:not([data-lit]) { background: trans
 .lx-lotrow .ray-feedrow-thumb.lx-plate:not(:has(> img:not([style*="none"]))) .lx-plate-mono { font-size: 13px; }
 .lx-lotrow:has(.ray-feedrow-thumb.lx-plate[data-noimg=""]) .ray-feedrow-main,
 .lx-lotrow:has(.ray-feedrow-thumb.lx-plate:not(:has(> img:not([style*="none"])))) .ray-feedrow-main { min-height: 52px; }
+/* A CARD WITH NO PHOTO (Nov 30, critic 4): the plate is a short quiet band that still carries the close and the
+   Watch button; no letter square. A grid of blocked photos reads as a list of lots, not a wall of initials. */
+.lx-lotcard[data-noimg] .ray-lot-img.lx-plate, .lx-lotcard .ray-lot-img.lx-plate[data-noimg=""] {
+  aspect-ratio: auto !important; height: 60px !important; min-height: 0 !important; padding: 0 !important;
+}
+.lx-lotcard[data-noimg] .ray-lot-img.lx-plate .lx-plate-mono, .lx-lotcard .ray-lot-img.lx-plate[data-noimg=""] .lx-plate-mono,
+.lx-lotcard .ray-lot-img.lx-plate[data-noimg=""]::before { display: none !important; content: none !important; }
 /* a card with no photo: the monogram stays small and quiet */
 .lx-lotcard[data-noimg] .lx-plate-mono, .lx-lotcard .lx-plate[data-noimg=""] .lx-plate-mono { font-size: 17px; font-weight: 400; }
 
@@ -6750,4 +6757,17 @@ html:not([data-lectr-light]) .dh-plate > img:not([data-lit]) { background: trans
   .lx-toast-sep { display: none; }
   .lx-toast-part { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lx-toast-part ~ .lx-toast-part { font-size: 13px; font-weight: 400; color: color-mix(in srgb, var(--color-bg) 72%, transparent); }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   DARK, THE MAT (Nov 30, critic 23). The lot page's photo well stayed a bright
+   slab in dark. The well is the dark mat; the light plate sits only directly
+   behind the photograph, with a small inset. The photo itself is untouched.
+   ═════════════════════════════════════════════════════════════════════════════ */
+html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-block) {
+  background: color-mix(in srgb, var(--color-fg) 4%, var(--color-bg)); filter: none; border-color: var(--hairline);
+}
+html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono) > img[data-lit] {
+  width: auto; height: auto; max-width: 100% !important; max-height: 100% !important;
+  padding: 10px; box-sizing: border-box; border-radius: 12px; background: #f1f1f2; filter: brightness(0.94);
 }

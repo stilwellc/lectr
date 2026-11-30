@@ -191,6 +191,12 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
 .lp-v-say{font-size:28px;font-weight:400;letter-spacing:-0.02em;line-height:1.12;color:#FDFCFC;text-wrap:balance}
 .lp-v-fact{margin:8px 0 0;font-size:14px;line-height:1.45;color:rgba(253,252,252,.8);text-wrap:pretty}
 .lp-v-fact b{font-weight:500;color:#FDFCFC;white-space:nowrap}
+/* (E1) THE ONE STORY: the sentence that reconciles the call with the walk-away, directly under the call */
+.lp-v-story{margin-top:12px;padding-top:12px;border-top:1px solid rgba(253,252,252,.16);font-size:15px;line-height:1.45;color:rgba(253,252,252,.92);max-width:62ch}
+.lp-v-top>.lp-v-fact+.lp-v-story{margin-top:10px}
+#lp-verdict{scroll-margin-top:calc(var(--lx-top, 64px) + 48px)}
+/* (E6) the call in one compact line under the title: a phone's first screen (hidden on a desk, where the card is beside the photograph) */
+.lp-callm{display:none}
 .lp-v-skel .lp-v-body{background:var(--lx-raised)}
 .lp-v-body{padding:18px 22px 6px}
 .lp-v-status{margin:14px 0 0;padding:10px 14px;border-radius:10px;background:color-mix(in srgb, var(--lx-ink) 5%, transparent);font-size:15px;line-height:1.4;color:var(--lx-ink);text-wrap:pretty}
@@ -249,7 +255,7 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
 /* Watch, pressed */
 .lectr-lot-ctas .lp-watch[aria-pressed=true],.lp-actionbar .lp-watch[aria-pressed=true]{background:color-mix(in srgb, var(--lx-ink) 8%, transparent) !important;border-color:transparent}
 .lectr-lot-ctas .lp-watch[aria-pressed=true]{flex:1.7 1 0}
-/* MY MAX: one inline control — the field (the walk-away offered), Set max, Not now */
+/* MY MAX: one inline control — the field (the walk-away offered), Save My max, Not now */
 .lp-max{display:flex;flex-direction:column;gap:10px;margin:12px 0 0;padding:14px 16px 10px;border:1px solid var(--lx-line);border-radius:16px;background:var(--lx-raised)}
 .lp-max-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;font-size:12.5px;line-height:1.35;color:var(--lx-ink-3)}
 .lp-max-h b{font-size:15px;font-weight:500;color:var(--lx-ink)}
@@ -410,7 +416,22 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
   .lp-photo-cap{display:none}
   .lp-head{margin-bottom:4px}
   .lp-head a{display:inline-block;padding:13px 0;margin:-13px 0}
-  .lectr-lot-title{margin-bottom:2px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  /* a title is never cut on its own page: it prints whole (a runaway catalogue title already steps down a size) */
+  .lectr-lot-title{margin-bottom:2px}
+  .lp-callm{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;min-height:44px;margin:8px 0 -2px;padding:9px 14px;box-sizing:border-box;border-radius:12px;background:color-mix(in srgb, var(--lx-ink) 5%, transparent);font-size:14.5px;line-height:1.3;color:var(--lx-ink);text-decoration:none}
+  .lp-callm i{align-self:center;flex:none;width:7px;height:7px;border-radius:50%;background:var(--lx-ink-3)}
+  .lp-callm b{font-family:var(--font-mono),monospace;font-size:17px;font-weight:500;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}
+  .lp-callm[data-plain] b{font-family:var(--font-sans),sans-serif;font-size:15px;letter-spacing:-0.01em}
+  .lp-callm em{margin-left:auto;font-style:normal;font-size:13px;color:var(--lx-ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .lp-callm[data-tone=good]{background:var(--lx-good-wash);color:var(--lx-good)}
+  .lp-callm[data-tone=good] i{background:var(--lx-good)}
+  .lp-callm[data-tone=bad]{background:var(--lx-bad-wash);color:var(--lx-bad)}
+  .lp-callm[data-tone=bad] i{background:var(--lx-bad)}
+  .lp-callm:active{opacity:.7}
+  .lp-v-story{font-size:14.5px;margin-top:10px;padding-top:10px}
+  .lp-v-nums[data-n="4"]{gap:8px 6px}
+  .lp-v-nums[data-n="4"] .lp-v-num-k{font-size:11.5px;gap:4px;letter-spacing:-0.01em}
+  .lp-v-nums[data-n="4"] .lp-v-num-v{font-size:17px}
   .lectr-lot-title.lectr-lot-title-xlong{font-size:18px !important;line-height:1.28 !important}
   .lectr-lot-medium{font-size:13.5px;-webkit-line-clamp:2}
   .lp-facts{margin-top:12px;column-gap:16px}

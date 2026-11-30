@@ -64,6 +64,7 @@ import { callOf, openAt } from './call';
 import { closeFigureOf, useRowNow } from './row';
 import { imageOf } from '../../lib/house-images';
 import { closeMsOf } from '../../lib/priority';
+import { estimateSumText } from './words';
 import { fmtSignedPct, localToday } from '../../utils';
 import { craftTitle } from './title';
 import { onBlockOf } from '../../lib/live-pool';
@@ -390,7 +391,7 @@ export default function Cockpit() {
   const watchingUnit = upcoming.length > 0 ? (upcoming.length === 1 ? 'live lot' : 'live lots') : picksOnly ? 'for you' : null;
   const watchingLine = upcoming.length > 0
     ? (summary.totalEst > 0
-        ? `${fmtFace(summary.totalEst)} at ${summary.priced === 1 ? 'its estimate' : 'their estimates'}${summary.priced < upcoming.length ? ` · ${summary.priced} of ${upcoming.length} ${summary.priced === 1 ? 'has' : 'have'} one` : ''}`
+        ? estimateSumText(fmtFace(summary.totalEst), summary.priced, upcoming.length)
         : (upcoming.length === 1 ? 'no estimate range published' : 'no estimate ranges to add up'))
     : picksOnly
       // a desk of picks: the tile counts PICKS and says what makes one a watch

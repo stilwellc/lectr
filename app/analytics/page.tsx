@@ -30,7 +30,7 @@ import { Colophon } from '../components/Terminal';
 import { DeskStyles, Fold, marketName, marketNameLc } from '../components/analytics/parts';
 import { useReturnScroll } from '../components/analytics/return-state';
 import './analytics.css';
-import { recordLead, recordScope, recordCoverage, RECORD_MIN_N } from '../lib/record-lead';
+import { recordLead, recordScope, recordCoverage } from '../lib/record-lead';
 import meta from '../../public/data/ray/meta.json';
 
 const Distributions = dynamic(() => import('../components/analytics/Distributions'), { ssr: false });
@@ -122,6 +122,13 @@ export default function AnalyticsPage() {
   // Back to the desk lands where the reader left it (the opened rows, tabs and lists restore themselves)
   useReturnScroll(!!marketData);
 
+  // A KEY FIGURE THAT HAS NOTHING TO SAY IS LEFT OUT (Nov 30): the plate led with "None yet" on every market the
+  // record does not cover. The cell waits (a quiet bar) only while its data is still arriving; once the answer is
+  // "there is none", the cell is gone and the plate leads with the figures that exist.
+  const showRecord = !backtest || !!recordLeadNow;
+  const showSubs = !marketData || drillCount > 0;
+  const kpiN = 2 + Number(showRecord) + Number(showSubs);
+
   const cov = recordCoverage(backtest as Parameters<typeof recordCoverage>[0]);
   const all = activeKey === 'all';
 
@@ -175,33 +182,29 @@ export default function AnalyticsPage() {
         {/* the four key figures. Cells always render (a quiet bar before the data
             lands) so the block never reflows. ONE short basis line each; the
             full basis is the cell's title and sits under "How this is measured". */}
-        <dl className="an-kpis">
+        <dl className="an-kpis" data-n={kpiN}>
           {/* THE LEAD: the record (lib/record-lead — /value's dial figure and
               label, the same scope). Until backtest lands it abstains with a
               quiet bar, never a made-up %. */}
-          <div className="an-kpi" title={recPts
+          {showRecord && <div className="an-kpi" title={recPts
             ? `The edge ${recPts.ham ? 'at the hammer' : 'all-in'}: flagged lots ${fmtSignedPct(recPts.f)} against unflagged lots ${fmtSignedPct(recPts.u)}, median vs estimate · n ${recordLeadNow!.n.toLocaleString()}`
             : recordLeadNow ? recordLeadNow.sub : undefined}>
-            <dt><Link href="/receipts" className="an-kpi-a">{parts(recordLeadNow?.scope ? `The ${whereLc} record` : `The record${cov.partial && cov.markets && recordLeadNow ? ` · ${cov.markets}` : ''}`)}</Link></dt>
+            <dt><Link href="/receipts" className="an-kpi-a">{recordLeadNow?.scope ? `The ${whereLc} record` : cov.partial && cov.markets && recordLeadNow ? `The ${cov.markets.replace(/ \+ /g, ' and ')} record` : 'The record'}</Link></dt>
             {recPts ? (
               <dd className={`an-kpi-v ${recPts.edge > 0 ? 'is-good' : recPts.edge < 0 ? 'is-bad' : ''}`}>{ptsText(recPts.edge)}</dd>
             ) : recordLeadNow ? (
               <dd className={`an-kpi-v ${recordLeadNow.pct >= 0 ? 'is-good' : 'is-bad'}`}>{fmtSignedPct(recordLeadNow.pct)}</dd>
             ) : (
-              <dd className="an-kpi-v is-words">{backtest ? 'None yet' : <span className="an-kpi-wait" aria-hidden />}</dd>
+              <dd className="an-kpi-v"><span className="an-kpi-wait" aria-hidden /></dd>
             )}
             <dd className="an-kpi-s">
               {recPts
                 ? parts(`${recPts.ham ? 'at the hammer' : 'all-in'} · n ${recordLeadNow!.n.toLocaleString()}`)
                 : recordLeadNow
                 ? parts(`${recordLeadNow.basis === 'hammer' ? 'hammer' : 'all-in'} vs est. · n ${recordLeadNow.n.toLocaleString()}`)
-                : !backtest
-                  ? 'flagged calls, replayed'
-                  : all
-                    ? parts(`n ${backtest.flagged.n.toLocaleString()} · publishes at ${RECORD_MIN_N}`)
-                    : `no flagged calls in ${whereLc}`}
+                : 'flagged calls, replayed'}
             </dd>
-          </div>
+          </div>}
           <div className="an-kpi" title={`Lots on the book · ${whereLc}`}>
             <dt><Link href={all ? '/?tab=all#on-the-block' : `/${activeKey}?tab=all#on-the-block`} className="an-kpi-a">Lots on the book</Link></dt>
             <dd className="an-kpi-v">{all ? bookLots.toLocaleString() : scopedLots ? scopedLots.toLocaleString() : <span className="an-kpi-wait" aria-hidden />}</dd>
@@ -211,11 +214,11 @@ export default function AnalyticsPage() {
                 : `of ${bookLots.toLocaleString()} in all`}
             </dd>
           </div>
-          <div className="an-kpi" title={all ? 'Sub-markets tracked: taxonomy splits and maker reads, every vertical' : `Sub-markets tracked: taxonomy splits in ${whereLc}`}>
+          {showSubs && <div className="an-kpi" title={all ? 'Sub-markets tracked: taxonomy splits and maker reads, every vertical' : `Sub-markets tracked: taxonomy splits in ${whereLc}`}>
             <dt><Link href={all ? '/sub' : `/sub?m=${activeKey}`} className="an-kpi-a">Sub-markets tracked</Link></dt>
-            <dd className={`an-kpi-v${marketData && !drillCount ? ' is-words' : ''}`}>{drillCount || (marketData ? 'None yet' : <span className="an-kpi-wait" aria-hidden />)}</dd>
+            <dd className="an-kpi-v">{drillCount || <span className="an-kpi-wait" aria-hidden />}</dd>
             <dd className="an-kpi-s">{all ? 'splits and maker reads' : `splits in ${whereLc}`}</dd>
-          </div>
+          </div>}
           <div className="an-kpi" title={`${all ? 'Names' : rosterNoun(activeKey)} ranked · ${whereLc}`}>
             <dt><Link href={all ? '/makers' : `/makers/m/${activeKey}`} className="an-kpi-a">{all ? 'Names ranked' : `${rosterNoun(activeKey).replace(/^./, c => c.toUpperCase())} ranked`}</Link></dt>
             <dd className="an-kpi-v">{Object.keys(marketStats).length || <span className="an-kpi-wait" aria-hidden />}</dd>

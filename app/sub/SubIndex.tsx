@@ -15,9 +15,10 @@
  *
  * (Nov 30, ONE TILE GRAMMAR) Every tile is the same four parts in the same
  * places: a plate (the lot photo, else the same plate with the market's mark —
- * never a chart standing in for a picture), the name, the typical sale with
- * its label, and ONE trend slot: a chip, then the measure it is ("5Y price
- * index" / "vs estimate"), or the quiet "No trend yet". The default order puts
+ * never a chart standing in for a picture), the name, ONE figure (the typical
+ * sale; the page names the measure once, under its title) and, where a trend
+ * is measured, one chip that says what it is ("−21% index, 5Y" / "+8% vs
+ * estimate"); a sub-market with no trend prints no chip. The default order puts
  * like with like: the sub-markets with an index first, then those read against
  * the estimate, then the rest, the deepest book first inside each.
  */
@@ -100,23 +101,23 @@ function SubTile({ t, imgs, market, live }: { t: Tile; imgs: string[] | undefine
         <span className="sbx-name">{t.name}</span>
         {t.group ? <span className="sbx-group">{t.group}</span> : null}
       </span>
+      {/* ONE METRIC PER TILE (Nov 30): the figure is always the typical sale, and the page names that measure once,
+          under its title. A trend, where one is measured, is a chip that says what it is in its own words. */}
       <span className="sbx-foot">
-        <span className="sbx-fig" title="Typical sale: the median price of the past 12 months">
-          {r.typicalUsd != null ? <>{formatPrice(r.typicalUsd)}<i>typical sale</i></> : <span className="sbx-none">No typical sale yet</span>}
-        </span>
+        {r.typicalUsd != null ? (
+          <span className="sbx-fig" title="Typical sale: the median price of the past 12 months">
+            <span className="sr-only">Typical sale </span>{formatPrice(r.typicalUsd)}
+          </span>
+        ) : null}
         {idx ? (
           <span className="sbx-read" title={`Verified price index, ${idx.horizon}, 95% interval [${Math.round(idx.ciLoPct)}%, ${Math.round(idx.ciHiPct)}%]`}>
-            <span className="sbx-chip" data-dir={dirOf(idx.changePct)}>{signedPct(idx.changePct)}</span><span className="sbx-read-k">{idx.horizon} price index</span>
+            <span className="sbx-chip" data-dir={dirOf(idx.changePct)}>{signedPct(idx.changePct)}<em>index, {idx.horizon}</em></span>
           </span>
         ) : dem != null ? (
           <span className="sbx-read" title="Median realized price over the house estimate, trailing year">
-            <span className="sbx-chip" data-dir={dirOf(dem)}>{signedPct(dem)}</span><span className="sbx-read-k">vs estimate</span>
+            <span className="sbx-chip" data-dir={dirOf(dem)}>{signedPct(dem)}<em>vs estimate</em></span>
           </span>
-        ) : (
-          <span className="sbx-read" title="No price move clears the evidence gate here yet: the typical sale and the counts are what is measured">
-            <span className="sbx-chip" data-none>No trend yet</span>
-          </span>
-        )}
+        ) : null}
       </span>
     </Link>
   );
@@ -270,7 +271,7 @@ export default function SubIndex() {
           <h1 className="lx-h2 sbx-h1">Sub-markets</h1>
           <p className="sbx-lede">
             {total > 0 ? <><b>{total.toLocaleString('en-US')}</b> tracked splits{liveTotal > 0 ? <>, <b>{liveTotal.toLocaleString('en-US')}</b> lots on the block in them</> : null}. </> : null}
-            Tap one for its live lots and its names.
+            Each shows its typical sale, the median price of the past 12 months.
           </p>
           <details className="sbx-how">
             <summary>How this is measured</summary>

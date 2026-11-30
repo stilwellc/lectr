@@ -15,7 +15,7 @@ import { SectionBar, type BarItem } from './desk/sectionbar';
 import { DailyNudge } from './desk/nudge';
 import { noteScroll, snapFor } from './desk/restore';
 import { KeysChip } from './desk/keyshelp';
-import { readText } from './desk/words';
+import { readText, estimateLead } from './desk/words';
 import { useStalled } from './stall';
 import { DeskProvider, useDeskState, useDeskInternals, useDesk, type DeskState } from './desk/provider';
 import Link from 'next/link';
@@ -193,10 +193,12 @@ function DeskMasthead() {
               {(summary.totalEst > 0
               ? <>
                   Watching <b>{upcoming.length} {upcoming.length === 1 ? 'lot' : 'lots'}</b>{' · '}
+                  {/* (Nov 30) plain words, the count first when not every lot carries an estimate: "1 of 2 has an estimate: $8K" */}
+                  {summary.priced < upcoming.length ? estimateLead(summary.priced, upcoming.length) : null}
                     <b style={{ fontVariantNumeric: 'tabular-nums' }}>
                       <CountUp to={summary.totalEst} format={fmtFace} duration={1100} animate={!fromCache} />
                     </b>
-                  {' '}at {summary.priced === 1 ? 'its estimate' : 'their estimates'}{summary.priced < upcoming.length ? <> ({summary.priced} of {upcoming.length} {summary.priced === 1 ? 'has' : 'have'} one)</> : null}.
+                  {summary.priced < upcoming.length ? (summary.priced === 1 ? '' : ' in all') : <>{' '}at {summary.priced === 1 ? 'its estimate' : 'their estimates'}</>}.
                 </>
               : upcoming.length > 0
                 ? <>

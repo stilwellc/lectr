@@ -58,6 +58,7 @@ import { staleHouse } from '../../components/home/matters';
 // Terminal design assets (the DESIGN win)
 import IndexHero, { MARKET_NOUN } from './IndexHero';
 import SubMarketBoard from './SubMarketBoard';
+import SectionBoundary from '../../components/SectionBoundary';
 import { callWords, signalMagnitude } from '../../lib/call-figures';
 import TonightsWall, { type WallItem } from './TonightsWall';
 import { useMediaQuery, useMounted } from './hooks';
@@ -390,6 +391,18 @@ function TerminalHome() {
   // (the one predicate, utils isBeforeClose — "See all N" lands on a desk that lists the same N)
   const belowSignal = useMemo(() => { const now = Date.now(), today = localToday(); return belowSignalOf(onBlockLots.filter(l => isBeforeClose(l, today, now)), marketLots); }, [onBlockLots, marketLots]);
   const belowIds = belowSignal.ids;
+  // the market tiles' second line: of each market's live lots, how many are flagged under comps (total view only:
+  // belowSignal is read over the scoped book, which is the whole book there)
+  const flagReads = useMemo(() => {
+    const out: Partial<Record<Market, number>> = {};
+    if (activeKey !== 'all' || !belowIds.size) return out;
+    const sets = MARKETS.filter(m => m.key !== 'all').map(m => [m.key, marketArtists(m.key)] as const);
+    for (const l of onBlockLots) {
+      if (!belowIds.has(l.id)) continue;
+      for (const [k, set] of sets) if (set.has(l.artist)) { out[k] = (out[k] || 0) + 1; break; }
+    }
+    return out;
+  }, [activeKey, belowIds, onBlockLots]);
 
   // WHAT CHANGED SINCE THE LAST VISIT — counted from the book already in
   // hand, with the feed's own "new" rule (feed-filters isNewLot: first seen
@@ -812,7 +825,8 @@ function TerminalHome() {
               stack={phone}
             />
 
-            <TonightsWall
+            <SectionBoundary label="Closing soon">
+              <TonightsWall
               items={!phone && feature && !calls[0] ? closing.items.filter(w => w.lot.id !== feature.item.id) : closing.items}
               onOpen={openClosing}
               variant={phone ? 'mobile' : 'desktop'}
@@ -821,21 +835,25 @@ function TerminalHome() {
               pending={partial}
               onSeeAll={() => openFeed(closing.note ? { win: '48h', sort: 'soonest' } : { sort: 'soonest' })}
             />
+            </SectionBoundary>
 
             {marketData && (
               <section className={`${styles.bfSec} ${styles.bfMarkets}`} aria-label={activeKey === 'all' ? 'The markets' : `Inside ${marketMeta.label}`}>
                 <div className={styles.bfHead}>
-                  <h2 className="lx-h2">{activeKey === 'all' ? 'The markets' : `Inside ${marketMeta.label}`}</h2>
+                  {/* the measure every tile below carries, named once (critic 19) */}
+                  <h2 className="lx-h2">{activeKey === 'all' ? 'The markets' : `Inside ${marketMeta.label}`}<span className={styles.bfHeadMeasure}>{activeKey === 'all' ? 'lots live now' : 'typical sale, past 12 months'}</span></h2>
                   <Link href={activeKey === 'all' ? '/analytics' : `/analytics/${activeKey}`} className={styles.bfMore}>Research</Link>
                 </div>
-                <MarketTiles
+                <SectionBoundary label="The markets">
+                  <MarketTiles
                   market={marketData}
-                  demandAll={demand}
-                  realized={realized}
                   activeKey={activeKey}
-                  play={!fromCache && !fpShown}
+                  live={railReads}
+                  flags={flagReads}
+                  pending={loading || partial}
                   door={{ href: '/makers', name: 'All makers', what: `${ROSTER.makers.toLocaleString()} dossiers` }}
                 />
+                </SectionBoundary>
               </section>
             )}
 
@@ -873,6 +891,7 @@ function TerminalHome() {
                   )}
                 </div>
 
+                <SectionBoundary label="The live lots">
                 <LotBrowser
                   lots={upcoming}
                   compLots={marketLots}
@@ -896,6 +915,7 @@ function TerminalHome() {
                   persistKey={`/home/${activeKey}`}
                   slice={partial ? 'lots' : null}
                 />
+                </SectionBoundary>
 
                 {tableLot && !partial && (
                   <ComparableModal lot={tableLot} allLots={marketLots} onClose={() => setTableLot(null)} />
@@ -915,7 +935,8 @@ function TerminalHome() {
                   <h2 className="lx-h2">The full board</h2>
                   <p>Tap a row for the full instrument</p>
                 </div>
-                <SubMarketBoard
+                <SectionBoundary label="The full board">
+                  <SubMarketBoard
                   market={marketData}
                   activeKey={activeKey}
                   variant={phone ? 'mobile' : 'desktop'}
@@ -923,6 +944,7 @@ function TerminalHome() {
                   bare
                   onOpenLot={setTableLot}
                 />
+                </SectionBoundary>
               </div>
             )}
 

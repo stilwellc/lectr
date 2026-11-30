@@ -56,7 +56,8 @@ export type SectionGroup = 'now' | 'picks' | 'desk';
 export type DeskTab = 'today' | 'watching' | 'week' | 'budget' | 'for-you' | 'names' | 'owned' | 'record';
 export interface DeskTabDef { id: DeskTab; label: string }
 export const TABS: readonly DeskTabDef[] = [
-  { id: 'today', label: 'Today' },
+  // (Nov 30) ONE "Today": the agenda card at the top of the desk. This band is what lectr read for the reader.
+  { id: 'today', label: 'Reads' },
   { id: 'watching', label: 'Watching' },
   { id: 'week', label: 'Week' },
   { id: 'budget', label: 'Budget' },
@@ -143,7 +144,7 @@ export const slot = (id: string, label: string, key: string, group: SectionGroup
   ({ id, label, key, group, tab, mark, Component: null, meta: noPill });
 
 export const SECTIONS: readonly DeskSection[] = [
-  { id: 'today', label: 'Today', key: 't', group: 'now', tab: 'today', mark: AwayMark, Component: Today, meta: todayMeta },
+  { id: 'today', label: 'Reads', key: 't', group: 'now', tab: 'today', mark: AwayMark, Component: Today, meta: todayMeta },
   // the hammer timeline: watches, picks and the sales of your names, day by day
   { id: 'week', label: 'Your week', key: 'd', group: 'now', tab: 'week', mark: HorizonMark, Component: WeekSection, meta: weekMeta, when: weekWhen, fill: FILLS.week },
   { id: 'watching', label: 'Watching', key: 'w', group: 'now', tab: 'watching', mark: WatchMark, Component: WatchingRoom, meta: watchingMeta,

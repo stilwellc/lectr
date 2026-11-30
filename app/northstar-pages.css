@@ -605,3 +605,15 @@ html .nsp-doss[data-stuck] .ray-toolbar { top: calc(var(--lx-top, 64px) + 48px);
    holds the first screen so the footer never paints and then jumps away */
 .nsp-doss > .ray-loading[data-shape="list"] { min-height: 72vh; margin-top: var(--s-5); }
 .nsp-doss > .ray-loading[data-shape="band"] { margin-top: var(--s-6); }
+
+/* PHONE: the top bar already carries the way back ("‹ Makers"); the breadcrumb under it said the same thing a
+   second time (critic 25). One or the other: the bar on a phone, the breadcrumb from a tablet up. */
+@media (max-width: 600px) {
+  .dz-crumb { display: none; }
+}
+/* the photo strip: once one photo is up, a tile still waiting for its photo takes no place (it joins the strip when
+   the photo lands, and leaves for good if its host never answers): never a blank tile beside real ones (critic 5) */
+.dz-hero[data-lit] .dz-hero-tile.is-pending { display: none; }
+/* a tile's chip now carries its own words ("5.6% over estimate"): on a narrow tile it drops under the figure whole,
+   never clipped at the tile's edge */
+.dz-t-figs { flex-wrap: wrap; row-gap: 4px; }

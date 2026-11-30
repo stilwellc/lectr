@@ -30,7 +30,7 @@ import { MARKET_COLOR } from '../../lib/heroLayers';
 import { medianUpperSorted } from '../../lib/stats';
 import { calibratedBands, type BandCalibration } from '../../lib/value-band';
 import { DepthMark } from '../marks';
-import { ChartText, FigHead, How, marketName, marketNameLc } from './parts';
+import { ChartText, FigHead, How, marketName, marketNameLc, STRAIGHT, StraightLines } from './parts';
 
 const CSS = `
 .ray-lf-card { min-width: 0; }
@@ -394,7 +394,9 @@ export function RepeatSaleRoom({ marketData, scope }: { marketData: MarketData |
         {rs.nPairs?.toLocaleString()} pairs of sales across {rs.nObjects?.toLocaleString()} objects.
       </FigHead>
       <div className="an-chart">
-        <HeroChart anchor={built} height={220} compact play={false} hideTickLabels={false} zeroNote="" />
+        <StraightLines>
+        <HeroChart anchor={built} height={220} compact play={false} hideTickLabels={false} zeroNote="" {...STRAIGHT} />
+        </StraightLines>
         <ChartText lines={[{ label: `Repeat-sale index, change since ${built.points[0].period}`, points: built.points }]} fmt={v => `${v > 0 ? '+' : ''}${Math.round(v)}%`} />
       </div>
       {horizons.length > 0 && (

@@ -31,7 +31,7 @@ import { fmtFace, liveBidUsd } from '../../lib/lot-face';
 import { imageOf } from '../../lib/house-images';
 import { safeHref } from '../../lib/safe-href';
 import { fmtSignedPct, closeDayOf } from '../../utils';
-import { craftTitle } from './title';
+import { craftTitle, onePerSubject, subjectKey } from './title';
 import { displayMakerOf } from '../../lib/maker-subjects';
 import { markLot, unmarkLot } from '../../lib/recs-signals';
 import { track } from '../../lib/analytics';
@@ -51,7 +51,7 @@ import { picksLiveOf } from './cockpit-logic';
 /** rows a group opens on (the rest are one tap, in place) */
 const OPEN = 3;
 /** how long one toast lives (components/Toast LIFE_MS): taps inside it share its Undo */
-const BURST_MS = 3500;
+const BURST_MS = 3000;
 
 export interface AgendaRead {
   /** watches inside 24h, soonest first — or the one next close when none are */
@@ -85,7 +85,12 @@ export function useAgenda(): AgendaRead {
     const fresh = i.deal.loop?.fresh ?? [];
     const picksFresh = fresh.length > 0;
     // a pick is a lot that can still be bid on (call.openAt): one past its close is never "new for you" or a top pick
-    const picks = (picksFresh ? fresh : i.todayTop).filter(r => !desk.savedIds.has(r.lot.id) && openAt(r.lot, desk.now));
+    // ONE PER SUBJECT (title.onePerSubject): never a pick that is a watched lot at another denomination, never two
+    // clones of each other in a three-row list
+    const keyOf = (l: AuctionLot) => subjectKey(l.title, l.auctionHouse, l.artist);
+    const picks = onePerSubject(
+      (picksFresh ? fresh : i.todayTop).filter(r => !desk.savedIds.has(r.lot.id) && openAt(r.lot, desk.now)),
+      r => keyOf(r.lot), desk.saved.map(keyOf));
     const mine = (l: AuctionLot) => desk.ownedIds.has(i.savedIdOf(l.id)) || desk.ownedIds.has(l.id);
     // the results first, then the watches that closed and wait on the house ("awaiting the result": derive.awaitingResult —
     // the day's closes only; an older un-resulted row lives under History)

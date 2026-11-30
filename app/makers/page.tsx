@@ -959,9 +959,12 @@ function MakersLedger() {
                 {' '}· <b>{countsPending ? pend : rosterTotal.toLocaleString('en-US')}</b> {namesNoun}
                 {v && (
                   <span className="mk-vread" title={`The strongest CI-verified move on the ${activeLabel} book · 95% CI ${Math.round(v.ciLoPct)}% to ${Math.round(v.ciHiPct)}% · n ${v.n.toLocaleString('en-US')}`}>
-                    {' '}· verified {v.horizon}{' '}
+                    {/* labelled (critic 25): it read "verified since 1991 Patek Philippe +209%", a name and a figure
+                        with nothing saying what they were */}
+                    {' '}· biggest verified move:{' '}
                     {vHref ? <Link href={vHref}>{topVerified!.label}</Link> : topVerified!.label}{' '}
-                    <b data-dir={v.changePct >= 0 ? 'up' : 'down'}>{fmtPct(v.changePct)}</b>
+                    <b data-dir={v.changePct >= 0 ? 'up' : 'down'}>{fmtPct(v.changePct)}</b>{' '}
+                    {/^\d+Y$/i.test(v.horizon) ? `in ${v.horizon.slice(0, -1)} ${v.horizon.slice(0, -1) === '1' ? 'year' : 'years'}` : v.horizon}
                   </span>
                 )}
               </p>

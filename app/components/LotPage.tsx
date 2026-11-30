@@ -11,8 +11,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { trailPosition, setTrail, type TrailPosition } from '../lib/lot-trail';
 import type { AuctionLot } from '../types';
-import { ARTIST_LABEL, ARTIST_MARKET, MARKETS, MAKER_MARKETS } from '../constants';
-import { MARKET_PATH } from '../lib/market';
+import { ARTIST_LABEL, ARTIST_MARKET, MAKER_MARKETS } from '../constants';
 import { callWords, compsAtHammerUsd, compsAllInUsd } from '../lib/call-figures';
 import { useFullLotsOnDemand, useVisibilityTrigger, useSoldArchive, retryFullLoad, retryArchiveLoad, settleLiveRow } from '../hooks/useRayData';
 import { useSavedLots } from '../hooks/useSavedLots';
@@ -22,7 +21,7 @@ import { safeHref } from '../lib/safe-href';
 import { closeDayOf, isLiveUpcoming, localToday, splitTitle, deglue, formatDate, craftTitle, httpsImg, sizedImg, cleanText, getUpcomingCounts, refLabel } from '../utils';
 import { isSportsScienceObject, FORM_LABEL, scienceReferenceBand, cultureReferenceBand, contextComps } from '../lib/comps';
 import { enginePoolOf } from '../lib/engine-pool';
-import { lotFace, fmtFace, liveBidUsd, medianRowId, FACE_LABEL, projectedCloseFace, splitOtherWorks, otherWorksLabel, otherWorksCount, formNoun } from '../lib/lot-face';
+import { lotFace, fmtFace, liveBidUsd, medianRowId, FACE_LABEL, callStory, MAXBID_POINT_PCT, projectedCloseFace, splitOtherWorks, otherWorksLabel, otherWorksCount, formNoun } from '../lib/lot-face';
 import { lotAllInFactor, lotHammerFromAllIn } from '../lib/premiums';
 import { lotFloor } from '../lib/verdict';
 import { formatEstimate, lotSignal, confidenceMeter, signalWords } from './LotCard';
@@ -476,9 +475,12 @@ export function marksOf({ ask, askAdjusted, walk, bid, bidCap, comps }: {
     long: askAdjusted ? 'ask (the estimate midpoint as this house clears it)' : 'ask (the estimate midpoint)',
     usd: ask, text: fmtFace(ask),
   });
-  if (ok(walk)) pts.push({ key: 'walk', label: 'Walk-away', cap: 'lectr’s limit', long: 'walk-away (the most lectr would bid)', usd: walk, text: fmtFace(walk) });
-  if (ok(comps)) pts.push({ key: 'comps', label: 'Comps', cap: 'at the hammer', long: 'comps median at the hammer, before premium', usd: comps, text: fmtFace(comps) });
+  if (ok(walk)) pts.push({ key: 'walk', label: 'Walk-away', cap: 'lectr stops here', long: 'walk-away (the most lectr would bid)', usd: walk, text: fmtFace(walk) });
+  if (ok(comps)) pts.push({ key: 'comps', label: 'Comps sold', cap: 'at the hammer', long: 'comps sold (their median at the hammer, before premium)', usd: comps, text: fmtFace(comps) });
   if (!pts.length) return [];
+  // (E1) ONE SEQUENCE, LOW → HIGH: the cells read in dollar order (Ask · Walk-away · Comps sold on a flagged lot),
+  // the live bid where it falls — the same order as the markers on the bar under them. Ties keep the order above.
+  pts.sort((a, b) => a.usd - b.usd);
   const lo = Math.min(...pts.map(p => p.usd)), hi = Math.max(...pts.map(p => p.usd));
   // a little under the lowest, a little over the highest
   const pad = hi > lo ? (hi - lo) * 0.12 : hi * 0.1;
@@ -1540,6 +1542,11 @@ export default function LotPage({ lotId, initialLot }: {
      null    no plate (a sold lot; no engine read — `noRead` says that once). */
   const hasEst = !!(lot.estimateLow || lot.estimateHigh);
   const plateKind: 'call' | 'value' | null = isUpcoming && sig && hasEst ? 'call' : isUpcoming && face?.value ? 'value' : null;
+  // (Nov 30, E1) NEVER NO HERO: a card the engine reads as context only (no lectr value, no walk-away, no call)
+  // still has its own record — the same card and grade, sold before. The neutral plate states it against the bid.
+  const cardPlate = isUpcoming && !plateKind && face?.card && face.card.med != null && face.card.med > 0 && face.card.text
+    ? { med: face.card.med, text: face.card.text, sub: face.card.window === 'year' ? `${face.card.n} ${face.card.n === 1 ? 'sale' : 'sales'} in the last year` : `${face.card.n} ${face.card.n === 1 ? 'sale' : 'sales'}, all-time` }
+    : null;
   // every rail figure is hammer-basis USD: lot-face's, or the lot's own estimate / bid
   const walkUsd = face?.maxBid && face.maxBid.hammer > 0 ? face.maxBid.hammer : null;
   const bidUsd = isActionable ? liveBidUsd(lot) : null;
@@ -1614,9 +1621,15 @@ export default function LotPage({ lotId, initialLot }: {
   // ── THE WATCH FLOW (J1 / J4): Watch → My max, the walk-away offered →
   // a toast with the next step → Bid at the house. One control, opened where
   // the reader tapped (the phone's bar, or under the actions on a desk).
-  const suggestUsd = isActionable && walkUsd != null ? Math.floor(walkUsd) : null;
+  // (Nov 30) the walk-away AS PRINTED: the card says "$7.8K", so the field offers "7,800" — never "7801", a figure
+  // the page prints nowhere. (parseUsd reads fmtFace's own text back; a figure it cannot read keeps the dollars.)
+  const suggestUsd = (() => {
+    if (!isActionable || walkUsd == null) return null;
+    const printed = parseUsd(fmtFace(walkUsd));
+    return printed != null && Number.isFinite(printed) && printed > 0 ? printed : Math.floor(walkUsd);
+  })();
   const openMax = (at: MaxAt) => {
-    setMaxVal(myMax != null ? String(myMax) : suggestUsd != null ? String(suggestUsd) : '');
+    setMaxVal(myMax != null ? myMax.toLocaleString('en-US') : suggestUsd != null ? suggestUsd.toLocaleString('en-US') : '');
     setMaxBad(false);
     setMaxAt(at);
   };
@@ -1633,14 +1646,15 @@ export default function LotPage({ lotId, initialLot }: {
     if (savedId) setSavedFields(savedId, { maxUsd: n });
     else setSavedFields(lot.id, { maxUsd: n });
     setMaxAt(null);
-    say(n != null ? `Watching · max ${fmtFace(n)}` : 'Watching · no max set', '/profile', 'Your desk');
+    say(n != null ? `My max ${fmtFace(n)} saved` : 'Watching · no My max set', '/profile', 'Your desk');
   };
-  const skipMax = () => { setMaxAt(null); say(myMax != null ? `Watching · max ${fmtFace(myMax)}` : 'Watching', '/profile', 'Your desk'); };
-  const clearMax = () => { setSavedFields(watchKey, { maxUsd: null }); setMaxAt(null); say('Watching · max cleared', '/profile', 'Your desk'); };
+  // "Not now" changes nothing the control does not already show ("Watching"): no toast repeats it
+  const skipMax = () => { setMaxAt(null); };
+  const clearMax = () => { setSavedFields(watchKey, { maxUsd: null }); setMaxAt(null); say('My max cleared', '/profile', 'Your desk'); };
   const stopWatching = () => { toggle(watchKey, lot); setMaxAt(null); say('No longer watching'); };
   const maxWords = myMaxText(lot, myMax);
   const maxOver = overMax(lot, myMax);
-  const watchLabel = !watching ? 'Watch' : myMax != null ? `Watching · max ${fmtFace(myMax)}` : 'Watching · Set My max';
+  const watchLabel = !watching ? 'Watch' : myMax != null ? `Watching · My max ${fmtFace(myMax)}` : 'Watching · My max';
   const watchTitle = !watching ? 'Watch this lot and set My max' : myMax != null ? 'Watching. Change My max' : 'Watching. Set My max';
   const maxPanel = maxAt && (
     <form className="lp-max" aria-label="My max" onSubmit={e => { e.preventDefault(); saveMax(); }}>
@@ -1662,7 +1676,7 @@ export default function LotPage({ lotId, initialLot }: {
             value={maxVal} onChange={e => { setMaxVal(e.target.value); setMaxBad(false); }}
             onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); setMaxAt(null); } }} />
         </label>
-        <button type="submit" className="lx-pill lx-pill--ink">Set max</button>
+        <button type="submit" className="lx-pill lx-pill--ink lp-max-save">Save My max</button>
         <button type="button" className="lx-pill lx-pill--quiet" onClick={skipMax}>Not now</button>
       </div>
       <div className="lp-max-f">
@@ -1670,7 +1684,7 @@ export default function LotPage({ lotId, initialLot }: {
           ? <span className="lp-max-err" role="alert">Enter a dollar figure, like 1100, 1.1k or 2m.</span>
           : <span>Your desk tracks the bid against it and grades it after the hammer.</span>}
         <span className="lp-max-acts">
-          {myMax != null && <button type="button" className="lp-max-stop" onClick={clearMax}>Clear max</button>}
+          {myMax != null && <button type="button" className="lp-max-stop" onClick={clearMax}>Clear My max</button>}
           <button type="button" className="lp-max-stop" onClick={stopWatching}>Stop watching</button>
         </span>
       </div>
@@ -1684,10 +1698,19 @@ export default function LotPage({ lotId, initialLot }: {
   // else its market. A category shelf ("Entertainment & Icons") is not a maker, and a subject's name over a
   // link to a shelf was a label that did not say where it led.
   const namedMaker = lot.artist in ARTIST_LABEL && MAKER_MARKETS.has(ARTIST_MARKET[lot.artist]);
-  const lotMarket = MARKETS.find(m => m.key === ARTIST_MARKET[lot.artist]);
-  const parent = namedMaker
-    ? { href: maker.href, label: ARTIST_LABEL[lot.artist] }
-    : lotMarket && lotMarket.key !== 'all' ? { href: MARKET_PATH[lotMarket.key], label: lotMarket.label } : { href: '/', label: 'Home' };
+  // (Nov 30, E4) ONE PARENT RULE: the trail → the lot's maker → the lot's own category, IN THE WORDS THE PAGE
+  // PRINTS. The page files this lot under "Historical & Documents · Presidential & Political"; a back label of
+  // "Pop Culture" (the market's name) was a third vocabulary. The label is the sub-market as the Category cell and
+  // the phone's meta line print it, and it leads to that sub-market's own page; a lot with no sub-market page of
+  // its own goes Home (never a label that names one place and opens another).
+  const parent = (() => {
+    if (namedMaker) return { href: maker.href, label: ARTIST_LABEL[lot.artist] };
+    const ref = drillSlugFor(lot);
+    const words = catSubLine.split(' · ').pop() || '';
+    // the same gate as "The numbers" Sub-market row (a row the market file carries); until that file lands, the slug
+    if (ref && words && (!market || drillRowFor(lot, market))) return { href: `/sub/${ref.slug.replace(':', '/')}`, label: words };
+    return { href: '/', label: 'Home' };
+  })();
   const nextPills = (
     <div className="lp-next">
       {watching && <Link href="/profile#record" className="lx-pill lx-pill--ink">See your record</Link>}
@@ -1713,10 +1736,20 @@ export default function LotPage({ lotId, initialLot }: {
   const soldN = (soldRead ? 1 : 0) + (hasEst ? 1 : 0) + (soldComps != null ? 1 : 0);
   const houseHref = safeHref(lot.url);
   // (Nov 30, ONE CALL GRAMMAR) the call in words, exactly as every card prints it: "2.6× under comps" /
-  // "42% over comps" (call-figures callWords). The head sets its first word (the figure) large.
+  // "64% over comps" (call-figures callWords). The head sets its first word (the figure) large.
   const callText = sig ? callWords(sig.label, sig.pct) : null;
   const callFig = callText ? callText.slice(0, callText.indexOf(' ')) : null;
   const callRest = callText ? callText.slice(callText.indexOf(' ') + 1) : null;
+  // (Nov 30, E1) THE ONE STORY: the call compares what comparable lots sold for with the ask; the walk-away is the
+  // most lectr would bid. One sentence under the call says both, from the figures printed in the row beneath it.
+  const story = plateKind && face ? callStory(face, plateKind === 'call' || compsHammer != null ? compsHammer : null) : null;
+  // the card's record is all-in realized: the bid is compared all-in too (the rows' own rule)
+  const cardAllInNow = cardPlate && isActionable && bidUsd != null ? Math.round(bidUsd * lotAllInFactor(lot, lot.currentBid)) : null;
+  const cardOver = cardPlate != null && cardAllInNow != null && cardAllInNow > cardPlate.med;
+  // a valued lot with no call: where the live bid stands against the value (neutral — it is not a flag)
+  const bidOverValue = plateKind === 'value' && isActionable && bidUsd != null && face?.value != null && bidUsd > face.value.hammer;
+  const bidAtValue = plateKind === 'value' && isActionable && bidUsd != null && face?.value != null && !bidOverValue
+    && (bidUsd === face.value.hammer || (walkUsd != null && bidUsd >= walkUsd));
   const houseCta = isActionable && !noRoom ? `Bid at ${lot.auctionHouse}` : `View at ${lot.auctionHouse}`;
   // the call in brief, for the desk's side card
   const sideCall: { tone: 'good' | 'bad' | 'ink'; big: string; words: string; plain?: boolean } | null = isSold
@@ -1727,7 +1760,11 @@ export default function LotPage({ lotId, initialLot }: {
         ? { tone: 'ink', big: bidPassed ? 'Bid past the walk-away' : 'Bid at the walk-away', words: '', plain: true }
         : { tone: sig.label === 'Below Market' ? 'good' : 'bad', big: callFig, words: callRest })
       : plateKind === 'value' && face?.value
-        ? { tone: 'ink', big: face.value.text, words: FACE_LABEL.value }
+        ? (bidOverValue ? { tone: 'ink', big: 'Bid is above lectr’s value', words: '', plain: true }
+          : bidAtValue ? { tone: 'ink', big: walkUsd != null && bidUsd != null && bidUsd > walkUsd ? 'Bid is past lectr’s walk-away' : 'Bid is at lectr’s value', words: '', plain: true }
+          : { tone: 'ink', big: face.value.text, words: FACE_LABEL.value })
+        : cardPlate ? (cardOver ? { tone: 'ink', big: 'Bid is above this card’s last sales', words: '', plain: true }
+          : { tone: 'ink', big: cardPlate.text, words: 'this card’s last sales' })
         : null;
   const saveIcon = (
     <svg width="11" height="13" viewBox="0 0 12 14" fill="none" aria-hidden="true" style={{ marginRight: 1 }}>
@@ -1800,22 +1837,36 @@ export default function LotPage({ lotId, initialLot }: {
   // walk-away, the comps) and the way to the public record. The lectr value
   // and the house's habit print in "The numbers" and on the House cell.
   const how: React.ReactNode[] = [];
-  if (plateKind === 'call' && face?.call?.derivation) {
-    how.push(<><b>The call:</b> {face.call.derivation}{face.call.net ? ` (${face.call.net})` : ''}.</>);
+  // (Nov 30, item 9) THE HOUSE, SAID ONCE, IN ONE DIRECTION. The engine's house habit (value.houseFactor) is this
+  // house's results against its estimates RELATIVE TO A TYPICAL HOUSE (value.ts houseFactorOf: exp(cell − the global
+  // habit)), and the call's ask is the estimate midpoint times it. The market file's "estimates run rich · hammers
+  // −20% vs mid" is the same house in absolute terms; printed beside "ask × 1.09 house habit" the two read as a
+  // contradiction. Where the ask was adjusted, the page states the adjustment the call used, and only that.
+  const hf = askAdjusted && face?.call?.askAdj && estMid ? face.call.askAdj / estMid : null;
+  const hfPct = hf != null ? Math.round(Math.abs(hf - 1) * 100) : 0;
+  const premNote = face?.call?.net?.split(' · ').find(x => x.startsWith('net of')) ?? null;
+  if (plateKind === 'call' && face?.call && compsHammer != null && askUsd) {
+    const so = sig?.label === 'Below Market' ? `the comps sold at ${callFig} the ask`
+      : callFig?.endsWith('%') ? `the ask stands ${callFig} over them` : `the ask is ${callFig} the comps`;
+    how.push(<><b>The call:</b> comparable lots sold at {fmtFace(compsHammer)}{premNote ? ` (${premNote})` : ''} and the ask is {fmtFace(askUsd)}, so {so}.</>);
+  } else if (plateKind === 'call' && face?.call?.derivation) {
+    how.push(<><b>The call:</b> {face.call.derivation}{premNote ? ` (${premNote})` : ''}.</>);
   } else if (plateKind === 'value' && face?.value) {
     how.push(<><b>{FACE_LABEL.value}:</b> {face.value.text} {FACE_LABEL.valueSub}, {FACE_LABEL.range} {face.value.range}.</>);
   }
   if (plateKind && (askUsd || face?.maxBid)) {
     how.push(<>
-      {askUsd ? <><b>Ask:</b> the estimate midpoint{askAdjusted ? ' as this house clears it' : ''}. </> : null}
-      {face?.maxBid ? <><b>Walk-away:</b> the most lectr would bid, {face.maxBid.text} ({fmtFace(face.maxBid.allIn)} all-in).</> : null}
+      {askUsd ? <><b>Ask:</b> the estimate midpoint{hf != null && hfPct > 0 && estMid
+        ? <>, {fmtFace(Math.round(estMid))}, times {hf.toFixed(2)}: {lot.auctionHouse} lots sell about {hfPct}% {hf > 1 ? 'higher' : 'lower'} against their estimates than a typical house&rsquo;s</>
+        : null}. </> : null}
+      {face?.maxBid ? <><b>Walk-away:</b> the most lectr would bid, {face.maxBid.text} ({fmtFace(face.maxBid.allIn)} all-in): about {MAXBID_POINT_PCT}% of comparable outcomes hammered at or under it.</> : null}
     </>);
   }
   if (plateKind && compsHammer != null && compsHammer > 0) {
     how.push(<><b>Comps:</b> the weighted median of the comparable sales, at the hammer{compsAllIn != null ? ` (${fmtFace(compsAllIn)} all-in)` : ''}. Every figure on the bar is at the hammer, before premium.</>);
   }
   // the house's habit with its estimates (it was a hover title on the House cell alone: a phone could never read it)
-  if (how.length > 0 && houseIntel) how.push(<><b>{lot.auctionHouse}:</b> {houseIntel}.</>);
+  if (how.length > 0 && houseIntel && hf == null) how.push(<><b>{lot.auctionHouse}:</b> {houseIntel}.</>);
   const howBlock = how.length > 0 && (
     <details className="lp-how" open={howOpen} onToggle={e => setHowOpen(e.currentTarget.open)}>
       <summary>How this is measured</summary>
@@ -1925,6 +1976,15 @@ export default function LotPage({ lotId, initialLot }: {
 
             {/* a phone prints the house, the category and the sale as one line here (the two cells below are a desk's) */}
             <p className="lp-meta-m" data-open={headOpen || undefined} onClick={() => setHeadOpen(o => !o)}>{metaLine}</p>
+            {/* (Nov 30, E6) THE CALL ON THE FIRST SCREEN of a phone, whatever the title's length: one compact line
+                directly under the title — the card's own words and tone — that jumps to the verdict */}
+            {!isSold && sideCall && (
+              <a className="lp-callm" href="#lp-verdict" data-tone={sideCall.tone} data-plain={sideCall.plain || undefined}>
+                <i aria-hidden />
+                <b>{sideCall.big}</b>{sideCall.words ? <span>{sideCall.words}</span> : null}
+                {walkUsd != null && <em>walk-away {fmtFace(walkUsd)}</em>}
+              </a>
+            )}
             {/* AFTER THE HAMMER — the result first (ahead of the facts): against
                 its estimate, against the call when the engine made one, against
                 My max when the reader set one; then the ways on */}
@@ -2021,7 +2081,7 @@ export default function LotPage({ lotId, initialLot }: {
                     ? <dd className={`lp-fact-s${countdown && leftMs != null && leftMs < 3600e3 ? ' is-soon' : ''}`}>{countdown ?? daysWord(closeDayOf(lot))}{closeClock ? ` · ${liveSale ? 'starts ' : ''}${closeClock}` : ''}</dd>
                     : null}
               </div>
-              <div className="lp-fact lp-fact-wide" title={houseIntel ? `${lot.auctionHouse}: ${houseIntel}` : undefined}>
+              <div className="lp-fact lp-fact-wide" title={houseIntel && !askAdjusted ? `${lot.auctionHouse}: ${houseIntel}` : undefined}>
                 <dt className="lp-fact-k">House</dt>
                 <dd className="lp-fact-v">{lot.auctionHouse}</dd>
                 {saleName && <dd className="lp-fact-s" title={saleName}>{saleName}</dd>}
@@ -2053,7 +2113,7 @@ export default function LotPage({ lotId, initialLot }: {
               // no room left under the walk-away: a neutral head, the comps multiple a secondary fact
               const neutral = noRoom && below;
               return (
-              <section className="lp-v lectr-lot-read" data-tone={neutral ? 'ink' : below ? 'good' : 'bad'} data-dir={neutral ? 'ink' : below ? 'up' : 'down'} data-noroom={neutral || undefined} aria-label="The verdict">
+              <section id="lp-verdict" className="lp-v lectr-lot-read" data-tone={neutral ? 'ink' : below ? 'good' : 'bad'} data-dir={neutral ? 'ink' : below ? 'up' : 'down'} data-noroom={neutral || undefined} aria-label="The verdict">
                 <div className="lp-v-top">
                   {neutral ? (
                     <>
@@ -2064,6 +2124,7 @@ export default function LotPage({ lotId, initialLot }: {
                       <p className="lp-v-fact">
                         {bidPassed && bidUsd != null && walkUsd != null ? <>By {fmtFace(bidUsd - walkUsd)}. </> : null}
                         Against the estimate the lot reads <b>{callText}</b>.
+                        {story ? <> {story}</> : null}
                       </p>
                     </>
                   ) : (
@@ -2073,6 +2134,7 @@ export default function LotPage({ lotId, initialLot }: {
                         <span className="lectr-lot-read-stat">{callFig}</span>
                         <span className="lp-v-words">{callRest}</span>
                       </div>
+                      {story && <p className="lp-v-fact lp-v-story">{story}</p>}
                     </>
                   )}
                 </div>
@@ -2094,13 +2156,25 @@ export default function LotPage({ lotId, initialLot }: {
               );
             })()}
             {valueKnown && plateKind === 'value' && face?.value && (
-              <section className="lp-v lectr-lot-read" data-tone="ink" data-dir="ink" aria-label="The verdict">
+              <section id="lp-verdict" className="lp-v lectr-lot-read" data-tone="ink" data-dir="ink" aria-label="The verdict">
                 <div className="lp-v-top">
-                  <span className="lp-v-label">{FACE_LABEL.value} · {FACE_LABEL.valueSub} · no call</span>
-                  <div className="lp-v-call">
-                    <span className="lectr-lot-read-stat">{face.value.text}</span>
-                    <span className="lp-v-words">{FACE_LABEL.range} {face.value.range}</span>
-                  </div>
+                  {bidOverValue || bidAtValue ? (
+                    <>
+                      <span className="lp-v-label">No call · {FACE_LABEL.value} {face.value.text}</span>
+                      <div className="lp-v-call">
+                        <span className="lp-v-say">{bidOverValue ? 'Bid is above lectr’s value' : walkUsd != null && bidUsd != null && bidUsd > walkUsd ? 'Bid is past lectr’s walk-away' : 'Bid is at lectr’s value'}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="lp-v-label">{FACE_LABEL.value} · {FACE_LABEL.valueSub} · no call</span>
+                      <div className="lp-v-call">
+                        <span className="lectr-lot-read-stat">{face.value.text}</span>
+                        <span className="lp-v-words">{FACE_LABEL.range} {face.value.range}</span>
+                      </div>
+                    </>
+                  )}
+                  {story && <p className="lp-v-fact lp-v-story">{story}</p>}
                 </div>
                 <div className="lp-v-body">
                   {moneyRow}
@@ -2112,6 +2186,27 @@ export default function LotPage({ lotId, initialLot }: {
                 </div>
               </section>
             )}
+            {/* (E1) a card read as context only: its own record against the bid, on a neutral plate — never no hero */}
+            {valueKnown && cardPlate && (() => {
+              const allInNow = cardAllInNow, over = cardOver;
+              return (
+                <section id="lp-verdict" className="lp-v lectr-lot-read" data-tone="ink" data-dir="ink" aria-label="The verdict">
+                  <div className="lp-v-top">
+                    <span className="lp-v-label">No call · this card&rsquo;s own record</span>
+                    <div className="lp-v-call">
+                      {over
+                        ? <span className="lp-v-say">Bid is above this card&rsquo;s last sales</span>
+                        : <><span className="lectr-lot-read-stat">{cardPlate.text}</span><span className="lp-v-words">this card, {face?.card?.window === 'year' ? 'last year' : 'all-time'}</span></>}
+                    </div>
+                    <p className="lp-v-fact lp-v-story">
+                      This card and grade sold for {cardPlate.text} all-in ({cardPlate.sub}).
+                      {bidUsd != null && allInNow != null ? <> The bid is {fmtFace(bidUsd)}{allInNow > bidUsd ? <>, {fmtFace(allInNow)} with premium</> : null}.</> : null}
+                      {' '}lectr sets no value or walk-away from so few sales.
+                    </p>
+                  </div>
+                </section>
+              );
+            })()}
             {/* no engine read: said once, here, where the card would be */}
             {valueKnown && noRead && (
               <p className="lx-note lectr-lot-noread" role="note">
@@ -2640,7 +2735,7 @@ export default function LotPage({ lotId, initialLot }: {
             <button type="button" className="lx-pill lp-actionbar-save lp-watch" onClick={() => onWatch('bar')} aria-pressed={watching} aria-expanded={maxAt === 'bar'} aria-label={watchLabel} title={watchTitle}>
               {saveIcon}
               {watching
-                ? <span className="lp-watch-2"><b>Watching</b><small>{myMax != null ? `max ${fmtFace(myMax)}` : 'Set My max'}</small></span>
+                ? <span className="lp-watch-2"><b>Watching</b><small>{myMax != null ? `My max ${fmtFace(myMax)}` : 'My max'}</small></span>
                 : 'Watch'}
             </button>
           )}

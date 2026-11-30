@@ -1,25 +1,30 @@
 'use client';
 
-import { Suspense, useEffect, useMemo } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import SubPage from './SubPage';
 import SubIndex from './SubIndex';
 import { useRayData } from '../hooks/useRayData';
 
 /**
- * LEGACY query shell — /sub?id=<group>:<part> now lives at /sub/<group>/<part>
+ * /sub — the INDEX of every tracked sub-market (SubIndex), and the LEGACY
+ * query shell: /sub?id=<group>:<part> now lives at /sub/<group>/<part>
  * (static, per-dossier metadata; audit-urls §3–4). Cloudflare `_redirects`
  * cannot match query strings, so this client redirector IS the migration
- * path: a well-formed ?id= is router.replace()'d to the path form; keep for
- * at least one crawl cycle. No/malformed id keeps the old inline not-found
- * rendering (SubPage's own empty state) — kinder than bouncing a junk id
- * onto the site 404. No id at all is the INDEX — every tracked sub-market,
- * grouped by category (SubIndex).
+ * path: a well-formed ?id= is router.replace()'d to the path form. A
+ * malformed or unknown id keeps the page's own designed dead end (SubPage's
+ * empty state) — kinder than bouncing a junk id onto the site 404.
+ *
+ * (Nov 30) The address is read AFTER mount, not with useSearchParams. That
+ * hook put the whole page behind a Suspense boundary whose static HTML was
+ * an empty box: until the page's scripts ran — or for good when they could
+ * not load — /sub was a blank white screen. Now the static page IS the
+ * index (its nav, its heading, its loading tiles), which is what nearly
+ * every visit wants; the rare legacy ?id= link swaps to its redirect one
+ * frame after mount.
  */
-function SubFromQuery() {
+function LegacyId({ id }: { id: string }) {
   const router = useRouter();
-  const params = useSearchParams();
-  const id = (params.get('id') || '').trim().toLowerCase();
   // every real drill slug is [a-z0-9-]+:[a-z0-9-]+ — only that shape maps to
   // an emitted static page, so only that shape redirects
   const m = /^([a-z0-9-]+):([a-z0-9-]+)$/.exec(id);
@@ -42,16 +47,21 @@ function SubFromQuery() {
     // of the dossier that is about to be replaced
     return <div className="rail" aria-busy="true" style={{ paddingTop: 28, paddingBottom: 40, minHeight: '60vh' }} />;
   }
-  if (!id) return <SubIndex />;
   return <SubPage key={id} slug={id} />;
 }
 
+const readId = () => {
+  try { return (new URLSearchParams(window.location.search).get('id') || '').trim().toLowerCase(); } catch { return ''; }
+};
+
 export default function SubQueryPage() {
-  return (
-    // useSearchParams under output:'export' must sit inside <Suspense>; the
-    // minimal rail-padded placeholder paints structure, never a blank flash.
-    <Suspense fallback={<div className="rail" aria-busy="true" style={{ paddingTop: 28, paddingBottom: 40, minHeight: '60vh' }} />}>
-      <SubFromQuery />
-    </Suspense>
-  );
+  // '' on the server and on the first client render: the index
+  const [id, setId] = useState('');
+  useEffect(() => {
+    setId(readId());
+    const onPop = () => setId(readId());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  return id ? <LegacyId id={id} /> : <SubIndex />;
 }

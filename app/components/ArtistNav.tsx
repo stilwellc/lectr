@@ -270,7 +270,9 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
 
   // Makers opens where the reader left it: bare /makers is the all-market
   // roster (its links get shared), so the nav carries the market in the path.
-  const makersPath = market === 'all' ? '/makers' : `/makers/m/${market}`;
+  // (E3, Nov 30) …and so does the nav: Makers, Value and Analytics always open on the total market. The market
+  // is chosen on the page, in its switch, and shows in the address.
+  const makersPath = '/makers';
 
   // WHERE THIS PAGE SITS. `parent` = the page one level up (deep pages only).
   const makerSlug = activeSlug && activeSlug in ARTIST_LABEL ? activeSlug : null;
