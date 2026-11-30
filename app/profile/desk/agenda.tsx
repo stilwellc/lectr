@@ -23,14 +23,15 @@
  * The Needs-you count (derive.needsYouOf) rides the head — the same number the
  * old lead cell printed, with its facts as chips.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { AuctionLot } from '../../types';
 import type { Rec } from '../../lib/recs';
 import { fmtFace, liveBidUsd } from '../../lib/lot-face';
 import { imageOf } from '../../lib/house-images';
 import { safeHref } from '../../lib/safe-href';
-import { craftTitle, fmtSignedPct, formatDate, closeDayOf } from '../../utils';
+import { fmtSignedPct, closeDayOf } from '../../utils';
+import { craftTitle } from './title';
 import { displayMakerOf } from '../../lib/maker-subjects';
 import { markLot, unmarkLot } from '../../lib/recs-signals';
 import { track } from '../../lib/analytics';
@@ -39,13 +40,15 @@ import type { EdgeReport } from '../edge/edge';
 import { EDGE_HIT_PCT } from '../edge/edge';
 import { useDesk, useDeskInternals } from './provider';
 import { MyMax, useMyMax } from './mymax';
-import { vsMaxText } from './words';
+import { vsMaxText, dayText } from './words';
 import { Plate } from './thumb';
 import { closeFigureOf, countdownOf, lotHref, priceFigureOf, useRowNow } from './row';
 import { say, sayUndo } from './undo';
 
 /** rows a group opens on (the rest are one tap, in place) */
 const OPEN = 3;
+/** how long one toast lives (components/Toast LIFE_MS): taps inside it share its Undo */
+const BURST_MS = 3500;
 
 export interface AgendaRead {
   /** watches inside 24h, soonest first — or the one next close when none are */
@@ -117,7 +120,7 @@ function ClosingRow({ row }: { row: WeekRow }) {
   const bidUrl = safeHref(lot.url);
   return (
     <article className="ag-row" data-over={over || undefined}>
-      <span className="ag-photo" aria-hidden><Plate src={imageOf(lot)} label={lot.title} px={200} /></span>
+      <span className="ag-photo" aria-hidden><Plate src={imageOf(lot)} label={lot.title} px={200} eager /></span>
       <div className="ag-main">
         <Link href={lotHref(lot)} className="ag-t" title={title}
           aria-label={[title, lot.auctionHouse, `closes ${when}`, left, bid != null ? `bid ${fmtFace(bid)}` : null, max != null ? `my max ${fmtFace(max)}${over ? ', the bid has passed it' : ''}` : null].filter(Boolean).join('. ')}>{title}</Link>
@@ -129,7 +132,8 @@ function ClosingRow({ row }: { row: WeekRow }) {
       </div>
       <div className="ag-acts">
         <MyMax lot={lot} />
-        {bidUrl && <a className="lx-pill lx-pill--sm ag-bid" href={bidUrl} target="_blank" rel="noopener noreferrer">Bid at {lot.auctionHouse} <span aria-hidden>↗</span></a>}
+        {/* a phone prints "Bid ↗" (the line above names the house): My max and the bid page share one row */}
+        {bidUrl && <a className="lx-pill lx-pill--sm ag-bid" href={bidUrl} target="_blank" rel="noopener noreferrer" aria-label={`Bid at ${lot.auctionHouse} (opens the house’s page)`}><span className="ag-bid-full">Bid at {lot.auctionHouse}</span><span className="ag-bid-short" aria-hidden>Bid</span> <span aria-hidden>↗</span></a>}
       </div>
     </article>
   );
@@ -178,7 +182,7 @@ function ResultRow({ lot, edge, onOwn }: { lot: AuctionLot; edge: EdgeReport | n
       <div className="ag-main">
         <Link href={lotHref(lot)} className="ag-t" title={title}
           aria-label={[title, lot.auctionHouse, price != null ? `sold ${fmtFace(price)}` : 'result pending', price != null ? vsMaxText(price, max) : null].filter(Boolean).join('. ')}>{title}</Link>
-        <span className="ag-meta">{[lot.auctionHouse, day ? `sold ${formatDate(day)}` : null].filter(Boolean).join(' · ')}</span>
+        <span className="ag-meta">{[lot.auctionHouse, day ? `sold ${dayText(day)}` : null].filter(Boolean).join(' · ')}</span>
       </div>
       <div className="ag-right">
         <span className="ag-fig" data-quiet={price == null || undefined}>{price != null ? fmtFace(price) : 'pending'}</span>
@@ -229,14 +233,24 @@ export default function Agenda({ edge, needs, facts }: {
     if (was) say(`Stopped watching · ${t}`);
     else sayUndo(`Watching · ${t}`, () => i.toggle(r.lot.id, r.lot));
   };
+  // taps in quick succession share ONE Undo: the toast shows one message at a
+  // time, so a second "Not for me" used to strand the first with no way back
+  const burst = useRef<{ at: number; items: { id: string; prev: ReturnType<typeof markLot> }[] }>({ at: 0, items: [] });
   const less = (r: Rec<AuctionLot>) => {
     // the same mark and un-mark the picks room's Undo seat makes (lib/recs-signals)
     const prev = markLot('less', r.lot);
     track('pick_less');
     setGone(p => new Set(p).add(r.lot.id));
-    sayUndo('Not for me · fewer like it', () => {
-      unmarkLot(r.lot.id, prev);
-      setGone(prev => { const n = new Set(prev); n.delete(r.lot.id); return n; });
+    const now = Date.now();
+    if (now - burst.current.at > BURST_MS) burst.current.items = [];
+    burst.current.at = now;
+    burst.current.items.push({ id: r.lot.id, prev });
+    const n = burst.current.items.length;
+    sayUndo(n > 1 ? `${n} picks hidden · fewer like them` : 'Not for me · fewer like it', () => {
+      const items = burst.current.items;
+      burst.current = { at: 0, items: [] };
+      for (const it of items) unmarkLot(it.id, it.prev);
+      setGone(p => { const next = new Set(p); for (const it of items) next.delete(it.id); return next; });
     });
   };
 
@@ -280,7 +294,12 @@ export default function Agenda({ edge, needs, facts }: {
       {a.results.length > 0 && (
         <Group id="results" label="Results in" n={i.unclaimedWins} trail="Your desk · results"
           right={(
-            <button type="button" className="ag-more" onClick={i.onDismissResults}
+            <button type="button" className="ag-more" onClick={() => {
+                // one tap clears every result here: say so, and where they went
+                const n = i.unclaimedWins;
+                i.onDismissResults();
+                say(`${n} ${n === 1 ? 'result' : 'results'} cleared · kept under History`, '/profile#settled', 'View');
+              }}
               title="Every result waiting here leaves this list; they stay under History and in your record">
               None were me{i.unclaimedWins > 1 ? ` · clear ${i.unclaimedWins}` : ''}
             </button>

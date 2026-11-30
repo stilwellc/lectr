@@ -62,8 +62,8 @@
 .lx-h2 { font-size: var(--t-title); letter-spacing: -0.02em; line-height: 1.1; }
 .lx-h3 { font-size: var(--t-head); letter-spacing: -0.015em; line-height: 1.2; font-weight: 350; }
 .lx-lede { margin: 0; font-size: var(--t-prose); line-height: 1.55; color: var(--lx-ink-2); max-width: 60ch; }
-.lx-good, .is-good { color: var(--lx-good); }
-.lx-bad, .is-bad { color: var(--lx-bad); }
+.is-good { color: var(--lx-good); }
+.is-bad { color: var(--lx-bad); }
 
 /* ── the stat cell ─────────────────────────────────────────────────────────── */
 .lx-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-5) var(--s-6); align-items: start; margin: 0; padding: 0; }
@@ -109,7 +109,7 @@
   font-family: var(--font-sans), sans-serif; font-size: var(--t-cap); font-weight: var(--w-reg); line-height: 1; white-space: nowrap;
   text-decoration: none; cursor: pointer;
 }
-.lx-chip.is-on, .lx-chip[aria-pressed="true"], .lx-chip[aria-selected="true"] { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
+.lx-chip[aria-pressed="true"], .lx-chip[aria-selected="true"] { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
 
 /* ── the call, wherever a lot is listed: a dot and WORDS, never a bare ring ── */
 .lx-signal {
@@ -133,7 +133,6 @@
 .lx-table .sub { display: block; margin-top: 3px; font-size: var(--t-cap); color: var(--lx-ink-3); }
 
 .lx-card { border-radius: var(--r-card); background: var(--lx-raised); border: 1px solid var(--lx-line); padding: var(--s-5); min-width: 0; }
-.lx-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s-4); }
 
 .lx-figure { margin: 0; }
 .lx-figure-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s-4); }
@@ -175,7 +174,7 @@
   transition: color .15s ease, border-color .15s ease;
 }
 .lx-tab:hover { color: var(--lx-ink); }
-.lx-tab[aria-selected="true"], .lx-tab.is-on { color: var(--lx-ink); border-bottom-color: var(--lx-ink); font-weight: 450; }
+.lx-tab[aria-selected="true"] { color: var(--lx-ink); border-bottom-color: var(--lx-ink); font-weight: 450; }
 .lx-tab:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
 .lx-tab i { font-style: normal; font-family: var(--font-mono), monospace; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--lx-ink-3); }
 
@@ -235,24 +234,20 @@
   .lx-lede { font-size: 15.5px !important; line-height: 1.5 !important; }
   .lx-stat-v { font-size: 20px !important; }
   .lx-stat--lead .lx-stat-v { font-size: 28px !important; }
-  .lectr-lot-facts .lx-stat-v { font-size: 15px !important; line-height: 1.3 !important; }
   .lx-sec-note { font-size: 13.5px; }
   .lx-pill { min-height: 42px; }
 
   /* page headlines */
-  [class*="nsMastWord"], .nsp-h1, .dk-h1, .dk-h1 .dk-h1-line2, .ray-masthead-h1, .vd-h1, .mk-h1 { font-size: 28px !important; line-height: 1.12 !important; letter-spacing: -0.02em !important; }
+  .nsp-h1, .dk-h1, .dk-h1 .dk-h1-line2, .ray-masthead-h1, .vd-h1, .mk-h1 { font-size: 28px !important; line-height: 1.12 !important; letter-spacing: -0.02em !important; }
   .lectr-lot-title { font-size: 22px !important; line-height: 1.2 !important; }
   /* section titles */
   .nsp-h2, .deck-h, .ray-h2, .vd-lane-name, [class*="chapterTitle"] { font-size: 22px !important; line-height: 1.18 !important; }
   .ray-close-thesis { font-size: 19px !important; line-height: 1.3 !important; }
   .close-line { font-size: 24px !important; line-height: 1.2 !important; }
   /* figures */
-  [class*="callGapFig"] { font-size: 34px !important; }
-  [class*="callGapWords"] { font-size: 15px !important; }
   [class*="ehRatio"] { font-size: 30px !important; }
   [class*="ehMonogram"] { font-size: 36px !important; }
   [class*="ehTitle"] { font-size: 17px !important; }
-  [class*="pulseValLead"], [class*="pulseTagVal"] { font-size: 19px !important; }
   .lectr-lot-read-stat { font-size: 30px !important; }
   .statement-fig, .statement-fig span { font-size: 52px !important; }
   .statement-fig .statement-unit, .statement-unit { font-size: 17px !important; }
@@ -271,21 +266,34 @@ html:not([data-lectr-light]) :is(.terminal-shell, .ray-ck-overlay, .ray-feedshee
    12px corners, the photo set inside it WHOLE (contain), never cropped.
    Size it by width (it is square) or set its width and height. Put the <img>
    directly inside; an optional .lx-plate-mono letter shows when there is no
-   photo. Modifiers: .lx-plate--wide (4:3), .lx-plate--tall (4:5). */
+   photo. A photo that fails to load (houses block hotlinks) is hidden and the
+   plate marked data-noimg by one site-wide listener (components/ThemeProvider):
+   the plate steps back to a quiet ground and its monogram — never a broken-
+   image icon, never an empty white box. */
 .lx-plate {
   position: relative; display: flex; align-items: center; justify-content: center; flex: none;
   aspect-ratio: 1 / 1; overflow: hidden; border-radius: 12px;
   background: var(--lx-plate); box-shadow: inset 0 0 0 1px var(--lx-line);
 }
-.lx-plate--wide { aspect-ratio: 4 / 3; }
-.lx-plate--tall { aspect-ratio: 4 / 5; }
 .lx-plate > img {
   position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; padding: 7%;
   object-fit: contain;
 }
+.lx-plate > img { color: transparent; font-size: 0; }  /* alt text never paints over the plate */
 .lx-plate-mono {
   font-family: var(--font-sans), sans-serif; font-size: 15px; font-weight: 400; line-height: 1; letter-spacing: 0;
-  color: color-mix(in srgb, #1c1917 38%, transparent); text-transform: uppercase;
+  color: color-mix(in srgb, #1c1917 38%, transparent); text-transform: uppercase; user-select: none;
+}
+/* NO PHOTO: a faint ground in the page's own ink, no ring, the letter quiet */
+.lx-plate[data-noimg] {
+  background: color-mix(in srgb, var(--lx-ink) 4%, var(--lx-ground)) !important; background-image: none !important;
+  box-shadow: none !important; animation: none !important;
+}
+.lx-plate[data-noimg] .lx-plate-mono { color: var(--lx-ink-3); }
+/* a plate that carried no monogram of its own borrows the photo's first letter */
+.lx-plate[data-noimg][data-mono]:not(:has(.lx-plate-mono))::before {
+  content: attr(data-mono); font-family: var(--font-sans), sans-serif; font-size: 15px; font-weight: 400; line-height: 1;
+  text-transform: uppercase; color: var(--lx-ink-3);
 }
 
 /* THE SKELETON — a block that is still loading: a slow shimmer in the ink's own
@@ -301,7 +309,7 @@ html:not([data-lectr-light]) :is(.terminal-shell, .ray-ck-overlay, .ray-feedshee
 .lx-skel-line { display: block; height: 12px; margin-top: 8px; border-radius: 6px; }
 .lx-plate.lx-skel, .lx-plate[data-loading] { border-radius: 12px; }
 .lx-plate[data-loading] {
-  background-image: linear-gradient(100deg, transparent 30%, rgba(28, 25, 23, 0.05) 50%, transparent 70%);
+  background-image: linear-gradient(100deg, transparent 30%, rgba(28, 25, 23, 0.045) 50%, transparent 70%);
   background-size: 200% 100%; background-repeat: no-repeat;
   animation: lxShimmer 1.5s ease-in-out infinite;
 }
@@ -335,47 +343,37 @@ html:not([data-lectr-light]) :is(.terminal-shell, .ray-ck-overlay, .ray-feedshee
    the phone tab bar: top: var(--lx-top) (64px on a desktop; 52px on a phone,
    0 while the phone's bar is scrolled away) and bottom: var(--lx-tabbar-h)
    (0 on a desktop; the tab bar's height on a phone). */
-:root { --lx-nav-h: 64px; --lx-top: 64px; --lx-tabbar-h: 0px; }
+:root {
+  --lx-safe-t: env(safe-area-inset-top, 0px); --lx-safe-b: env(safe-area-inset-bottom, 0px);
+  --lx-safe-l: env(safe-area-inset-left, 0px); --lx-safe-r: env(safe-area-inset-right, 0px);
+  /* --lx-nav-h stays a plain length (page scripts read it as a number); the
+     safe area is added where things stick */
+  --lx-nav-h: 64px; --lx-top: calc(var(--lx-nav-h) + var(--lx-safe-t)); --lx-tabbar-h: 0px;
+}
 @media (max-width: 768px) {
-  :root { --lx-nav-h: 52px; --lx-top: 52px; --lx-tabbar-h: calc(56px + env(safe-area-inset-bottom, 0px)); }
-  html[data-lx-nav="hidden"] { --lx-top: 0px; }
+  :root { --lx-nav-h: 52px; --lx-tabbar-h: calc(56px + var(--lx-safe-b)); }
+  /* the bar is away: what sticks under it rises to the screen's safe edge */
+  html[data-lx-nav="hidden"] { --lx-top: var(--lx-safe-t); }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
    NO SIDEWAYS SCROLL ON CONTROLS (Nov 30). The owner: "mobile categories up top
    you have to horizontal scroll, for functional parts that's an anti pattern".
    A control you must scroll to find is a control you do not know exists. On a
-   phone every tab, filter and sort row shows all of its options at once: the
-   eight markets as a 4 x 2 grid, every chip row wrapped. (Rows of photo cards
+   phone every tab, filter and sort row shows all of its options at once:
+   every chip row wrapped. (The eight markets are a 4 x 2 grid: that rule
+   lives with its component, components/MarketSwitch. Rows of photo cards
    still swipe: that is content, and it shows its next card at the edge.)
    ───────────────────────────────────────────────────────────────────────────── */
-@media (max-width: 899px) {
-  .ray-rail.lx-rail[role][data-variant] {
-    display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px !important;
-    overflow: visible !important; margin-inline: 0 !important; padding: 2px 0 !important; width: 100% !important;
-  }
-  .ray-rail.lx-rail[role][data-variant] .ray-rail-cell,
-  .ray-rail.lx-rail[role][data-variant] .ray-rail-anchor {
-    width: auto !important; min-width: 0 !important; height: 38px !important; padding: 0 4px !important;
-    justify-content: center !important; flex: initial !important;
-  }
-  .ray-rail.lx-rail[role][data-variant] .ray-rail-top svg,
-  .ray-rail.lx-rail[role][data-variant] .ray-rail-read { display: none !important; }
-  .ray-rail.lx-rail[role][data-variant] .ray-rail-name {
-    font-size: 13px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
-  }
-}
-@media (max-width: 760px) {
-  .nsp-switch, .dz-pills, .mk-switch, .mkc-bar, .sbx-switch, .vd-chips, .bx-filter, .an-l-sorts,
-  .ray-toolbar-row-filters, .ray-toolbar-sorts, .ray-triagebar-subs, .ray-triagebar-row, .ray-markets-fade,
-  .ck-gauge, .dt-rooms, .dt-tabs, .dk-sbar-in, .ck-week-chips {
+@media (max-width: 767px) {
+  .nsp-switch, .dz-pills, .mk-switch, .mkc-bar, .sbx-switch, .bx-filter, .an-l-sorts,
+  .ray-toolbar-row-filters, .ray-triagebar-subs, .ray-triagebar-row, .ray-markets-fade,
+  .ck-gauge, .dk-sbar-in, .ck-week-chips {
     flex-wrap: wrap !important; overflow-x: visible !important; overflow: visible !important;
     margin-inline: 0 !important; padding-inline: 0 !important; row-gap: 6px;
     -webkit-mask-image: none !important; mask-image: none !important;
   }
   .ck-week-chipwrap { -webkit-mask-image: none !important; mask-image: none !important; }
-  /* the value desk shows its three orders as chips; the select that stood in for them is not needed */
-  .vd-sortsel, .vd-chips-sep { display: none !important; }
   /* the two-week ribbon: all fourteen days visible, seven to a row */
   .dh-days {
     grid-auto-flow: row !important; grid-template-columns: repeat(7, minmax(0, 1fr)) !important; grid-auto-columns: auto !important;

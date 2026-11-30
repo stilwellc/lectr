@@ -49,8 +49,10 @@ export function SigPill({ dir, children, title, label }: { dir: 'up' | 'down' | 
  *  (object-fit: contain) on a white plate with a 12px radius: the dashboard's
  *  cards, the picks, the week's cells. With no photo the plate stays, quiet,
  *  with the lot's initial small in its centre — never a wall of letter tiles. */
-export function Plate({ src, label, ratio = '1 / 1', px = 480, className }: {
+export function Plate({ src, label, ratio = '1 / 1', px = 480, className, eager = false }: {
   src?: string | null; label?: string | null;
+  /** on the first screen: fetched at once, not when it nears the viewport */
+  eager?: boolean;
   /** the plate's aspect (CSS aspect-ratio) */
   ratio?: string;
   /** the width the house CDN is asked for */
@@ -62,7 +64,7 @@ export function Plate({ src, label, ratio = '1 / 1', px = 480, className }: {
   return (
     <span className={className ? `dh-plate ${className}` : 'dh-plate'} data-empty={u ? undefined : ''} style={{ aspectRatio: ratio }} aria-hidden>
       <span className="dh-plate-l">{letter}</span>
-      <PlateImg src={u} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+      <PlateImg src={u} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer" />
     </span>
   );
 }

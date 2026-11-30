@@ -12,7 +12,7 @@ import type { MarkKind } from '../lib/recs-signals';
 import { FEEDSHEET_CSS } from '../components/FeedToolbar';
 import { useDialogFocus } from '../components/useDialogFocus';
 import { useBackClose } from '../lib/use-lot-modal';
-import { craftTitle } from '../utils';
+import { craftTitle } from './desk/title';
 
 export default function PickMenu({ lot, mark, onMark, at }: {
   lot: AuctionLot;

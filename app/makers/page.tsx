@@ -11,11 +11,10 @@ import { fsKeyOf } from '../lib/first-screen';
 import { useSavedLots } from '../hooks/useSavedLots';
 import { useSavedSearches } from '../lib/alerts';
 import ArtistNav from '../components/ArtistNav';
-import RayEntrance, { RayLoading } from '../components/RayEntrance';
+import RayEntrance from '../components/RayEntrance';
 import FirstPaintIsland, { useFirstPaint, useFirstPaintShown } from '../components/FirstPaint';
 import { formatDate, getUpcomingCounts, localToday } from '../utils';
 import { signedPct, dirOf } from '../lib/signed';
-import { FigureCell, FigGate } from '../components/cells';
 import { Colophon } from '../components/Terminal';
 import Link from 'next/link';
 import type { AuctionLot } from '../types';
@@ -40,6 +39,7 @@ import {
 import { buildRow, sortRows, searchRow, flaggedRow, followedRow, needleOf, lotMatches, gradePlusOf, fmtPct, NO_MOVERS, type Row } from '../lib/entity/ledger';
 import EntityRow, { COLS, colSpec, gridTemplateOf } from '../components/entity/EntityRow';
 import CompareTray from '../components/entity/CompareTray';
+import { toast } from '../components/Toast';
 import './makers.css';
 
 /**
@@ -144,6 +144,68 @@ function useForeignPicks(ids: readonly string[], active: Market): Map<string, En
   return got;
 }
 
+/** the roster's rows while they load: the same cards, plates and line heights
+ *  the names land in, so nothing moves when they do */
+function RosterSkeleton({ groups = 2, rows = 5, heads = true }: { groups?: number; rows?: number; heads?: boolean }) {
+  return (
+    <div className="mk-skel" role="status" aria-label="Loading the names">
+      {Array.from({ length: groups }, (_, g) => (
+        <div key={g} className="mk-group" aria-hidden>
+          {heads && (
+            <div className="mk-skel-head">
+              <span className="lx-skel mk-skel-mark" />
+              <span className="lx-skel mk-skel-name" />
+            </div>
+          )}
+          <div className="mk-list">
+            {Array.from({ length: rows }, (_, i) => (
+              <div key={i} className="mk-item">
+                <div className="mk-skel-row">
+                  <span className="mk-mono lx-skel" />
+                  <span className="mk-skel-id">
+                    <span className="lx-skel mk-skel-l1" style={{ width: `${46 + ((i * 17 + g * 11) % 30)}%` }} />
+                    <span className="lx-skel mk-skel-l2" />
+                  </span>
+                  <span className="lx-skel mk-skel-fig" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** the whole first screen while the book loads: the real market keys and the
+ *  real title (both known at once), the bar and the rows as quiet blocks */
+function RosterBoot({ title, solo }: { title: string; solo: boolean }) {
+  return (
+    <div className="mk-boot">
+      <section className="rail mk-top">
+        <div className="mk-switch"><MarketSwitch compact /></div>
+        <header className="mk-head">
+          <h1 className="lx-h2 mk-h1">{title}</h1>
+          <p className="mk-read" aria-hidden><span className="lx-skel mk-pend mk-pend-read" /></p>
+        </header>
+      </section>
+      <div className="mk-bar-wrap mk-bar-skel" aria-hidden>
+        <div className="rail mk-bar">
+          <span className="lx-skel mk-skel-search" />
+          <span className="lx-skel mk-skel-seg" />
+          <span className="lx-skel mk-skel-pill" />
+          <span className="mk-bar-rule" />
+          <span className="lx-skel mk-skel-sort" />
+        </div>
+      </div>
+      <section className="rail mk-body-room">
+        <span className="lx-skel mk-skel-legend" aria-hidden />
+        <RosterSkeleton groups={solo ? 1 : 3} rows={solo ? 8 : 5} heads={!solo} />
+      </section>
+    </div>
+  );
+}
+
 export default function MakersPage() {
   return <MakersLedger />;
 }
@@ -161,6 +223,7 @@ function MakersLedger() {
   const live = useRayDataFirst(snap ? null : fsKey);
   const ray = snap ? snap.ray : live;
   const { allLots, lastCrawl, loading, demand, partial } = ray;
+  const loadError = ray.error;
   // the first-paint copy already on screen is replaced in place, resolved
   const fpShown = useFirstPaintShown(fsKey);
   const fromCache = ray.fromCache || fpShown;
@@ -218,6 +281,21 @@ function MakersLedger() {
     setView(v => ({ triage: v.triage.cat || v.triage.sub ? { ...v.triage, cat: null, sub: null } : v.triage, spk: null, lk: [] }));
   }, [activeKey, setView]);
   const [showDisplay, setShowDisplay] = useState(false);
+  const displayBtn = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!showDisplay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setShowDisplay(false);
+      displayBtn.current?.focus();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [showDisplay]);
+  // a phone row goes whole to its page, so picking names to compare is a mode
+  // there: "Compare" puts a + on every row (a desk row carries its own button)
+  const [picking, setPicking] = useState(false);
   // phone: the order, the row filters and the live-lot lenses fold behind one "Filter" control
   // (null = not yet touched: it opens by itself when a link lands with a filter on)
   const [foldTouched, setFoldOpen] = useState<boolean | null>(null);
@@ -538,11 +616,22 @@ function MakersLedger() {
 
   // ── stable callbacks for the memoized rows ──
   const onToggleOpen = useCallback((id: string) => setView(v => ({ open: v.open === id ? null : id })), [setView]);
+  const cmpRef = useRef(compare);
+  useEffect(() => { cmpRef.current = compare; }, [compare]);
   const onToggleCompare = useCallback((id: string) => {
+    // a fifth name: say so, and say what to do (never a button that does nothing)
+    if (!cmpRef.current.includes(id) && cmpRef.current.length >= COMPARE_MAX) {
+      toast('Compare holds four names. Remove one to add another.');
+      return;
+    }
     setView(v => ({ cmp: v.cmp.includes(id) ? v.cmp.filter(s => s !== id) : v.cmp.length >= COMPARE_MAX ? v.cmp : [...v.cmp, id] }));
   }, [setView]);
+  const followedRef = useRef(followedSet);
+  useEffect(() => { followedRef.current = followedSet; }, [followedSet]);
   const onLiveSort = useCallback((ls: LiveSort) => setView({ ls }), [setView]);
   const onToggleFollow = useCallback((key: string, label: string) => {
+    // the answer, at once, with the next step (the same words FollowButton says)
+    if (followedRef.current.has(key)) toast(`Stopped following ${label}`); else toast(`Following ${label}`, '/profile', 'See your desk');
     const sp = subPartsOf(key);
     if (sp) { void toggleCatFollow(catFollow(sp.cat as CatKey, sp.sub)); return; }
     // (r7) a subject / set row follows its entity id — signed out too (useFollows)
@@ -776,10 +865,11 @@ function MakersLedger() {
   const scopeLabel = useMemo(() => lk.map(id => rowById.get(id)?.label ?? picked.find(r => r.id === id)?.label ?? id.replace(/^[a-z~]+:/, '')).join(' · '), [lk, rowById, picked]);
 
   const set = setView;
-  const foldN = (sort !== 'matters' ? 1 : 0) + (fLive ? 1 : 0) + (fVerified ? 1 : 0) + (fFlagged ? 1 : 0)
+  // (the order is its own control beside this one: it is not counted here)
+  const foldN = (fLive ? 1 : 0) + (fVerified ? 1 : 0) + (fFlagged ? 1 : 0)
     + (isTriageActive(triage) ? 1 : 0) + (sportPick ? 1 : 0) + (rowsBy === 'cat' && collection ? 1 : 0);
-  const foldOpen = foldTouched ?? (hydrated && foldN > 0);
-  const clearAll = () => set({ q: '', on: false, vi: false, fl: false, fw: false, triage: TRIAGE_DEFAULTS, spk: null, lk: [] });
+  // folded until asked for: its count says what is on (opening by itself pushed the rows a screen down)
+  const foldOpen = foldTouched ?? false;
 
   const lensLead = (
     <>
@@ -787,13 +877,13 @@ function MakersLedger() {
         aria-disabled={lensCounts.tonight === 0 && !countsPending && triage.win !== 'today' ? true : undefined}
         title="Lots whose sale closes today, on your calendar"
         onClick={() => lens(v => ({ triage: { ...v.triage, win: v.triage.win === 'today' ? null : 'today' } }), triage.win !== 'today')}>
-        Closing tonight <i>{countsPending ? '—' : lensCounts.tonight.toLocaleString('en-US')}</i>
+        Closing tonight <i>{countsPending ? '' : lensCounts.tonight.toLocaleString('en-US')}</i>
       </button>
       <button type="button" className="ray-toolbar-pill" data-active={fFlagged} aria-pressed={fFlagged}
         aria-disabled={lensCounts.flagged === 0 && !countsPending && !fFlagged ? true : undefined}
         title="Live lots the engine prices below their comparables"
         onClick={() => lens(v => ({ fl: !v.fl }), !fFlagged)}>
-        Flagged <i>{countsPending ? '—' : lensCounts.flagged.toLocaleString('en-US')}</i>
+        Flagged <i>{countsPending ? '' : lensCounts.flagged.toLocaleString('en-US')}</i>
       </button>
       {((lensCounts.fresh > 0 && !countsPending) || triage.newOnly) && (
         <button type="button" className="ray-toolbar-pill" data-active={triage.newOnly} aria-pressed={triage.newOnly}
@@ -818,19 +908,21 @@ function MakersLedger() {
   // reader's ?fw=1): say what the lens is and how to fill it — never "Clear
   // the filters" over an empty ledger
   const followPrompt = fFollowing && !followsOn && followedSet.size === 0 ? (
-    <div className="mk-empty">
-      <FigureCell
-        figure={<FigGate />}
-        label="Nothing followed yet"
-        body={<>
-          The Following lens shows only the names you follow, with what&rsquo;s new for them since your last visit.
-          {' '}Follow a maker, player, Pokémon, film, set, team or category with the + on its row &mdash; no account needed.
-          <span className="mk-empty-acts"><button type="button" className="lx-pill lx-pill--sm" onClick={() => set({ fw: false })}>See every name</button></span>
-        </>}
-      />
+    <div className="mk-none" role="status">
+      <h2 className="lx-h3 mk-none-t">Nothing followed yet</h2>
+      <p className="mk-none-p">
+        Following shows only the names you follow and their live lots.
+        {' '}Follow a maker, player, Pokémon, film, set, team or category from its row or its page. No account needed.
+      </p>
+      <div className="mk-empty-acts"><button type="button" className="lx-pill lx-pill--ink lx-pill--sm" onClick={() => set({ fw: false })}>See every name</button></div>
     </div>
   ) : null;
 
+  const pend = <span className="lx-skel mk-pend" aria-label="loading" />;
+  const pageTitle = activeKey === 'all' ? 'Every maker, one ledger' : MARKETS.find(m => m.key === activeKey)!.label;
+  const qTrim = dQ.trim();
+  const narrowed = fLive || fVerified || fFlagged || fFollowing || isTriageActive(triage) || !!sportPick;
+  const pickMode = picking || compare.length > 0;
   const v = topVerified?.verified ?? null;
   const vSlug = topVerified ? makerSlugOf(topVerified.id) : null;
   const vHref = vSlug ? makerHref(vSlug) : null;
@@ -844,11 +936,11 @@ function MakersLedger() {
           <section className="rail ray-enter mk-top">
             <div className="mk-switch" ref={switchRef}><MarketSwitch compact /></div>
             <header className="mk-head">
-              <h1 className="lx-h2 mk-h1">{activeKey === 'all' ? 'Every maker, one ledger' : MARKETS.find(m => m.key === activeKey)!.label}</h1>
+              <h1 className="lx-h2 mk-h1">{pageTitle}</h1>
               <p className="mk-read">
-                <b>{countsPending ? '—' : totalLive.toLocaleString('en-US')}</b> live{filtersOn ? <> of {marketLiveAll.length.toLocaleString('en-US')}</> : null}
-                {(totalFlags > 0 || countsPending) && <> · <b>{countsPending ? '—' : totalFlags.toLocaleString('en-US')}</b> flagged</>}
-                {' '}· <b>{countsPending ? '—' : rosterTotal.toLocaleString('en-US')}</b> {namesNoun}
+                <b>{countsPending ? pend : totalLive.toLocaleString('en-US')}</b> live{filtersOn ? <> of {marketLiveAll.length.toLocaleString('en-US')}</> : null}
+                {(totalFlags > 0 || countsPending) && <> · <b>{countsPending ? pend : totalFlags.toLocaleString('en-US')}</b> flagged</>}
+                {' '}· <b>{countsPending ? pend : rosterTotal.toLocaleString('en-US')}</b> {namesNoun}
                 {v && (
                   <span className="mk-vread" title={`The strongest CI-verified move on the ${activeLabel} book · 95% CI ${Math.round(v.ciLoPct)}% to ${Math.round(v.ciHiPct)}% · n ${v.n.toLocaleString('en-US')}`}>
                     {' '}· verified {v.horizon}{' '}
@@ -882,7 +974,7 @@ function MakersLedger() {
                 {([['names', `${bodyNoun}`, shownTotal], ['lots', 'Lots', lensCounts.shown]] as [ViewBody, string, number][]).map(([k, label, n]) => (
                   <button key={k} type="button" role="tab" className="ray-seg-btn" data-active={vw === k} aria-selected={vw === k}
                     onClick={() => setBody(k)}>
-                    {label} <span className="mk-seg-n">{countsPending ? '—' : n.toLocaleString('en-US')}</span>
+                    {label}{countsPending ? null : <> <span className="mk-seg-n">{n.toLocaleString('en-US')}</span></>}
                   </button>
                 ))}
               </div>
@@ -913,10 +1005,17 @@ function MakersLedger() {
                   ))}
                 </div>
               )}
+              {vw === 'names' && (
+                <button type="button" className="mk-chip mk-cmpchip" data-on={pickMode || undefined} aria-pressed={pickMode}
+                  title="Pick up to four names and read them side by side"
+                  onClick={() => { if (pickMode) { setPicking(false); set({ cmp: [] }); } else setPicking(true); }}>
+                  Compare
+                </button>
+              )}
               <span className="mk-bar-rule" aria-hidden />
               {vw === 'names' && (
                 <div className="mk-display">
-                  <button type="button" className="mk-chip" data-on={showDisplay || fLive || fVerified || undefined} onClick={() => setShowDisplay(x => !x)} aria-expanded={showDisplay} aria-haspopup="menu">
+                  <button type="button" ref={displayBtn} className="mk-chip" data-on={showDisplay || fLive || fVerified || undefined} onClick={() => setShowDisplay(x => !x)} aria-expanded={showDisplay} aria-haspopup="menu">
                     Display
                   </button>
                   {showDisplay && (
@@ -945,7 +1044,7 @@ function MakersLedger() {
                         </div>
                         <div className="mk-display-head kicker mk-display-sep">Rows</div>
                         {/* (Only followed moved to the Following lens — signed out too) */}
-                        {([['on', 'Only on the block', fLive], ['vi', 'Only verified indexes', fVerified]] as ['on' | 'vi', string, boolean][]).map(([k, label, on]) => (
+                        {([['on', 'Only names with live lots', fLive], ['vi', 'Only verified indexes', fVerified]] as ['on' | 'vi', string, boolean][]).map(([k, label, on]) => (
                           <button key={k} type="button" role="menuitemcheckbox" aria-checked={on} className="mk-display-item" data-on={on || undefined}
                             onClick={() => set(x => ({ [k]: !x[k] }))}>
                             <span className="mk-display-check" aria-hidden>{on ? '✓' : ''}</span>
@@ -1005,7 +1104,7 @@ function MakersLedger() {
             )}
           </div>
 
-          <section className="rail ray-enter mk-body-room" style={{ '--enter-delay': '30ms', paddingBottom: picked.length > 1 ? 420 : picked.length ? 70 : 30 } as React.CSSProperties}>
+          <section className="rail ray-enter mk-body-room" style={{ '--enter-delay': '30ms' } as React.CSSProperties}>
             <div ref={listTop} />
             {vw === 'lots' ? (
               /* ── THE LOTS — the shared LotBrowser's rows over exactly the
@@ -1049,7 +1148,7 @@ function MakersLedger() {
                 />}
               </div>
             ) : (
-              <div ref={listRef} className="mk-list-room" style={{ '--mk-grid': gridTemplateOf(cols) } as React.CSSProperties}>
+              <div ref={listRef} className="mk-list-room" data-picking={pickMode || undefined} style={{ '--mk-grid': gridTemplateOf(cols) } as React.CSSProperties}>
                 {words.length > 0 && searchLots > 0 && (
                   <button type="button" className="mk-lotsrow" onClick={() => setBody('lots')}>
                     <span className="mk-mono" aria-hidden>
@@ -1072,21 +1171,29 @@ function MakersLedger() {
                 {/* the legend: what the marks in a row mean, said once above the rows */}
                 {!followPrompt && groups.length > 0 && (
                   <p className="mk-legend">
-                    <span className="mk-legend-i mk-legend-phone" title="The figure is the median sale of the past 12 months; the chip is the change year on year, like for like">Typical sale, past 12 months, and its change year on year</span>
+                    <span className="mk-legend-i mk-legend-phone" title="The figure is the median sale of the past 12 months; the chip is the change year on year, like for like">Typical sale over 12 months, and its yearly change</span>
                     <span className="mk-legend-i mk-legend-wide"><span className="mk-flagdot" aria-hidden /> beside a live count: some of those lots are priced below their comparables</span>
                     <span className="mk-legend-i mk-legend-wide">a column head with a caret sorts</span>
                   </p>
                 )}
                 {followPrompt ? followPrompt : groups.length === 0 ? (
-                  <div className="mk-empty">
-                    <FigureCell
-                      figure={<FigGate />}
-                      label="Nothing matches"
-                      body={<>
-                        No {activeKey === 'sports' ? 'player' : 'name'} matches the current filters in the {activeLabel} market.
-                        <span className="mk-empty-acts"><button type="button" className="lx-pill lx-pill--sm" onClick={clearAll}>Clear the filters</button></span>
-                      </>}
-                    />
+                  <div className="mk-none" role="status">
+                    <h2 className="lx-h3 mk-none-t">
+                      {qTrim ? <>No {activeKey === 'sports' ? 'player' : 'name'} matches &ldquo;<span className="mk-none-q">{qTrim}</span>&rdquo;</> : 'Nothing matches these filters'}
+                    </h2>
+                    <p className="mk-none-p">
+                      {qTrim && searchLots > 0
+                        ? <>{searchLots.toLocaleString('en-US')} live {searchLots === 1 ? 'lot does' : 'lots do'}, though.</>
+                        : qTrim
+                          ? <>Nothing lectr tracks{activeKey === 'all' ? '' : <> in {MARKETS.find(m => m.key === activeKey)!.label}</>} carries {words.length > 1 ? 'those words' : 'that word'}{narrowed ? ' with these filters on' : ''}. Check the spelling, or try a shorter word.</>
+                          : <>No name has a live lot that passes every filter that is on.</>}
+                    </p>
+                    <div className="mk-empty-acts">
+                      {qTrim && searchLots > 0 && <button type="button" className="lx-pill lx-pill--ink lx-pill--sm" onClick={() => setBody('lots')}>See the {searchLots === 1 ? 'lot' : 'lots'}</button>}
+                      {qTrim && <button type="button" className={`lx-pill lx-pill--sm${searchLots > 0 ? '' : ' lx-pill--ink'}`} onClick={() => { set({ q: '' }); searchRef.current?.focus(); }}>Clear the search</button>}
+                      {narrowed && <button type="button" className={`lx-pill lx-pill--sm${qTrim ? '' : ' lx-pill--ink'}`} onClick={() => set({ on: false, vi: false, fl: false, fw: false, triage: TRIAGE_DEFAULTS, spk: null, lk: [] })}>Clear the filters</button>}
+                      {qTrim && activeKey !== 'all' && <Link className="lx-pill lx-pill--sm" href={`/makers?q=${encodeURIComponent(qTrim)}`}>Search every market</Link>}
+                    </div>
                   </div>
                 ) : (countsPending ? groups.filter(g => MAKER_MARKETS.has(g.key)) : groups).map(g => (
                   <div key={g.key} id={`mk-${g.key}`} className="mk-group" data-solo={activeKey !== 'all' || undefined}>
@@ -1111,8 +1218,7 @@ function MakersLedger() {
                                 title={c.note} onClick={() => set({ sort: sort === c.sort ? 'matters' : c.sort })}>{c.label}</button>
                             : <span key={k} className="mk-col-k" title={c.note}>{c.label}</span>;
                         })}
-                        <span className="mk-col-mob">Live · median 12 mo · year on year</span>
-                        <span className="mk-col-end" />
+                        <span className="mk-col-end" /><span className="mk-col-end" />
                       </div>
                     </div>
                     <div className="mk-list">
@@ -1120,7 +1226,7 @@ function MakersLedger() {
                         <EntityRow
                           key={r.id}
                           r={r} soldMax={g.soldMax} isOpen={open === r.id} cols={cols}
-                          isSel={compare.includes(r.id)} isFollowed={!!r.follow && followedSet.has(r.follow)} authEnabled /* (Oct 11) every follow works signed out — on the device */
+                          isSel={compare.includes(r.id)} compareFull={compare.length >= COMPARE_MAX} isFollowed={!!r.follow && followedSet.has(r.follow)} authEnabled /* (Oct 11) every follow works signed out — on the device */
                           liveSort={open === r.id ? view.ls : 'matters'} search={open === r.id ? search : ''}
                           onToggleOpen={onToggleOpen} onToggleCompare={onToggleCompare} onToggleFollow={onToggleFollow}
                           onLiveSort={onLiveSort} onSeeLots={onSeeLots}
@@ -1137,7 +1243,7 @@ function MakersLedger() {
                   </div>
                 ))}
                 {/* the collection markets' rows are names over the whole book */}
-                {countsPending && <RayLoading />}
+                {countsPending && <RosterSkeleton groups={2} rows={5} />}
               </div>
             )}
           </section>
@@ -1149,19 +1255,38 @@ function MakersLedger() {
     <div className="terminal-shell mk-shell">
       <ArtistNav activeSlug="artists" savedCount={savedIds.length} upcomingCounts={upcomingCounts} lastCrawl={lastCrawl ? formatDate(lastCrawl) : undefined} />
 
-      {booting ? (
+      {loadError && allLots.length === 0 ? (
+        /* the book did not arrive: say so, and offer the way on */
+        <>
+          <section className="rail mk-top">
+            <div className="mk-switch"><MarketSwitch compact /></div>
+            <header className="mk-head"><h1 className="lx-h2 mk-h1">{pageTitle}</h1></header>
+          </section>
+          <section className="rail mk-body-room">
+            <div className="mk-none" role="alert">
+              <h2 className="lx-h3 mk-none-t">The roster did not load</h2>
+              <p className="mk-none-p">The auction data could not be reached. Check your connection, then try again.</p>
+              <div className="mk-empty-acts">
+                <button type="button" className="lx-pill lx-pill--ink lx-pill--sm" onClick={() => window.location.reload()}>Try again</button>
+                <Link className="lx-pill lx-pill--sm" href="/">Go to Home</Link>
+              </div>
+            </div>
+          </section>
+        </>
+      ) : booting ? (
         <>
           {/* (W27) the first screen, drawn into the HTML at build time; the
               loading line right after it shows only when the gate drops it */}
           <FirstPaintIsland fsKey={fsKey} render={() => <MakersLedger />} />
-          <RayLoading />
+          <RosterBoot title={pageTitle} solo={activeKey !== 'all'} />
         </>
       ) : (
         body
       )}
 
-      {picked.length > 0 && !booting && (
-        <CompareTray picked={picked} search={search} onRemove={onToggleCompare} onClear={() => set({ cmp: [] })} onSeeLots={onSeeLotsMany} />
+      {(picked.length > 0 || (picking && vw === 'names')) && !booting && (
+        <CompareTray picked={picked} search={search} max={COMPARE_MAX} picking={picking} onRemove={onToggleCompare}
+          onClear={() => { setPicking(false); set({ cmp: [] }); }} onSeeLots={onSeeLotsMany} />
       )}
 
       <Colophon record={null} />

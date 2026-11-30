@@ -23,7 +23,7 @@ import { setTrail } from '../lib/lot-trail';
 import { toast } from './Toast';
 import type { AuctionLot } from '../types';
 import { closeDayOf, formatDate, craftTitle, httpsImg, sizedImg, localToday, trueSaleDay, isClosedPending } from '../utils';
-import LotCard, { lotSignal, confidenceMeter, signalWords, SaveGlyph } from './LotCard';
+import LotCard, { lotSignal, confidenceMeter, signalWords, SaveGlyph, LotCardSkeleton } from './LotCard';
 import { feedRowPrice, estimateOnly } from '../lib/estimate-text';
 import { signalMagnitude } from '../lib/comps';
 import { lotFace, fmtFace } from '../lib/lot-face';
@@ -364,8 +364,8 @@ function fpReason(lot: AuctionLot): string | null {
 // (page.tsx carried these in an inline style block; then TerminalHome).
 // __html, not a text child: '+' / '>' combinators must not be escaped in SSR.
 const GRID_CSS = `
-  /* the photo grid: four cards across a desktop rail, three under 1180,
-     two on a phone; the phone LIST is one ruled column */
+  /* the photo grid: four cards across a desktop rail,
+     three from a tablet to 1180, two on a phone; the phone LIST is one ruled column */
   .terminal-shell .ray-upcoming-grid, .ray-upcoming-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -374,12 +374,54 @@ const GRID_CSS = `
   @media (max-width: 1180px) {
     .terminal-shell .ray-upcoming-grid, .ray-upcoming-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
-  @media (max-width: 768px) {
+  @media (max-width: 899px) {
+    /* a tablet: three across (two made each photo 350px wide at 768) */
+    .terminal-shell .ray-upcoming-grid, .ray-upcoming-grid { gap: 28px 14px; }
+  }
+  @media (max-width: 599px) {
     .terminal-shell .ray-upcoming-grid, .ray-upcoming-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
   }
   .terminal-shell .ray-upcoming-grid[data-layout=rows], .ray-upcoming-grid[data-layout=rows] { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .ray-upcoming-grid > .ray-feed-empty { grid-column: 1 / -1; }
 `;
+
+/** THE LIST'S LOADING FACE (globals P5): `count` placeholders in the layout the
+ *  list will take — photo cards in the same grid, the phone's lot cells, or the
+ *  desktop table's 76px rows — each at its final height, so nothing moves when
+ *  the lots land. A page waiting on its book renders this where the list goes. */
+export function LotListSkeleton({ layout = 'cards', count = 8 }: { layout?: 'cards' | 'rows' | 'table'; count?: number }) {
+  const seats = Array.from({ length: count }, (_, i) => i);
+  if (layout === 'cards') {
+    return (
+      <div className="ray-upcoming-grid" data-layout="cards" role="status" aria-label="Loading lots">
+        <style dangerouslySetInnerHTML={{ __html: GRID_CSS }} />
+        {seats.map(i => <LotCardSkeleton key={i} />)}
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-label="Loading lots">
+      {seats.map(i => layout === 'rows' ? (
+        <div key={i} className="lx-lotrow-skel" aria-hidden="true">
+          <span className="lx-plate lx-skel" />
+          <span>
+            <span className="lx-skel lx-skel-line lx-skel-t1" style={{ width: `${88 - (i % 3) * 14}%` }} />
+            <span className="lx-skel lx-skel-line lx-skel-m" style={{ width: `${58 - (i % 2) * 12}%` }} />
+          </span>
+        </div>
+      ) : (
+        <div key={i} className="lx-lottable-skel" aria-hidden="true">
+          <span className="lx-plate lx-skel" />
+          <span>
+            <span className="lx-skel lx-skel-line" style={{ width: `${52 - (i % 3) * 9}%` }} />
+            <span className="lx-skel lx-skel-line" style={{ width: `${30 - (i % 2) * 6}%` }} />
+          </span>
+          <span className="lx-skel lx-skel-line" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export interface LotBrowserProps {
   /** the live pool, in hammer order (isLiveUpcoming, sorted by trueSaleDay) */

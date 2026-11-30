@@ -50,7 +50,8 @@ function estLine(lot: AuctionLot): string {
   if (lot.estimateLow || lot.estimateHigh) {
     const lo = lot.estimateLow || lot.estimateHigh!;
     const hi = lot.estimateHigh || lot.estimateLow!;
-    return formatPrice(lo) === formatPrice(hi) ? `${formatPrice(lo)} est.` : `${formatPrice(lo)}–${formatPrice(hi)} est.`;
+    // a range reads as an estimate on its own; one figure says what it is
+    return formatPrice(lo) === formatPrice(hi) ? `${formatPrice(lo)} est.` : `${formatPrice(lo)}–${formatPrice(hi)}`;
   }
   if (lot.currentBid) return `${formatPrice(lot.currentBid)} bid`;
   return '';
@@ -75,6 +76,9 @@ export default function TonightsWall({
   pending?: boolean;
 }) {
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+  // which photographs have landed: until one has, its plate carries the
+  // maker's initial instead of standing blank (a host that hangs never errors)
+  const [landed, setLanded] = useState<ReadonlySet<string>>(new Set());
   // six across on a desk; a swipe row of up to ten on a phone
   const cap = variant === 'mobile' ? 10 : 6;
   // AUCTION-NIGHT MODE — after 6pm LOCAL the strip re-ranks by soonest to
@@ -94,11 +98,11 @@ export default function TonightsWall({
       <section className={styles.bfSec} aria-hidden>
         <div className={styles.bfHead}><h2 className="lx-h2">{title}</h2></div>
         <div className={styles.bfStrip}>
-          {Array.from({ length: variant === 'mobile' ? 3 : 6 }, (_, i) => (
+          {Array.from({ length: variant === 'mobile' ? 4 : 6 }, (_, i) => (
             <span key={i} className={styles.bfSoon} data-skeleton="true">
-              <span className={`${styles.bfSoonPlate} ray-sk`} />
-              <span className="ray-sk" style={{ width: '80%', height: 13 }} />
-              <span className="ray-sk" style={{ width: '50%', height: 12 }} />
+              <span className={`${styles.bfSoonPlate} ${styles.bfSkPlate} ray-sk`} />
+              <span className={styles.bfSoonTitle}><span className={`${styles.bfSk} ray-sk`} style={{ width: '84%', height: 12 }} /></span>
+              <span className={styles.bfSoonMeta}><span className={`${styles.bfSk} ray-sk`} style={{ width: '56%', height: 11 }} /></span>
             </span>
           ))}
         </div>
@@ -127,6 +131,9 @@ export default function TonightsWall({
           const est = estLine(it.lot);
           const day = daysWord(closeDayOf(it.lot));
           const closes = /^(today|tomorrow|in )/.test(day) ? day : null;
+          const label = name && !what.toLowerCase().startsWith(name.toLowerCase()) ? `${name} · ${what}` : what;
+          const signal = it.flagged && it.pct != null ? callWords(it.lot, it.pct) : null;
+          const when = closes ? closes.charAt(0).toUpperCase() + closes.slice(1) : null;
           return (
             <button
               key={it.lot.id}
@@ -134,8 +141,10 @@ export default function TonightsWall({
               className={styles.bfSoon}
               onClick={() => onOpen(it.lot)}
               aria-haspopup="dialog"
+              aria-label={[label, signal, when ? `closes ${closes}` : null, est || null].filter(Boolean).join(', ')}
             >
               <span className={styles.bfSoonPlate}>
+                {!landed.has(it.lot.id) && <span className={styles.bfMono} aria-hidden>{(name || what || '?').trim().charAt(0).toUpperCase()}</span>}
                 <img
                   src={sizedImg(httpsImg(it.lot.imageUrl!), 400)}
                   alt=""
@@ -145,17 +154,20 @@ export default function TonightsWall({
                   onError={() => drop(it.lot.id)}
                   onLoad={(e) => {
                     // some hosts return a 1px placeholder instead of erroring
-                    if (e.currentTarget.naturalWidth < 4) drop(it.lot.id);
+                    if (e.currentTarget.naturalWidth < 4) { drop(it.lot.id); return; }
+                    const id = it.lot.id;
+                    setLanded((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
                   }}
                 />
+                {/* the call rides on the photograph: every card's words stay on one grid */}
+                {signal && <span className={`lx-signal is-good ${styles.bfSoonSignal}`}>{signal}</span>}
               </span>
-              <span className={styles.bfSoonTitle}>{name && !what.toLowerCase().startsWith(name.toLowerCase()) ? `${name} · ${what}` : what}</span>
-              <span className={styles.bfSoonMeta} title={it.lot.auctionHouse || undefined}>
-                {[closes ? closes.charAt(0).toUpperCase() + closes.slice(1) : null, est].filter(Boolean).join(' · ')}
+              <span className={styles.bfSoonTitle} title={label}>{label}</span>
+              {/* two facts on one line; one that does not fit drops whole, never mid-figure */}
+              <span className={styles.bfSoonMeta} title={[when, est, it.lot.auctionHouse].filter(Boolean).join(' · ') || undefined}>
+                {when && <span>{when}</span>}
+                {est && <span>{est}</span>}
               </span>
-              {it.flagged && it.pct != null && (
-                <span className={`lx-signal is-good ${styles.bfSoonSignal}`}>{callWords(it.lot, it.pct)}</span>
-              )}
             </button>
           );
         })}

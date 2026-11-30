@@ -11,7 +11,7 @@
 import React from 'react';
 import type { MarketData } from '../../hooks/useRayData';
 import { toneOf, fmtSignedPct } from '../../utils';
-import { FigHead, marketNameLc } from './parts';
+import { FigHead, How, marketNameLc } from './parts';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MIN_N = 30;          // per-month floor — matches the pipeline's gate
@@ -59,8 +59,7 @@ export default function SeasonalityStrip({ marketData, scope }: {
     <figure className="ray-ss lx-figure lx-card an-wide">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <FigHead title={showTakeaway ? `The calendar · ${best.month} runs hottest, ${worst.month} softest` : 'The calendar'}>
-        The median hammer against the estimate midpoint in {marketNameLc(scope)}, by the month a lot sold, over the full
-        history: {totalN.toLocaleString()} sales. Under each figure is that month&rsquo;s sales; a month with fewer than {MIN_N} is left blank.
+        The median hammer against the estimate midpoint, by the month a lot sold. Green is a month above estimate, red below.
       </FigHead>
       <div className="ray-ss-grid">
         {cells.map((c, i) => {
@@ -80,13 +79,18 @@ export default function SeasonalityStrip({ marketData, scope }: {
           ) : (
             <div key={MONTHS[i]} className="ray-ss-cell ray-ss-blank" title={`under ${MIN_N} sales — suppressed`}>
               <span className="ray-ss-mo">{MONTHS[i]}</span>
-              <span className="ray-ss-pct">—</span>
-              <span className="ray-ss-n">&nbsp;</span>
+              <span className="ray-ss-pct" aria-hidden>&nbsp;</span>
+              <span className="ray-ss-n">too few</span>
             </div>
           );
         })}
       </div>
-      <p className="lx-figure-cap">Green is a month that hammers above estimate, red below; the deeper the tint, the larger the gap.</p>
+      <How>
+        <p>
+          Sales in {marketNameLc(scope)} over the full history: {totalN.toLocaleString()} with an estimate. Under each figure is
+          that month&rsquo;s sales; a month with fewer than {MIN_N} prints no figure. The deeper the tint, the larger the gap.
+        </p>
+      </How>
     </figure>
   );
 }

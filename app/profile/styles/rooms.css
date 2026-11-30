@@ -732,3 +732,211 @@ div.dh-room-btn { cursor: default; background: transparent; min-height: 0; }
   .ck-page .dt-band[data-group='watching'] .dk-fold { --fold-max: 720px; }
 }
 @media (min-width: 900px) { .ag-acts { grid-column: 2 / -1; } }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   THE PERFECT PASS (Nov 30 2026) — every viewport, dark, every state.
+   Overrides only; every colour is a role token.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* 1 · THE BANDS ARE NEUTRAL: the alternate band and the Account foot were warm
+   putty (#F1EEEB / #E6E1DB). They are the ground with a little ink in it now. */
+html[data-lectr-light] .ck-page {
+  --dt-band-b: color-mix(in srgb, var(--lx-ink) 3%, var(--dt-band-a));
+  --dt-band-foot: color-mix(in srgb, var(--lx-ink) 5%, var(--dt-band-a));
+  --dt-seam: color-mix(in srgb, var(--lx-ink) 8%, var(--dt-band-a));
+  --dt-seam-foot: color-mix(in srgb, var(--lx-ink) 10%, var(--dt-band-a));
+}
+
+/* 2 · A PHOTO THAT DID NOT LOAD is a quiet plate with the lot's initial — never
+   a blank white square (the house blocked the image, or it 404ed: PlateImg
+   takes the <img> out, so the plate has no image child). */
+.dh-plate:not(:has(> img)) { background: color-mix(in srgb, var(--lx-ink) 4%, var(--lx-raised)); }
+.dh-plate:not(:has(> img)) .dh-plate-l { color: var(--lx-ink-3); }
+/* dark: a loaded photo keeps its white plate (catalogue photos are shot on
+   white), dimmed so it does not glare on the dark ground */
+html:not([data-lectr-light]) .dh-plate:has(> img) { background: #e4e4e2; }
+html:not([data-lectr-light]) .dh-plate > img { background: #e4e4e2; filter: brightness(0.92); }
+html:not([data-lectr-light]) .dh-pick-chip.is-good { background: color-mix(in srgb, var(--lx-good) 16%, #e4e4e2); }
+html:not([data-lectr-light]) .dh-pick-chip:not(.is-good) { background: #e4e4e2; }
+
+/* 3 · TYPE: nothing heavier than 600; no label under 11.5px; words are never set in mono */
+:where(.ck-page) :where(b, strong) { font-weight: 600; }
+.ck-page .dh-day-n { font-size: 11.5px; height: 17px; }
+.ck-page :is(.pe-mn, .ck-rec-tl-cap) { font-size: 11.5px; }
+.dh-cell-when[data-tbc] { font-family: var(--font-sans), sans-serif; color: var(--lx-ink-3); }
+.ck-page .ck-sig-note { max-width: 68ch; }
+.ck-page :is(.dh-h1, .dh-sec-h, .ck-head-t, .ag-h, .tf-h) { text-wrap: balance; }
+.ck-page :is(.dh-statement, .dh-sub, .ck-head-sub, .ck-acct-note, .dk-cold-p) { text-wrap: pretty; }
+
+/* 4 · PICKS: a grid whose column count divides a page of picks (4, then 8 more)
+   — no orphan card on a row of its own; the actions sit on one baseline */
+@media (min-width: 640px) {
+  .ck-page .dh-picks:not(.dh-picks-today) { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; overflow: visible; margin-inline: 0; padding-inline: 0; }
+}
+@media (min-width: 900px) { .ck-page .dh-picks:not(.dh-picks-today) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.dh-pick .dh-pick-acts { margin-top: auto; padding-top: 6px; }
+
+/* 5 · A DESK IS A DASHBOARD (≥ 1100px): the agenda keeps the wide column; the
+   two figures and the 14-day ribbon stack beside it, so the first screen has
+   no empty half. The ribbon reads seven days to a row there. */
+@media (min-width: 1100px) {
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) {
+    grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr); grid-template-rows: auto auto 1fr; align-items: start; gap: 14px;
+  }
+  .ck-page .ck-cockpit.dh > .dh-today[data-lead='agenda'] { display: contents; }
+  .ck-page .ck-cockpit.dh > .dh-today[data-lead='agenda'] > .ag { grid-column: 1; grid-row: 1 / span 3; }
+  .ck-page .ck-cockpit.dh > .dh-today[data-lead='agenda'] > .dh-tiles { grid-column: 2; grid-row: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) > .dh-week { grid-column: 2; grid-row: 2; padding: 16px 16px 6px; }
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) > .dh-week .dh-days { grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; }
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) > .dh-week .dh-daylist { grid-template-columns: minmax(0, 1fr); }
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) .dh-tile { padding: 16px; }
+}
+
+/* 6 · YOUR WEEK'S DAY CHIPS on a phone: all fourteen in view, seven to a row */
+@media (max-width: 639.98px) {
+  .ck-page .ck-week-chips { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 2px 0 10px; overflow: visible !important; }
+  .ck-page .ck-week-chip { min-width: 0; min-height: 52px; padding-inline: 0; }
+  .ck-page .ck-week-chipwrap { margin: 0; }
+}
+
+/* 7 · TOUCH: every control is at least 44px to the finger. A pill grows; a
+   text link keeps its size and gains a hit area around it. */
+@media (pointer: coarse), (max-width: 899.98px) {
+  .ck-page :is(.lx-pill, .ray-savedview-btn, .ck-today-more, .ck-week-more.ck-today-more, .ag-quiet, .ag-fold, .dh-notforme, .ck-pick-more, .ray-toolbar-pill, .tf-chip, .ray-show-more, .dk-fold-btn) { min-height: 44px; }
+  .ck-page .ag-acts :is(.lx-pill--sm, .ck-mymax, .ck-mymax-btn, .ck-mymax-edit input) { min-height: 44px !important; height: 44px; }
+  .ck-page .dh-pick-acts .dh-watch { min-height: 44px; }
+  .tf-chip { min-height: 44px; }
+  .ck-page .dk-sbar-item { min-height: 44px; }
+  .ck-page :is(.ag-more, .ck-week-act, .dk-expand, .pe-call-title, .ck-term, .dh-pick-t, .dk-nudge-link, .ck-deskdetails-btn) { position: relative; }
+  .ck-page :is(.ag-more, .dk-expand, .pe-call-title)::before { content: ''; position: absolute; inset: -9px -6px; }
+  .ck-page .ck-term::before { content: ''; position: absolute; inset: -14px -3px; }
+  .ck-page .dh-pick-t::before { content: ''; position: absolute; inset: -3px 0; }
+  .ck-page .ck-week-act:not(.ck-week-daycal):not(.ck-week-act-picks):not(.ck-week-act-all)::before { content: ''; position: absolute; inset: -12px -6px; }
+  .ck-page .ck-week-act { overflow: visible; }
+  .ck-page .ck-week-daycal.ck-week-act { width: 44px; height: 44px; min-height: 44px; }
+  .ck-page :is(.ck-week-act-picks, .ck-week-act-all) { min-height: 44px; }
+  /* the ribbon's days: seven 44px targets on the narrowest phone */
+  .ck-page .dh-days { gap: 2px; }
+}
+@media (max-width: 374.98px) {
+  .ck-page .dh-week { padding-inline: 8px; }
+  .ck-page .dh-week > :is(.dh-row-head, .dh-daylist) { padding-inline: 6px; }
+  .ck-page .dh-days { gap: 0; }
+}
+
+/* 8 · THE SEGMENTS AND THE HIDING TOP BAR: the section bar hangs from wherever
+   the nav ends (--lx-top: the nav's height, 0 while a phone has it slid away) —
+   it had a fixed offset and left a gap the page scrolled through. Landings and
+   the sticky ledger heads measure from the same line. */
+.ck-page .dk-sbar { top: var(--lx-top, 64px); transition: transform 200ms var(--ease-house, ease), opacity 160ms var(--ease-house, ease), top 260ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.ck-page { --dt-stick: calc(var(--lx-top, 64px) + var(--dt-h, 50px)); }
+html:has(.ck-page .dk-sbar) { scroll-padding-top: calc(var(--lx-top, 64px) + var(--dt-h, 0px) + 12px); }
+@media (prefers-reduced-motion: reduce) { .ck-page .dk-sbar { transition: none; } }
+
+/* 9 · a photo still on its way shows the plate's initial under it (the <img>
+   carried its own white ground and hid it: a slow house read as a blank square) */
+.dh-plate > img { background: transparent; }
+html:not([data-lectr-light]) .dh-plate > img { background: transparent; }
+.dh-plate:has(> img) .dh-plate-l { color: rgba(28, 25, 23, 0.3); }
+
+/* 10 · the phone's agenda: My max and the bid page share one row */
+@media (max-width: 479.98px) {
+  .ck-page .ag-acts { flex-wrap: wrap; row-gap: 8px; }
+  .ck-page .dh-fig.dh-fig-word { font-size: 17px; line-height: 1.25; }
+}
+.ck-page .dh-statement { text-wrap: balance; }
+.ck-page .ck-head-actions > .ck-tune { align-self: center; }
+.ck-page .ck-head-actions > .ck-tune { min-height: 36px; }
+/* the keys legend is for a keyboard: a touch-only device does not carry its chip */
+@media (hover: none) and (pointer: coarse) { .ck-page .ck-account .ck-head-row > .ck-helpbtn, .ck-page .dk-keys { display: none; } }
+
+/* 11 · A TABLET (760–899px) reads the agenda two groups across — what closes
+   beside what is picked — instead of one stretched phone column; a third group
+   (results) runs the full width under them */
+@media (min-width: 760px) and (max-width: 899.98px) {
+  .ck-page .ag { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ck-page .ag > :is(.ag-top, .ag-empty) { grid-column: 1 / -1; }
+  .ck-page .ag > .ag-top + .ag-group:last-child,
+  .ck-page .ag > .ag-top + .ag-group + .ag-group + .ag-group { grid-column: 1 / -1; }
+  .ck-page .ag > .ag-group:nth-child(3) { border-left: 1px solid var(--lx-line); }
+  .ck-page .ag > .ag-group { min-width: 0; }
+}
+
+/* 12 · the bid pill names the house where there is room, and is "Bid ↗" where
+   My max shares its row (a phone, a tablet's half-width group) */
+.ag-bid-short { display: none; }
+@media (max-width: 899.98px) {
+  .ag-bid-full { display: none; }
+  .ag-bid-short { display: inline; }
+}
+@media (pointer: coarse), (max-width: 899.98px) {
+  .ck-page .pe-call-title::before { inset: -11px -6px; }
+  .ck-page .nm-name { position: relative; }
+  .ck-page .nm-name::before { content: ''; position: absolute; inset: -4px -4px; }
+  .ck-page .dk-pill .ck-mymax { position: relative; }
+  .ck-page .dk-pill .ck-mymax::before { content: ''; position: absolute; inset: -9px -2px; }
+  .ck-page .ck-head-actions :is(.ck-week-act-picks, .ck-week-act-all) { min-height: 44px; height: auto; }
+}
+
+/* 13 · THE COLLECTION on a phone: a market row gave its name no room (a fixed
+   150px figure and an unwrapping count squeezed "Prints & Multiples" to three
+   stacked words) — the name takes its own line, the figures share the next */
+@media (max-width: 639.98px) {
+  .ck-page .ray-coll-exposure-row { flex-wrap: wrap; row-gap: 3px; }
+  .ck-page .ray-coll-exposure-row > span:first-child { flex: 1 1 100% !important; white-space: normal !important; }
+  .ck-page .ray-coll-exposure-row > span:last-child { width: auto !important; margin-left: auto; }
+}
+/* a piece with no photo: a quiet plate with a small initial (it was a 56px letter on putty) */
+.ck-page .pf-tile-ph { background: color-mix(in srgb, var(--lx-ink) 4%, var(--lx-raised)); }
+.ck-page .pf-tile-l { font: 400 15px/1 var(--font-sans), sans-serif; color: var(--lx-ink-3); }
+html:not([data-lectr-light]) .ck-page .pf-tile-ph { background: color-mix(in srgb, var(--lx-ink) 6%, var(--lx-raised)); }
+.ck-page .pe-call-line b { font-weight: 600; }
+/* the narrowest phone: four segments still read whole ("Watching 12" was cut) */
+@media (max-width: 374.98px) {
+  .ck-page .dk-sbar-item { font-size: 12.5px; gap: 3px; padding: 0 2px !important; letter-spacing: -0.01em; }
+  .ck-page .dk-sbar-item b { font-size: 11.5px; }
+}
+
+/* 14 · a room opened inside its card drops the page gutter — but the
+   collection's ink band is a surface of its own and keeps one (its words ran
+   to the band's edge and the last figure was cut by the corner) */
+.ck-page .dh-room[data-open] .dk-closed-in .ray-band { border-radius: 14px; overflow: hidden; }
+.ck-page .dh-room[data-open] .dk-closed-in .ray-band > .rail { padding-inline: 16px !important; }
+@media (min-width: 760px) { .ck-page .dh-room[data-open] .dk-closed-in .ray-band > .rail { padding-inline: 24px !important; } }
+/* pills that grew to 44px keep their words centred */
+@media (pointer: coarse), (max-width: 899.98px) {
+  .ck-page :is(.ray-savedview-btn, .ray-toolbar-pill, .ck-today-more, .ray-show-more) { display: inline-flex; align-items: center; justify-content: center; }
+}
+
+/* 15 · THE DESK'S LOADER (page.tsx DeskSkeleton): bars in the page's own seats */
+.ck-page .dkp-sk { display: block; flex: none; border-radius: 6px; max-width: 100%; }
+.ck-page .dkp-sk-day { width: auto; height: 64px; border-radius: 12px; opacity: 0.55; }
+.ck-page .ag-top > .dkp-sk + .dkp-sk { margin-left: 4px; }
+.ck-page .dkp-sk { background: color-mix(in srgb, var(--lx-ink) 7%, transparent); }
+
+/* 16 · the remaining small targets (Names, History, the rows' text actions) */
+@media (pointer: coarse), (max-width: 899.98px) {
+  .ck-page :is(.nm-follow, .nm-link) { min-height: 44px; }
+  .ck-page :is(.dk-link, .ray-own-btn, .ray-own-x, .nm-name) { position: relative; }
+  .ck-page :is(.dk-link, .ray-own-btn)::before { content: ''; position: absolute; inset: -9px -4px; }
+  .ck-page .ray-own-x::before { content: ''; position: absolute; inset: 0 -8px; }
+  .ck-page .nm-name::before { content: ''; position: absolute; inset: -8px -4px; }
+}
+.ck-page .ray-lot-maker:empty { display: none; }
+.ck-page :is(.nm-head, .nm-row, .ck-names) b { font-weight: 600; }
+@media (pointer: coarse), (max-width: 899.98px) {
+  .ck-page .nm-name::before { inset: -12px -4px; }
+  .ck-page .ray-own-x::before { inset: -9px -16px; }
+}
+.ck-page .nm-fig b, .ck-page .nm-head b { font-weight: 600; }
+.ck-page .ck-mrow-right b { font-weight: 600; }
+
+/* 17 · the picks' swipe row on a phone: the fold's fade lands on the card's own
+   foot, not across its Watch pill (the pill grew to 44px) */
+@media (max-width: 639.98px) {
+  .ck-page .dh-picks:not(.dh-picks-today) > .dh-pick { padding-bottom: 22px; }
+}
+/* the Undo seat's link is a real target, and the seat sits in the middle of its card's height */
+.ck-page .ray-toolbar-reset { position: relative; }
+.ck-page .ray-toolbar-reset::before { content: ''; position: absolute; inset: -13px -10px; }
+.ck-page .dh-picks > [role='status'] { align-self: center; }

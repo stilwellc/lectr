@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AuctionLot } from '../types';
 import { marketOf } from '../constants';
 import { makerLineOf, labelLineOf, drillLabelOf } from '../lib/lot-labels';
@@ -27,7 +28,7 @@ import { useSoldArchive, retryArchiveLoad, useFullLots } from '../hooks/useRayDa
 // estimate for the same lot (the modal's old local copy produced
 // "$500–$500 EUR" where the card said "$500 est.").
 import { formatEstimate } from './LotCard';
-import { CopyLinkButton } from './LotPage';
+import { CopyLinkButton, dayText, saleNameWhole } from './LotPage';
 import Flick from './Flick';
 // hotlinked photo that unmounts on failure so the monogram plate under it shows
 import PlateImg from './PlateImg';
@@ -74,7 +75,7 @@ function LotValueBlock({ lot, allLots, market, backtest }: { lot: AuctionLot; al
   const calBand = confidence ? calibratedBand(backtest?.calibration as BandCalibration | undefined, confidence, bandPathOf(lot), marketOf(lot.artist)) : null;
   if (!v && !sig && !calBand && !(drow && dslug)) return null;
   return (
-    <div className="ray-lv" style={{ margin: '10px 0 2px', padding: '10px 12px', border: '1px solid var(--hairline)', borderRadius: 8, background: 'var(--panel)' }}>
+    <div className="ray-lv" style={{ margin: '10px 0 2px', padding: '10px 12px', border: '1px solid var(--hairline)', borderRadius: 10, background: 'var(--panel)' }}>
       {v && exact && (
         <div style={{ fontSize: 13.5, color: 'var(--color-fg)', fontWeight: 500, marginBottom: dir || v.estimateUsd ? 8 : 0 }}>
           {exact.cls === 'physicalMatch' ? 'This exact item' : 'This model'} last sold for{' '}
@@ -289,6 +290,7 @@ export default function ComparableModal({
   // round-trip (the lectr-pending-save stash only writes `if (lot)`).
   onToggleSave?: (lotId: string, lot?: AuctionLot) => void;
 }) {
+  const router = useRouter();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   // on-device memory (app/lib/recs-signals): opening comps leans "Lots you
@@ -613,14 +615,21 @@ export default function ComparableModal({
         ? comp.priceUsd / estMid
         : null;
 
+    // the sold lot's own page on lectr (the lot page's rule for a comp row:
+    // its house link is there); a row with no id keeps the house's page —
+    // scheme-allowlisted, undefined renders a non-navigating row
+    const rowLink = comp.id
+      ? { href: `/lot?id=${encodeURIComponent(String(comp.id))}` }
+      : { href: safeHref(comp.url), target: '_blank', rel: 'noopener noreferrer' };
     return (
       <a
         key={comp.id}
-        // scheme-allowlisted; undefined renders a non-navigating
-        // row — the comp's facts still read, no dead click
-        href={safeHref(comp.url)}
-        target="_blank"
-        rel="noopener noreferrer"
+        {...rowLink}
+        onClick={comp.id ? (e => {
+          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          router.push(rowLink.href!);
+        }) : undefined}
         className="comp-modal-row"
         data-median={comp.id === medId ? '' : undefined}
         style={{
@@ -639,7 +648,7 @@ export default function ComparableModal({
               on a hotlink-block the plate shows through, never a gap */}
           <div className="comp-modal-thumb" style={{
             position: 'relative',
-            borderRadius: 8,
+            borderRadius: 10,
             overflow: 'hidden',
             flexShrink: 0,
             background: 'var(--color-bg-elevated)',
@@ -654,23 +663,14 @@ export default function ComparableModal({
             {comp.imageUrl && (
               // .comp-modal-thumb is 52×52 (44×44 on the sheet) —
               // 160 is 3× the largest box, still ~1/150th the master
-              <PlateImg src={sizedImg(httpsImg(comp.imageUrl), 160)} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />
+              <PlateImg src={sizedImg(httpsImg(comp.imageUrl), 160)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />
             )}
           </div>
 
           {/* Info */}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{
-              fontSize: 13.5,
-              fontFamily: 'var(--font-sans), sans-serif',
-              fontWeight: 500,
-              letterSpacing: '-0.01em',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              marginBottom: 3,
-            }}>
-              {comp.title}
+            <div className="comp-modal-row-title" title={craftTitle(comp.title)}>
+              {craftTitle(comp.title)}
             </div>
             <div className="comp-modal-meta" style={{
               fontSize: 12.5,
@@ -679,7 +679,6 @@ export default function ComparableModal({
               <span style={{ color: compHouseColor, fontWeight: 500 }}>{comp.auctionHouse}</span>
               <span>&middot;</span>
               <span>{formatDate(comp.saleDate, { month: 'short', year: 'numeric' })}</span>
-              {comp.id === medId && (<><span>&middot;</span><span style={{ color: 'var(--color-fg)' }}>{otherIdSet.has(comp.id) ? 'median · other work' : 'median'}</span></>)}
               {comp.medium && (
                 <>
                   <span>&middot;</span>
@@ -716,12 +715,14 @@ export default function ComparableModal({
                 fontWeight: 500,
               }}>
                 {Math.round(Math.abs(ratio - 1) * 100) === 0
-                  ? (askAdj ? 'at the call\u2019s ask' : 'at est.')
+                  ? (askAdj ? <>at <span className="comp-modal-long">the call&rsquo;s </span>ask</> : 'at est.')
                   : <>{ratio >= 1
                     ? signalMagnitude('Below Market', Math.round((ratio - 1) * 100))
-                    : signalMagnitude('Above Market', Math.round((1 - ratio) * 100))} {askAdj ? 'vs the call\u2019s ask' : 'vs est.'}</>}
+                    : signalMagnitude('Above Market', Math.round((1 - ratio) * 100))} {askAdj ? <>vs <span className="comp-modal-long">the call&rsquo;s </span>ask</> : 'vs est.'}</>}
               </div>
             )}
+            {/* the weighted median IS one of these sales: the row is washed and tagged (the lot page's tag) */}
+            {comp.id === medId && <span className="comp-modal-medtag">{otherIdSet.has(comp.id) ? 'Median · other work' : 'Median'}</span>}
           </div>
         </div>
       </a>
@@ -763,6 +764,16 @@ export default function ComparableModal({
           .comp-modal-panel { animation: compModalRise 220ms cubic-bezier(0.22, 0.9, 0.24, 1) backwards; }
         }
         .comp-modal-row[href]:hover { background: var(--color-bg-elevated) !important; }
+        .comp-modal-row[href]:active { opacity: .6; }
+        .comp-modal-panel a:focus-visible, .comp-modal-panel button:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+        .comp-modal-close:active, .comp-modal-panel .ray-save-btn:active { transform: scale(0.94); }
+        /* a long comp title: two lines, cut at a word — the whole of it is the row's own page */
+        .comp-modal-row-title { font-family: var(--font-sans), sans-serif; font-size: 14px; font-weight: 450; letter-spacing: -0.005em; line-height: 1.3; margin-bottom: 3px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-wrap: pretty; }
+        .comp-modal-price { font-family: var(--font-mono), monospace; font-variant-numeric: tabular-nums; }
+        .comp-modal-medtag { display: inline-flex; align-items: center; margin-top: 5px; padding: 2px 8px; border-radius: 999px; background: var(--color-fg); color: var(--color-bg); font-family: var(--font-sans), sans-serif; font-size: 11px; font-weight: 450; line-height: 1.4; }
+        .comp-modal-price > div + div { font-family: var(--font-sans), sans-serif; }
+        /* the one toast answers from inside the sheet too (Copy link): over the scrim, clear of the foot bar */
+        .lx-toast-host { z-index: 1100 !important; }
         .comp-modal-row:not([href]) { cursor: default; }
         .comp-modal-close:hover { color: var(--color-fg) !important; }
         .comp-modal-panel {
@@ -776,15 +787,21 @@ export default function ComparableModal({
           display: flex;
           gap: 0;
         }
+        .comp-modal-tools { position: sticky; top: 0; z-index: 4; height: 0; display: flex; flex-direction: row-reverse; justify-content: flex-start; align-items: flex-start; gap: 8px; padding: 0 12px; pointer-events: none; }
+        .comp-modal-tools > button { pointer-events: auto; margin-top: 12px; }
+        /* an ink scrim: the page behind steps back, whatever its theme */
+        .comp-modal-overlay { background: rgba(20, 18, 16, 0.5) !important; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
         .comp-modal-img {
           width: 200px;
           min-height: 200px;
         }
-        .comp-modal-header-info { padding: 28px 28px; }
+        .comp-modal-header-info { padding: 28px 132px 28px 28px; }
         .comp-modal-comps { padding: 24px 28px 32px; }
         /* the photograph: contain, on a white plate (the lot page's) */
         .comp-modal-img { background: #fff !important; border-right: 1px solid var(--color-border); }
         .comp-modal-img img { object-fit: contain !important; padding: 14px; box-sizing: border-box; }
+        /* dark: the plate and the photograph dim together (the lot page's rule) */
+        html:not([data-lectr-light]) .comp-modal-img { filter: brightness(.88); border-color: transparent !important; }
         /* the figures: left-aligned cells on one hairline grid */
         .comp-modal-stats { gap: 24px !important; }
         .comp-modal-stats > div { text-align: left; min-width: 0; }
@@ -847,8 +864,13 @@ export default function ComparableModal({
           .comp-modal-header { flex-direction: column !important; }
           .comp-modal-img { width: 100% !important; height: min(30vh, 240px) !important; min-height: auto !important; border-right: 0; border-bottom: 1px solid var(--color-border); }
           .comp-modal-header-info { padding: 16px 16px 18px !important; }
-          .comp-modal-stats { padding: 14px 16px !important; gap: 14px !important; }
-          .comp-modal-stats .nsp-modal-stat { font-size: 19px; }
+          .comp-modal-row-title { font-size: 14px; }
+          /* the figures as a ledger: the label on the left (two lines at most), the figure on the right */
+          .comp-modal-stats { padding: 4px 16px !important; gap: 0 !important; flex-direction: column; }
+          .comp-modal-stats > div { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--hairline); }
+          .comp-modal-stats > div:first-child { border-top: 0; }
+          .comp-modal-stats .nsp-modal-stat { flex: none; font-size: 17px; white-space: nowrap; }
+          .comp-modal-stats .nsp-modal-stat-k { margin-top: 0; min-width: 0; }
           .comp-modal-comps { padding: 20px 16px 28px !important; min-height: 34vh; }
           .comp-modal-row-inner { gap: 12px !important; }
           .comp-modal-thumb { width: 48px !important; height: 48px !important; }
@@ -860,6 +882,9 @@ export default function ComparableModal({
           .comp-modal-bar .lx-pill--ink { flex: 1 1 auto; min-width: 0; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; }
           .comp-modal-meta-dims { display: none !important; }
           .comp-modal-price { min-width: 60px; }
+          /* a phone prints "2.3× vs ask" (the strip above names the ask) so a row's house and date stay on one line */
+          .comp-modal-long { display: none; }
+          .lx-toast-host { bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important; }
         }
       ` }} />
       {/* Mounted only for sports/science objects — its mount triggers the
@@ -887,6 +912,10 @@ export default function ComparableModal({
           onTouchEnd={onHandleTouchEnd}
         />
 
+        {/* the two round tools ride the top of the sheet as it scrolls: a
+            zero-height sticky row (they were floats, and a float cut the
+            header's hairline short of the panel's edge) */}
+        <div className="comp-modal-tools">
         {/* Close button */}
         <button
           ref={closeBtnRef}
@@ -894,11 +923,7 @@ export default function ComparableModal({
           onClick={onClose}
           aria-label="Close"
           style={{
-            position: 'sticky',
-            top: 12,
-            float: 'right',
-            marginRight: 12,
-            marginTop: 12,
+            flex: 'none',
             background: 'var(--color-bg-elevated)',
             border: '1px solid var(--color-border)',
             borderRadius: 100,
@@ -908,14 +933,16 @@ export default function ComparableModal({
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
-            color: 'var(--color-text-faint)',
-            fontSize: 18,
+            color: 'var(--color-text-secondary)',
+            padding: 0,
             zIndex: 2,
             boxShadow: 'var(--ring-shadow)',
             transition: 'color var(--duration-fast) var(--ease-signature)',
           }}
         >
-          &times;
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M2.5 2.5l9 9M11.5 2.5l-9 9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+          </svg>
         </button>
 
         {/* Watch — a lot can be watched without leaving the comps */}
@@ -927,11 +954,7 @@ export default function ComparableModal({
             title={saved ? 'Watching' : 'Watch'}
             aria-pressed={saved}
             style={{
-              position: 'sticky',
-              top: 12,
-              float: 'right',
-              marginRight: 8,
-              marginTop: 12,
+              flex: 'none',
               background: saved ? 'var(--color-fg)' : 'var(--color-bg-elevated)',
               border: saved ? 'none' : '1px solid var(--color-border)',
               borderRadius: 100,
@@ -956,6 +979,7 @@ export default function ComparableModal({
             </svg>
           </button>
         )}
+        </div>
 
         {/* Header: image + lot info */}
         <div className="comp-modal-header" style={{
@@ -1068,8 +1092,8 @@ export default function ComparableModal({
             <LotValueBlock lot={lot} allLots={allLots} market={market} backtest={backtest} />
             <CardCompsBlock lot={lot} />
             <div style={{ fontSize: 12.5, color: 'var(--color-text-faint)' }}>
-              {formatDate(closeDayOf(lot), { month: 'long', day: 'numeric', year: 'numeric' })}
-              {lot.saleName ? ` · ${lot.saleName}` : ''}
+              {dayText(closeDayOf(lot))}
+              {saleNameWhole(lot.saleName) ? ` · ${saleNameWhole(lot.saleName)}` : ''}
             </div>
 
             <div className="comp-modal-ctas">
@@ -1218,7 +1242,8 @@ export default function ComparableModal({
               Comparable sales couldn&rsquo;t be loaded.
               <button
                 onClick={() => { setArchive(a => ({ ...a, archiveError: false })); retryArchiveLoad(); }}
-                style={{ display: 'block', margin: '12px auto 0', background: 'none', border: '1px solid var(--hairline)', color: 'var(--color-text-secondary)', padding: '7px 16px', borderRadius: 8, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}
+                className="lx-pill"
+                style={{ display: 'flex', margin: '14px auto 0', minHeight: 44 }}
               >
                 Try again
               </button>
@@ -1231,7 +1256,7 @@ export default function ComparableModal({
               <div style={{ height: 52, margin: '0 12px 14px', borderRadius: 12, background: 'var(--color-bg-elevated)', opacity: 0.4 }} />
               {[0, 1, 2, 3, 4].map(i => (
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 12px', opacity: Math.max(0.12, 0.4 - i * 0.07) }}>
-                  <div style={{ width: 52, height: 52, borderRadius: 8, background: 'var(--color-bg-elevated)', flexShrink: 0 }} />
+                  <div style={{ width: 52, height: 52, borderRadius: 10, background: 'var(--color-bg-elevated)', flexShrink: 0 }} />
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div style={{ height: 12, width: '38%', borderRadius: 4, background: 'var(--color-bg-elevated)' }} />
                     <div style={{ height: 10, width: '58%', borderRadius: 4, background: 'var(--color-bg-elevated)' }} />

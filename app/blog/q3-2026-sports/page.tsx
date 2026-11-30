@@ -89,8 +89,8 @@ export default function Q3Sports() {
         With almost no estimates in the room, we report what each collection <B>is</B>: typical price
         and depth. <B>Sports cards</B> are the engine — 13,294 lots, $111.1M and a $738 typical lot,
         with <B>graded cards</B> adding 7,997 more at a $707 median. <B>Game-used</B> is the marquee:
-        2,655 lots, $34.6M, an $820 typical lot, and four of the top six results. <B>Unopened wax</B>
-        brought $8.5M on 1,345 lots ($810 typical), <B>autographs</B> $6.2M on 3,207 ($360), and
+        2,655 lots, $34.6M, an $820 typical lot, and four of the top six results. <B>Unopened wax</B>{' '}
+        brought $8.5M on 1,345 lots ($810 typical), <B>autographs</B> $6.2M on 3,207 ($360), and{' '}
         <B>trophies &amp; awards</B> $3.4M on 243 at a $1,920 typical lot — the highest median of any
         sports collection. Tickets, programs, Type 1 photos and memorabilia make up the retail floor at
         $250 to $550 a lot. Every one of those medians but Type 1 photos sits above its Q3 2025 level,

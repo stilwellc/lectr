@@ -33,12 +33,21 @@ let mem: DeskSnap | null = null;
 let timer = 0;
 
 function blank(path: string): DeskSnap { return { path, y: 0, open: [], near: [], closed: [], at: Date.now() }; }
+/** the desk's own address (with or without the export's trailing slash) */
+const onDesk = (path: string): boolean => path.replace(/\/+$/, '') === '/profile';
 function current(): DeskSnap {
   const path = typeof window !== 'undefined' ? window.location.pathname : '/profile';
+  // (Nov 30) the desk's listeners can fire for a frame after the router has
+  // already moved on to a lot — its scroll report then arrived under "/lot",
+  // replaced the desk's snapshot with a blank one, and Back came home to a
+  // desk with every room shut. A report from off the desk is written to a
+  // throwaway and the desk's snapshot stays as the reader left it.
+  if (!onDesk(path)) return blank(path);
   if (!mem || mem.path !== path) mem = blank(path);
   return mem;
 }
 function persist(): void {
+  if (typeof window === 'undefined' || !onDesk(window.location.pathname)) return;
   if (timer) return;
   timer = window.setTimeout(() => {
     timer = 0;

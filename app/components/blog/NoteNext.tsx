@@ -23,11 +23,12 @@ import { imageOf } from '../../lib/house-images';
 import { closeMsOf } from '../../lib/priority';
 import { makerHref } from '../../lib/entity/retired';
 import { setTrail } from '../../lib/lot-trail';
-import PlateImg from '../PlateImg';
+import NoteThumb from './NoteThumb';
+import { cutWords } from './text';
 
 const LOTS_N = 4;
 
-export default function NoteNext({ title, market, marketLabel, makers }: {
+export default function NoteNext({ title, market, marketLabel, makers, links = [] }: {
   /** the note's title — the trail's label on the lot page */
   title: string;
   /** the note's market (null: a method note — it has no lots of its own) */
@@ -35,6 +36,8 @@ export default function NoteNext({ title, market, marketLabel, makers }: {
   marketLabel?: string;
   /** the makers the note discusses, in the order it names them */
   makers: { slug: string; label: string }[];
+  /** a note's own next steps (a method note has no lots: these are its way onward) */
+  links?: { href: string; label: string }[];
 }) {
   const ref = useRef<HTMLElement | null>(null);
   const [near, setNear] = useState(false);
@@ -47,7 +50,7 @@ export default function NoteNext({ title, market, marketLabel, makers }: {
   }, [market]);
   const ray = useRayDataWhen(near);
   const lots = useMemo(() => {
-    if (!market || !near || !ray.allLots?.length) return null;
+    if (!market || !near || ray.loading) return null;
     const today = localToday(), now = Date.now();
     const named = new Set(makers.map(m => m.slug));
     const inMarket = marketArtists(market);
@@ -58,8 +61,12 @@ export default function NoteNext({ title, market, marketLabel, makers }: {
       .sort((a, b) => a.r - b.r || a.ms - b.ms)
       .slice(0, LOTS_N)
       .map(x => x.l);
-  }, [market, near, ray.allLots, makers]);
+  }, [market, near, ray.loading, ray.allLots, makers]);
+  // the live book could not be read at all: say so and keep the ways onward
+  const failed = near && !ray.loading && !!ray.error && !ray.allLots?.length;
   const here = () => (typeof window !== 'undefined' ? `${window.location.pathname}#next` : undefined);
+  // a market inside a sentence is lower case ("all live watches"); an acronym keeps its capitals ("TCG")
+  const inWords = !marketLabel ? 'this market' : marketLabel === marketLabel.toUpperCase() ? marketLabel : marketLabel.toLowerCase();
   const byNamed = lots?.some(l => makers.some(m => m.slug === l.artist));
 
   return (
@@ -67,10 +74,21 @@ export default function NoteNext({ title, market, marketLabel, makers }: {
       <h2 id="nt-next-h" className="nt-h2">What to do with this</h2>
       {market && (
         <>
-          <p className="nt-next-k">
-            {lots == null ? 'Reading the block…' : lots.length === 0 ? `Nothing from ${marketLabel ?? 'this market'} is on the block right now.` : byNamed ? 'On the block now, by the makers in this note' : `On the block now in ${marketLabel ?? 'this market'}`}
+          <p className="nt-next-k" aria-live="polite">
+            {failed ? 'The live lots could not be read just now. The links below still work.' : lots == null ? 'Reading the block…' : lots.length === 0 ? `Nothing in ${inWords} is on the block right now.` : byNamed ? 'On the block now, by the makers in this note' : `On the block now in ${inWords}`}
           </p>
-          {lots && lots.length > 0 && (
+          {lots == null && !failed && (
+            <ul className="nt-lots" aria-hidden>
+              {Array.from({ length: LOTS_N }, (_, i) => (
+                <li key={i} className="nt-lot nt-lot--skel">
+                  <span className="nt-lot-ph lx-skel" />
+                  <span className="nt-lot-t"><span className="lx-skel lx-skel-line" style={{ width: i % 2 ? '58%' : '74%' }} /></span>
+                  <span className="nt-lot-m"><span className="lx-skel lx-skel-line" style={{ width: '38%', height: 10 }} /></span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!failed && lots && lots.length > 0 && (
             <ul className="nt-lots">
               {lots.map(l => {
                 const t = craftTitle(l.title, l.auctionHouse);
@@ -80,9 +98,9 @@ export default function NoteNext({ title, market, marketLabel, makers }: {
                   <li key={l.id} className="nt-lot">
                     <Link href={`/lot?id=${encodeURIComponent(l.id)}`} className="nt-lot-ph" tabIndex={-1} aria-hidden onClick={() => setTrail(lots.map(x => x.id), title, here())}>
                       {(l.auctionHouse || t).charAt(0)}
-                      {img && <PlateImg src={sizedImg(httpsImg(img), 160)} alt="" referrerPolicy="no-referrer" loading="lazy" />}
+                      {img && <NoteThumb src={sizedImg(httpsImg(img), 160)} size={56} />}
                     </Link>
-                    <Link href={`/lot?id=${encodeURIComponent(l.id)}`} className="nt-lot-t" title={t} onClick={() => setTrail(lots.map(x => x.id), title, here())}>{t}</Link>
+                    <Link href={`/lot?id=${encodeURIComponent(l.id)}`} className="nt-lot-t" title={t} onClick={() => setTrail(lots.map(x => x.id), title, here())}><span className="nt-t-s">{cutWords(t, 48)}</span><span className="nt-t-l">{cutWords(t, 110)}</span></Link>
                     <span className="nt-lot-m">{[l.auctionHouse, formatEstimate(l)].filter(Boolean).join(' · ')}</span>
                     <span className="nt-lot-v">{flagged ? <span className="lx-signal is-good">Below market</span> : null}</span>
                   </li>
@@ -93,8 +111,9 @@ export default function NoteNext({ title, market, marketLabel, makers }: {
         </>
       )}
       <div className="nt-next-pills">
+        {links.map(l => <Link key={l.href} href={l.href} className="lx-pill lx-pill--sm">{l.label}</Link>)}
         {makers.slice(0, 4).map(m => <Link key={m.slug} href={makerHref(m.slug)} className="lx-pill lx-pill--sm">{m.label}</Link>)}
-        {market && <Link href={MARKET_PATH[market]} className="lx-pill lx-pill--sm">All live {marketLabel ?? 'lots'}</Link>}
+        {market && <Link href={MARKET_PATH[market]} className="lx-pill lx-pill--sm">All live {marketLabel ? inWords : 'lots'}</Link>}
         <Link href="/value" className="lx-pill lx-pill--sm lx-pill--ink">The value desk</Link>
       </div>
     </section>

@@ -49,7 +49,6 @@ import { useFollows } from '../../lib/follows';
 import QuickStart from '../../components/QuickStart';
 import { useTaste } from '../../lib/use-recs';
 import { Colophon, daysWord, pickCall } from '../../components/Terminal';
-import Flick from '../../components/Flick';
 import Greeting from '../../components/Greeting';
 import LotBrowser, { belowSignalOf } from '../../components/LotBrowser';
 import { useLotModal } from '../../lib/use-lot-modal';
@@ -57,7 +56,7 @@ import { useBackScroll } from '../../lib/use-back-scroll';
 import { staleHouse } from '../../components/home/matters';
 
 // Terminal design assets (the DESIGN win)
-import IndexHero from './IndexHero';
+import IndexHero, { MARKET_NOUN } from './IndexHero';
 import SubMarketBoard from './SubMarketBoard';
 import TonightsWall, { type WallItem } from './TonightsWall';
 import { useMediaQuery, useMounted } from './hooks';
@@ -67,6 +66,9 @@ import styles from './style.module.css';
 // W13 contract: useSavedLots grows a savedMeta record (hook agent's edit).
 type SavedMeta = Record<string, { savedAt: string; estMid: number | null; signalPct: number | null; bidCount: number | null }>;
 const EMPTY_SAVED_META: SavedMeta = {};
+const NOOP = () => {};
+const NO_CALLS: BriefLot[] = [];
+const NO_WALL: WallItem[] = [];
 
 // The eager recentSold slice (from upcoming.json) — lightweight Goldin closes.
 type RecentSoldRow = { id: string; title: string; artist: string; priceUsd?: number; house?: string; saleDate?: string; url?: string; priceBasis?: string; category?: string; objectType?: string; eventKey?: string };
@@ -94,13 +96,9 @@ function ArchiveResults({
 
   if (archiveError) {
     return (
-      <div className="ray-recordband" style={{ marginTop: 24, textAlign: 'center', padding: '48px 20px' }}>
-        <p style={{ fontSize: 13.5, color: 'var(--color-text-muted)', marginBottom: 16 }}>
-          The sold archive didn&rsquo;t load. Check your connection and try again.
-        </p>
-        <button className="ray-call-btn ray-call-btn-primary" onClick={() => retryArchiveLoad()}>
-          Retry
-        </button>
+      <div className={styles.bfNone} style={{ marginTop: 24 }}>
+        <p>The sold archive didn&rsquo;t load. Check your connection.</p>
+        <button type="button" className="lx-pill lx-pill--sm" onClick={() => retryArchiveLoad()}>Try again</button>
       </div>
     );
   }
@@ -189,7 +187,9 @@ function TerminalHome() {
     return () => window.clearTimeout(t);
   }, []);
   const mountedQ = useMounted();
-  const isMobileQ = useMediaQuery('(max-width: 820px)', false);
+  // the phone composition is the CSS phone (style.module.css, 700px): one
+  // breakpoint, so a tablet never gets the phone's row in the desk's grid
+  const isMobileQ = useMediaQuery('(max-width: 700px)', false);
   // a first-paint step is the page after mount, at its viewport class
   const mounted = snap ? true : mountedQ;
   const isMobile = snap ? snap.variant === 'm' : isMobileQ;
@@ -716,9 +716,13 @@ function TerminalHome() {
 
   // one line, one door: what the reader is watching and when the next of
   // them hammers (it was a three-line card between the head and the calls)
-  const watchStripEl = watchStrip ? (
+  // The strip holds ONE place from the moment the reader is known to be
+  // watching anything: a bar while the book is still landing, the line once
+  // it has — and, when none of the watched lots is live, the door to the desk
+  // (it used to appear late and push the calls down, or vanish).
+  const watchStripEl = savedIds.length === 0 ? null : watchStrip && !partial ? (
     <Link href="/profile" className={styles.bfDesk} aria-label={`Your desk: watching ${watchStrip.count}`}>
-      <span className={styles.bfDeskK}>Watching {watchStrip.count}</span>
+      <span className={styles.bfDeskK}>Watching {watchStrip.count.toLocaleString('en-US')}</span>
       <span className={styles.bfDeskLine}>
         {watchStrip.next ? <>next hammer {daysWord(closeDayOf(watchStrip.next))}</> : 'on your desk'}
         {watchStrip.bestMove && (
@@ -727,7 +731,17 @@ function TerminalHome() {
       </span>
       <span className={styles.bfDeskGo}>Your desk</span>
     </Link>
-  ) : null;
+  ) : (
+    <Link href="/profile" className={styles.bfDesk} aria-label="Your desk" aria-busy={partial || loading || undefined}>
+      <span className={styles.bfDeskK}>Watching</span>
+      <span className={styles.bfDeskLine}>
+        {partial || loading
+          ? <span className={`${styles.bfSk} ray-sk`} style={{ width: 132, height: 11 }} aria-hidden />
+          : 'none of your lots is live right now'}
+      </span>
+      <span className={styles.bfDeskGo}>Your desk</span>
+    </Link>
+  );
   const marketName = activeKey === 'all' ? 'The total market' : marketMeta.label;
 
   // below-market count for the hero stat (scoped to the live book)
@@ -783,10 +797,10 @@ function TerminalHome() {
               total={belowMktCount}
               allHref={valueHref}
               path={callsPath}
-              title={!phone && calls.length > 1 ? 'More calls today' : callsLabel}
+              title={!phone && (calls.length > 1 || (partial && calls.length === 1)) ? 'More calls today' : callsLabel}
               noneLine={activeKey === 'all'
                 ? 'No lot on the block is flagged under its comps today.'
-                : `No ${marketMeta.label} lot is flagged under its comps today.`}
+                : `No ${MARKET_NOUN[activeKey] ?? 'lot'} on the block is flagged under its comps today.`}
               noneAction={activeKey === 'all'
                 ? { label: 'Browse the live book', href: '#on-the-block', onClick: () => openFeed({}) }
                 : { label: 'See the calls in every market', href: '/', onClick: () => { setMarket('all'); window.scrollTo({ top: 0 }); } }}
@@ -804,7 +818,7 @@ function TerminalHome() {
             />
 
             {marketData && (
-              <section className={styles.bfSec} aria-label="Markets">
+              <section className={`${styles.bfSec} ${styles.bfMarkets}`} aria-label={activeKey === 'all' ? 'The markets' : `Inside ${marketMeta.label}`}>
                 <div className={styles.bfHead}>
                   <h2 className="lx-h2">{activeKey === 'all' ? 'The markets' : `Inside ${marketMeta.label}`}</h2>
                   <Link href={activeKey === 'all' ? '/analytics' : `/analytics/${activeKey}`} className={styles.bfMore}>Research</Link>
@@ -839,7 +853,7 @@ function TerminalHome() {
                 <div className={styles.feedHead}>
                   <h2 className="lx-h2">On the block</h2>
                   {partial ? (
-                    <p>Next hammer: —</p>
+                    <p aria-hidden><span className={`${styles.bfSk} ray-sk`} style={{ width: 168, height: 12 }} /></p>
                   ) : nextHammer && (
                     <p>Next hammer {nextHammer.word} · {nextHammer.lot.auctionHouse}</p>
                   )}
@@ -882,7 +896,7 @@ function TerminalHome() {
                 (the briefing's tiles are its front row). Tap a row for the
                 full instrument. ══ */}
             {marketData?.subMarkets && (
-              <div className={`${styles.sec} ns-plate`}>
+              <div className={`${styles.sec} ${styles.fullBoard} ns-plate`}>
                 <div className={styles.feedHead}>
                   <h2 className="lx-h2">The full board</h2>
                   <p>Tap a row for the full instrument</p>
@@ -901,10 +915,14 @@ function TerminalHome() {
             {/* ══ THE REST OF THE DESK — four doors in one compact ledger ══ */}
             <div className={styles.sec}>
               <DeskLinks rows={[
-                { href: '/value', name: 'The value desk', fig: belowMktCount > 0 ? belowMktCount.toLocaleString() : '0', what: belowMktCount === 1 ? 'flagged lot' : 'flagged lots' },
-                { href: '/receipts', name: 'The record', fig: backtest?.flagged?.n ? backtest.flagged.n.toLocaleString() : '—', what: 'calls replayed' },
-                { href: '/makers', name: 'The makers ledger', fig: ROSTER.makers.toLocaleString(), what: `makers, ${ROSTER.categories} categories` },
-                { href: '/profile', name: 'Your desk', fig: savedIds.length.toLocaleString(), what: savedIds.length === 1 ? 'lot watched' : 'lots watched' },
+                { href: valueHref, name: 'The value desk', fig: belowMktCount > 0 ? belowMktCount.toLocaleString('en-US') : 'No', what: belowMktCount === 1 ? 'flagged lot' : 'flagged lots' },
+                backtest?.flagged?.n
+                  ? { href: '/receipts', name: 'The record', fig: backtest.flagged.n.toLocaleString('en-US'), what: backtest.flagged.n === 1 ? 'call replayed' : 'calls replayed' }
+                  : { href: '/receipts', name: 'The record', fig: '', what: 'Every call, replayed' },
+                { href: '/makers', name: 'The makers ledger', fig: ROSTER.makers.toLocaleString('en-US'), what: `${ROSTER.makers === 1 ? 'maker' : 'makers'}, ${ROSTER.categories.toLocaleString('en-US')} ${ROSTER.categories === 1 ? 'category' : 'categories'}` },
+                savedIds.length > 0
+                  ? { href: '/profile', name: 'Your desk', fig: savedIds.length.toLocaleString('en-US'), what: 'watching' }
+                  : { href: '/profile', name: 'Your desk', fig: '', what: 'Watch a lot to start it' },
               ]} />
             </div>
 
@@ -915,19 +933,17 @@ function TerminalHome() {
                 surfaces this market always has. Only shows when all three
                 body sections are absent. ══ */}
             {upcoming.length === 0 && !marketData?.subMarkets && (
-              <section className={`${styles.sec} ${styles.feedSection} ns-plate`}>
-                <div className="ray-enter" style={{ textAlign: 'center', padding: '40px 20px 60px' }}>
-                  <p style={{ fontSize: 15.5, lineHeight: 1.6, marginBottom: 8, color: 'var(--tt-muted)' }}>
-                    Nothing on the block in the {activeKey === 'all' ? 'total' : marketMeta.label} market yet — the crawl refreshes daily.
-                  </p>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 22px', justifyContent: 'center', marginTop: 18 }}>
-                    <Link href={`/value/${activeKey}`} className="link-action" style={{ color: 'var(--color-fg)' }}>
-                      See {activeKey === 'all' ? 'the' : `the ${marketMeta.label}`} buy signals <Flick size={10} style={{ marginLeft: 5 }} />
+              <section className={`${styles.sec} ${styles.feedSection}`} aria-label="On the block">
+                <div className={styles.bfNone}>
+                  <p>Nothing is on the block in {activeKey === 'all' ? 'any market' : marketMeta.label} right now. The book refreshes every night.</p>
+                  <Link href={activeKey === 'all' ? '/analytics' : `/analytics/${activeKey}`} className="lx-pill lx-pill--sm">
+                    {activeKey === 'all' ? 'Open the research desk' : `Research ${marketMeta.label}`}
+                  </Link>
+                  {activeKey !== 'all' && (
+                    <Link href="/" className="lx-pill lx-pill--sm" onClick={(e) => { e.preventDefault(); setMarket('all'); window.scrollTo({ top: 0 }); }}>
+                      See every market
                     </Link>
-                    <Link href={`/analytics/${activeKey}`} className="link-action" style={{ color: 'var(--color-fg)' }}>
-                      Open the {activeKey === 'all' ? 'research desk' : `${marketMeta.label} research desk`} <Flick size={10} style={{ marginLeft: 5 }} />
-                    </Link>
-                  </div>
+                  )}
                 </div>
               </section>
             )}
@@ -1002,7 +1018,7 @@ function TerminalHome() {
                       {ray.fullLoaded
                         ? <PastResults lots={sold} showArtist savedIds={savedIds} onToggleSave={toggle} />
                         : ray.fullError
-                          ? <p style={{ fontSize: 13.5, color: 'var(--color-text-muted)', textAlign: 'center', padding: '32px 0' }}>The sold archive didn&rsquo;t load. <button className="link-action" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', textDecoration: 'underline' }} onClick={() => retryFullLoad()}>Try again</button></p>
+                          ? <div className={styles.bfNone}><p>The sold archive didn&rsquo;t load. Check your connection.</p><button type="button" className="lx-pill lx-pill--sm" onClick={() => retryFullLoad()}>Try again</button></div>
                           : <RayLoading />}
                     </div>
                   </section>
@@ -1074,19 +1090,47 @@ function TerminalHome() {
       </div>
 
       {error ? (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '120px 20px', gap: 12, position: 'relative', zIndex: 2 }}>
-          <Flick size={28} draw style={{ color: 'var(--color-text-faint)' }} />
-          <p style={{ fontSize: 13.5, color: 'var(--tt-muted)', textAlign: 'center', margin: 0 }}>{error}</p>
-          <button className="ray-show-more" style={{ marginTop: 4 }} onClick={() => window.location.reload()}>
-            Try again
-          </button>
+        <div className={styles.bfError} role="alert">
+          <h2 className="lx-h2">The live book didn&rsquo;t load</h2>
+          <p>{error}</p>
+          <div className={styles.bfErrorActions}>
+            <button type="button" className="lx-pill lx-pill--ink" onClick={() => window.location.reload()}>Try again</button>
+            <Link href="/receipts" className="lx-pill">Read the record</Link>
+          </div>
         </div>
       ) : loading ? (
         <>
           {/* (W27) the first screen, drawn into the HTML at build time; the
               loading line right after it shows only when the gate drops it */}
           <FirstPaintIsland fsKey={fsKey} render={() => <TerminalHome />} />
-          <RayLoading />
+          {/* THE BRIEFING, HOLDING ITS PLACE — the same head, calls row and
+              closing strip the book will fill, drawn with nothing in them:
+              the market's sentence is already true, every figure is a bar its
+              own size, and nothing moves when the lots land. One element (the
+              first-paint gate hides exactly the island's next sibling). Its
+              composition is the desk's; the phone's is cut in CSS, since the
+              prerender cannot know the viewport. */}
+          <div className={styles.deskShell} data-loading="true" role="status" aria-label="Loading the live book">
+            <IndexHero
+              activeKey={activeKey}
+              dateLine={mounted ? dateLine : ''}
+              totalLots={0}
+              onBlock={0}
+              belowMkt={0}
+              countsPending
+              belowHref={valueHref}
+              onOpenToday={NOOP}
+              onOpenNext={NOOP}
+              onOpenNew={NOOP}
+              onOpenLive={NOOP}
+              isMobile={false}
+              feature={null}
+              featurePending
+            />
+            {watchStripEl}
+            <CallsRow items={NO_CALLS} pending total={0} allHref={valueHref} path={callsPath} title={callsLabel} titleHold noneLine="" cap={3} />
+            <TonightsWall items={NO_WALL} onOpen={NOOP} variant="desktop" title="Closing soon" pending />
+          </div>
         </>
       ) : (
         body

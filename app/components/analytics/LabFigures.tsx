@@ -28,10 +28,9 @@ import type { AuctionLot } from '../../types';
 import { marketOf } from '../../constants';
 import { MARKET_COLOR } from '../../lib/heroLayers';
 import { medianUpperSorted } from '../../lib/stats';
-import FigCap from '../FigCap';
 import { calibratedBands, type BandCalibration } from '../../lib/value-band';
 import { DepthMark } from '../marks';
-import { FigHead, marketName, marketNameLc } from './parts';
+import { ChartText, FigHead, How, marketName, marketNameLc } from './parts';
 
 const CSS = `
 .ray-lf-card { min-width: 0; }
@@ -47,7 +46,7 @@ const CSS = `
 .ray-lf-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: stretch; }
 .ray-lf-grid3 > .ray-lf-card { display: flex; flex-direction: column; }
 .ray-lf-grid3 > .ray-lf-card .ray-lf-plot, .ray-lf-grid3 > .ray-lf-card .ray-lf-venue { flex: 1 1 auto; }
-.ray-lf-grid3 > .ray-lf-card figcaption, .ray-lf-grid3 > .ray-lf-card .ray-figcap { margin-top: auto; }
+.ray-lf-grid3 > .ray-lf-card .an-how { margin-top: auto; }
 .ray-lf-grid3 > * { min-width: 0; }
 @media (max-width: 1000px) { .ray-lf-grid3 { grid-template-columns: 1fr; } }
 .ray-lf-dot { position: absolute; border-radius: 50%; transform: translate(-50%, 50%); }
@@ -59,6 +58,23 @@ const CSS = `
 .ray-lf-vval { font-family: var(--font-mono), monospace; font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
 .ray-lf-axis { position: absolute; left: 0; right: 0; border-top: 1px solid var(--chart-grid); }
 .ray-lf-zero { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--chart-ref); }
+.ray-lf-bands { display: flex; flex-direction: column; flex: 1 1 auto; }
+.ray-lf-band { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 6px 12px; padding: 9px 0; }
+.ray-lf-band .k { font-size: var(--t-data); font-weight: 500; }
+.ray-lf-band .v { font-family: var(--font-mono), monospace; font-size: 11.5px; color: var(--color-text-muted); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ray-lf-band .t { grid-column: 1 / -1; position: relative; height: 12px; }
+.ray-lf-band .t .z { position: absolute; top: -9px; bottom: -9px; border-left: 1px dashed var(--chart-ref); }
+.ray-lf-band .t .b { position: absolute; top: 3px; height: 6px; border-radius: 3px; }
+.ray-lf-band-axis { position: relative; height: 18px; margin-top: 2px; }
+.ray-lf-hz { display: flex; flex-direction: column; margin-top: 8px; }
+.ray-lf-hzrow { display: grid; grid-template-columns: 28px minmax(56px, 1fr) auto; align-items: center; gap: 12px; min-height: 30px; }
+.ray-lf-hzrow .k { font-size: var(--t-data); font-weight: 500; color: var(--color-fg); }
+.ray-lf-hzrow .t { position: relative; height: 14px; }
+.ray-lf-hzrow .t .z { position: absolute; top: -8px; bottom: -8px; border-left: 1px dashed var(--chart-ref); }
+.ray-lf-hzrow .t .b { position: absolute; top: 5px; height: 4px; border-radius: 2px; opacity: 0.32; min-width: 2px; }
+.ray-lf-hzrow .t .d { position: absolute; top: 3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; }
+.ray-lf-hzrow .v { font-family: var(--font-mono), monospace; font-size: 11.5px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.ray-lf-hzrow .v b { font-weight: 500; }
 .ray-lf-comp { --lfgut: 100px; }
 .ray-lf-cend { position: absolute; font-size: 11.5px; white-space: nowrap; transform: translateY(-50%); max-width: calc(var(--lfgut) - 6px); overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .ray-lf-comp { --lfgut: 78px; } .ray-lf-cend { font-size: 10px; } }
@@ -95,7 +111,7 @@ export function CloseCurveFigure({ marketData }: { marketData: MarketData | null
       <FigHead title="How bids arrive">
         How many times its current bid a lot finally sells for, by the days left before it closes, from {totalN.toLocaleString()} bid histories.
       </FigHead>
-      <div className="ray-lf-plot" style={{ height: H + 28 }}>
+      <div className="ray-lf-plot" style={{ height: H + 50 }}>
         {cc.buckets.map((v, i) => {
           const h = Math.max(4, (v / max) * H);
           const x = (i + 0.5) / cc.buckets.length;
@@ -116,11 +132,11 @@ export function CloseCurveFigure({ marketData }: { marketData: MarketData | null
         })}
         <span className="ray-lf-axis" style={{ bottom: 28 }} aria-hidden />
       </div>
-      <FigCap>
+      <How><p>
         Median growth from the current bid to the final price by time remaining, fitted from {totalN.toLocaleString()} bid
         histories — a lot 8+ days out multiplies {cc.buckets[cc.buckets.length - 1].toFixed(1)}× by the close. This is the
         curve the Gap lane projects with.
-      </FigCap>
+      </p></How>
     </figure>
   );
 }
@@ -155,36 +171,33 @@ export function CoverageFunnel({ backtest }: { backtest: Backtest | null }) {
         The range a sale price is expected to land in around the engine&rsquo;s value call, as a multiple of the call, for each
         confidence tier{calN ? <>, fitted on {calN.toLocaleString()} replayed sales</> : null}.
       </FigHead>
-      <div className="ray-lf-plot" style={{ height: 150 }}>
-        <span style={{ position: 'absolute', top: 0, bottom: 26, left: `${X(1)}%`, borderLeft: '1px dashed var(--chart-ref)' }} aria-hidden />
-        <span className="ray-lf-lbl" style={{ bottom: 8, left: `${X(1)}%` }}>1.0× · the call</span>
-        {tiers.map((t, i) => {
-          const y = 14 + i * 38;
-          return (
-            <React.Fragment key={t}>
-              <span className="ray-lf-vlbl" style={{ top: y - 4, left: 0, color: TIER_INK[t], fontWeight: 500 }}>{t === 'high' ? 'High' : t === 'medium' ? 'Medium' : 'Low'}</span>
-              <span style={{
-                position: 'absolute', top: y + 12, left: `${X(band[t].lo)}%`, width: `${X(band[t].hi) - X(band[t].lo)}%`,
-                height: 5, borderRadius: 3, background: TIER_INK[t], opacity: t === 'high' ? 0.9 : t === 'medium' ? 0.55 : 0.3,
-              }} aria-hidden />
-              <span className="ray-lf-vlbl" style={{ top: y + 6, left: `calc(${X(band[t].lo)}% - 4px)`, transform: 'translateX(-100%)' }}>
-                {band[t].lo.toFixed(2)}×
-              </span>
-              <span className="ray-lf-vlbl" style={X(band[t].hi) > 62
-                ? { top: y - 4, left: `${X(band[t].hi)}%`, transform: 'translateX(-100%)' }
-                : { top: y + 6, left: `calc(${X(band[t].hi)}% + 6px)` }}>
-                {band[t].hi.toFixed(2)}×{cov?.[t] != null ? ` · ${cov[t]}% inside, ${covBasis}` : ''}
-              </span>
-            </React.Fragment>
-          );
-        })}
+      {/* ROW GRAMMAR (the venue strip's): a tier is a name, its range in
+          words, and its band on a shared log track around the 1.0× rule —
+          labels never share a line with the band, so they cannot collide */}
+      <div className="ray-lf-bands">
+        {tiers.map(t => (
+          <div key={t} className="ray-lf-band">
+            <span className="k" style={{ color: TIER_INK[t] === 'var(--color-text-faint)' ? 'var(--color-text-muted)' : TIER_INK[t] }}>{t === 'high' ? 'High' : t === 'medium' ? 'Medium' : 'Low'}</span>
+            <span className="v">{band[t].lo.toFixed(2)}× to {band[t].hi.toFixed(2)}×{cov?.[t] != null ? ` · ${cov[t]}% inside` : ''}</span>
+            <span className="t" aria-hidden>
+              <i className="z" style={{ left: `${X(1)}%` }} />
+              <i className="b" style={{
+                left: `${X(band[t].lo)}%`, width: `${X(band[t].hi) - X(band[t].lo)}%`,
+                background: TIER_INK[t], opacity: t === 'high' ? 0.9 : t === 'medium' ? 0.55 : 0.4,
+              }} />
+            </span>
+          </div>
+        ))}
+        <div className="ray-lf-band-axis" aria-hidden>
+          <span className="ray-lf-lbl" style={{ top: 0, left: `${X(1)}%` }}>1.0× · the call</span>
+        </div>
       </div>
-      <FigCap>
+      <How><p>
         Conformal prediction bands around the engine&apos;s value calls, by confidence tier
         {cov?.high != null
           ? <> — the realized price landed inside its band {cov.high}% of the time ({covBasis}{hasOOS ? ', held-out replay' : ', the fitting replay'}){tiers.every(t => cov?.[t] === cov?.high) ? ' at every tier (that symmetry is the design: the tier moves the WIDTH, never the promise)' : ''}</>
           : <> — coverage not yet measured; the tier moves the WIDTH, never the promise</>}.
-      </FigCap>
+      </p></How>
     </figure>
   );
 }
@@ -222,7 +235,8 @@ export function VenueStrip({ marketData }: { marketData: MarketData | null }) {
                   background: 'var(--chart-grid)',
                 }} />
                 <i className="ray-lf-dot" style={{
-                  top: '50%', left: `${X(f)}%`, width: 9, height: 9, marginTop: -0.5,
+                  // centred ON the row's rule (the shared dot class hangs a dot below its anchor)
+                  top: '50%', left: `${X(f)}%`, width: 9, height: 9, transform: 'translate(-50%, -50%)',
                   background: up ? 'var(--color-up)' : down ? 'var(--color-down)' : 'var(--color-text-muted)',
                 }} />
               </span>
@@ -238,11 +252,11 @@ export function VenueStrip({ marketData }: { marketData: MarketData | null }) {
           <span className="ray-lf-vval" />
         </div>
       </div>
-      <FigCap>
+      <How><p>
         The venue multiplier the engine applies when a comp sold in a different room — the same object trades
         {' '}{Math.max(...rows.map(r => r[1])).toFixed(2)}× in the hottest room against {Math.min(...rows.map(r => r[1])).toFixed(2)}×
         in the coolest. Signed inks here are measured venue effects, fitted from cross-house repeat comparisons.
-      </FigCap>
+      </p></How>
     </figure>
   );
 }
@@ -335,13 +349,13 @@ export function DepthField({ lots, scope = 'all' }: { lots: AuctionLot[]; scope?
           </span>
         ))}
       </div>
-      <FigCap>
+      <How><p>
         {pts.length} live lots against their comps — filled dots carry a printed bid, rings carry only an ask
         (estimate midpoint vs the comp median). Vertical is the price&apos;s distance from the comps (below the dashed
         rule = priced under them, {Math.round((below / pts.length) * 100)}% of the field right now); horizontal is the
         comp median (log). Hue is the market, size is comp-pool depth, opacity is engine confidence. Every point opens
         its lot.
-      </FigCap>
+      </p></How>
     </div>
   );
 }
@@ -381,43 +395,40 @@ export function RepeatSaleRoom({ marketData, scope }: { marketData: MarketData |
       </FigHead>
       <div className="an-chart">
         <HeroChart anchor={built} height={220} compact play={false} hideTickLabels={false} zeroNote="" />
+        <ChartText lines={[{ label: `Repeat-sale index, change since ${built.points[0].period}`, points: built.points }]} fmt={v => `${v > 0 ? '+' : ''}${Math.round(v)}%`} />
       </div>
       {horizons.length > 0 && (
-        <p className="an-foot" style={{ marginBottom: 0 }}>The change over each horizon the index publishes, with its 95% interval:</p>
+        <p className="an-foot" style={{ marginBottom: 0 }}>The change over each horizon the index publishes, with its 95% interval (the dashed rule is no change):</p>
       )}
       {horizons.length > 0 && (
-        <div className="ray-lf-plot" style={{ height: horizons.length * 26 + 26, marginTop: 8 }}>
-          <span style={{ position: 'absolute', top: 0, bottom: 22, left: `${HX(0)}%`, borderLeft: '1px dashed var(--chart-ref)' }} aria-hidden />
-          <span className="ray-lf-lbl" style={{ bottom: 4, left: `${HX(0)}%` }}>0%</span>
-          {horizons.map((x, i) => {
-            const y = 4 + i * 26;
+        /* ROW GRAMMAR: horizon | interval on a shared track | the figure in
+           words. The dashed rule is no change; nothing shares a line with it */
+        <div className="ray-lf-hz">
+          {horizons.map(x => {
             const dir = (x.v!.changePct ?? 0) >= 0;
+            const ink = dir ? 'var(--color-up)' : 'var(--color-down)';
             return (
-              <React.Fragment key={x.h}>
-                <span className="ray-lf-vlbl" style={{ top: y, left: 0, fontWeight: 500, color: 'var(--color-fg)' }}>{x.h}</span>
-                <span style={{
-                  position: 'absolute', top: y + 5, left: `${HX(x.v!.ciLoPct!)}%`, width: `${HX(x.v!.ciHiPct!) - HX(x.v!.ciLoPct!)}%`,
-                  height: 4, borderRadius: 2, background: dir ? 'var(--color-up)' : 'var(--color-down)', opacity: 0.32,
-                }} aria-hidden />
-                <span className="ray-lf-dot" style={{
-                  top: y + 11, left: `${HX(x.v!.changePct!)}%`, width: 8, height: 8,
-                  background: dir ? 'var(--color-up)' : 'var(--color-down)',
-                }} aria-hidden />
-                <span className="ray-lf-vlbl" style={HX(x.v!.ciHiPct!) > 72
-                  ? { top: y, left: `calc(${HX(x.v!.ciLoPct!)}% - 10px)`, transform: 'translateX(-100%)', fontVariantNumeric: 'tabular-nums' }
-                  : { top: y, left: `calc(${HX(x.v!.ciHiPct!)}% + 10px)`, fontVariantNumeric: 'tabular-nums' }}>
-                  {(x.v!.changePct! >= 0 ? '+' : '')}{x.v!.changePct!.toFixed(0)}% [{x.v!.ciLoPct!.toFixed(0)}, {x.v!.ciHiPct!.toFixed(0)}]
+              <div key={x.h} className="ray-lf-hzrow">
+                <span className="k">{x.h}</span>
+                <span className="t" aria-hidden>
+                  <i className="z" style={{ left: `${HX(0)}%` }} />
+                  <i className="b" style={{ left: `${HX(x.v!.ciLoPct!)}%`, width: `${HX(x.v!.ciHiPct!) - HX(x.v!.ciLoPct!)}%`, background: ink }} />
+                  <i className="d" style={{ left: `${HX(x.v!.changePct!)}%`, background: ink }} />
                 </span>
-              </React.Fragment>
+                <span className="v">
+                  <b style={{ color: dir ? 'var(--color-up)' : 'var(--color-down-text, var(--color-down))' }}>{(x.v!.changePct! >= 0 ? '+' : '−')}{Math.abs(x.v!.changePct!).toFixed(0)}%</b>
+                  {' '}{x.v!.ciLoPct!.toFixed(0)}% to {x.v!.ciHiPct!.toFixed(0)}%
+                </span>
+              </div>
             );
           })}
         </div>
       )}
-      <FigCap>
+      <How><p>
         The same physical object selling twice is the cleanest price evidence auctions produce — {rs.nPairs?.toLocaleString()}
         {' '}pairs across {rs.nObjects?.toLocaleString()} objects, GLS-fit, rebased to the window start. Whiskers are the
         95% intervals of the published horizons; unpublishable horizons abstain and are absent.
-      </FigCap>
+      </p></How>
     </figure>
   );
 }
@@ -530,7 +541,7 @@ export function CompositeParts({ marketData }: { marketData: MarketData | null }
           }}>{built.periods[i].replace('-', ' ')}</span>
         ))}
       </div>
-      <FigCap>
+      <How><p>
         The all-market hedonic composite (ink) over its seven vertical component fits, every line rebased to{' '}
         {built.periods[0].replace('-', ' ')} and ending at the last complete quarter — the composite glides while its
         parts whipsaw, ending {Math.round(built.spread)} points apart. Over this window the pooled fit prints{' '}
@@ -539,7 +550,7 @@ export function CompositeParts({ marketData }: { marketData: MarketData | null }
         as the laboratory above{built.nLots ? <> — {built.nLots.toLocaleString()} lots pooled,</> : <> —</>}{' '}
         {built.nEndQ.toLocaleString()} in the end quarter. Component lines are context in the laboratory&rsquo;s market
         inks, not certified moves.
-      </FigCap>
+      </p></How>
     </figure>
   );
 }
@@ -589,7 +600,7 @@ export function BidVelocityFigure({ lots, scope = 'all' }: { lots: AuctionLot[];
           How many bids each upcoming lot holds today: the share of {n.toLocaleString()} lots{scope !== 'all' ? ` in ${marketNameLc(scope)}` : ''} with
           a public bid count that sit at each number of bids.
         </FigHead>
-        <div className="ray-lf-plot" style={{ height: H + 28 }}>
+        <div className="ray-lf-plot" style={{ height: H + 50 }}>
           {cnt.map((c, i) => {
             const h = Math.max(2, (c / maxC) * H);
             const x = (i + 0.5) / cnt.length;
@@ -604,7 +615,7 @@ export function BidVelocityFigure({ lots, scope = 'all' }: { lots: AuctionLot[];
                   borderRadius: '3px 3px 0 0',
                 }} aria-hidden />
                 <span className="ray-lf-lbl" style={{ bottom: 28 + h + 5, left: `${x * 100}%`, color: zero ? 'var(--color-text-muted)' : 'var(--color-fg)', fontWeight: 500 }}>
-                  {Math.round((c / n) * 100)}%
+                  {c > 0 && c / n < 0.005 ? '<1%' : `${Math.round((c / n) * 100)}%`}
                 </span>
                 <span className="ray-lf-lbl" style={{ bottom: 10, left: `${x * 100}%` }}>{VEL_LABELS[i]}</span>
               </React.Fragment>
@@ -612,12 +623,12 @@ export function BidVelocityFigure({ lots, scope = 'all' }: { lots: AuctionLot[];
           })}
           <span className="ray-lf-axis" style={{ bottom: 28 }} aria-hidden />
         </div>
-        <FigCap>
+        <How><p>
           Bids per lot across {n.toLocaleString()} upcoming lots, {basis} The median lot holds {d.med} bid{d.med === 1 ? '' : 's'}
           {' '}({d.medActive} among the {d.active.length.toLocaleString()} already bid on); the hollow bar is
           the {d.zero.toLocaleString()} at zero — an exposed book no one has bid into yet, not a missing read.
           Counts refresh nightly, close-day lots intraday.
-        </FigCap>
+        </p></How>
       </figure>
     );
   }
@@ -655,11 +666,11 @@ export function BidVelocityFigure({ lots, scope = 'all' }: { lots: AuctionLot[];
         ))}
         <span className="ray-lf-axis" style={{ bottom: 26 }} aria-hidden />
       </div>
-      <FigCap>
+      <How><p>
         Each dot is one upcoming lot placed by its printed bid count (log axis) — {d.active.length} lots carrying at
         least one bid out of {n} exposed books{d.zero > 0 ? <> ({d.zero} at zero sit off the log axis)</> : null},{' '}
         {basis} Too thin for a histogram, so every lot is drawn; the dashed rule is the median.
-      </FigCap>
+      </p></How>
     </figure>
   );
 }

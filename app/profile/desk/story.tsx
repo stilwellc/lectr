@@ -14,7 +14,8 @@ import CloseClock from '../../components/CloseClock';
 import { formatEstimate } from '../../components/LotCard';
 import { displayMakerOf } from '../../lib/maker-subjects';
 import { safeHref } from '../../lib/safe-href';
-import { craftTitle, httpsImg, sizedImg } from '../../utils';
+import { httpsImg, sizedImg } from '../../utils';
+import { craftTitle } from './title';
 import { MyMax } from './mymax';
 
 export interface Story { lot: AuctionLot; when: React.ReactNode; pill?: React.ReactNode }

@@ -16,6 +16,7 @@ import { useDeskInternals } from '../provider';
 import { useDailyPreview } from '../nudge';
 import { EditionButton } from '../edition';
 import { RoomHead } from '../../head';
+import { say } from '../undo';
 import type { SectionProps, SectionMeta } from '../types';
 
 /** the strip has no rail pill (it never had one) — `g a` still lands on it */
@@ -91,12 +92,23 @@ function DailyDeskRow() {
   if (!preview && user && (state === 'unavailable' || state === 'loading')) return null;
   const on = state === 'on';
   const live = preview || !!user;
+  // the switch answers like every other action on the desk: the toast says what
+  // it did once the account has taken it — and says so when it did not (the
+  // hook puts the switch back; without a word that looked like a dead control)
+  const want = React.useRef<boolean | null>(null);
+  React.useEffect(() => {
+    if (busy || want.current == null) return;
+    const asked = want.current;
+    want.current = null;
+    if ((state === 'on') === asked) say(asked ? 'Daily Desk email on · arrives each morning' : 'Daily Desk email off');
+    else say('Couldn’t save that — try the switch again');
+  }, [busy, state]);
   return (
     <Row id="daily-desk" label="Daily Desk email"
       note={<>Your desk as a morning email, 7 AM ET.{!live && auth.authEnabled ? <> Needs you signed in.</> : null}</>}>
       {live ? (
         <>
-          <Switch on={on} busy={busy} disabled={busy} label="Email me the Daily Desk" onChange={v => set(v)} />
+          <Switch on={on} busy={busy} disabled={busy} label="Email me the Daily Desk" onChange={v => { want.current = v; set(v); }} />
           <span className="ck-acct-word">{on ? <>On{user?.email ? <> · to {user.email}</> : null}</> : 'Off'}</span>
         </>
       ) : auth.authEnabled ? (

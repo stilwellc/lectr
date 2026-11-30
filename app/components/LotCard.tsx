@@ -105,16 +105,19 @@ export function SaveGlyph({ on }: { on: boolean }) {
   );
 }
 
-/** THE CARD'S LOADING FACE (lectr-system .lx-skel): the same plate and three
- *  lines, shimmering — a grid waiting on its lots holds its shape. */
+/** THE CARD'S LOADING FACE (lectr-system .lx-skel; globals P5): the card's own
+ *  boxes — the square plate, a two-line title, the meta line, the price — at
+ *  the final card's exact heights and gaps, so a grid waiting on its lots
+ *  holds its shape and nothing moves when they land. */
 export function LotCardSkeleton() {
   return (
     <div className="lx-lotcard lx-lotcard-skel" aria-hidden="true">
       <div className="lx-plate lx-skel" />
       <div className="lx-lotcard-body">
-        <span className="lx-skel lx-skel-line" style={{ width: '86%' }} />
-        <span className="lx-skel lx-skel-line" style={{ width: '58%' }} />
-        <span className="lx-skel lx-skel-line" style={{ width: '40%', marginTop: 6 }} />
+        <span className="lx-skel lx-skel-line lx-skel-t1" style={{ width: '88%' }} />
+        <span className="lx-skel lx-skel-line lx-skel-t2" style={{ width: '62%' }} />
+        <span className="lx-skel lx-skel-line lx-skel-m" style={{ width: '54%' }} />
+        <span className="lx-skel lx-skel-line lx-skel-p" style={{ width: '36%' }} />
       </div>
     </div>
   );

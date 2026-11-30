@@ -92,11 +92,11 @@ export default function Distributions({ allLots, statsByArtist, market, series }
           cursor: pointer;
           text-align: left;
         }
-        .ray-dist-disc-t { font-size: var(--t-body); font-weight: 500; }
+        .ray-dist-disc-t { font-size: var(--t-body); font-weight: 500; flex: none; }
         .ray-dist-disc-stat {
           font-family: var(--font-mono), monospace;
           font-size: 11.5px; color: var(--color-text-muted);
-          font-variant-numeric: tabular-nums; white-space: nowrap;
+          font-variant-numeric: tabular-nums; white-space: normal; text-align: right; min-width: 0; margin-left: auto;
         }
         .ray-dist-chev { flex-shrink: 0; align-self: center; color: var(--color-text-faint); transition: transform var(--duration-fast) var(--ease-signature); }
         .ray-dist-disc[aria-expanded=true] .ray-dist-chev { transform: rotate(180deg); }
@@ -131,9 +131,9 @@ export default function Distributions({ allLots, statsByArtist, market, series }
         title="How the market splits"
         note={`${active.sub}, on ${soldN.toLocaleString()} sold lots.`}
         action={(
-          <span className="an-seg" role="tablist" aria-label="Distribution view">
+          <span className="an-seg" role="group" aria-label="Distribution view">
             {tabs.map(t => (
-              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className="lx-chip" onClick={() => setTab(t.key)}>
+              <button key={t.key} type="button" aria-pressed={tab === t.key} className="lx-chip" onClick={() => setTab(t.key)}>
                 {t.label}
               </button>
             ))}

@@ -78,7 +78,8 @@ export default function SaveSearch({ filters, market }: { filters: FeedFilters; 
   return (
     <button
       className="ray-toolbar-reset"
-      style={{ color: state === 'saved' || state === 'device' || (state === 'idle' && onDevice) ? 'var(--color-fg)' : state === 'error' ? 'var(--color-text-secondary)' : 'var(--color-butter-text)' }}
+      // ink, never gold: a kept search is ink; the offer to keep one is the secondary ink
+      style={{ color: state === 'saved' || state === 'device' || (state === 'idle' && onDevice) ? 'var(--color-fg)' : 'var(--color-text-secondary)', opacity: state === 'busy' ? 0.6 : 1 }}
       title={user
         ? `Watch for new lots matching: ${name}`
         : onDevice

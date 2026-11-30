@@ -110,7 +110,10 @@ export function useSeenCalls(): { seen: ReadonlySet<string>; markSeen: (id: stri
     window.addEventListener('pageshow', sync);
     window.addEventListener('storage', sync);
     document.addEventListener('visibilitychange', onVis);
+    // a page left open past midnight: the new day starts with nothing seen
+    const tick = window.setInterval(onVis, 60_000);
     return () => {
+      window.clearInterval(tick);
       window.removeEventListener('pageshow', sync);
       window.removeEventListener('storage', sync);
       document.removeEventListener('visibilitychange', onVis);
@@ -161,17 +164,46 @@ function Plate({ item, large, tag, eager, seen, watching }: {
   item: BriefLot; large?: boolean; tag?: string | null; eager?: boolean; seen?: boolean; watching?: boolean;
 }) {
   const src = large ? item.imgLarge || item.img : item.img;
+  // how the photograph sits on its plate, read off the file once it lands:
+  //   none   no photograph, or one that did not load (or a 1px placeholder) —
+  //          the plate keeps its quiet monogram
+  //   small  a thumbnail far smaller than the plate — shown at its own size,
+  //          centred, never blown up into a blur
+  //   wait   still not here after a few seconds — the monogram meanwhile
+  const [fit, setFit] = useState<'none' | 'small' | 'wait' | null>(src ? null : 'none');
+  const imgRef = useRef<HTMLImageElement>(null);
+  const judge = useCallback((el: HTMLImageElement) => {
+    const w = el.naturalWidth, h = el.naturalHeight;
+    if (w < 4 || h < 4) { setFit('none'); return; }
+    const box = el.parentElement?.getBoundingClientRect();
+    // under half the plate on both sides: its own size reads better than a stretch
+    setFit(box && box.width > 0 && w < box.width * 0.5 && h < box.height * 0.5 ? 'small' : null);
+  }, []);
+  useEffect(() => {
+    setFit(src ? null : 'none');
+    const el = imgRef.current;
+    // a photograph that finished (or failed) before the page woke
+    if (el && el.complete) { if (el.naturalWidth > 0) judge(el); else setFit('none'); return; }
+    if (!el) return;
+    // a host that neither answers nor fails: after a beat the plate shows its
+    // monogram rather than standing blank (the photograph still lands over it)
+    const t = window.setTimeout(() => { if (!el.complete) setFit(f => (f === null ? 'wait' : f)); }, 3500);
+    return () => window.clearTimeout(t);
+  }, [src, judge]);
   return (
-    <span className={styles.bfPlate}>
-      <span className={styles.bfMono} aria-hidden>{(item.who || '?').charAt(0)}</span>
-      {src && (
+    <span className={styles.bfPlate} data-fit={fit ?? undefined} data-empty={src ? undefined : 'true'}>
+      <span className={styles.bfMono} aria-hidden>{(item.who || '?').trim().charAt(0).toUpperCase() || '?'}</span>
+      {src && fit !== 'none' && (
         <img
+          ref={imgRef}
           src={src}
           alt=""
           loading={eager ? undefined : 'lazy'}
+          fetchPriority={eager && large ? 'high' : undefined}
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          onLoad={(e) => judge(e.currentTarget)}
+          onError={() => setFit('none')}
         />
       )}
       {tag && <span className={styles.bfTag}>{tag}</span>}
@@ -237,7 +269,7 @@ export function CallCard({ item, lead, eager, path, place }: {
       <span className={styles.bfBody}>
         <span className={styles.bfWhoRow}>
           <span className={styles.bfWho}>{item.who}</span>
-          {item.closes && <span className={styles.bfWhen}>{item.closes}</span>}
+          {item.closes && <span className={styles.bfWhen}><span className={styles.bfSr}>Closes </span>{item.closes.charAt(0).toUpperCase() + item.closes.slice(1)}</span>}
         </span>
         <span className={styles.bfWhat}>{item.what}</span>
         {item.gap && <Gap gap={item.gap} />}
@@ -275,7 +307,7 @@ export function FeatureCard({ item, label, path, onOpen }: {
           <span className={styles.bfWho}>{item.who}</span>
           <span className={styles.bfWhat}>{item.what}</span>
           {(item.house || item.closes) && (
-            <span className={styles.bfHouse}>{[item.house, item.closes ? `closes ${item.closes}` : null].filter(Boolean).join(' · ')}</span>
+            <span className={styles.bfHouse}>{[item.house !== item.who ? item.house : null, item.closes ? `Closes ${item.closes}` : null].filter(Boolean).join(' · ')}</span>
           )}
         </span>
         <span className={styles.bfFeatureCall}>
@@ -288,15 +320,54 @@ export function FeatureCard({ item, label, path, onOpen }: {
   );
 }
 
-/** a card's place while the book is still loading */
+/** a card's place while the book is still loading — the same boxes as the
+ *  card it stands for, line for line, so nothing moves when the lot lands */
+const Sk = ({ w, h, r }: { w: number | string; h: number; r?: number }) => (
+  <span className={`${styles.bfSk} ray-sk`} style={{ width: w, height: h, borderRadius: r }} />
+);
 export function CallSkeleton({ feature }: { feature?: boolean }) {
+  if (feature) {
+    return (
+      <span className={styles.bfFeature} data-skeleton="true" aria-hidden>
+        <span className={`${styles.bfPlate} ${styles.bfSkPlate} ray-sk`} />
+        <span className={styles.bfFeatureBody}>
+          <span className={styles.bfFeatureName}>
+            <span className={styles.bfWho}><Sk w={150} h={15} /></span>
+            <span className={styles.bfWhat}><Sk w="84%" h={12} /></span>
+            <span className={styles.bfHouse}><Sk w="44%" h={11} /></span>
+          </span>
+          <span className={styles.bfFeatureCall}><Sk w={132} h={44} r={999} /></span>
+          <span className={styles.bfFacts}>
+            <span className={styles.bfFact}>
+              <span className={styles.bfFactK}><Sk w={64} h={11} /></span>
+              <span className={styles.bfFactV}><Sk w={84} h={14} /></span>
+            </span>
+            <span className={styles.bfFact}>
+              <span className={styles.bfFactK}><Sk w={96} h={11} /></span>
+              <span className={styles.bfFactV}><Sk w={56} h={14} /></span>
+            </span>
+          </span>
+        </span>
+      </span>
+    );
+  }
   return (
-    <span className={feature ? styles.bfFeature : styles.bfCall} data-skeleton="true" aria-hidden>
-      <span className={`${styles.bfPlate} ray-sk`} />
-      <span className={feature ? styles.bfFeatureBody : styles.bfBody}>
-        <span className="ray-sk" style={{ width: '46%', height: 15 }} />
-        <span className="ray-sk" style={{ width: '82%', height: 13 }} />
-        <span className="ray-sk" style={{ width: '58%', height: 24, marginTop: 4 }} />
+    <span className={styles.bfCall} data-skeleton="true" aria-hidden>
+      <span className={`${styles.bfPlate} ${styles.bfSkPlate} ray-sk`} />
+      <span className={styles.bfBody}>
+        <span className={styles.bfWhoRow}><span className={styles.bfWho}><Sk w={128} h={13} /></span></span>
+        <span className={styles.bfWhat}><Sk w="82%" h={12} /></span>
+        <span className={styles.bfGap}><Sk w="58%" h={24} /></span>
+        <span className={styles.bfFacts}>
+          <span className={styles.bfFact}>
+            <span className={styles.bfFactK}><Sk w={56} h={11} /></span>
+            <span className={styles.bfFactV}><Sk w={44} h={13} /></span>
+          </span>
+          <span className={styles.bfFact}>
+            <span className={styles.bfFactK}><Sk w={86} h={11} /></span>
+            <span className={styles.bfFactV}><Sk w={50} h={13} /></span>
+          </span>
+        </span>
       </span>
     </span>
   );
@@ -312,15 +383,15 @@ function PathBar({ items, path, allHref }: { items: BriefLot[]; path: CallsPath;
   const seenN = items.reduce((k, it) => k + (path.seen.has(it.id) ? 1 : 0), 0);
   const next = items.find(it => !path.seen.has(it.id)) || null;
   return (
-    <div className={styles.bfPath} data-done={next ? undefined : 'true'}>
+    <div className={styles.bfPath} data-done={next ? undefined : 'true'} role="group" aria-label="Your place in today’s calls">
       <span className={styles.bfPathRead}>
         {n > 1 && (
-          <span className={styles.bfTicks} aria-hidden>
+          <span className={styles.bfTicks} aria-hidden data-n={n}>
             {items.map(it => <i key={it.id} data-on={path.seen.has(it.id) ? 'true' : undefined} />)}
           </span>
         )}
         <span className={styles.bfPathText} aria-live="polite">
-          {!next ? 'You’re through today’s calls' : seenN === 0 ? (n === 1 ? 'One call today' : `${n} calls, strongest first`) : `${seenN} of ${n} seen`}
+          {!next ? (n === 1 ? 'You’ve seen today’s call' : `All ${n} calls seen`) : seenN === 0 ? (n === 1 ? '1 call today' : `${n} calls, strongest first`) : `${seenN} of ${n} seen`}
         </span>
       </span>
       {next ? (
@@ -339,7 +410,7 @@ const ROW_X = 'lectr:calls-x:';
 /** TODAY'S CALLS — a swipe row on a phone, three across on a desk.
  *  `skip` leaves out the leading card when the hero already carries it. */
 export function CallsRow({
-  items, pending, total, allHref, noneLine, noneAction, title, skip = 0, cap, path,
+  items, pending, total, allHref, noneLine, noneAction, title, titleHold = false, skip = 0, cap, path,
 }: {
   items: BriefLot[];
   /** the book is still loading: hold the row's place with skeletons */
@@ -353,6 +424,8 @@ export function CallsRow({
   /** …and the one next step from there */
   noneAction?: { label: string; href: string; onClick?: () => void } | null;
   title: string;
+  /** the title is not settled yet (the page before its book): a bar holds it */
+  titleHold?: boolean;
   skip?: number;
   cap: number;
   path: CallsPath;
@@ -397,10 +470,10 @@ export function CallsRow({
     <section className={styles.bfSec} aria-label={title} data-calls="true">
       {!empty && (
         <div className={styles.bfHead}>
-          <h2 className="lx-h2">{title}</h2>
+          <h2 className="lx-h2">{titleHold ? <Sk w={196} h={18} /> : title}</h2>
           {total > 0 && (
-            <Link href={allHref} className={styles.bfMore}>
-              See all {total.toLocaleString('en-US')}
+            <Link href={allHref} className={styles.bfMore} aria-label={`See all ${total.toLocaleString('en-US')} flagged ${total === 1 ? 'lot' : 'lots'} on the value desk`}>
+              {total === 1 ? 'The value desk' : `See all ${total.toLocaleString('en-US')}`}
             </Link>
           )}
         </div>
@@ -433,7 +506,17 @@ export function CallsRow({
             ))}
             {pending && Array.from({ length: Math.max(0, Math.min(cap, 3) - shown.length) }, (_, i) => <CallSkeleton key={`sk${i}`} />)}
           </div>
-          {!pending && <PathBar items={items} path={path} allHref={allHref} />}
+          {pending
+            ? (
+              <div className={styles.bfPath} data-skeleton="true" aria-hidden>
+                <span className={styles.bfPathRead}>
+                  <span className={styles.bfTicks}>{Array.from({ length: 7 }, (_, i) => <i key={i} />)}</span>
+                  <span className={styles.bfPathText}><Sk w={148} h={12} /></span>
+                </span>
+                <span className={`lx-pill ${styles.bfPathGo} ${styles.bfPathHold} ray-sk`} />
+              </div>
+            )
+            : <PathBar items={items} path={path} allHref={allHref} />}
         </>
       )}
     </section>
@@ -452,9 +535,9 @@ export function RecordLine({ edge, basis, onPersonalize }: {
   return (
     <div className={styles.bfRecord}>
       <Link href="/receipts" className={styles.bfRecordLink}>
-        <span className={styles.bfRecordFig}>+{edge} pts</span>
+        <span className={styles.bfRecordFig}>+{edge} {edge === 1 ? 'pt' : 'pts'}</span>
         <span className={styles.bfRecordText}>
-          <span className={styles.bfRecordLead}>Flagged lots hammered {edge} points above unflagged ones.</span>
+          <span className={styles.bfRecordLead}>Flagged lots hammered {edge} {edge === 1 ? 'point' : 'points'} above unflagged ones.</span>
           <span className={styles.bfRecordBasis}>{basis}</span>
         </span>
         <span className={styles.bfRecordGo}>The record</span>
@@ -476,7 +559,7 @@ export function DeskLinks({ rows }: { rows: { href: string; name: string; fig: s
       {rows.map((r) => (
         <Link key={r.href} href={r.href} className={styles.bfDoor}>
           <span className={styles.bfDoorName}>{r.name}</span>
-          <span className={styles.bfDoorWhat}><b>{r.fig}</b> {r.what}</span>
+          <span className={styles.bfDoorWhat}>{r.fig && <><b>{r.fig}</b>{' '}</>}{r.what}</span>
         </Link>
       ))}
     </nav>

@@ -38,8 +38,17 @@ export interface BarItem {
 
 const toneInk = (t?: 'up' | 'down') => (t === 'up' ? 'var(--color-up)' : t === 'down' ? 'var(--color-down-text)' : undefined);
 
-/** the nav's real height — the bar hangs under it */
-const navHeight = () => document.querySelector<HTMLElement>('.ray-artist-nav')?.offsetHeight ?? 64;
+/** where the nav ends on screen — the bar hangs under it. Its bottom edge, not
+ *  its height: on a phone the nav slides away while the reader scrolls down
+ *  (html[data-lx-nav=hidden], ArtistNav) and the bar rides up to the top with
+ *  it (top: var(--lx-top), rooms.css) — a fixed 52px left a gap the page
+ *  scrolled through above the segments. */
+const navHeight = () => {
+  const nav = document.querySelector<HTMLElement>('.ray-artist-nav');
+  if (!nav) return 64;
+  if (document.documentElement.dataset.lxNav === 'hidden') return 0;
+  return Math.max(0, Math.round(nav.getBoundingClientRect().bottom)) || nav.offsetHeight;
+};
 /** (pass 7) the desk has ended: its foot band (Account) has scrolled off above
  *  the nav — the bar has nothing left to point at and stands down over the
  *  site footer (it used to ride over "Every estimate, read against every hammer.") */
@@ -59,12 +68,11 @@ export function SectionBar({ items }: { items: BarItem[] }) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.top = `${navHeight()}px`;
     const cockpit = document.querySelector<HTMLElement>('.ck-cockpit') ?? document.querySelector<HTMLElement>('.dt-head');
     if (!cockpit || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver(
       ([e]) => setShow(!e.isIntersecting && e.boundingClientRect.top < 0 && !pastDesk()),
-      { rootMargin: `-${navHeight()}px 0px 0px 0px`, threshold: 0 },
+      { rootMargin: `-${document.querySelector<HTMLElement>('.ray-artist-nav')?.offsetHeight ?? 64}px 0px 0px 0px`, threshold: 0 },
     );
     io.observe(cockpit);
     return () => io.disconnect();

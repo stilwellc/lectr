@@ -37,7 +37,7 @@ export const colSpec = (k: ColKey) => COLS.find(c => c.k === k)!;
 
 /** the grid template a column set prints on (rides a CSS var) */
 export const gridTemplateOf = (cols: readonly ColKey[]) =>
-  `36px minmax(0,1fr) ${cols.map(k => colSpec(k).width).join(' ')} 18px`;
+  `36px minmax(0,1fr) ${cols.map(k => colSpec(k).width).join(' ')} 60px 18px`;
 
 /* ── THE TREND — complete quarters; a thin quarter (null) breaks the line ── */
 /** (r8) what a row's trend line reads, by its basis — and, where the line's
@@ -83,7 +83,7 @@ export function Spark({ values, w = 90, h = 22 }: { values: readonly (number | n
   let last = values.length - 1;
   while (last >= 0 && !(values[last] != null && values[last]! > 0)) last--;
   return (
-    <svg width={w} height={h} aria-hidden>
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden>
       {segs.map((pts, i) => pts.length > 1
         ? <polyline key={i} points={pts.join(' ')} fill="none" stroke="var(--lw-5, rgba(255, 255, 255, 0.5))" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
         : null)}
@@ -111,6 +111,8 @@ function countRender(id: string) {
 export interface EntityRowProps {
   r: Row; soldMax: number; isOpen: boolean; cols: ColKey[];
   isSel: boolean; isFollowed: boolean; authEnabled: boolean;
+  /** the compare tray is full: a row not in it cannot join */
+  compareFull?: boolean;
   /** the panel's live-book order (the URL's `ls`, while this row is open) */
   liveSort: LiveSort;
   /** the /makers view as a query string (links carry it) */
@@ -124,7 +126,7 @@ export interface EntityRowProps {
 }
 
 const EntityRow = React.memo(function EntityRow({
-  r, soldMax, isOpen, cols, isSel, isFollowed, authEnabled, liveSort, search,
+  r, soldMax, isOpen, cols, isSel, isFollowed, authEnabled, compareFull = false, liveSort, search,
   onToggleOpen, onToggleCompare, onToggleFollow, onLiveSort, onSeeLots,
 }: EntityRowProps) {
   countRender(r.id);
@@ -142,41 +144,41 @@ const EntityRow = React.memo(function EntityRow({
     switch (k) {
       case 'live': return (
         <span key={k} className="mk-cell mk-livecell" data-live={r.live > 0 || undefined}
-          title={r.flags > 0 ? `${r.live.toLocaleString()} live · ${r.flags} flagged below comparables` : undefined}>
+          title={r.flags > 0 ? `${r.live.toLocaleString('en-US')} live · ${r.flags.toLocaleString('en-US')} flagged below comparables` : undefined}>
           {r.flags > 0 && <span className="mk-flagdot"><span className="sr-only">{r.flags} flagged, </span></span>}
-          {r.live > 0 ? r.live.toLocaleString() : '—'}
+          {r.live > 0 ? r.live.toLocaleString('en-US') : <span className="sr-only">none live</span>}
         </span>
       );
       case 'median': return (
         <span key={k} className="mk-cell" title={medianTitle(r)}>
-          {r.median ? <>{formatPrice(r.median)}{r.medianN ? <i className="mk-n">n {r.medianN.toLocaleString()}</i> : null}</> : <span className="mk-faint">—</span>}
+          {r.median ? <>{formatPrice(r.median)}{r.medianN ? <i className="mk-n">n {r.medianN.toLocaleString('en-US')}</i> : null}</> : <span className="mk-word">too few sales</span>}
         </span>
       );
       case 'sold12': return (
         <span key={k} className="mk-cell mk-faint" title={r.sold12Since ? `last ${r.sold12} sales, since ${r.sold12Since} — not a 12-month window` : undefined}>
-          {r.sold12 > 0 ? (r.sold12Since ? `${r.sold12.toLocaleString()} since ${r.sold12Since}` : r.sold12.toLocaleString()) : '—'}
+          {r.sold12 > 0 ? (r.sold12Since ? `${r.sold12.toLocaleString('en-US')} since ${r.sold12Since}` : r.sold12.toLocaleString('en-US')) : <span className="sr-only">none</span>}
         </span>
       );
       case 'curve': return <span key={k} className="mk-cell mk-spark" aria-hidden title={r.spark && sparkReadable(r.spark) ? sparkTitle(r.bundle.s.sparkBasis, r.bundle.s.sparkYoyOff, r.yoy?.basis) : undefined}>{r.spark && sparkReadable(r.spark) ? <Spark values={r.spark} /> : <span className="mk-sparkgap" />}</span>;
       case 'yoy': return (
         <span key={k} className="mk-cell mk-delta" data-dir={yoyDir(r.yoy)} title={yoyTitle(r.yoy)}>
-          {r.yoy ? <span className="mk-trend" data-dir={yoyDir(r.yoy)}>{fmtPct(r.yoy.pct)}</span> : '—'}
+          {r.yoy ? <span className="mk-trend" data-dir={yoyDir(r.yoy)}>{fmtPct(r.yoy.pct)}</span> : <span className="sr-only">no clear read</span>}
         </span>
       );
-      case 'flags': return <span key={k} className="mk-cell mk-flags" data-hot={r.flags > 0 || undefined}>{r.flags > 0 ? r.flags.toLocaleString() : '—'}</span>;
+      case 'flags': return <span key={k} className="mk-cell mk-flags" data-hot={r.flags > 0 || undefined}>{r.flags > 0 ? r.flags.toLocaleString('en-US') : <span className="sr-only">none</span>}</span>;
       case 'sold': return (
         <span key={k} className="mk-cell mk-faint mk-soldcell">
-          {r.sold != null && r.sold > 0 ? r.sold.toLocaleString() : '—'}
+          {r.sold != null && r.sold > 0 ? r.sold.toLocaleString('en-US') : <span className="sr-only">none</span>}
           {r.sold != null && r.sold > 0 && (
             <span className="mk-soldtrack" aria-hidden><span style={{ width: `${Math.max(3, Math.round((r.sold / soldMax) * 100))}%` }} /></span>
           )}
         </span>
       );
-      case 'record': return <span key={k} className="mk-cell">{r.record ? fmtUsd(r.record.p) : '—'}</span>;
-      case 'settled': return <span key={k} className="mk-cell mk-faint">{r.revenue > 0 ? fmtUsd(r.revenue) : '—'}</span>;
+      case 'record': return <span key={k} className="mk-cell">{r.record ? fmtUsd(r.record.p) : <span className="sr-only">none tracked</span>}</span>;
+      case 'settled': return <span key={k} className="mk-cell mk-faint">{r.revenue > 0 ? fmtUsd(r.revenue) : <span className="sr-only">none</span>}</span>;
       case 'delta': return (
         <span key={k} className="mk-cell mk-delta" data-dir={r.verified ? r.verified.dir : undefined}>
-          {r.verified ? fmtPct(r.verified.changePct) : '—'}
+          {r.verified ? fmtPct(r.verified.changePct) : <span className="sr-only">not verified</span>}
         </span>
       );
     }
@@ -213,8 +215,8 @@ const EntityRow = React.memo(function EntityRow({
           )}
           <span className="mk-sub">
             {r.live > 0
-              ? <>{r.live.toLocaleString()} live{r.flags > 0 ? <> · <b className="mk-sub-flag">{r.flags.toLocaleString()} flagged</b></> : null}</>
-              : r.sold12 > 0 ? `${r.sold12.toLocaleString()} sold in 12 mo` : 'None live'}
+              ? <>{r.live.toLocaleString('en-US')} live{r.flags > 0 ? <> · <b className="mk-sub-flag">{r.flags.toLocaleString('en-US')} flagged</b></> : null}</>
+              : r.sold12 > 0 ? `${r.sold12.toLocaleString('en-US')} sold in 12 months` : 'None live'}
           </span>
           <span className="mk-tags">
             {r.tag && <span className="mk-tag">{r.tag}</span>}
@@ -224,21 +226,22 @@ const EntityRow = React.memo(function EntityRow({
           </span>
         </span>
         {cols.map(cell)}
+        <span className="mk-actslot" aria-hidden />
         <span className="mk-go" aria-hidden data-open={isOpen || undefined}><Flick size={10} /></span>
         {/* the phone cell's right side: ONE figure (the typical sale) and the
             year-on-year chip — green up, red down, grey when the move is not clear */}
         <span className="mk-mob">
-          <span className="mk-mob-fig" title={medianTitle(r)}>{r.median ? formatPrice(r.median) : <span className="mk-faint">—</span>}</span>
+          {r.median ? <span className="mk-mob-fig" title={medianTitle(r)}>{formatPrice(r.median)}</span> : null}
           {r.yoy && <span className="mk-trend" data-dir={yoyDir(r.yoy)} title={yoyTitle(r.yoy)}>{fmtPct(r.yoy.pct)}</span>}
         </span>
       </div>
 
       {/* hover actions — SIBLINGS of the row button (never nested interactive) */}
-      <span className="mk-acts">
+      <span className="mk-acts" data-sel={isSel || undefined}>
         {authEnabled && r.follow && (
-          <button type="button" className="mk-act" data-on={isFollowed || undefined}
+          <button type="button" className="mk-act mk-act-follow" data-on={isFollowed || undefined}
             aria-pressed={isFollowed} aria-label={isFollowed ? `Unfollow ${r.label}` : `Follow ${r.label}`}
-            title={isFollowed ? 'Following — alerts on every new lot' : 'Follow — alerts on every new lot'}
+            title={isFollowed ? 'Following: its new lots land on your desk' : 'Follow: its new lots land on your desk'}
             onClick={e => { e.stopPropagation(); onToggleFollow(r.follow!, r.label); }}>
             <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden>
               {isFollowed
@@ -249,12 +252,15 @@ const EntityRow = React.memo(function EntityRow({
         )}
         {r.canCompare && (
           <button type="button" className="mk-act" data-on={isSel || undefined}
-            aria-pressed={isSel} aria-label={isSel ? `Remove ${r.label} from compare` : `Compare ${r.label}`}
-            title={isSel ? 'In compare — click to remove' : 'Add to compare (or press c on the row)'}
+            aria-pressed={isSel} aria-disabled={compareFull && !isSel ? true : undefined}
+            aria-label={isSel ? `Remove ${r.label} from compare` : compareFull ? `Compare is full: remove a name to add ${r.label}` : `Compare ${r.label}`}
+            title={isSel ? 'In compare: press to remove' : compareFull ? 'Compare holds four names: remove one first' : 'Add to compare (or press c on the row)'}
             onClick={e => { e.stopPropagation(); onToggleCompare(r.id); }}>
-            <svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
-              <path d="M1.5 12.5L6 6l3 3.5 3.5-6" />
-              <path d="M1.5 9L5 4.5" opacity="0.45" />
+            <svg className="mk-act-cmp" width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+              <rect x="1.5" y="2" width="4.5" height="10" rx="1.2" /><rect x="8" y="2" width="4.5" height="10" rx="1.2" />
+            </svg>
+            <svg className="mk-act-pick" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              {isSel ? <path d="M2.5 7.5l3 3 6-7" /> : <path d="M7 1.5v11M1.5 7h11" />}
             </svg>
           </button>
         )}

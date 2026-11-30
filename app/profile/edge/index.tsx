@@ -22,12 +22,14 @@ import { CellGrid, Cell, ColorCell } from '../../components/cells';
 import { CalibrationMark } from '../../components/marks';
 import { RoomHead } from '../head';
 import { fmtFace } from '../../lib/lot-face';
-import { craftTitle, fmtSignedPct, formatDate } from '../../utils';
+import { fmtSignedPct } from '../../utils';
+import { craftTitle } from '../desk/title';
 import { SIGNED_SIGNAL_SINCE } from '../../lib/account';
 import {
   gradeDesk, biasText, dayOf, EDGE_MIN_N, EDGE_HIT_PCT, EDGE_MONTHS,
   type EdgeReport, type GradedCall, type MarketRow, estSideWord } from './edge';
 import { cardNumbersOf, cardLines, cardHasNumber, drawDeskCard, CARD_W, CARD_H, type CardLines } from './card';
+import { dayText } from '../desk/words';
 import './edge.css';
 
 const reportOf = (desk: DeskData): EdgeReport =>
@@ -68,7 +70,7 @@ function CallCard({ label, c }: { label: string; c: GradedCall }) {
       <div className="ns-well-body pe-call-body">
         <Link href={href} className="pe-call-ph" tabIndex={-1} aria-hidden="true"><Thumb src={c.img} label={c.maker || c.title} size={96} /></Link>
         <Link href={href} className="pe-call-title">{craftTitle(c.title, c.house)}</Link>
-        <div className="pe-call-sub pe-muted">{[c.maker, c.house, formatDate(c.date)].filter(Boolean).join(' · ')}{c.provisional ? ' · result provisional' : ''}</div>
+        <div className="pe-call-sub pe-muted">{[c.maker, c.house, dayText(c.date)].filter(Boolean).join(' · ')}{c.provisional ? ' · result provisional' : ''}</div>
         <div className="pe-call-line">
           called <b>{fmtFace(c.called)}</b> <span className="pe-muted">({pct(c.callPct)} vs {estSideWord(c.estSide)} {fmtFace(c.estMid)})</span> · hammer <b>{fmtFace(c.price)}</b> ·{' '}
           <b style={missInk(c.missPct)}>{pct(c.missPct)}</b> <span className="pe-muted">off your call</span>
@@ -124,7 +126,7 @@ function Receipts({ r }: { r: EdgeReport }) {
       <div className="dk-list" role="list">
         {vis.map(c => (
           <DeskRow key={c.id} lot={{ id: c.id, title: c.title, auctionHouse: c.house, imageUrl: c.img }} who={c.maker || c.title} attrs={{ role: 'listitem' }}
-            sub={`${[c.maker, c.house, c.marketLabel, formatDate(c.date)].filter(Boolean).join(' · ')}${c.provisional ? ' · provisional' : ''}`}
+            sub={`${[c.maker, c.house, c.marketLabel, dayText(c.date)].filter(Boolean).join(' · ')}${c.provisional ? ' · provisional' : ''}`}
             meta={<span className="dk-meta-fact">called <b>{fmtFace(c.called)}</b> <span className="pe-muted">({pct(c.callPct)} vs est. {fmtFace(c.estMid)})</span></span>}
             figureKind="hammer" figure={fmtFace(c.price)} figureSubText={`${pct(c.missPct)} off your call, a ${c.hit ? 'hit' : 'miss'}`}
             figureSub={<><b style={missInk(c.missPct)}>{pct(c.missPct)}</b> off your call · <span className={c.hit ? 'pe-landed' : 'pe-missed'}>{c.hit ? 'hit' : 'miss'}</span></>} />
@@ -248,7 +250,7 @@ function MyMaxBlock({ r }: { r: EdgeReport }) {
       <div className="dk-list" role="list">
         {rows.map(c => (
           <DeskRow key={c.id} lot={{ id: c.id, title: c.title, auctionHouse: c.house, imageUrl: c.img }} who={c.maker || c.title} attrs={{ role: 'listitem' }}
-            sub={[c.maker, c.house, formatDate(c.date)].filter(Boolean).join(' · ')}
+            sub={[c.maker, c.house, dayText(c.date)].filter(Boolean).join(' · ')}
             meta={<span className="dk-meta-fact">your max <b>{fmtFace(c.max)}</b></span>}
             figureKind="hammer" figure={fmtFace(c.price)} figureSubText={`${pct(c.missPct)} vs your max, ${c.inReach ? 'in reach' : 'past you'}`}
             figureSub={<><b style={missInk(c.missPct)}>{pct(c.missPct)}</b> · <span className={c.inReach ? 'pe-hit' : 'pe-faint'}>{c.inReach ? 'in reach' : 'past you'}</span></>} />
@@ -272,7 +274,7 @@ export default function EdgeSection({ desk }: SectionProps) {
   const ex = r.excluded;
   const whyNot = [
     ex.noCall ? `${ex.noCall} settled ${ex.noCall === 1 ? 'watch' : 'watches'} carried no signal when saved` : null,
-    ex.legacy ? `${ex.legacy} ${ex.legacy === 1 ? 'was' : 'were'} saved before ${formatDate(SIGNED_SIGNAL_SINCE)} (direction not recorded then)` : null,
+    ex.legacy ? `${ex.legacy} ${ex.legacy === 1 ? 'was' : 'were'} saved before ${dayText(SIGNED_SIGNAL_SINCE)} (direction not recorded then)` : null,
     ex.noEstimate ? `${ex.noEstimate} ${ex.noEstimate === 1 ? 'has' : 'have'} no estimate to grade against` : null,
     ex.afterHammer ? `${ex.afterHammer} ${ex.afterHammer === 1 ? 'was' : 'were'} saved after the hammer (a bookmark on a result is not a call)` : null,
   ].filter(Boolean).join(' · ');
@@ -288,7 +290,7 @@ export default function EdgeSection({ desk }: SectionProps) {
             ±{EDGE_HIT_PCT}%. <b>Median miss</b> and <b>bias</b> (which side of your calls the hammers ran) print at {EDGE_MIN_N} calls
             per row. <b>Streak</b> counts hits in a row in hammer order. <b>Engine agreement</b>: of the graded lots the
             engine still reads today, how many it reads on the side you saved. Saves with no signal at the time, saves
-            from before {formatDate(SIGNED_SIGNAL_SINCE)} (no direction recorded) and lots with no estimate are never graded; a result the
+            from before {dayText(SIGNED_SIGNAL_SINCE)} (no direction recorded) and lots with no estimate are never graded; a result the
             house has not finalised is labelled provisional. Nothing here is uploaded.
           </> }}
           sub={r.settled === 0

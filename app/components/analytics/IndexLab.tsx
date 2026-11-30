@@ -17,7 +17,7 @@ import HeroChart, { type HeroLine } from '../../preview/terminal/HeroChart';
 import { resolveHeroLayers, type HeroLayer } from '../../lib/heroLayers';
 import type { MarketData } from '../../hooks/useRayData';
 import Link from 'next/link';
-import { ChartCard, marketName, marketNameLc, usePhone } from './parts';
+import { ChartCard, ChartText, marketName, marketNameLc, usePhone } from './parts';
 import { usePersisted } from './return-state';
 
 const WINDOWS = [
@@ -111,7 +111,8 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
   const fmtLast = (last: number, kind: HeroLayer['kind'] | 'anchor') =>
     kind === 'volume'
       ? `${Math.round(last).toLocaleString()}/qtr`
-      : `${last > 0 ? '+' : ''}${Math.abs(last) >= 100 ? Math.round(last) : last.toFixed(1)}%`;
+      // a true minus sign, as every other signed figure on the site prints
+      : `${last > 0 ? '+' : last < 0 ? '−' : ''}${Math.abs(last) >= 100 ? Math.round(Math.abs(last)) : Math.abs(last).toFixed(1)}%`;
   // green/red on a signed price move only; a volume count is ink
   // a line in the key opens the thing it draws: a market's own desk on the
   // all view, the sub-market's page inside a market
@@ -150,10 +151,10 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
       tone={flat ? null : built.anchorLast > 0 ? 'good' : 'bad'}
       valueNote={<>{indexName.toLowerCase()} · {tf === 'MAX' ? `since ${first.period}` : tf}</>}
       action={(
-        <span className="an-seg" role="tablist" aria-label="Window">
+        <span className="an-seg" role="group" aria-label="Time window">
           {WINDOWS.map(w => (
-            <button key={w.key} type="button" role="tab" className="lx-chip"
-              aria-selected={tf === w.key} onClick={() => setTf(w.key)}>{w.key === 'MAX' ? 'Max' : w.key}</button>
+            <button key={w.key} type="button" className="lx-chip"
+              aria-pressed={tf === w.key} onClick={() => setTf(w.key)}>{w.key === 'MAX' ? 'Max' : w.key}</button>
           ))}
         </span>
       )}
@@ -192,6 +193,11 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
           band={hasHedonic}
           hideLineLabels
           zeroNote=""
+        />
+        <ChartText
+          lines={[built.anchor, ...built.main.map(x => x.line), ...built.sub.map(x => x.line)]
+            .filter(l => l.unit !== 'count').map(l => ({ label: l.key === '_idx' ? `${indexName}, change since ${first.period}` : l.label, points: l.points }))}
+          fmt={(v: number) => `${v > 0 ? '+' : ''}${Math.abs(v) >= 100 ? Math.round(v) : v.toFixed(1)}%`}
         />
       </div>
       <div className={`an-key an-key--cols${[...built.main, ...built.sub].some(x => x.kind === 'volume') ? ' an-key--one' : ''}`}>

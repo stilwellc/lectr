@@ -50,7 +50,8 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { AuctionLot } from '../../types';
-import { craftTitle, closeDayOf } from '../../utils';
+import { closeDayOf } from '../../utils';
+import { craftTitle } from './title';
 import { closeMsOf } from '../../lib/priority';
 import { closeIsTimed } from '../../lib/house-tz';
 import { displayMakerOf } from '../../lib/maker-subjects';

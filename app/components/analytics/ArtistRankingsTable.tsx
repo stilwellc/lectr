@@ -67,6 +67,24 @@ export function medianOverEstimatePct(lots: AuctionLot[]): number {
   return medianSorted(pcts);
 }
 
+/** the sentinels the rows carry for "no such figure" (a thin window, no estimates) */
+const isMissing = (key: SortKey, v: number): boolean =>
+  key === 'demand' || key === 'movement' ? v <= -9999
+    : key === 'overEstimate' ? v <= -999
+      : key === 'sellThrough' ? v < 0
+        : key === 'avgPrice' || key === 'medianSale' || key === 'recordPrice' || key === 'totalRevenue' ? !(v > 0)
+          : false;
+
+/** the phone's orders (a card row has no column heads to tap) */
+const PHONE_SORTS: [SortKey, string][] = [
+  ['totalRevenue', 'Sales value'], ['avgPrice', 'Average'], ['recordPrice', 'Record'], ['demand', 'Demand'],
+  ['overEstimate', 'Over estimate'], ['totalLots', 'Lots'], ['sellThrough', 'Sell-through'], ['name', 'A to Z'],
+];
+const PHONE_SORTS_BID: [SortKey, string][] = [
+  ['totalRevenue', 'Sales value'], ['medianSale', 'Median sale'], ['recordPrice', 'Record'], ['movement', '12-month shift'],
+  ['soldLots', 'Sold lots'], ['name', 'A to Z'],
+];
+
 const COLLAPSED_ROWS = 10;
 /** concluded (sold + bought-in) lots a sell-through needs — the same floor as
  *  scripts/sub-markets.ts */
@@ -197,7 +215,11 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
       if (key === 'name') {
         cmp = a.label.localeCompare(b.label);
       } else {
-        cmp = (a[key as keyof ArtistRow] as number) - (b[key as keyof ArtistRow] as number);
+        const va = a[key as keyof ArtistRow] as number, vb = b[key as keyof ArtistRow] as number;
+        // a row with no such figure goes last in BOTH directions
+        const ma = isMissing(key, va), mb = isMissing(key, vb);
+        if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
+        cmp = va - vb;
       }
       return sortDir === 'asc' ? cmp : -cmp;
     });
@@ -206,6 +228,10 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
   const sortedBid = useMemo(() => {
     const key: BidSortKey = (BID_SORT_KEYS as readonly SortKey[]).includes(sortKey) ? sortKey as BidSortKey : 'totalRevenue';
     const s = [...bidRows].sort((a, b) => {
+      if (key !== 'name') {
+        const ma = isMissing(key, a[key] as number), mb = isMissing(key, b[key] as number);
+        if (ma || mb) return ma === mb ? 0 : ma ? 1 : -1;
+      }
       const cmp = key === 'name'
         ? a.label.localeCompare(b.label)
         : (a[key] as number) - (b[key] as number);
@@ -277,6 +303,8 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
   );
 
   const shownRows = isBid ? sortedBid : sorted;
+  // the order actually applied (a stored key the other lens does not carry falls back to sales value)
+  const phoneKey: SortKey = (isBid ? (BID_SORT_KEYS as readonly SortKey[]) : ARTIST_SORT_KEYS).includes(sortKey) ? sortKey : 'totalRevenue';
   const rowNoun = isBid && lens === 'sport' ? 'sports' : 'makers';
 
   return (
@@ -377,21 +405,28 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
           font-weight: 500;
           font-variant-numeric: tabular-nums;
         }
+        .ray-rankings-card-none { font-family: var(--font-sans), sans-serif; font-size: 12px; font-weight: 400; color: var(--lx-ink-3); }
+        .ray-rankings-sorts { display: none; }
         @media (max-width: 768px) {
           .ray-rankings-scroll { display: none; }
           .ray-rankings-cards { display: block; }
+          .ray-rankings-sorts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 var(--s-3); }
+          /* the chosen chip names the figure: the rows do not repeat it */
+          .ray-rankings-card-k { display: none; }
+          .ray-rankings-card-trend { font-family: var(--font-sans), sans-serif; font-weight: 400; }
+          .ray-rankings-sorts .lx-chip { min-height: 44px; padding: 0 14px; font-size: 13px; }
         }
       `}</style>
 
       <SecHead
         title={rowNoun === 'sports' ? 'Sport rankings' : 'Maker rankings'}
-        note={<>{shownRows.length} {rowNoun}, ranked by any column (tap a column head). Sales value is every sold lot&rsquo;s price added up, in US dollars.</>}
+        note={<>{shownRows.length} {rowNoun}, ranked by any figure. Sales value is every sold lot&rsquo;s price added up, in US dollars.</>}
         action={(
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             {isBid && (
-              <span className="an-seg" role="tablist" aria-label="Rankings lens">
+              <span className="an-seg" role="group" aria-label="Rankings lens">
                 {([['sport', 'By sport'], ['collection', 'By collection']] as const).map(([k, label]) => (
-                  <button key={k} type="button" role="tab" aria-selected={lens === k} className="lx-chip" onClick={() => setLens(k)}>
+                  <button key={k} type="button" aria-pressed={lens === k} className="lx-chip" onClick={() => setLens(k)}>
                     {label}
                   </button>
                 ))}
@@ -402,6 +437,15 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
           </div>
         )}
       />
+
+      {/* the phone's order: every option in view, wrapped (the cards have no column heads) */}
+      <div className="ray-rankings-sorts" role="group" aria-label="Order the rankings by">
+        {(isBid ? PHONE_SORTS_BID : PHONE_SORTS).map(([k, label]) => (
+          <button key={k} type="button" className="lx-chip" aria-pressed={phoneKey === k} onClick={() => handleSort(k)}>
+            {label}{phoneKey === k && k !== 'name' ? <span aria-hidden> {sortDir === 'asc' ? '↑' : '↓'}</span> : null}
+          </button>
+        ))}
+      </div>
 
       {/* Glass frame; the table keeps its natural min width and scrolls
           inside the inner wrapper instead of widening the page. On ≤768px
@@ -449,13 +493,13 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
                     )}
                   </td>
                   <td className="ray-rankings-td" style={{ textAlign: 'right', color: 'var(--color-fg)' }}>
-                    {row.totalRevenue > 0 ? fmtMoney3(row.totalRevenue) : '—'}
+                    {row.totalRevenue > 0 ? fmtMoney3(row.totalRevenue) : null}
                   </td>
                   <td className="ray-rankings-td" style={{ textAlign: 'right', color: 'var(--color-fg)' }}>
-                    {row.medianSale > 0 ? fmtMoney3(row.medianSale) : '—'}
+                    {row.medianSale > 0 ? fmtMoney3(row.medianSale) : null}
                   </td>
                   <td className="ray-rankings-td ray-rankings-hide-mobile" style={{ textAlign: 'right' }}>
-                    {row.recordPrice > 0 ? fmtMoney3(row.recordPrice) : '—'}
+                    {row.recordPrice > 0 ? fmtMoney3(row.recordPrice) : null}
                   </td>
                   <td className="ray-rankings-td" style={{
                     textAlign: 'right',
@@ -464,7 +508,7 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
                     // never the measured-delta green/red
                     color: 'var(--color-text-muted)',
                   }}>
-                    {row.movement <= -9999 ? '—' : fmtSignedPct(row.movement)}
+                    {row.movement <= -9999 ? null : fmtSignedPct(row.movement)}
                   </td>
                   <td className="ray-rankings-td" style={{ textAlign: 'right', color: 'var(--color-text-muted)' }}>
                     {row.soldLots.toLocaleString()}
@@ -500,10 +544,10 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
                   {fmtMoney3(row.totalRevenue)}
                 </td>
                 <td className="ray-rankings-td" style={{ textAlign: 'right', color: 'var(--color-fg)' }}>
-                  {row.avgPrice > 0 ? fmtMoney3(row.avgPrice) : '—'}
+                  {row.avgPrice > 0 ? fmtMoney3(row.avgPrice) : null}
                 </td>
                 <td className="ray-rankings-td ray-rankings-hide-mobile" style={{ textAlign: 'right' }}>
-                  {row.recordPrice > 0 ? fmtMoney3(row.recordPrice) : '—'}
+                  {row.recordPrice > 0 ? fmtMoney3(row.recordPrice) : null}
                 </td>
                 <td className="ray-rankings-td" style={{
                   textAlign: 'right',
@@ -512,7 +556,7 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
                     ? 'var(--color-text-muted)'
                     : toneOf(row.demand) === 'up' ? 'var(--color-up)' : 'var(--color-down)',
                 }}>
-                  {row.demand <= -9999 ? '—' : formatDemand(row.demand)}
+                  {row.demand <= -9999 ? null : toneOf(row.demand) === 'flat' ? '0%' : formatDemand(row.demand)}
                 </td>
                 <td className="ray-rankings-td" style={{
                   textAlign: 'right',
@@ -521,13 +565,13 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
                     ? 'var(--color-text-muted)'
                     : toneOf(row.overEstimate) === 'up' ? 'var(--color-up)' : 'var(--color-down)',
                 }}>
-                  {row.overEstimate <= -999 ? '—' : fmtSignedPct(row.overEstimate, 1)}
+                  {row.overEstimate <= -999 ? null : fmtSignedPct(row.overEstimate, 1)}
                 </td>
                 <td className="ray-rankings-td" style={{ textAlign: 'right', color: 'var(--color-text-muted)' }}>
                   {row.totalLots.toLocaleString()}
                 </td>
                 <td className="ray-rankings-td ray-rankings-hide-mobile" style={{ textAlign: 'right', color: 'var(--color-text-muted)' }}>
-                  {row.sellThrough >= 0 ? `${row.sellThrough}%` : '—'}
+                  {row.sellThrough >= 0 ? `${row.sellThrough}%` : null}
                 </td>
               </tr>
             ))}
@@ -544,21 +588,31 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
             ? (expanded ? sortedBid : sortedBid.slice(0, COLLAPSED_ROWS)).map((row, i) => {
                 const inner = (
                   <>
-                    <span className="ray-rankings-card-rank">{row.pinLast ? '—' : String(i + 1)}</span>
+                    <span className="ray-rankings-card-rank">{row.pinLast ? null : String(i + 1)}</span>
                     <span className="ray-rankings-card-name" style={row.pinLast ? { color: 'var(--color-text-muted)' } : undefined}>
                       {row.href && <Tile label={row.label} />}
                       {row.label}
                     </span>
-                    <span className="ray-rankings-card-metric">
-                      <span className="ray-rankings-card-k">Sales value</span>
-                      {row.totalRevenue > 0 ? fmtMoney3(row.totalRevenue) : '—'}
-                      <span className="ray-rankings-card-trend" style={{
-                        // plain ink — descriptive shift, see the column caption
-                        color: 'var(--color-text-muted)',
-                      }}>
-                        {row.movement <= -9999 ? '— 12 mo' : `${fmtSignedPct(row.movement)} 12 mo`}
-                      </span>
-                    </span>
+                    {(() => {
+                      // the figure the list is ordered by, then sales value (or the 12-month shift) under it
+                      const k = phoneKey === 'medianSale' || phoneKey === 'recordPrice' || phoneKey === 'movement' || phoneKey === 'soldLots' ? phoneKey : 'totalRevenue';
+                      const lead = k === 'medianSale' ? (row.medianSale > 0 ? fmtMoney3(row.medianSale) : null)
+                        : k === 'recordPrice' ? (row.recordPrice > 0 ? fmtMoney3(row.recordPrice) : null)
+                          : k === 'movement' ? (row.movement <= -9999 ? null : fmtSignedPct(row.movement))
+                            : k === 'soldLots' ? row.soldLots.toLocaleString()
+                              : (row.totalRevenue > 0 ? fmtMoney3(row.totalRevenue) : null);
+                      const under = k === 'totalRevenue'
+                        ? (row.movement <= -9999 ? null : `${fmtSignedPct(row.movement)} in 12 months`)
+                        : (row.totalRevenue > 0 ? `${fmtMoney3(row.totalRevenue)} sold` : null);
+                      return (
+                        <span className="ray-rankings-card-metric">
+                          <span className="ray-rankings-card-k">{PHONE_SORTS_BID.find(x => x[0] === k)?.[1]}</span>
+                          {lead ?? <span className="ray-rankings-card-none">too few sales</span>}
+                          {/* plain ink: a descriptive shift, see the caption */}
+                          {under ? <span className="ray-rankings-card-trend" style={{ color: 'var(--color-text-muted)' }}>{under}</span> : null}
+                        </span>
+                      );
+                    })()}
                   </>
                 );
                 return row.href ? (
@@ -574,17 +628,32 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
                     <Tile label={row.label} />
                     {row.label}
                   </span>
-                  <span className="ray-rankings-card-metric">
-                    <span className="ray-rankings-card-k">Sales value</span>
-                    {fmtMoney3(row.totalRevenue)}
-                    <span className="ray-rankings-card-trend" style={{
-                      color: row.demand <= -9999 || toneOf(row.demand) === 'flat'
-                        ? 'var(--color-text-muted)'
-                        : toneOf(row.demand) === 'up' ? 'var(--color-up)' : 'var(--color-down)',
-                    }}>
-                      {row.demand <= -9999 ? '— demand' : `${formatDemand(row.demand)} demand`}
-                    </span>
-                  </span>
+                  {(() => {
+                    // the figure the list is ordered by, then sales value (or demand) under it
+                    const k = phoneKey === 'avgPrice' || phoneKey === 'recordPrice' || phoneKey === 'demand' || phoneKey === 'overEstimate' || phoneKey === 'totalLots' || phoneKey === 'sellThrough' ? phoneKey : 'totalRevenue';
+                    const signed = k === 'demand' ? row.demand : k === 'overEstimate' ? row.overEstimate : null;
+                    const lead = k === 'avgPrice' ? (row.avgPrice > 0 ? fmtMoney3(row.avgPrice) : null)
+                      : k === 'recordPrice' ? (row.recordPrice > 0 ? fmtMoney3(row.recordPrice) : null)
+                        : k === 'demand' ? (row.demand <= -9999 ? null : toneOf(row.demand) === 'flat' ? '0%' : formatDemand(row.demand))
+                          : k === 'overEstimate' ? (row.overEstimate <= -999 ? null : fmtSignedPct(row.overEstimate, 1))
+                            : k === 'totalLots' ? row.totalLots.toLocaleString()
+                              : k === 'sellThrough' ? (row.sellThrough >= 0 ? `${row.sellThrough}%` : null)
+                                : (row.totalRevenue > 0 ? fmtMoney3(row.totalRevenue) : null);
+                    const tone = (v: number) => (toneOf(v) === 'up' ? 'var(--color-up)' : toneOf(v) === 'down' ? 'var(--color-down-text, var(--color-down))' : 'var(--color-text-muted)');
+                    return (
+                      <span className="ray-rankings-card-metric" style={signed != null && lead ? { color: tone(signed) } : undefined}>
+                        <span className="ray-rankings-card-k">{PHONE_SORTS.find(x => x[0] === k)?.[1]}</span>
+                        {lead ?? <span className="ray-rankings-card-none">too few sales</span>}
+                        {k === 'totalRevenue'
+                          ? (row.demand <= -9999 ? null : (
+                            <span className="ray-rankings-card-trend" style={{ color: tone(row.demand) }}>
+                              {toneOf(row.demand) === 'flat' ? '0%' : formatDemand(row.demand)} demand
+                            </span>
+                          ))
+                          : (row.totalRevenue > 0 ? <span className="ray-rankings-card-trend" style={{ color: 'var(--color-text-muted)' }}>{fmtMoney3(row.totalRevenue)} sold</span> : null)}
+                      </span>
+                    );
+                  })()}
                 </Link>
               ))}
         </div>

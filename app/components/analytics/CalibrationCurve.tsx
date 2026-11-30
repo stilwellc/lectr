@@ -65,7 +65,7 @@ export default function CalibrationCurve({ backtest, bare = false, flagThreshold
 
   const panel = (
     <div style={{ marginTop: bare ? 0 : 4 }}>
-      <div style={{ height: phone ? 210 : 284 }}>
+      <div style={{ height: phone ? 210 : 284 }} aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={{ top: 8, right: phone ? 6 : 88, left: 0, bottom: 2 }}>
             <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
@@ -103,6 +103,16 @@ export default function CalibrationCurve({ backtest, bare = false, flagThreshold
           </LineChart>
         </ResponsiveContainer>
       </div>
+      {/* the plot's text equivalent */}
+      <table className="sr-only">
+        <caption>Share of lots that beat their high estimate, by how far comparable sales run over the estimate</caption>
+        <thead><tr><th scope="col">Comparable sales over the estimate</th>{drawn.map(m => <th key={m} scope="col">{NAMES[m]}</th>)}</tr></thead>
+        <tbody>
+          {base.map(r => (
+            <tr key={r.bucket}><th scope="row">{r.bucket}</th>{drawn.map(m => <td key={m}>{typeof r[m] === 'number' ? `${r[m]}%` : 'no figure'}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
       <div className="an-key">
         {drawn.map(m => (
           <span key={m}><i style={{ background: MARKET_COLORS[m] }} aria-hidden /><em>{NAMES[m]}</em></span>

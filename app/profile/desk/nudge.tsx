@@ -42,8 +42,8 @@ export function DailyNudge() {
   return (
     <div className="rail dk-nudge" role="note">
       <p>
-        Get this desk as a morning paper —{' '}
-        <a href="#account" className="dk-nudge-link" onClick={e => { e.preventDefault(); jump('account'); }}>turn on the Daily Desk <span aria-hidden>→</span></a>
+        Get your desk as a morning email —{' '}
+        <a href="#account" className="dk-nudge-link" onClick={e => { e.preventDefault(); jump('account'); }}>turn on the Daily Desk email <span aria-hidden>→</span></a>
       </p>
       <button type="button" className="dk-nudge-x" aria-label="Dismiss for now" title="Not now" onClick={dismiss}><span aria-hidden>×</span></button>
     </div>

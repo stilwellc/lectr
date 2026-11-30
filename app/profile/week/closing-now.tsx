@@ -25,7 +25,7 @@ import Flick from '../../components/Flick';
 import { formatEstimate } from '../../lib/estimate-text';
 import { displayMakerOf } from '../../lib/maker-subjects';
 import { safeHref } from '../../lib/safe-href';
-import { craftTitle } from '../../utils';
+import { craftTitle } from '../desk/title';
 import { closingNowOf, countdownText, localClock, dayWords, offsetWord, dayOffsetOf, bidsText, velocityText, cityOf } from './week';
 import { houseTzOf } from '../../lib/house-tz';
 import './week.css';

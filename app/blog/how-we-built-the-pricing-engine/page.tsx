@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import JsonLd from '../../components/JsonLd';
 import { postMeta, postLd } from '../posts';
 import BookTotal from '../../components/BookTotal';
-import Link from 'next/link';
 import ArtistNav from '../../components/ArtistNav';
 import meta from '../../../public/data/ray/meta.json';
 import marketJson from '../../../public/data/ray/market.json';
@@ -302,11 +301,13 @@ change%  =  100 · ( exp( τ_end − τ_start ) − 1 )`}
             <span className="nt-b">We publish less, on purpose — and everything we publish, we can defend.</span>
           </p>
           </NoteBody>
-          <p className="nt-cta">
-            <Link href="/analytics" className="lx-pill lx-pill--ink">See the verified movers</Link>
-            <Link href="/about" className="nt-link" style={{ fontSize: 14 }}>Or read the systems walk-through</Link>
-          </p>
-          <NoteNav slug="how-we-built-the-pricing-engine" />
+          <NoteNav
+            slug="how-we-built-the-pricing-engine"
+            links={[
+              { href: '/analytics', label: 'See the verified movers' },
+              { href: '/about', label: 'Read the systems walk-through' },
+            ]}
+          />
         </article>
       </div>
       <Colophon record={null} />

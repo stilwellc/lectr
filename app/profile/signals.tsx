@@ -23,7 +23,7 @@ import { clearSignals, unmarkLot, readSignals, SIGNALS_EVENT, SIGNALS_KEY, type 
 import AlertsInbox from '../components/AlertsInbox';
 import QuickStart from '../components/QuickStart';
 import { SignalMark } from '../components/marks';
-import { craftTitle } from '../utils';
+import { craftTitle } from './desk/title';
 import { RoomHead } from './head';
 
 const KIND_ORDER: FollowKind[] = ['maker', 'entity', 'cat', 'house'];

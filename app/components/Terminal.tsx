@@ -14,6 +14,7 @@ import { safeHref } from '../lib/safe-href';
 import Flick from './Flick';
 import CloseClock from './CloseClock';
 import { toast } from './Toast';
+import { useTheme } from './ThemeProvider';
 
 /**
  * Ray Terminal — what survived the restructure: the call the product stands
@@ -526,7 +527,19 @@ const NS_CLOSE_CSS = `
 .ray-close-facts a:hover { text-decoration-color: var(--color-fg); }
 .ray-close-facts .up { color: var(--color-up); font-weight: 500; }
 .ray-close-facts .down { color: var(--color-down-text, var(--color-down)); font-weight: 500; }
-.ray-close-base { margin-top: 56px; padding-top: 0; color: var(--color-text-faint); }
+.ray-close-base { margin-top: 56px; padding-top: 0; color: var(--color-text-faint); font-size: 12.5px; flex-wrap: wrap; gap: 12px 24px; }
+.ray-close-stamp { flex-wrap: wrap; row-gap: 10px; }
+.ray-close-theme {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 13px;
+  border: 1px solid var(--color-border-mid); border-radius: 999px; background: transparent;
+  color: var(--color-text-secondary); font-family: inherit; font-size: 12.5px; line-height: 1; white-space: nowrap; cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+.ray-close-theme:hover { background: var(--color-hover-item); color: var(--color-fg); }
+.ray-close-theme:active { transform: scale(0.98); }
+.ray-close-theme:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.ray-close-theme i { font-style: normal; color: var(--color-text-muted); }
+@media (max-width: 720px) { .ray-close-theme { min-height: 44px; padding: 0 16px; font-size: 13.5px; } }
 @media (max-width: 980px) {
   .ray-close-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .ray-close-thesis { max-width: 20ch; }
@@ -544,9 +557,8 @@ const NS_CLOSE_CSS = `
   .ray-close-line-k { padding-bottom: 2px; }
   .ray-close-line-links { flex-direction: row; flex-wrap: wrap; column-gap: 18px; }
   .ray-close-line-links a { min-height: 36px; font-size: 14.5px; }
-  .ray-close-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }
-  .ray-close-facts > div { min-height: 36px; border-bottom: none; border-top: 1px solid var(--hairline); }
-  .ray-close-facts > .ray-close-fact-wide, .ray-close-facts > div:last-child { grid-column: 1 / -1; }
+  /* one ruled column: label left, figure right (two columns left an odd third fact beside an empty cell) */
+  .ray-close-facts > div { min-height: 40px; border-bottom: none; border-top: 1px solid var(--hairline); }
   .ray-close-facts dd a { font-family: var(--font-sans), sans-serif; font-size: 13.5px; }
   .ray-close-base { margin-top: 18px; gap: 6px; }
   .ray-close-method span + span { display: none; }
@@ -611,6 +623,7 @@ export function Colophon({ lotCount, houseCount, record, lastCrawl }: {
   const [near, setNear] = useState(false);
   const ref = useRef<HTMLElement | null>(null);
   const meta = useColophonMeta();
+  const { theme, toggleTheme } = useTheme();
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === 'undefined') { setInView(true); setNear(true); return; }
@@ -629,7 +642,17 @@ export function Colophon({ lotCount, houseCount, record, lastCrawl }: {
 
   const lots = meta?.lots || lotCount || null;
   const crawl = lastCrawl || meta?.lastCrawl;
-  const read = crawl ? specDate(crawl) : null;
+  // the crawl stamp is a UTC instant; the reader's own calendar day is set
+  // after mount (the server's render is UTC — at 8pm in New York it read
+  // tomorrow's date)
+  const [localRead, setLocalRead] = useState<string | null>(null);
+  useEffect(() => {
+    if (!crawl) return;
+    const t = new Date(crawl);
+    // a date-only stamp names its own day; a full instant is read in the reader's zone
+    if (!isNaN(t.getTime()) && crawl.length > 10) setLocalRead(`${SPEC_MONTHS[t.getMonth()]} ${t.getDate()}`);
+  }, [crawl]);
+  const read = localRead || (crawl ? specDate(crawl) : null);
   const houses = meta?.houses || houseCount || null;
 
   return (
@@ -706,8 +729,17 @@ export function Colophon({ lotCount, houseCount, record, lastCrawl }: {
         {/* the imprint — the maker signs last, small, next to the edition line */}
         <div className="ray-close-base">
           <span className="ray-close-stamp">
-            {near && <img src="/brand/lectr-ink-lg.png" alt="lectr" className="ray-close-mark" />}
+            {near && <img src="/brand/lectr-ink-lg.png" alt="" className="ray-close-mark" width={411} height={264} loading="lazy" decoding="async" />}
             <span suppressHydrationWarning>© {new Date().getFullYear()} lectr · auction intelligence</span>
+            {/* the theme, where a desktop reader looks for it (a phone also has it in the More sheet) */}
+            <button type="button" className="ray-close-theme" onClick={toggleTheme} aria-pressed={theme === 'dark'} suppressHydrationWarning>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" />
+                <path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" stroke="none" />
+              </svg>
+              Dark mode
+              <i aria-hidden="true">{theme === 'dark' ? 'On' : 'Off'}</i>
+            </button>
           </span>
           <span className="ray-close-method">
             <span>Comps: same maker, same form, size-banded — medians, never means.</span>

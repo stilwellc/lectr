@@ -6,7 +6,7 @@ import { useFullLotsOnDemand, retryFullLoad } from '../hooks/useRayData';
 import { markFallbackProjections } from '../lib/page-data';
 import ArtistNav from '../components/ArtistNav';
 import { Colophon } from '../components/Terminal';
-import RayEntrance, { RayLoading } from '../components/RayEntrance';
+import RayEntrance from '../components/RayEntrance';
 import { closeDayOf, getUpcomingCounts, formatPrice, formatDate, craftTitle, fmtSignedPct, localToday, overEstimatePct } from '../utils';
 import { ARTIST_LABEL } from '../constants';
 import { makerLineOf } from '../lib/lot-labels';
@@ -68,6 +68,14 @@ const KIND: Record<ReceiptRow['k'], string> = { card: 'comps call', vsbid: 'bid 
 const ptsText = (d: number): string => `${d >= 0 ? '+' : '−'}${Math.abs(Math.round(d * 10) / 10)} pts`;
 /** a flag's gap in one unit: comps over the ask as a multiple (the /value column's) */
 const gapMultiple = (pct: number): string => (pct > 400 ? '5×+' : `${(pct / 100 + 1).toFixed(1)}×`);
+/** "Dec 9" in the reader's year, "Dec 9, 2025" otherwise; a date that does not parse prints nothing wrong */
+const dayText = (day: string | null | undefined): string => {
+  if (!day || isNaN(new Date(day).getTime())) return 'date not on file';
+  const full = formatDate(day);
+  return full.endsWith(`, ${localToday().slice(0, 4)}`) ? full.replace(/, \d{4}$/, '') : full;
+};
+/** a call's grade is only printable when both prices are real */
+const gradable = (r: { p: number; r: number }): boolean => r.p > 0 && r.r > 0 && Number.isFinite(r.r / r.p);
 
 export default function ReceiptsPage() {
   // LAZY CORPUS (Sep 2026 perf pass). Everything on this page except the
@@ -76,18 +84,21 @@ export default function ReceiptsPage() {
   // section 3 reads the sold corpus, so the corpus now opens on the reader's
   // ask (see the block below) instead of streaming at first paint. Measured:
   // 256.4MB → 10.8-11.0MB before network idle.
-  const { allLots, lastCrawl, loading, fullLoaded, fullError, fullRequested, requestFullLots, backtest, market } =
-    useFullLotsOnDemand(false);
+  const ray = useFullLotsOnDemand(false);
+  const { allLots, lastCrawl, loading, fullLoaded, fullError, fullRequested, requestFullLots, backtest, market } = ray;
+  // the eager payload failed outright: the scorecard cannot print, and the page says so
+  const loadError = !loading && !backtest && !!(ray as { error?: string | null }).error;
 
   const [tape, setTape] = useState<ReceiptsFile | null | 'missing'>(null);
+  const [tapeTry, setTapeTry] = useState(0);
   useEffect(() => {
     let dead = false;
-    fetch('/data/ray/receipts.json')
+    fetch('/data/ray/receipts.json', tapeTry ? { cache: 'reload' } : undefined)
       .then(r => (r.ok ? r.json() : 'missing'))
-      .then(j => { if (!dead) setTape(j as ReceiptsFile | 'missing'); })
+      .then(j => { if (!dead) setTape(j && typeof j === 'object' && Array.isArray((j as ReceiptsFile).rows) ? (j as ReceiptsFile) : 'missing'); })
       .catch(() => { if (!dead) setTape('missing'); });
     return () => { dead = true; };
-  }, []);
+  }, [tapeTry]);
 
   // the summary also rides market.json — the freshest of the two wins
   const record: CallsRecord | null = useMemo(() => {
@@ -104,7 +115,7 @@ export default function ReceiptsPage() {
   const { rows, hiddenFb } = useMemo(() => {
     const all: ReceiptRow[] = tape && tape !== 'missing' ? tape.rows : [];
     const marked = markFallbackProjections(all);
-    const kept = marked.filter(r => !(r as { fb?: 1 }).fb);
+    const kept = marked.filter(r => !(r as { fb?: 1 }).fb && gradable(r));
     return { rows: kept, hiddenFb: marked.length - kept.length };
   }, [tape]);
 
@@ -154,6 +165,17 @@ export default function ReceiptsPage() {
   const [showAll, setShowAll] = useState(false);
   const shownLots = showAll ? tape60.lots : tape60.lots.slice(0, TAPE_CAP);
   const [measOpen, setMeasOpen] = useState(false);
+  const tapeTop = useRef<HTMLDivElement | null>(null);
+  /** folding the tape back must not strand the reader far below it */
+  const toggleAll = () => {
+    const closing = showAll;
+    setShowAll(v => !v);
+    if (!closing) return;
+    requestAnimationFrame(() => {
+      const el = tapeTop.current;
+      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior });
+    });
+  };
 
   // ── THE WAY BACK. `canBack`: the reader arrived from another page of the
   // site, so the page offers the way back to it. The page's own history entry
@@ -186,6 +208,8 @@ export default function ReceiptsPage() {
   }, []);
   const saveReturn = useCallback(() => {
     if (!canSave.current || window.location.pathname.replace(/\/+$/, '') !== '/receipts') return;
+    // the router can rewrite this entry's state after mount and drop the mark: put it back before leaving
+    try { if (!(window.history.state as { rxReturn?: unknown } | null)?.rxReturn) window.history.replaceState({ ...window.history.state, rxReturn: 1 }, ''); } catch { /* ignore */ }
     try { window.sessionStorage.setItem(RETURN_KEY, JSON.stringify({ y: Math.round(window.scrollY), ...live.current })); } catch { /* private mode */ }
   }, []);
   const tapeReady = !loading && tape !== null;
@@ -225,9 +249,7 @@ export default function ReceiptsPage() {
       <style dangerouslySetInnerHTML={{ __html: RECEIPTS_CSS }} />
       <ArtistNav activeSlug="receipts" upcomingCounts={getUpcomingCounts(allLots)} lastCrawl={lastCrawl ? formatDate(lastCrawl) : undefined} />
 
-      {loading ? (
-        <RayLoading />
-      ) : (
+      {(
         <RayEntrance animate>
           <section className="rail ray-enter rx-page">
             <header className="rx-top">
@@ -245,10 +267,42 @@ export default function ReceiptsPage() {
             {/* ── THE SCORECARD: the replayed record's lead figure, its two
                 supporting figures, then the forward tape's hit and miss tally.
                 Two populations, each under its own label, never summed. ── */}
+            {loading && !(F && U) && (
+              <div className="lx-card rx-score rx-score-sk" aria-busy="true" aria-label="Loading the record">
+                <div className="rx-score-lead" aria-hidden="true">
+                  <span className="lx-skel lx-skel-line" style={{ width: 130, marginTop: 0 }} />
+                  <span className="lx-skel rx-sk-fig" />
+                  <span className="lx-skel lx-skel-line" style={{ width: '82%' }} />
+                  <span className="lx-skel lx-skel-line" style={{ width: '56%' }} />
+                </div>
+                <div className="rx-score-pair" aria-hidden="true">
+                  {[0, 1, 2].map(i => (
+                    <div key={i} className="lx-stat">
+                      <span className="lx-skel rx-sk-stat" />
+                      <span className="lx-skel lx-skel-line" style={{ width: '80%' }} />
+                    </div>
+                  ))}
+                </div>
+                <div className="rx-tally" aria-hidden="true">
+                  <span className="lx-skel lx-skel-line" style={{ width: 240, marginTop: 0 }} />
+                  <span className="lx-skel rx-sk-bar" />
+                  <span className="lx-skel lx-skel-line" style={{ width: 160 }} />
+                </div>
+                <div className="rx-score-ctas" aria-hidden="true"><span className="lx-skel rx-sk-pill" /><span className="lx-skel rx-sk-pill" /></div>
+              </div>
+            )}
+            {loadError && (
+              <div className="rx-state" role="status">
+                <p>The replayed record didn&rsquo;t load.</p>
+                <div className="rx-state-links">
+                  <button type="button" className="lx-pill lx-pill--sm lx-pill--ink" onClick={() => retryFullLoad()}>Try again</button>
+                </div>
+              </div>
+            )}
             {F && U && (
               <div className="lx-card rx-score ray-enter">
                 <div className="rx-score-lead">
-                  <span className="rx-score-k">The replayed record</span>
+                  <h2 className="rx-score-k">The replayed record</h2>
                   <span className={`rx-score-v${fH - uH > 0 ? ' is-good' : fH - uH < 0 ? ' is-bad' : ''}`}>{ptsText(fH - uH)}</span>
                   <span className="rx-score-w">the edge {ham ? 'at the hammer' : 'all-in'}, flagged over unflagged lots</span>
                   <span className="rx-score-s">n&nbsp;=&nbsp;{F.n.toLocaleString()} flags{recScope ? <> · {recScope}</> : null}</span>
@@ -275,7 +329,7 @@ export default function ReceiptsPage() {
                   {ham && (
                     <div className="lx-stat">
                       <span className="lx-stat-v">{ptsText(F.medianPerfPct - U.medianPerfPct)}</span>
-                      <span className="lx-stat-k">the edge all-in, premium included</span>
+                      <span className="lx-stat-k">the edge all&#8209;in, premium included</span>
                     </div>
                   )}
                 </div>
@@ -283,11 +337,11 @@ export default function ReceiptsPage() {
                   <div className="rx-tally">
                     <div className="rx-tally-head">
                       <span>The forward tape · newest {tape60.n} graded calls</span>
-                      {record && <i>as of {formatDate(record.asOf)}</i>}
+                      {record && <i>as of {dayText(record.asOf)}</i>}
                     </div>
                     <div className="rx-bar" role="img" aria-label={`${tape60.hits} of ${tape60.n} calls landed within 30% of the price paid; ${tape60.n - tape60.hits} missed by more`}>
-                      <span className="rx-bar-hit" style={{ flexGrow: tape60.hits }} />
-                      <span className="rx-bar-miss" style={{ flexGrow: tape60.n - tape60.hits }} />
+                      {tape60.hits > 0 && <span className="rx-bar-hit" style={{ flexGrow: tape60.hits }} />}
+                      {tape60.n - tape60.hits > 0 && <span className="rx-bar-miss" style={{ flexGrow: tape60.n - tape60.hits }} />}
                     </div>
                     <div className="rx-tally-foot">
                       <span className="is-good"><b>{tape60.hits}</b> landed within 30%</span>
@@ -303,17 +357,48 @@ export default function ReceiptsPage() {
             )}
 
             {/* ── THE FORWARD TAPE ── */}
-            <div className="lx-sec ray-enter rx-tapesec">
+            <div className="lx-sec ray-enter rx-tapesec" ref={tapeTop}>
               <div className="lx-sec-head rx-sec-head">
                 <div>
                   <h2 className="lx-h2">The forward tape</h2>
                   <p className="lx-sec-note">Calls logged live, before the sale, graded once the lot sold.</p>
                 </div>
-                {record && !(F && U && tape60.n > 0) && <span className="lx-kicker" style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>as of {formatDate(record.asOf)}</span>}
+                {record && !(F && U && tape60.n > 0) && <span className="lx-kicker" style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>as of {dayText(record.asOf)}</span>}
               </div>
 
-              {!record && (
-                <p className="lx-note">The forward ledger opened Aug&nbsp;2026. Its first graded summary lands with the next nightly build.</p>
+              {/* the tape is still arriving: its own rows, held at their own height */}
+              {tape === null && (
+                <div className="rx-tape" aria-busy="true" aria-label="Loading the tape">
+                  <div className="rx-day" aria-hidden="true"><span className="lx-skel lx-skel-line" style={{ width: 110, marginTop: 0 }} /></div>
+                  {[0, 1, 2, 3, 4, 5].map(i => (
+                    <div key={i} className="rx-lot" aria-hidden="true">
+                      <span className="rx-lot-t">
+                        <span className="lx-skel lx-skel-line" style={{ width: `${78 - (i % 3) * 14}%`, marginTop: 0, height: 14 }} />
+                        <span className="lx-skel lx-skel-line" style={{ width: 150 }} />
+                      </span>
+                      <span className="rx-calls"><span className="lx-skel lx-skel-line" style={{ width: '100%', height: 24, marginTop: 0 }} /></span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {/* the tape did not load: say so, offer the retry and the record that did */}
+              {tape === 'missing' && (
+                <div className="rx-state" role="status">
+                  <p>The tape didn&rsquo;t load.{F && U ? <> The replayed record above is unaffected.</> : null}</p>
+                  <div className="rx-state-links">
+                    <button type="button" className="lx-pill lx-pill--sm lx-pill--ink" onClick={() => { setTape(null); setTapeTry(n => n + 1); }}>Try again</button>
+                    <Link href="/value" className="lx-pill lx-pill--sm">See today&rsquo;s flags</Link>
+                  </div>
+                </div>
+              )}
+              {/* loaded, and nothing graded is on it yet */}
+              {tape !== null && tape !== 'missing' && tape60.n === 0 && !(pending && record) && (
+                <div className="rx-state">
+                  <p>No graded call is on the tape yet. A row prints the night its lot sells.</p>
+                  <div className="rx-state-links">
+                    <Link href="/value" className="lx-pill lx-pill--sm lx-pill--ink">See today&rsquo;s flags</Link>
+                  </div>
+                </div>
               )}
 
               {pending && record && (
@@ -330,10 +415,10 @@ export default function ReceiptsPage() {
                     const newDay = i === 0 || shownLots[i - 1].sd !== g.sd;
                     return (
                       <React.Fragment key={g.id}>
-                        {newDay && <div className="rx-day">{g.sd ? <>Sold {formatDate(g.sd)}</> : <>Sale date not on file</>}</div>}
+                        {newDay && <h3 className="rx-day">{g.sd ? <>Sold {dayText(g.sd)}</> : <>Sale date not on file</>}</h3>}
                         <Link href={lotHref(g.id)} className="rx-lot" onClick={() => openFrom(shownLots.map(x => x.id))}>
                           <span className="rx-lot-t">
-                            <span>{r0.t ? craftTitle(r0.t) : g.id}</span>
+                            <span title={r0.t ? craftTitle(r0.t) : undefined}>{r0.t ? craftTitle(r0.t) : r0.h ? `${r0.h} lot (title not on file)` : 'Untitled lot'}</span>
                             {(r0.a || r0.h) ? <b>{[r0.a ? (ARTIST_LABEL[r0.a] || r0.a) : null, r0.h].filter(Boolean).join(' · ')}</b> : null}
                           </span>
                           <span className="rx-calls">
@@ -342,14 +427,14 @@ export default function ReceiptsPage() {
                               const hit = Math.abs(r.r / r.p - 1) <= HIT_BAND;
                               return (
                                 <span key={r.k} className="rx-call" title={
-                                  r.k === 'card' ? `Comps read, logged ${r.d}`
-                                  : r.k === 'gap' ? `Gap shelf call, logged ${r.d}${r.f ? ` · floor ${formatPrice(r.f)}` : ''}`
-                                  : r.k === 'quiet' ? `Sleeper appraisal, logged ${r.d}${r.f ? ` · opened ${formatPrice(r.f)}` : ''}`
-                                  : `Bid projection, logged ${r.d}${r.f ? ` · floor ${formatPrice(r.f)}` : ''}`}>
+                                  r.k === 'card' ? `Comps read, logged ${dayText(r.d)}`
+                                  : r.k === 'gap' ? `Gap shelf call, logged ${dayText(r.d)}${r.f ? ` · floor ${formatPrice(r.f)}` : ''}`
+                                  : r.k === 'quiet' ? `Sleeper appraisal, logged ${dayText(r.d)}${r.f ? ` · opened ${formatPrice(r.f)}` : ''}`
+                                  : `Bid projection, logged ${dayText(r.d)}${r.f ? ` · floor ${formatPrice(r.f)}` : ''}`}>
                                   <span className="rx-call-w">{KIND[r.k] || r.k} <b>{formatPrice(r.p)}</b> → sold <b>{formatPrice(r.r)}</b></span>
                                   {/* green is good and red is bad (the owner's rule): within 30% is a hit */}
                                   <span className={`lx-signal rx-call-d ${hit ? 'is-good' : 'is-bad'}`}>
-                                    {fmtSignedPct(delta)}<span className="sr-only"> {hit ? 'within 30% of the price paid' : 'more than 30% from the price paid'}</span>
+                                    <span aria-hidden="true" className="rx-call-m">{hit ? '✓' : '✕'}</span>{fmtSignedPct(delta)}<span className="sr-only"> {hit ? 'within 30% of the price paid' : 'more than 30% from the price paid'}</span>
                                   </span>
                                 </span>
                               );
@@ -361,7 +446,7 @@ export default function ReceiptsPage() {
                   })}
                   {tape60.lots.length > TAPE_CAP && (
                     <div className="rx-more">
-                      <button type="button" className="lx-pill" aria-expanded={showAll} onClick={() => setShowAll(v => !v)}>
+                      <button type="button" className="lx-pill" aria-expanded={showAll} onClick={toggleAll}>
                         {showAll ? `Show the first ${TAPE_CAP}` : `Show all ${tape60.lots.length} lots`}
                       </button>
                     </div>
@@ -474,12 +559,12 @@ export default function ReceiptsPage() {
                     </div>
                     {settledFlags.map(({ l, sig, vsEst }) => (
                       <Link key={l.id} href={lotHref(l.id)} className="rcp-cols rcp-row" onClick={() => openFrom(settledFlags.map(x => x.l.id))}>
-                        <span className="rcp-date">{formatDate(closeDayOf(l))}</span>
+                        <span className="rcp-date">{dayText(closeDayOf(l))}</span>
                         <span className="rcp-work">{makerLineOf(l).name && <><b>{makerLineOf(l).name}</b> </>}{craftTitle(l.title, l.auctionHouse)}</span>
                         <span className="rcp-num">{gapMultiple(Math.abs(Math.round(sig.pct)))}<span className="rcp-kind">under comps</span></span>
                         <span className="rcp-num" style={{ fontWeight: 600 }}>{formatPrice(l.priceUsd!)}</span>
                         <span className="rcp-num" style={vsEst != null ? { color: vsEst > 0 ? 'var(--color-up)' : vsEst < 0 ? 'var(--color-down-text)' : 'var(--color-text-muted)', fontWeight: 600 } : { color: 'var(--color-text-faint)' }}>
-                          {vsEst != null ? fmtSignedPct(Math.round(vsEst)) : '—'}
+                          {vsEst != null ? fmtSignedPct(Math.round(vsEst)) : 'no est.'}
                         </span>
                       </Link>
                     ))}
@@ -519,8 +604,8 @@ const RECEIPTS_CSS = `
   .rx-back:hover { color: var(--lx-ink); }
   .rx-back:focus-visible, .rx-meas:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; border-radius: 6px; }
   .rx-meas {
-    align-self: flex-start; min-height: 36px; padding: 4px 0 0; border: 0; background: none; cursor: pointer;
-    font-family: var(--font-sans), sans-serif; font-size: 12.5px; color: var(--lx-ink-3);
+    align-self: flex-start; min-height: 44px; padding: 4px 0 0; border: 0; background: none; cursor: pointer;
+    font-family: var(--font-sans), sans-serif; font-size: 12.5px; color: var(--lx-ink-2);
     text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--lx-line)); text-underline-offset: 3px;
   }
   .rx-meas:hover { color: var(--lx-ink); }
@@ -530,13 +615,26 @@ const RECEIPTS_CSS = `
   .rx-retry { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
 
   /* THE SCORECARD */
-  .rx-score { margin-top: var(--s-5); padding: var(--s-6); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-6) 56px; align-items: end; }
+  .rx-score { margin-top: var(--s-5); padding: var(--s-6); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s-6) 56px; align-items: center; }
+  @media (min-width: 641px) { .rx-page .lx-h2 { font-size: 28px; letter-spacing: -0.02em; } }
   .rx-score-lead { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .rx-score-k { font-size: 13px; color: var(--lx-ink-3); }
-  .rx-score-v { font-size: 88px; font-weight: 300; letter-spacing: -0.045em; line-height: 0.98; color: var(--lx-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rx-score-k { margin: 0; font-size: 13px; font-weight: 400; letter-spacing: 0; line-height: 1.4; color: var(--lx-ink-3); }
+  .rx-top .lx-h1 { text-wrap: balance; }
+  /* the scorecard while the record loads: the same grid, the same heights */
+  .rx-sk-fig { display: block; width: min(320px, 80%); height: 86px; margin: 4px 0 6px; border-radius: 12px; }
+  .rx-sk-stat { display: block; width: 70%; height: 30px; }
+  .rx-sk-bar { display: block; height: 10px; margin-top: 14px; border-radius: 3px; }
+  .rx-sk-pill { display: block; width: 150px; height: 44px; border-radius: 999px; }
+  .rx-score-sk .rx-tally .lx-skel-line { margin-top: 10px; }
+  .rx-score-sk .rx-tally .lx-skel-line:first-child { margin-top: 0; }
+  /* loaded with nothing to show, or not loaded: one line and the next step */
+  .rx-state { margin-top: var(--s-4); padding: var(--s-6) var(--s-4); text-align: center; border: 1px solid var(--lx-line); border-radius: var(--r-card); background: var(--lx-raised); }
+  .rx-state p { margin: 0 auto var(--s-4); max-width: 52ch; font-size: 15px; line-height: 1.5; color: var(--lx-ink-2); text-wrap: pretty; }
+  .rx-state-links { display: flex; flex-wrap: wrap; gap: var(--s-2); justify-content: center; }
+  .rx-score-v { font-size: 72px; font-weight: 300; letter-spacing: -0.04em; line-height: 1; color: var(--lx-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .rx-score-v.is-good { color: var(--lx-good); }
   .rx-score-v.is-bad { color: var(--lx-bad); }
-  .rx-score-w { margin-top: 6px; font-size: 17px; line-height: 1.35; color: var(--lx-ink); }
+  .rx-score-w { margin-top: 6px; font-size: 17px; line-height: 1.35; color: var(--lx-ink); text-wrap: balance; max-width: 36ch; }
   .rx-score-s { font-size: 13px; color: var(--lx-ink-3); font-variant-numeric: tabular-nums; }
   .rx-score-pair { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5); min-width: 0; }
   .rx-score-pair .lx-stat { gap: 5px; padding-left: var(--s-4); border-left: 1px solid var(--lx-line); }
@@ -558,10 +656,14 @@ const RECEIPTS_CSS = `
   /* the tape: a date header per sale day, one cell per lot, its calls as lines */
   .rx-tapesec { margin-top: var(--s-7); }
   .rx-sec-head { border-bottom: 0; padding-bottom: 0; margin-bottom: var(--s-2); }
+  /* the sale day stays in view while its lots scroll under it (the open tape is five screens on a phone) */
   .rx-day {
-    padding: var(--s-5) 0 var(--s-2); font-size: 13px; font-weight: 500; color: var(--lx-ink);
-    border-bottom: 1px solid var(--lx-line); font-variant-numeric: tabular-nums;
+    position: sticky; top: var(--lx-top, 64px); z-index: 5; margin: var(--s-4) 0 0; padding: 10px 0 8px;
+    font-size: 13px; font-weight: 500; letter-spacing: 0; line-height: 1.4; color: var(--lx-ink);
+    background: var(--lx-ground); border-bottom: 1px solid var(--lx-line); font-variant-numeric: tabular-nums;
+    transition: top 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
+  @media (prefers-reduced-motion: reduce) { .rx-day, .rx-lot, .rx-disc > summary::after { transition: none; } }
   .rx-lot {
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 8px 40px; align-items: center;
     padding: 14px 0; min-height: 56px;
@@ -579,6 +681,8 @@ const RECEIPTS_CSS = `
   .rx-call-w b { font-family: var(--font-mono), monospace; font-size: 13px; font-weight: 400; color: var(--lx-ink); }
   .rx-call-d { flex: none; min-width: 66px; justify-content: center; font-family: var(--font-mono), monospace; font-size: 12.5px; min-height: 24px; padding: 0 9px; }
   .rx-call-d::before { display: none; }
+  .rx-call-d { min-width: 78px; gap: 5px; }
+  .rx-call-m { font-family: var(--font-sans), sans-serif; font-size: 11px; line-height: 1; }
   .rx-more { display: flex; justify-content: center; padding-top: var(--s-5); }
 
   /* the definitions: one disclosure */
@@ -605,8 +709,10 @@ const RECEIPTS_CSS = `
   .rx-last .lx-sec-head { border-bottom: 0; padding-bottom: 0; align-items: center; }
 
   @media (max-width: 899px) {
+    .rx-last .lx-sec-head .lx-pill, .rx-retry .lx-pill, .rx-state-links .lx-pill { min-height: 44px; }
     .rx-score { grid-template-columns: minmax(0, 1fr); gap: var(--s-5); padding: var(--s-5); }
     .rx-score-v { font-size: 64px; }
+    .rx-sk-fig { height: 62px; }
     .rx-lot { grid-template-columns: minmax(0, 1fr); }
     .rx-defs { grid-template-columns: minmax(0, 1fr); }
   }
@@ -615,6 +721,11 @@ const RECEIPTS_CSS = `
     .rx-top .lx-lede { font-size: 15px !important; }
     .rx-score { margin-top: var(--s-4); padding: 18px 16px; gap: 18px; }
     .rx-score-v { font-size: 32px; letter-spacing: -0.03em; line-height: 1.05; }
+    .rx-sk-fig { height: 34px; margin: 0; }
+    .rx-sk-stat { height: 22px; }
+    .rx-sk-pill { flex: 1 1 0; width: auto; }
+    .rx-state { padding: var(--s-5) var(--s-4); }
+    .rx-state-links .lx-pill { min-height: 44px; }
     .rx-score-w { font-size: 15px; margin-top: 2px; }
     .rx-score-pair { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--lx-line); padding-top: 14px; }
     .rx-score-pair .lx-stat { padding: 0 10px; }

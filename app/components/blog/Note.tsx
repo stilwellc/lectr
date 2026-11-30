@@ -14,6 +14,10 @@ export function P({ children }: { children: ReactNode; lede?: boolean }) { retur
 export function H({ children }: { children: ReactNode }) { return <h2 className="nt-h2">{children}</h2>; }
 export function B({ children }: { children: ReactNode }) { return <span className="nt-b">{children}</span>; }
 
+/** "October 22, 2026" → "Oct 22, 2026": the byline prints its two dates one
+ *  way (the as-of date already arrives short). Anything else passes through. */
+const shortDate = (s: string) => s.replace(/\b(January|February|March|April|June|July|August|September|October|November|December) (\d{1,2}, \d{4})/, (_, m: string, rest: string) => `${m.slice(0, 3)} ${rest}`);
+
 /** The head of a note: back to the shelf, the title, ONE byline row (market
  *  chip · published · figures as of · anything else the note states), the dek. */
 export function NoteHead({ title, market, date, asOf, asOfNote, extra, children }: {
@@ -36,7 +40,7 @@ export function NoteHead({ title, market, date, asOf, asOfNote, extra, children 
       </div>
       <h1 className="nt-title">{title}</h1>
       <p className="nt-by">
-        <span>{date}</span>
+        <span>{shortDate(date)}</span>
         {asOf && <span className="nt-by-i" title={asOfNote}>figures as of {asOf}</span>}
         {extra && <span className="nt-by-i">{extra}</span>}
       </p>
@@ -98,7 +102,7 @@ export function StackTable({ head, rows, num = [], pair }: {
 export function Formula({ children, caption }: { children: ReactNode; caption?: string }) {
   return (
     <figure className="nt-formula">
-      <div className="nt-formula-box"><pre>{children}</pre></div>
+      <div className="nt-formula-box" tabIndex={0} role="group" aria-label="Formula"><pre>{children}</pre></div>
       {caption && (
         <details className="nt-more nt-more--quiet">
           <summary>What the terms mean</summary>
@@ -115,7 +119,7 @@ const NOTE_MARKET: Record<string, Market> = { Art: 'art', Watches: 'watches', De
 /** The end of a note: what to do with it (the live lots and makers it
  *  discusses, NoteNext), the next note to read, then the shelf. `makers` are
  *  the makers the note names, in its own order. */
-export function NoteNav({ slug, makers = [] }: { slug: string; makers?: { slug: string; label: string }[] }) {
+export function NoteNav({ slug, makers = [], links }: { slug: string; makers?: { slug: string; label: string }[]; links?: { href: string; label: string }[] }) {
   const posts = [...POSTS].sort((a, b) => b.date.localeCompare(a.date));
   const i = posts.findIndex(p => p.slug === slug);
   const newer = i > 0 ? posts[i - 1] : null;
@@ -125,7 +129,7 @@ export function NoteNav({ slug, makers = [] }: { slug: string; makers?: { slug: 
   const market = me ? NOTE_MARKET[me.market] ?? null : null;
   return (
     <>
-      <NoteNext title={me?.title ?? 'Notes from the desk'} market={market} marketLabel={me && market ? me.market : undefined} makers={makers} />
+      <NoteNext title={me?.title ?? 'Notes from the desk'} market={market} marketLabel={me && market ? me.market : undefined} makers={makers} links={links} />
       {(newer || older) && (
         <nav className="nt-nav" aria-label="More notes">
           {newer && (
@@ -136,7 +140,7 @@ export function NoteNav({ slug, makers = [] }: { slug: string; makers?: { slug: 
           )}
           {older && (
             <Link href={href(older)} className="nt-nav-a nt-nav-a--next" style={newer ? undefined : { gridColumn: '1 / -1' }}>
-              <span className="nt-nav-k">Next note · {older.market}</span>
+              <span className="nt-nav-k">Older · {older.market}</span>
               <span className="nt-nav-t">{older.title}</span>
             </Link>
           )}

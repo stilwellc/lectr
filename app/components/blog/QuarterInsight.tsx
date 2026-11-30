@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import ArtistNav from '../ArtistNav';
 import PlateImg from '../PlateImg';
+import NoteThumb from './NoteThumb';
+import { cutWords } from './text';
 import { Colophon } from '../Terminal';
 import { formatPrice, httpsImg, sizedImg } from '../../utils';
 import { ARTIST_LABEL } from '../../constants';
@@ -32,10 +34,9 @@ function LotRow({ s }: { s: TopSale }) {
     <li className="nt-lot">
       <Link href={href} className="nt-lot-ph" tabIndex={-1} aria-hidden>
         {(s.house || s.title).charAt(0)}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {s.img && <PlateImg src={sizedImg(httpsImg(s.img), 160)} alt="" referrerPolicy="no-referrer" loading="lazy" />}
+        {s.img && <NoteThumb src={sizedImg(httpsImg(s.img), 160)} size={56} />}
       </Link>
-      <Link href={href} className="nt-lot-t" title={s.title}>{s.title}</Link>
+      <Link href={href} className="nt-lot-t" title={s.title}><span className="nt-t-s">{cutWords(s.title, 48)}</span><span className="nt-t-l">{cutWords(s.title, 110)}</span></Link>
       <span className="nt-lot-m">
         {s.house} · {saleDay(s.date)}
         {s.id && makerName ? <> · <Link href={makerHref(s.maker)}>{makerName}</Link></> : null}
@@ -131,7 +132,7 @@ export default function QuarterInsight({
               <figure className="lx-figure nt-plate">
                 <div className="nt-plate-frame">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <PlateImg src={headline.image} alt={headline.caption} referrerPolicy="no-referrer" />
+                  <PlateImg src={headline.image} alt={headline.caption} referrerPolicy="no-referrer" loading="eager" decoding="async" />
                 </div>
                 <figcaption className="nt-plate-cap">
                   <h2 className="nt-plate-t">{headline.caption}</h2>

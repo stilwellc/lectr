@@ -32,7 +32,8 @@ import { RoomHead } from '../head';
 import { READ_DEADLINE_MS, withTimeout } from '../stall';
 import { loadEntityDetail, loadEntitySummary } from '../../hooks/useEntities';
 import { CollectionMark } from '../../components/marks';
-import { craftTitle, formatDate, httpsImg, sizedImg } from '../../utils';
+import { httpsImg, sizedImg } from '../../utils';
+import { craftTitle } from '../desk/title';
 import { makerLineOf } from '../../lib/lot-labels';
 import { fmtFace } from '../../lib/lot-face';
 import { COMMISSION_NOTE, TIER_LABEL } from './commission';
@@ -42,6 +43,7 @@ import {
 } from './portfolio';
 import PortfolioChart from './PortfolioChart';
 import { csvFilename, downloadCsv, portfolioCsv } from './csv';
+import { dayText } from '../desk/words';
 import './portfolio.css';
 
 export function meta(desk: DeskData): SectionMeta {
@@ -293,7 +295,7 @@ function Row({ r, nowYear }: { r: PieceRow; nowYear: number }) {
       : reading ? 'reading…' : `no index · ${r.noIndex ?? ''}`;
   return (
     <DeskRow lot={lot} who={maker || lot.title}
-      sub={[maker, (lot.auctionHouse as string) === 'archive' ? 'archive record' : lot.auctionHouse, day ? formatDate(day) : ''].filter(Boolean).join(' · ')}
+      sub={[maker, (lot.auctionHouse as string) === 'archive' ? 'archive record' : lot.auctionHouse, day ? dayText(day) : ''].filter(Boolean).join(' · ')}
       figure={figure} figureKind="mark" figureSub={figureSub}
       figureText={sameAsBought ? 'the same as bought' : r.mark ? `${fmtFace(r.mark.value)}${growth?.source === 'mark' && growth.pct !== 0 ? ` ${growth.text} ${growth.basis}` : ''}` : 'no index'}
       figureSubText={sameAsBought && bought?.year != null ? `re-marks from ${bought.year + 1}` : r.mark ? `${r.mark.year}, n ${r.mark.n.toLocaleString()}` : reading ? 'reading' : `no index, ${r.noIndex ?? ''}`}

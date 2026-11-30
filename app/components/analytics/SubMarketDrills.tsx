@@ -17,12 +17,13 @@ import { usePersisted } from './return-state';
 import Link from 'next/link';
 import type { MarketData, SubMarketRead } from '../../hooks/useRayData';
 import { signedPct, dirOf } from '../../lib/signed';
+import { formatPrice } from '../../utils';
 import { How, marketName } from './parts';
 
 type DrillRow = SubMarketRead & { parent: string };
 
-const fmtUsd = (n: number) =>
-  n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `$${Math.round(n / 1000)}K` : `$${n.toLocaleString()}`;
+// one money format with the sub-market pages and tiles ($369 · $1.2K · $12K · $1.20M)
+const fmtUsd = formatPrice;
 
 const YEARS: Record<string, number> = { '1Y': 1, '3Y': 3, '5Y': 5 };
 const COLLAPSED = 8;
@@ -129,6 +130,8 @@ export default function SubMarketDrills({ marketData, scope, parentFilter, title
   const anyIndex = nIndex > 0;
   const anyDemand = demand.length > 0;
   const anyTypical = rows.some(r => r.typicalUsd != null);
+  // a market with no index or demand series has no trend to draw: no empty column
+  const anySpark = rows.some(r => sparkValues(r).length >= SPARK_MIN);
 
   const pick = (key: SortKey) => setSort(s => (key === 'best' ? { key, asc: false } : s.key === key ? { key, asc: !s.asc } : { key, asc: false }));
   const arrow = (key: SortKey) => (sort.key === key ? <span className="an-l-arrow" aria-hidden>{sort.asc ? '↑' : '↓'}</span> : null);
@@ -170,7 +173,7 @@ export default function SubMarketDrills({ marketData, scope, parentFilter, title
               <button type="button" className="an-l-th" onClick={() => pick('best')} title="Strongest read first">Sub-market</button>
             </th>
             {th('lots', 'Lots')}
-            <th className="num">Trend</th>
+            {anySpark && <th className="num">Trend</th>}
             {anyIndex && th('index', 'Index', 'A price index move whose 95% interval resolves the sign')}
             {anyDemand && th('demand', 'vs estimate', 'How far sales ran over or under their estimates, trailing year')}
             {anyTypical && th('typical', 'Typical', 'Median price, last 12 months')}
@@ -200,7 +203,7 @@ export default function SubMarketDrills({ marketData, scope, parentFilter, title
                   <span className="sub an-l-meta">{meta}</span>
                 </td>
                 <td className="num an-l-col" data-k="Lots">{r.lots.toLocaleString()}</td>
-                <td className="num an-l-spark an-l-col"><Spark values={sparkValues(r)} /></td>
+                {anySpark && <td className="num an-l-spark an-l-col"><Spark values={sparkValues(r)} /></td>}
                 {anyIndex && (
                   <td className="num an-l-col" data-k="Index">
                     {r.index ? (

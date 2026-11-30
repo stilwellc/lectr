@@ -11,6 +11,7 @@ import CommandK, { OPEN_CK_EVENT } from './CommandK';
 import { useDialogFocus } from './useDialogFocus';
 import { useAuth } from '../lib/account';
 import { useUnseenAlertCount } from '../lib/alerts';
+import { useTheme } from './ThemeProvider';
 
 /* NAV MARKS — the constructed line-mark language on the top bar: overview is a
    dashboard grid, value the CI caliper (lectr's own read), makers a signature,
@@ -106,6 +107,11 @@ const pagePart = (href: string) => href.split('#')[0].replace(/\/$/, '') || '/';
 /** the page before this one in this tab (module memory: the nav re-mounts per page) */
 let navCur: string | null = null;
 let navPrev: string | null = null;
+/** the page the More sheet is open on (null = closed) */
+let moreSheetOn: string | null = null;
+/** the address's hash as the page arrived (read when this module loads, before
+ *  any page effect can rewrite the URL): `/#more` opens the phone's More sheet */
+let bootHash: string | null = typeof window !== 'undefined' ? window.location.hash : null;
 function lotIdFromLocation(): string | null {
   if (typeof window === 'undefined') return null;
   const m = /^\/lot\/([^/]+)\/?$/.exec(window.location.pathname);
@@ -117,10 +123,18 @@ function lotIdFromLocation(): string | null {
 
 export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts = {} }: { activeSlug: string | null; savedCount?: number; upcomingCounts?: Record<string, number>; lastCrawl?: string }) {
   // the phone's "More" sheet (Analytics, the record, the blog, how it works, the markets)
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  // (the nav re-mounts when a page swaps its loading shell for its content:
+  // an open sheet survives that in module memory)
+  const setOpen = (v: boolean | ((o: boolean) => boolean)) => setOpenState(o => {
+    const next = typeof v === 'function' ? v(o) : v;
+    moreSheetOn = next && typeof window !== 'undefined' ? window.location.pathname : null;
+    return next;
+  });
   const [lit, setLit] = useState(false);
   const { authEnabled, user, openLogin } = useAuth();
   const unseenAlerts = useUnseenAlertCount();
+  const { theme, toggleTheme } = useTheme();
   const [isMobile, setIsMobile] = useState(false);
   const router = useRouter();
   const pathname = usePathname() || '';
@@ -160,10 +174,22 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
     const mq = window.matchMedia('(max-width: 768px)');
     const on = () => setIsMobile(mq.matches);
     on();
-    // a link can open the sheet on a phone: /#more
-    if (mq.matches && window.location.hash === '#more') setOpen(true);
+    // a link can open the sheet on a phone: /#more (once: the hash has then
+    // done its job, so a reload or a Back does not reopen the sheet)
+    const openFromHash = () => {
+      if (!mq.matches || (window.location.hash !== '#more' && bootHash !== '#more')) return;
+      bootHash = null;
+      setOpen(true);
+      if (window.location.hash === '#more') {
+        try { window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`); } catch { /* ignore */ }
+      }
+    };
+    openFromHash();
+    bootHash = null;
+    if (mq.matches && moreSheetOn === window.location.pathname) setOpenState(true); else moreSheetOn = null;
     mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
+    window.addEventListener('hashchange', openFromHash);
+    return () => { mq.removeEventListener('change', on); window.removeEventListener('hashchange', openFromHash); };
   }, []);
 
   // PHONE: the top bar steps out of the way while the reader scrolls down and
@@ -306,7 +332,7 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
         )}
         <a href={homePath} onClick={e => linkNav(e, homePath)} className="ray-wordmark" data-deep={parent ? 'true' : undefined} aria-label="lectr — home">
           {/* the script mark stands alone — the mark IS the name; its upward tilt is intentional */}
-          <img className={`ray-mark-r${lit ? ' lectr-on' : ''}`} src="/brand/lectr-ink-nav.png" alt="lectr" />
+          <img className={`ray-mark-r${lit ? ' lectr-on' : ''}`} src="/brand/lectr-ink-nav.png" alt="lectr" width={249} height={160} decoding="async" />
         </a>
 
         {/* DESKTOP: the rooms as plain words (real links: open-in-new-tab, the
@@ -445,8 +471,8 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
                   </a>
                 ))}
               </nav>
-              <span className="lx-kicker lx-moresheet-k">Markets</span>
-              <div className="lx-moresheet-markets">
+              <span className="lx-kicker lx-moresheet-k" id="lx-moresheet-markets">Markets</span>
+              <div className="lx-moresheet-markets" role="group" aria-labelledby="lx-moresheet-markets">
                 {MARKETS.filter(m => m.live).map(m => (
                   <a
                     key={m.key}
@@ -458,6 +484,22 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
                   >
                     {m.short}
                   </a>
+                ))}
+              </div>
+              {/* the theme: the reader's choice, kept on this device */}
+              <span className="lx-kicker lx-moresheet-k" id="lx-moresheet-theme">Appearance</span>
+              <div className="lx-moresheet-markets" role="radiogroup" aria-labelledby="lx-moresheet-theme">
+                {(['light', 'dark'] as const).map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="radio"
+                    aria-checked={theme === t}
+                    className="lx-chip"
+                    onClick={() => { if (theme !== t) toggleTheme(); }}
+                  >
+                    {t === 'light' ? 'Light' : 'Dark'}
+                  </button>
                 ))}
               </div>
               {authEnabled && !user && (

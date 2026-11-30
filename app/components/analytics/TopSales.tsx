@@ -45,6 +45,8 @@ export default function TopSales({ allLots, market, series }: Props) {
   if (topSales.length === 0) return null;
 
   const shown = expanded ? topSales : topSales.slice(0, COLLAPSED_ROWS);
+  // a market whose top sales carry no estimates has no such column (never a column of dashes)
+  const anyOverEst = shown.some(t => t.overEst != null);
 
   return (
     <section className="ray-top-sales rail" data-open={open}>
@@ -58,6 +60,8 @@ export default function TopSales({ allLots, market, series }: Props) {
         .ray-top-row:hover {
           background: var(--color-hover-item);
         }
+        .ray-top-table { min-width: 380px; }
+        .ray-top-table[data-est] { min-width: 500px; }
         .ray-top-td {
           padding: 14px 16px;
           font-size: 13px;
@@ -93,7 +97,13 @@ export default function TopSales({ allLots, market, series }: Props) {
           .ray-top-sales { padding-block: 18px 18px; }
           .ray-top-sales[data-open=true] { padding-block: 18px 32px; }
           .ray-top-hide-mobile { display: none; }
-          .ray-top-td { padding: 12px 12px; font-size: 12px; }
+          .ray-top-td { padding: 12px 8px; font-size: 12px; }
+          .ray-top-td:first-child, .ray-top-table th:first-child { padding-left: 14px !important; padding-right: 4px !important; width: 30px; }
+          .ray-top-td:last-child, .ray-top-table th:last-child { padding-right: 14px !important; }
+          .ray-top-table th { padding-left: 8px !important; padding-right: 8px !important; }
+          /* the phone table fits its card: the price is never off the edge */
+          .ray-top-table, .ray-top-table[data-est] { min-width: 0; }
+          .ray-top-table .ray-maker-link { font-size: 14px !important; overflow-wrap: anywhere; }
           .ray-disc { display: flex; }
           .ray-top-body[data-open=false] { display: none; }
           /* the disclosure header owns the title on mobile */
@@ -120,7 +130,7 @@ export default function TopSales({ allLots, market, series }: Props) {
       <div className="ray-top-body" id="ray-topsales-body" data-open={open}>
       <SecHead
         title="Top sales"
-        note={<>The {topSales.length} highest prices paid, ranked over {fromCorpus ? 'the full corpus' : 'the loaded lots'}. Price is the published sold price in US dollars; &ldquo;vs estimate&rdquo; is that price against the estimate midpoint.</>}
+        note={<>The {topSales.length} highest prices paid, ranked over {fromCorpus ? 'the full corpus' : 'the loaded lots'}. Price is the published sold price in US dollars{anyOverEst ? <>; &ldquo;vs estimate&rdquo; is that price against the estimate midpoint, blank where the lot carried no estimate</> : null}.</>}
       />
 
       {/* Glass frame; the table keeps its natural min width and scrolls
@@ -130,7 +140,7 @@ export default function TopSales({ allLots, market, series }: Props) {
           overflowX: 'auto',
           WebkitOverflowScrolling: 'touch',
         }}>
-        <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 500 }}>
+        <table className="ray-top-table" data-est={anyOverEst || undefined} style={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead>
             <tr>
               <th style={{
@@ -157,14 +167,14 @@ export default function TopSales({ allLots, market, series }: Props) {
               }}>
                 Price
               </th>
-              <th style={{
+              {anyOverEst && <th style={{
                 fontSize: 12.5, letterSpacing: 0, textTransform: 'none',
                 color: 'var(--color-text-muted)', fontWeight: 400,
                 padding: '14px 16px 10px', textAlign: 'right',
                 borderBottom: '1px solid var(--color-border)',
               }}>
                 vs estimate
-              </th>
+              </th>}
               <th className="ray-top-hide-mobile" style={{
                 fontSize: 12.5, letterSpacing: 0, textTransform: 'none',
                 color: 'var(--color-text-muted)', fontWeight: 400,
@@ -186,7 +196,8 @@ export default function TopSales({ allLots, market, series }: Props) {
           <tbody>
             {shown.map((lot, i) => {
               const ct = craftTitle(lot.title, lot.auctionHouse);
-              const title = ct.length > 50 ? ct.slice(0, 47) + '…' : ct;
+              // cut at a word, never mid-word; the full title is the link's title
+              const title = ct.length > 56 ? ct.slice(0, 54).replace(/\s+\S*$/, '').replace(/[\s,;:·-]+$/, '') + '…' : ct;
               // precomputed at build — overEstimatePct's basis: the all-in
               // published price vs the estimate mid (null when the lot
               // carries no estimate)
@@ -219,6 +230,7 @@ export default function TopSales({ allLots, market, series }: Props) {
                       href={`/lot?id=${encodeURIComponent(lot.id)}`}
                       onClick={() => setTrail(topSales.map(t => t.id), 'Top sales')}
                       className="ray-maker-link"
+                      title={title !== ct ? ct : undefined}
                       style={{
                         fontFamily: 'var(--font-sans), sans-serif',
                         fontSize: 15,
@@ -241,20 +253,18 @@ export default function TopSales({ allLots, market, series }: Props) {
                   }}>
                     {fmtMoney3(lot.priceUsd || 0)}
                   </td>
-                  <td className="ray-top-td" style={{
+                  {anyOverEst && <td className="ray-top-td" style={{
                     textAlign: 'right',
                     fontWeight: 500,
                     fontSize: 13,
                     whiteSpace: 'nowrap',
                     fontVariantNumeric: 'tabular-nums',
-                    color: overEst === null || toneOf(overEst) === 'flat'
+                    color: overEst == null || toneOf(overEst) === 'flat'
                       ? 'var(--color-text-muted)'
                       : toneOf(overEst) === 'up' ? 'var(--color-up)' : 'var(--color-down-text)',
                   }}>
-                    {overEst === null
-                      ? '\u2014'
-                      : fmtSignedPct(overEst)}
-                  </td>
+                    {overEst == null ? null : fmtSignedPct(overEst)}
+                  </td>}
                   <td className="ray-top-td ray-top-hide-mobile">
                     <span style={{
                       display: 'inline-flex',

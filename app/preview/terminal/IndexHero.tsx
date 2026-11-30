@@ -39,6 +39,12 @@ const MARKET_HEADLINE: Record<Market, string> = {
   culture: 'Every pop-culture lot on the block, priced against the record.',
 };
 
+/** the market's own noun, for a sentence about one lot of it ("No watch is flagged…") */
+export const MARKET_NOUN: Record<Market, string> = {
+  all: 'lot', art: 'artwork', design: 'design lot', watches: 'watch', sports: 'sports lot',
+  tcg: 'trading card', science: 'science lot', culture: 'pop-culture lot',
+};
+
 /** 'YYYY-MM-DD' → today / tonight / tomorrow / Friday / Dec 16. "tonight"
  *  only when the house's own close time is this evening — a date-only sale
  *  says the day, never an hour. */
@@ -111,8 +117,16 @@ export default function IndexHero({
   // only; on a day with no close, the next sale), and what is new since the
   // reader was last here (the live book, new only; with nothing new, the
   // whole book). A figure with no list behind it is not a link.
+  // a figure not known yet holds its place with a bar the figure's own size
+  // (never a dash, never a 0 that the book then corrects)
+  const hold = (
+    <span className={styles.bfStatV} data-hold="true">
+      <span className={`${styles.bfSk} ray-sk`} aria-hidden />
+      <span className={styles.bfSr}>Loading</span>
+    </span>
+  );
   const stats = (
-    <div className={styles.bfStats} role="group" aria-label="The live book">
+    <div className={styles.bfStats} role="group" aria-label="The live book" aria-busy={countsPending || undefined}>
       {flagged ? (
         <Link href={belowHref} className={styles.bfStat} data-below="true">
           <span className={`${styles.bfStatV} is-good`}>
@@ -123,7 +137,7 @@ export default function IndexHero({
         </Link>
       ) : (
         <span className={styles.bfStat} data-below="true">
-          <span className={styles.bfStatV}>{countsPending ? '—' : '0'}</span>
+          {countsPending ? hold : <span className={styles.bfStatV}>0</span>}
           <span className={styles.bfStatK}>under comps</span>
         </span>
       )}
@@ -139,8 +153,8 @@ export default function IndexHero({
         </button>
       ) : (
         <span className={styles.bfStat}>
-          <span className={styles.bfStatV}>—</span>
-          <span className={styles.bfStatK}>next close</span>
+          {countsPending ? hold : <span className={styles.bfStatV} data-words="true">None</span>}
+          <span className={styles.bfStatK}>{countsPending ? 'next close' : 'closing soon'}</span>
         </span>
       )}
       {fresh ? (
@@ -148,10 +162,16 @@ export default function IndexHero({
           <span className={styles.bfStatV}>{fmtInt(newLots)}</span>
           <span className={styles.bfStatK}>{newLots === 1 ? 'new lot' : 'new lots'}</span>
         </button>
+      ) : countsPending || onBlock === 0 ? (
+        // no list behind the figure (yet): not a door
+        <span className={styles.bfStat}>
+          {countsPending ? hold : <span className={styles.bfStatV}>0</span>}
+          <span className={styles.bfStatK}>lots live</span>
+        </span>
       ) : (
-        <button type="button" className={styles.bfStat} onClick={onOpenLive} disabled={countsPending}>
-          <span className={styles.bfStatV}>{countsPending ? '—' : fmtInt(onBlock)}</span>
-          <span className={styles.bfStatK}>{onBlock === 1 && !countsPending ? 'lot live' : 'lots live'}</span>
+        <button type="button" className={styles.bfStat} onClick={onOpenLive}>
+          <span className={styles.bfStatV}>{fmtInt(onBlock)}</span>
+          <span className={styles.bfStatK}>{onBlock === 1 ? 'lot live' : 'lots live'}</span>
         </button>
       )}
     </div>
@@ -160,21 +180,25 @@ export default function IndexHero({
   return (
     <section className={styles.bfHero} data-feature={!isMobile && (feature || featurePending) ? 'true' : undefined}>
       <div className={styles.bfHeroCopy}>
-        <p className={styles.bfDate}>{dateLine}</p>
+        {/* the day is the reader's own: until the page wakes it holds its place */}
+        <p className={styles.bfDate}>{dateLine || <span className={`${styles.bfSk} ray-sk`} data-em="true" style={{ width: '9.5em' }} aria-hidden />}</p>
         <h2 className={styles.bfTitle}>{MARKET_HEADLINE[activeKey] ?? MARKET_HEADLINE.all}</h2>
         {!isMobile && (
           <p className={styles.bfLede}>
             {/* the script mark IS the word — the light-mode ink swap in globals
                 retargets this src automatically */}
             <img src="/brand/lectr-ink-nav.png" alt="lectr" className={styles.bfMark} />
-            {' '}reads the live auction book each night and checks every ask against where its comparables sold: {fmtInt(totalLots)} lots on file.
+            {' '}reads the live auction book each night and checks every ask against where its comparables sold:{' '}
+            {totalLots > 0 ? fmtInt(totalLots) : <span className={`${styles.bfSk} ray-sk`} data-em="true" style={{ width: '4.6em' }} aria-hidden />} lots on file.
           </p>
         )}
         {stats}
         {!isMobile && (
           <div className={styles.bfCtas}>
-            <a href="#on-the-block" className={`lx-pill${feature && feature.gap ? '' : ' lx-pill--ink'}`}>See what&rsquo;s on the block</a>
-            <Link href={belowHref} className="lx-pill">Open the value desk</Link>
+            {(countsPending || onBlock > 0) && (
+              <a href="#on-the-block" className={`lx-pill${feature || featurePending ? '' : ' lx-pill--ink'}`}>See what&rsquo;s on the block</a>
+            )}
+            <Link href={belowHref} className={`lx-pill${!feature && !featurePending && !countsPending && onBlock === 0 ? ' lx-pill--ink' : ''}`}>Open the value desk</Link>
           </div>
         )}
       </div>

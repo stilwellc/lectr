@@ -40,7 +40,7 @@
 import { DeskRow, type RowLot } from '../desk/row';
 import { Thumb } from '../desk/thumb';
 import { imageOf } from '../../lib/house-images';
-import { craftTitle } from '../../utils';
+import { craftTitle } from '../desk/title';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { AuctionLot } from '../../types';

@@ -31,6 +31,7 @@ import { MARKET_PATH } from '../lib/market';
 import FollowButton from '../components/FollowButton';
 import MarketIcon from '../components/MarketIcon';
 import { usePersisted, useReturnScroll } from '../components/analytics/return-state';
+import { usePhone } from '../components/analytics/parts';
 import { closeDayOf, craftTitle, formatPrice, formatDate, getUpcomingCounts, httpsImg, isOnBlock, localToday, sizedImg } from '../utils';
 import { signedPct, dirOf } from '../components/SubMarketDirectory';
 import { SectionHead, How } from '../components/entity/modules';
@@ -44,6 +45,10 @@ const LIVE_STEP = 24;
 const CHIPS_FIRST = 8;
 /** the one gap grammar (preview/terminal/TonightsWall gapMultiple): comps sell at X× this ask */
 const gapWords = (pct: number): string => `${pct > 400 ? '5×+' : `${(pct / 100 + 1).toFixed(1)}×`} under comps`;
+
+/** a title cut at a word (never mid-word) with an ellipsis; the two-line clamp is only the fallback */
+const clipWords = (t: string, max: number): string =>
+  t.length <= max ? t : `${t.slice(0, max).replace(/\s+\S*$/, '').replace(/[\s,;:·|(-]+$/, '')}…`;
 
 type DrillRow = SubMarketRead & { parent: string };
 
@@ -109,6 +114,22 @@ function pickChart(row: DrillRow): SubChart | null {
   return null;
 }
 
+/** Fewer than four readings is not a line: it is one sentence. */
+function thinSeries(row: DrillRow): { head: string; say: string } | null {
+  const hist = row.histSeries ?? [];
+  const vol = row.volSeries ?? [];
+  if (hist.length >= 1 && hist.length < 4) {
+    const z = hist[hist.length - 1];
+    return { head: 'What it sells for', say: `Too few years of sales to draw a line yet: ${hist.length === 1 ? 'one year' : `${hist.length} years`} on file, the latest a typical ${formatPrice(z.value)} in ${z.period}.` };
+  }
+  if (vol.length >= 1 && vol.length < 4) {
+    const total = vol.reduce((t, p) => t + (p.n || 0), 0);
+    const z = vol[vol.length - 1];
+    return { head: 'How much sells', say: `Too few quarters of sales to draw a line yet: ${total.toLocaleString('en-US')} ${total === 1 ? 'lot' : 'lots'} sold over ${vol.length === 1 ? 'one quarter' : `${vol.length} quarters`}, the latest in ${z.period}.` };
+  }
+  return null;
+}
+
 /** The lead stat: the strongest honest figure the row supports. An index move
     and measured demand are signed and judged (green up, red down); a typical
     price is a level and stays ink. */
@@ -135,7 +156,7 @@ function leadOf(row: DrillRow): { k: string; v: string; tone: '' | ' is-good' | 
 }
 
 export default function SubPage({ slug }: { slug: string }) {
-  const { market, allLots, lastCrawl, totalLots } = useRayData();
+  const { market, allLots, lastCrawl, totalLots, loading: bookLoading } = useRayData();
   const { savedIds } = useSavedLots();
   const upcomingCounts = useMemo(() => getUpcomingCounts(allLots), [allLots]);
 
@@ -193,6 +214,9 @@ export default function SubPage({ slug }: { slug: string }) {
 
   // what the reader opened comes back with Back: how far the live list was
   // run out, the opened name and neighbour lists, and the scroll position
+  // a phone row holds about 48 characters on its two lines; a wider row twice that
+  const phone = usePhone();
+  const titleMax = phone ? 52 : 96;
   const [liveCap, setLiveCap] = usePersisted<number>('sub:live', LIVE_FIRST);
   const [namesOpen, setNamesOpen] = usePersisted<boolean>('sub:names', false);
   const [sibsOpen, setSibsOpen] = usePersisted<boolean>('sub:sibs', false);
@@ -201,7 +225,10 @@ export default function SubPage({ slug }: { slug: string }) {
   const nav = <ArtistNav activeSlug="analytics" savedCount={savedIds.length} upcomingCounts={upcomingCounts} lastCrawl={lastCrawl ? formatDate(lastCrawl) : undefined} />;
 
   if (!row) {
-    const loading = market === null;
+    const loading = market === null && bookLoading;
+    const failed = market === null && !bookLoading;
+    // the words of the address, for the search that might find what was meant
+    const wanted = (slug.split(':').pop() || '').replace(/[^a-z0-9]+/gi, ' ').trim().slice(0, 40);
     return (
       <div className="terminal-shell">
         {nav}
@@ -209,15 +236,35 @@ export default function SubPage({ slug }: { slug: string }) {
             paints on screen and then gets shoved down by the dossier (CLS) */}
         <div className="rail nsp-empty" style={{ minHeight: loading ? '100dvh' : undefined }}>
           {loading ? (
-            <p>Loading the sub-market book&hellip;</p>
-          ) : (
-            <>
-              <h1>Not a tracked sub-market</h1>
-              <p>lectr keeps a page only where a split clears its evidence gate.</p>
+            // the page's own shape, quiet: the trail, the name, the two ways on, the figures
+            <div className="sbp-skel" aria-busy="true" aria-label="Loading the sub-market book">
+              <span className="sbp-skel-l" style={{ width: 150, height: 12 }} />
+              <span className="sbp-skel-l" style={{ width: 'min(70%, 320px)', height: 30, marginTop: 14 }} />
+              <span className="sbp-skel-row"><span className="sbp-skel-l" style={{ width: 130, height: 44 }} /><span className="sbp-skel-l" style={{ width: 110, height: 44 }} /></span>
+              <span className="sbp-skel-plate" />
+            </div>
+          ) : failed ? (
+            <div className="sbp-gone" role="alert">
+              <h1>The sub-market book didn&rsquo;t load</h1>
+              <p>This page reads one file, and it did not arrive. Check your connection and try again.</p>
               <div className="nsp-links">
-                <Link href="/sub" className="lx-pill lx-pill--ink">Every sub-market</Link>
+                <button type="button" className="lx-pill lx-pill--ink" onClick={() => window.location.reload()}>Try again</button>
+                <Link href="/" className="lx-pill">Lots on the block now</Link>
               </div>
-            </>
+            </div>
+          ) : (
+            <div className="sbp-gone">
+              <h1>Not a tracked sub-market</h1>
+              <p>
+                {wanted ? <>Nothing is tracked under &ldquo;{wanted}&rdquo;. </> : null}
+                lectr keeps a page only where a split has enough sales to read.
+              </p>
+              <div className="nsp-links">
+                {wanted ? <Link href={`/sub?q=${encodeURIComponent(wanted)}`} className="lx-pill lx-pill--ink">Search sub-markets for {wanted}</Link> : null}
+                <Link href="/sub" className={`lx-pill${wanted ? '' : ' lx-pill--ink'}`}>Every sub-market</Link>
+                <Link href="/?tab=all#on-the-block" className="lx-pill">Lots on the block now</Link>
+              </div>
+            </div>
           )}
         </div>
         <Colophon lotCount={totalLots || allLots.length} record={null} />
@@ -241,7 +288,11 @@ export default function SubPage({ slug }: { slug: string }) {
   const title = tailCut || label;
   const typicalInRow = row.typicalUsd != null && row.readType !== 'descriptive';
   const hasCoverage = row.estCoverage != null && row.estCoverage > 0;
-  const cells = 2 + (typicalInRow ? 1 : 0) + (row.sellThroughPct != null ? 1 : 0);
+  // a row with no read and no typical price leads with what IS measured (its
+  // volume): never a figure cell that says "not yet"
+  const hasLead = lead.v !== '—';
+  const thin = chart ? null : thinSeries(row);
+  const cells = 1 + (hasLead ? 1 : 0) + (typicalInRow ? 1 : 0) + (row.sellThroughPct != null ? 1 : 0);
   const vertical = row.vertical as Market;
   const marketFeed = `${MARKET_PATH[vertical] || '/'}?tab=all#on-the-block`;
   const shownLive = live.slice(0, Math.max(LIVE_FIRST, liveCap));
@@ -266,14 +317,14 @@ export default function SubPage({ slug }: { slug: string }) {
       <div className="rail nsp-doss">
         <style dangerouslySetInnerHTML={{ __html: LOTPAGE_CSS }} />
 
-        <p className="dz-crumb">
+        <nav className="dz-crumb" aria-label="Breadcrumb">
           <Link href="/sub">Sub-markets</Link>
-          <span>·</span>
+          <span aria-hidden>·</span>
           <Link href={`/sub?m=${row.vertical}`}>{verticalLabel}</Link>
           {parentLabel && parentLabel !== label ? (
-            <><span>·</span>{parentIsMaker ? <Link href={makerHref(row.parent)}>{parentLabel}</Link> : <span>{parentLabel}</span>}</>
+            <><span aria-hidden>·</span>{parentIsMaker ? <Link href={makerHref(row.parent)}>{parentLabel}</Link> : <span>{parentLabel}</span>}</>
           ) : null}
-        </p>
+        </nav>
         <div className="dz-title-row">
           <h1 className="nsp-h1">{title}</h1>
           {makerSlug ? <FollowButton slug={makerSlug} name={parentLabel || ARTIST_LABEL[makerSlug]} short /> : null}
@@ -305,12 +356,14 @@ export default function SubPage({ slug }: { slug: string }) {
         )}
 
         {/* the header figures — the dossier's stat card: the strongest honest read leads */}
-        <div className="dz-stats" style={{ '--n': cells } as React.CSSProperties}>
-          <div className="dz-stat">
-            <span className="lx-stat-k">{lead.k}</span>
-            <span className={`lx-stat-v${lead.tone}`}>{lead.v === '—' ? <span className="lx-stat-v is-words">Not yet</span> : lead.v}</span>
-            <span className="lx-stat-s">{lead.s}</span>
-          </div>
+        <div className="dz-stats" data-odd={cells % 2 === 1 && row.sellThroughPct != null ? '' : undefined} style={{ '--n': cells } as React.CSSProperties}>
+          {hasLead && (
+            <div className="dz-stat">
+              <span className="lx-stat-k">{lead.k}</span>
+              <span className={`lx-stat-v${lead.tone}`}>{lead.v}</span>
+              <span className="lx-stat-s">{lead.s}</span>
+            </div>
+          )}
           {typicalInRow && (
             <div className="dz-stat">
               <span className="lx-stat-k">Typical price</span>
@@ -324,11 +377,18 @@ export default function SubPage({ slug }: { slug: string }) {
             <span className="lx-stat-s">observed volume</span>
           </div>
           {row.sellThroughPct != null && (
-            <div className="dz-stat">
+            <div className="dz-stat sbp-st-cell">
               <span className="lx-stat-k">Sell-through</span>
               <span className="lx-stat-v">{Math.round(row.sellThroughPct)}%</span>
               <span className="lx-stat-s">of lots offered</span>
             </div>
+          )}
+          {/* a phone lays the cells two to a row: an odd one out (sell-through) becomes a line, not an orphan cell */}
+          {row.sellThroughPct != null && (
+            <p className="dz-stats-row sbp-st-row">
+              <span>Sell-through</span>
+              <span><b>{Math.round(row.sellThroughPct)}%</b>of lots offered</span>
+            </p>
           )}
           {hasCoverage && (
             <p className="dz-stats-row">
@@ -337,7 +397,7 @@ export default function SubPage({ slug }: { slug: string }) {
             </p>
           )}
           <How label="How these are measured">
-            <p>{lead.how}</p>
+            <p>{hasLead ? lead.how : 'Too few sales in the past 12 months to print a typical price, and no price move clears the evidence gate here: the counts are what is measured.'}</p>
             <p>Lots tracked, sell-through and estimate coverage are counts of what was observed, never a price move. Typical prices are medians, realized, buyer&rsquo;s premium included.</p>
           </How>
         </div>
@@ -351,8 +411,9 @@ export default function SubPage({ slug }: { slug: string }) {
                 const src = httpsImg(l.imageUrl);
                 const bid = l.currentBid && l.currentBid > 0 ? l.currentBid : null;
                 const fig = bid ?? l.estimateLow ?? null;
+                const full = craftTitle(l.title, l.auctionHouse);
                 return (
-                  <Link key={l.id} href={`/lot?id=${encodeURIComponent(l.id)}`} className="sbp-lot" onClick={() => setTrail(liveIds, label)}>
+                  <Link key={l.id} href={`/lot?id=${encodeURIComponent(l.id)}`} className="sbp-lot" title={full.length > titleMax ? full : undefined} onClick={() => setTrail(liveIds, label)}>
                     <span className="sbp-lot-img" aria-hidden>
                       <span className="sbp-lot-mark"><MarketIcon market={vertical} size={18} /></span>
                       {src ? (
@@ -364,7 +425,7 @@ export default function SubPage({ slug }: { slug: string }) {
                       ) : null}
                     </span>
                     <span className="sbp-lot-main">
-                      <span className="sbp-lot-t">{craftTitle(l.title, l.auctionHouse)}</span>
+                      <span className="sbp-lot-t">{clipWords(full, titleMax)}</span>
                       <span className="sbp-lot-m">
                         {sig ? <span className="lx-signal is-good">{sig}</span> : null}
                         <span>{l.auctionHouse} · closes {formatDate(closeDayOf(l), { month: 'short', day: 'numeric' })}</span>
@@ -420,13 +481,20 @@ export default function SubPage({ slug }: { slug: string }) {
           </section>
         )}
 
+        {!chart && thin ? (
+          <section className="dz-sec" aria-label={`${label} series`}>
+            <SectionHead title={thin.head} />
+            <p className="sbp-thin">{thin.say}</p>
+          </section>
+        ) : null}
+
         {(row.record || row.bidCompNow != null) && (
-          <section className="dz-sec" aria-label="The record behind the read">
+          <section className="dz-sec sbp-book" aria-label="The record behind the read">
             <SectionHead title="What the book shows" ctx="measured, never modeled" />
             <div className="dz-tiles">
               {row.record && (
-                <div className="dz-t" title={row.record.title || undefined}>
-                  <span className="dz-t-top"><span className="dz-t-name">{row.record.title || 'Top result'}</span></span>
+                <div className="dz-t" title={row.record.title ? craftTitle(row.record.title, row.record.house || '') : undefined}>
+                  <span className="dz-t-top"><span className="dz-t-name">{row.record.title ? clipWords(craftTitle(row.record.title, row.record.house || ''), 90) : 'Top result'}</span></span>
                   <span className="dz-t-figs"><span className="dz-t-fig">{formatPrice(row.record.usd)}</span></span>
                   <span className="dz-t-sub">{['top result', row.record.house || null, row.record.date ? formatDate(row.record.date, { month: 'short', year: 'numeric' }) : null].filter(Boolean).join(' · ')}</span>
                 </div>

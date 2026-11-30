@@ -192,17 +192,19 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
       .filter(a => market === 'all' || a.market === market)
       .reduce((s, a) => s + (upcomingCounts[a.slug] || 0), 0);
     return [
-      { label: 'Home', hint: 'the market today', path: homePath, kind: 'section' as const },
-      { label: 'Value', hint: 'below-market lots', path: '/value', kind: 'section' as const },
-      { label: 'Makers', hint: 'the roster, as demand curves', path: '/makers', kind: 'section' as const },
-      { label: 'Analytics', hint: 'market-level intelligence', path: '/analytics', kind: 'section' as const },
-      { label: 'Blog', hint: 'quarterly market notes + how we built the engine', path: '/blog', kind: 'section' as const },
-      { label: 'How lectr works', hint: 'the engine, for engineers', path: '/about', kind: 'section' as const },
+      // (sentence case, the More sheet's own words: one name and one line per room everywhere)
+      { label: 'Home', hint: 'The market today', path: homePath, kind: 'section' as const },
+      { label: 'Value', hint: 'Below-market lots, ranked', path: '/value', kind: 'section' as const },
+      { label: 'Makers', hint: 'Every maker, player and name', path: '/makers', kind: 'section' as const },
+      { label: 'Analytics', hint: 'The market, measured', path: '/analytics', kind: 'section' as const },
+      { label: 'The record', hint: 'How the flagged lots closed', path: '/receipts', kind: 'section' as const },
+      { label: 'Blog', hint: 'Notes from the desk', path: '/blog', kind: 'section' as const },
+      { label: 'How lectr works', hint: 'The engine, in plain words', path: '/about', kind: 'section' as const },
       // the identity entry sits last among the rooms — same order as the nav bar
       { label: `Desk${savedCount > 0 ? ` · ${savedCount}` : ''}`, hint: 'Watching · For you · My max', path: '/profile', kind: 'section' as const },
       {
         label: onBlockCount > 0 ? `On the block · ${onBlockCount}` : 'On the block',
-        hint: 'the live feed',
+        hint: 'The live feed',
         path: homePath === '/' ? '/#on-the-block' : `${homePath}#on-the-block`,
         kind: 'section' as const,
       },
@@ -337,20 +339,26 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
       inputRef.current?.focus();
     };
     // a link can open the palette, with a term or without: /#search, /#search=daytona
-    const hash = window.location.hash;
-    if (hash === '#search' || hash.startsWith('#search=')) {
-      setOpen(true);
+    // (on arrival, and when a link on the page itself changes only the hash)
+    const openFromHash = () => {
+      const hash = window.location.hash;
+      if (hash !== '#search' && !hash.startsWith('#search=')) return;
       let term = '';
       try { term = decodeURIComponent(hash.slice(8)); } catch { /* a malformed escape: open empty */ }
       seedQ.current = term;
+      setQ(term); // (already open: the open effect will not run again)
+      setOpen(true);
       // the hash did its job: a reload (or a shared link) does not reopen the palette
       try { window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`); } catch { /* ignore */ }
-    }
+    };
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
     window.addEventListener('keydown', onKey);
     window.addEventListener(OPEN_CK_EVENT, onOpenEvent);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener(OPEN_CK_EVENT, onOpenEvent);
+      window.removeEventListener('hashchange', openFromHash);
     };
   }, []);
 
@@ -358,6 +366,14 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
   // (the input takes initial focus itself, below)
   const dialogRef = useRef<HTMLDivElement | null>(null);
   useDialogFocus(open, dialogRef, { initial: 'none' });
+  // the page behind does not scroll while the palette is open (a phone's
+  // full-screen palette rubber-banded the feed under it)
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [open]);
   useEffect(() => {
     if (open) {
       // empty on every open, unless a link opened it with a term (#search=…)
@@ -399,7 +415,8 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
       const b = el.getBoundingClientRect().bottom - top;
       if (b <= cap - 6 && b > fit) fit = b;
     });
-    if (fit > 120) list.style.maxHeight = `${Math.ceil(fit + 6)}px`;
+    // (+3, not the row's own 6px inset: the next row's photo starts 6px below and showed as a sliver)
+    if (fit > 120) list.style.maxHeight = `${Math.ceil(fit + 3)}px`;
   }, [open, shown, soldPending]);
 
   // THE RESULTS STATE: every live lot matching the term, as the home list

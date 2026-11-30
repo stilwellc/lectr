@@ -70,7 +70,8 @@ export default function PortfolioHeader({ statsByArtist, allLots }: Props) {
             ? statMedians
             : recentSold.map(l => l.priceUsd!).sort((a, b) => a - b);
           const median = prices.length ? medianSorted(prices) : 0;
-          return { label: 'Median sale, past year', value: formatPrice(median), sub: 'realized · no house estimates in this market', tone: '' };
+          // no median to print: the cell is left out (never "$0")
+          return median > 0 ? { label: 'Median sale, past year', value: formatPrice(median), sub: 'realized · no house estimates in this market', tone: '' } : null;
         })();
 
     // ONE corpus count: the 'all' book is the full crawl corpus from
@@ -121,7 +122,7 @@ export default function PortfolioHeader({ statsByArtist, allLots }: Props) {
         : { label: `${rosterNoun(market as Market).replace(/^./, c => c.toUpperCase())} tracked`, value: slugs.length.toLocaleString(), sub: `across ${contextLabel}`, tone: '' },
       sellThroughCard,
       estimateCard,
-    ];
+    ].filter((c): c is { label: string; value: string; sub: string; tone: string } => c !== null);
   }, [statsByArtist, allLots, market, marketMeta, contextLabel, liveTotalLots]);
 
   // Nov 30 2026: the bordered beige certificate is gone; these are the

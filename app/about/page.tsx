@@ -47,10 +47,18 @@ export const metadata: Metadata = seoMeta({
   image: '/og/page/about.png',
 });
 
-const p: React.CSSProperties = { fontSize: 15.5, lineHeight: 1.7, color: 'var(--color-text-secondary)', margin: '0 0 16px' };
-const caption: React.CSSProperties = { fontSize: 12.5, color: 'var(--color-text-faint)', margin: '10px 0 0', lineHeight: 1.6 };
+const p: React.CSSProperties = { fontSize: 15, lineHeight: 1.6, color: 'var(--color-text-secondary)', margin: '0 0 16px', maxWidth: '68ch' };
+const caption: React.CSSProperties = { fontSize: 12.5, color: 'var(--color-text-muted)', margin: '10px 0 0', lineHeight: 1.6, maxWidth: '72ch' };
 
 const fmt = (n: number) => n.toLocaleString('en-US');
+/** "2026-05-19" → "May 19, 2026" (a settled sale always carries its year); an unparseable date prints as given */
+const day = (v: unknown): string => {
+  const iso = String(v ?? '').slice(0, 10);
+  const d = new Date(`${iso}T00:00:00Z`);
+  return isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+};
+/** how far under the value a lot sold, to the whole percent (the cards printed "36.3%") */
+const under = (n: number) => Math.round(Math.abs(n));
 const pct = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}%`;
 
 /* ── figures, all read from the shipped payloads ─────────────────────────── */
@@ -293,7 +301,7 @@ function OutcomeCurve({ dist }: { dist: typeof distribution }) {
           <rect x="0" y="0" width={zeroX} height={H} className="dist-below" />
           {grid.map((g) => <line key={g} x1="0" y1={y(g)} x2={W} y2={y(g)} className="dist-grid" />)}
           <path d={step((b) => share(b.unflagged, uN), true)} className="dist-area-u" />
-          <path d={step((b) => share(b.flagged, fN), false)} className="dist-line-f dk-draw" data-draw-dur="1900" />
+          <path d={step((b) => share(b.flagged, fN), false)} className="dist-line-f dk-draw" data-draw-dur="450" />
           <line x1={zeroX} y1="0" x2={zeroX} y2={H} className="dist-zero" />
         </svg>
         {/* Axis labels live in HTML, not SVG: this viewBox is stretched to the
@@ -368,8 +376,8 @@ function RecordYears({ series }: { series: SeriesRow[] }) {
             <line key={t} x1="0" y1={y(t)} x2={W} y2={y(t)} className={t === 0 ? 'dist-zero-h' : 'dist-grid'} />
           ))}
           <path d={band} className="yrs-band" />
-          <path d={line((r) => r.unflaggedMedianPct)} className="yrs-line yrs-line-u dk-draw" data-draw-dur="1400" />
-          <path d={line((r) => r.flaggedMedianPct)} className="yrs-line yrs-line-f dk-draw" data-draw-dur="1700" data-draw-delay="250" />
+          <path d={line((r) => r.unflaggedMedianPct)} className="yrs-line yrs-line-u dk-draw" data-draw-dur="400" />
+          <path d={line((r) => r.flaggedMedianPct)} className="yrs-line yrs-line-f dk-draw" data-draw-dur="450" data-draw-delay="80" />
         </svg>
         <div className="dist-ylab" aria-hidden>
           {ticks.slice().reverse().map((t) => (
@@ -413,7 +421,7 @@ function CompTable({ comps, pool, label }: { comps: CompRow[]; pool: number; lab
           <tbody>
             {comps.map((r, i) => (
               <tr key={i}>
-                <td className="comp-date">{String(r.saleDate).slice(0, 10)}</td>
+                <td className="comp-date">{day(r.saleDate)}</td>
                 <td className="comp-lot">
                   {r.url
                     ? <a href={r.url} target="_blank" rel="noopener noreferrer">{craftTitle(r.title)}</a>
@@ -501,13 +509,13 @@ function ProofMini({ c }: { c: typeof proof.cases[number] }) {
         {img && <PlateImg src={img} alt="" loading="lazy" referrerPolicy="no-referrer" />}
       </div>
       <div className="ab-proof-body">
-        <span className="ab-proof-meta">{c.market} · {c.house} · {String(c.saleDate).slice(0, 10)}</span>
+        <span className="ab-proof-meta">{c.market} · {c.house} · {day(c.saleDate)}</span>
         <h3 className="ab-proof-title"><Link href={`/lot?id=${encodeURIComponent(c.id)}`}>{title}</Link></h3>
         <p className="ab-proof-line">
           lectr value <b>${fmt(c.ourValueUsd)}</b> → sold <b>${fmt(c.realizedUsd)}</b>
         </p>
         <div className="ab-proof-foot">
-          <span className="lx-signal is-good">{Math.abs(c.discountPct)}% under</span>
+          <span className="lx-signal is-good">{under(c.discountPct)}% under</span>
           {/* Always render the tier, never only the flattering one. */}
           <span className="ab-proof-conf">{c.confidence} confidence{c.houseEstLow == null ? ' · no house estimate' : ''}</span>
         </div>
@@ -584,7 +592,7 @@ export default function AboutPage() {
               {HERO_ART.map((c, i) => (
                 <span key={c.id} className="ab-art" data-i={i}>
                   {c.imageUrl && <PlateImg src={sizedImg(httpsImg(c.imageUrl), 640)} alt="" loading={i === 0 ? 'eager' : 'lazy'} referrerPolicy="no-referrer" />}
-                  <span className="lx-signal is-good">sold {Math.abs(c.discountPct)}% under</span>
+                  <span className="lx-signal is-good">sold {under(c.discountPct)}% under</span>
                 </span>
               ))}
             </div>
@@ -608,7 +616,7 @@ export default function AboutPage() {
                   </span>
                   <figcaption>
                     <b>{EX_TITLE}</b>
-                    <span>{EX.house} · {String(EX.saleDate).slice(0, 10)}</span>
+                    <span>{EX.house} · {day(EX.saleDate)}</span>
                     <i>Open this lot <span aria-hidden>›</span></i>
                   </figcaption>
                 </Link>
@@ -628,7 +636,7 @@ export default function AboutPage() {
                   <h3>Grade it at the hammer</h3>
                   <p>
                     It sold for <b className="ab-fig">${fmt(EX.realizedUsd)}</b>{' '}
-                    <span className="lx-signal is-good">{Math.abs(EX.discountPct)}% under the value</span>
+                    <span className="lx-signal is-good">{under(EX.discountPct)}% under the value</span>
                   </p>
                 </li>
               </ol>
@@ -922,53 +930,6 @@ export default function AboutPage() {
                 </div>
               </details>
 
-              <details className="ab-disc">
-                <summary>
-                  <span>Who it is for</span>
-                  <i>the specialist, the collector, the lender, the seller</i>
-                </summary>
-                <div className="ab-disc-in">
-                  <div className="value-list">
-                    {[
-                      {
-                        who: 'The specialist',
-                        job: 'setting a reserve',
-                        before: 'memory, three catalogues, and a feel for the room',
-                        after: 'the comparable sales on the page — dated, with their spread — before the consignment conversation',
-                      },
-                      {
-                        who: 'The collector',
-                        job: 'deciding what to bid',
-                        before: 'the estimate, the atmosphere, and how badly you want it',
-                        after: 'where comparable examples actually cleared, which is the difference between conviction and nerve',
-                      },
-                      {
-                        who: 'The lender or insurer',
-                        job: 'marking a book',
-                        before: 'a valuation letter that cannot be re-derived',
-                        after: 'a number defensible line by line — method named, sample size shown, and an abstention where the data will not carry a figure',
-                      },
-                      {
-                        who: 'The seller',
-                        job: 'choosing where to consign',
-                        before: 'whichever house asked first',
-                        after: 'what the object is worth before someone else says, and which house has historically cleared that kind of lot highest',
-                      },
-                    ].map((r) => (
-                      <div className="value-row" key={r.who}>
-                        <div className="value-head">
-                          <span className="value-who">{r.who}</span>
-                          <span className="value-job">{r.job}</span>
-                        </div>
-                        <div className="value-swap">
-                          <span className="value-before"><i>today</i>{r.before}</span>
-                          <span className="value-after"><i>with lectr</i>{r.after}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </details>
             </div>
           </div>
         </section>
@@ -993,7 +954,7 @@ export default function AboutPage() {
             </p>
             <p style={{ ...caption, marginTop: 26 }}>
               Figures on this page are read from the live corpus at build time, dated{' '}
-              {String(meta.lastCrawl).slice(0, 10)}. Each quarter is
+              {day(meta.lastCrawl)}. Each quarter is
               written up market by market —{' '}
               <Link href="/blog/q2-2026-watches" className="deck-more">watches</Link>,{' '}
               <Link href="/blog/q2-2026-art" className="deck-more">art</Link>,{' '}
@@ -1793,7 +1754,7 @@ const DECK_CSS = `
   .ab-h1 { margin-top: 14px; max-width: 18ch; }
   .ab-h1 span { color: var(--color-text-muted); }
   .ab-result { display: flex; flex-direction: column; gap: 6px; margin-top: clamp(28px, 4vw, 48px); }
-  .ab-result-v { font-size: clamp(72px, 11vw, 148px); font-weight: 300; letter-spacing: -0.05em; line-height: 0.95; color: var(--color-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ab-result-v { font-size: clamp(56px, 6.4vw, 92px); font-weight: 300; letter-spacing: -0.04em; line-height: 1; color: var(--color-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .ab-result-v.is-good { color: var(--color-up); }
   .ab-result-w { margin-top: 8px; font-size: 19px; line-height: 1.35; color: var(--color-fg); max-width: 40ch; }
   .ab-result-s { font-size: 13px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
@@ -1831,7 +1792,7 @@ const DECK_CSS = `
   /* how it works: the lot's plate beside three steps */
   .ab-how { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
   .ab-plate { margin: 0; }
-  .ab-plate-img { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; border-radius: 16px; background: #fff; border: 1px solid var(--hairline); overflow: hidden; }
+  .ab-plate-img { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; border-radius: 16px; background: var(--lx-plate, #fff); border: 1px solid var(--hairline); overflow: hidden; }
   .ab-plate-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: clamp(12px, 2vw, 24px); }
   .ab-plate-img:has(img) .proof-mono { display: none; }
   .ab-plate figcaption { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; font-size: 13px; color: var(--color-text-muted); }
@@ -1852,7 +1813,37 @@ const DECK_CSS = `
     position: relative; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; min-height: 54px; padding: 15px 30px 15px 0;
     cursor: pointer; list-style: none; font-size: 15.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--color-fg);
   }
+  .ab-discs > .comp-disc > summary { margin: 0; justify-content: flex-start; border-bottom: 0; }
   .ab-disc > summary::-webkit-details-marker { display: none; }
+  .ab-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .ab-meas > summary { min-height: 44px; }
+  .ab-result-w, .close-line { text-wrap: balance; }
+  @media (prefers-reduced-motion: reduce) { .ab-disc > summary::after, .comp-caret { transition: none; } }
+  /* small grey text must still read: the faint ink sat near 3:1 on this ground */
+  .ab .comp-date, .ab .comp-lot i, .ab .comp-note, .ab .value-job, .ab .dist-ylab span, .ab .dist-xlab span, .ab .dist-foot, .ab .dist-cap { color: var(--color-text-muted); }
+  .ab .comp-note { font-size: 12.5px; max-width: 72ch; }
+  .ab .dist-ylab span, .ab .dist-xlab span { font-size: 11.5px; }
+  /* the comps table inside a section disclosure: a readable ledger, the link underlined on its own words */
+  .ab-discs > .comp-disc .comp-wrap { margin-top: 0; padding: 0 0 20px; border-top: 0; max-width: 980px; }
+  .ab-discs > .comp-disc .comp-table { font-size: 14px; }
+  .ab-discs > .comp-disc .comp-table td { padding: 10px 0; }
+  .ab-discs > .comp-disc .comp-date { width: 132px; }
+  .ab .comp-lot i { font-size: 12px; }
+  .ab .comp-lot a { border-bottom: 0; text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--hairline)); text-underline-offset: 3px; }
+  .ab .comp-lot a:hover { text-decoration-color: currentColor; }
+  /* a disclosure names its figure once: the figure's own heading stays for screen readers */
+  .ab-disc-in .dist > .lx-figure-head .lx-h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ab .method-b { font-size: 15px; line-height: 1.6; }
+  /* the whole card opens its lot (the title link alone was a 19px target); the comps disclosure stays its own control */
+  .ab-proof { position: relative; }
+  .ab-proof-title a::after { content: ''; position: absolute; inset: 0; }
+  .ab-proof .comp-disc { position: relative; z-index: 1; background: var(--color-bg-elevated, var(--color-bg)); }
+  .ab-proof-title a:focus-visible { outline: none; }
+  .ab-proof:has(.ab-proof-title a:focus-visible) { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+  @media (max-width: 899px) { .ab-head-row .lx-pill--sm { min-height: 44px; } }
+  /* the confidence line wraps rather than cutting "no house estimate" short */
+  .ab-proof-foot { flex-wrap: wrap; gap: 6px 10px; }
+  .ab-proof-conf { white-space: normal; overflow: visible; }
   .ab-disc > summary i { font-style: normal; font-size: 13px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
   .ab-disc > summary::after, .ab-discs > .comp-disc > summary::after {
     content: ''; position: absolute; right: 4px; top: 21px; width: 8px; height: 8px;
@@ -1876,7 +1867,7 @@ const DECK_CSS = `
   .ab-proofs-wrap { max-width: var(--content-max); margin-inline: auto; padding-inline: var(--gutter); }
   .ab-proofs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; }
   .ab-proof { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--hairline); border-radius: 16px; background: var(--color-bg-elevated, var(--color-bg)); overflow: hidden; }
-  .ab-proof-shot { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; background: #fff; border-bottom: 1px solid var(--hairline); }
+  .ab-proof-shot { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; background: var(--lx-plate, #fff); border-bottom: 1px solid var(--hairline); }
   .ab-proof-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 14px; }
   .ab-proof-shot:has(img) .proof-mono { display: none; }
   .ab-proof-body { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px 12px; min-width: 0; }
@@ -1935,11 +1926,12 @@ const DECK_CSS = `
   }
 
   /* the hero's art: three real lots from the proof set, desktop only */
+  html:not([data-lectr-light]) :is(.ab-plate-img img, .ab-proof-shot img, .ab-art img) { filter: brightness(0.94); }
   .ab-hero-art { display: none; }
   @media (min-width: 1000px) {
     .ab-hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; }
     .ab-hero-art { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .ab-art { position: relative; display: block; aspect-ratio: 1 / 1; border-radius: 16px; background: #fff; border: 1px solid var(--hairline); overflow: hidden; }
+    .ab-art { position: relative; display: block; aspect-ratio: 1 / 1; border-radius: 16px; background: var(--lx-plate, #fff); border: 1px solid var(--hairline); overflow: hidden; }
     .ab-art[data-i="0"] { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
     .ab-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 18px 18px 46px; }
     .ab-art .lx-signal { position: absolute; left: 12px; bottom: 12px; background: color-mix(in srgb, var(--color-up) 12%, #fff); }

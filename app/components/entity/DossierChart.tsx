@@ -48,6 +48,9 @@ function fmtValue(v: number, unit: ChartUnit): string {
   return fmtTick(v, unit);
 }
 
+/** "1 sale", "12 sales": the count with its noun in the right number */
+const counted = (n: number, noun: string): string => `${n.toLocaleString('en-US')} ${n === 1 ? noun.replace(/s$/, '') : noun}`;
+
 interface Scale { lo: number; hi: number; ticks: number[]; log: boolean }
 
 function scaleOf(points: ChartPoint[], unit: ChartUnit): Scale {
@@ -105,7 +108,16 @@ export default function DossierChart({ points, periods, unit = 'money', height: 
   const axis = useMemo(() => (periods && periods.length ? periods : points.map(p => p.period)), [periods, points]);
   const scale = useMemo(() => scaleOf(points, unit), [points, unit]);
 
-  if (!drawn) return null;
+  if (!points.length) return null;
+  // one reading is a sentence, never a chart
+  if (!drawn) {
+    const p = points[0];
+    return (
+      <p className="nsp-plot-one">
+        One reading so far: <b>{fmtValue(p.value, unit)}</b> in {p.period}{p.n != null && unit !== 'count' ? `, over ${counted(p.n, nNoun)}` : ''}. A line needs two.
+      </p>
+    );
+  }
   const phone = width > 0 && width < 520;
   const height = phone ? Math.min(asked, 190) : asked;
   const padL = phone ? 44 : 56, padR = 10, padT = 10, padB = 26;
@@ -133,6 +145,23 @@ export default function DossierChart({ points, periods, unit = 'money', height: 
   for (let k = 0; k < want; k++) xIdx.add(Math.round((k / (want - 1)) * (axis.length - 1)));
   const shown = hover != null && placed[hover] ? placed[hover] : placed[placed.length - 1];
   const band = axis.length > 1 ? plotW / (axis.length - 1) : plotW;
+  // the reading nearest the pointer (mouse, pen or finger): the whole plot scrubs
+  const nearest = (clientX: number, el: SVGSVGElement): number => {
+    const x = clientX - el.getBoundingClientRect().left;
+    let best = 0, gap = Infinity;
+    placed.forEach((q, k) => { const g = Math.abs(q.x - x); if (g < gap) { gap = g; best = k; } });
+    return best;
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    const at = hover ?? placed.length - 1;
+    const to = e.key === 'ArrowLeft' ? Math.max(0, at - 1) : e.key === 'ArrowRight' ? Math.min(placed.length - 1, at + 1)
+      : e.key === 'Home' ? 0 : e.key === 'End' ? placed.length - 1 : null;
+    if (e.key === 'Escape') { setHover(null); return; }
+    if (to == null) return;
+    e.preventDefault();
+    setHover(to);
+  };
+  const say = (q: ChartPoint) => `${q.period}: ${fmtValue(q.value, unit)}${q.n != null && unit !== 'count' ? `, ${counted(q.n, nNoun)}` : ''}`;
 
   return (
     <div ref={wrap} className="nsp-plot">
@@ -140,10 +169,15 @@ export default function DossierChart({ points, periods, unit = 'money', height: 
         <>
           <div className="nsp-plot-read" aria-hidden>
             <b>{fmtValue(shown.p.value, unit)}</b>
-            <span>{unit === 'count' ? `${nNoun} · ${shown.p.period}` : `${shown.p.period}${shown.p.n != null ? ` · ${shown.p.n.toLocaleString('en-US')} ${nNoun}` : ''}`}</span>
+            <span>{unit === 'count' ? `${nNoun} · ${shown.p.period}` : `${shown.p.period}${shown.p.n != null ? ` · ${counted(shown.p.n, nNoun)}` : ''}`}</span>
           </div>
-          <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}
-            onMouseLeave={() => setHover(null)} style={{ display: 'block', overflow: 'visible' }}>
+          <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" tabIndex={0}
+            aria-label={`${label}. ${placed.length} readings, ${placed[0].p.period} to ${placed[placed.length - 1].p.period}. ${say(shown.p)}. Arrow keys step through the readings.`}
+            className="nsp-plot-svg" onKeyDown={onKey} onBlur={() => setHover(null)}
+            onPointerMove={e => setHover(nearest(e.clientX, e.currentTarget))}
+            onPointerDown={e => setHover(nearest(e.clientX, e.currentTarget))}
+            onPointerLeave={e => { if (e.pointerType === 'mouse') setHover(null); }}
+            style={{ display: 'block', overflow: 'visible', touchAction: 'pan-y' }}>
             {scale.ticks.map(t => {
               const y = yAt(t);
               const zero = unit === 'pct' && t === 0;
@@ -157,18 +191,27 @@ export default function DossierChart({ points, periods, unit = 'money', height: 
             {axis.map((per, i) => (xIdx.has(i) ? (
               <text key={per} x={xAt(i)} y={height - 6} textAnchor={i === 0 ? 'start' : i === axis.length - 1 ? 'end' : 'middle'} className="nsp-plot-tick">{per}</text>
             ) : null))}
+            {hover != null && placed[hover] ? (
+              <line x1={shown.x} x2={shown.x} y1={padT} y2={padT + plotH} stroke="var(--color-border-mid)" strokeWidth={1} />
+            ) : null}
             <path d={d} fill="none" stroke="var(--color-fg)" strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
             {placed.map((q, k) => (
               <circle key={q.p.period} cx={q.x} cy={q.y} r={k === (hover ?? placed.length - 1) ? 4 : placed.length > 40 ? 1.6 : 2.6}
-                fill="var(--color-fg)" stroke="var(--color-bg)" strokeWidth={1} />
+                fill="var(--color-fg)" stroke="var(--lx-raised, var(--color-bg))" strokeWidth={1} />
             ))}
-            {placed.map((q, k) => (
-              <rect key={`h-${q.p.period}`} x={q.x - band / 2} y={padT} width={band} height={plotH} fill="transparent"
-                onMouseEnter={() => setHover(k)} onTouchStart={() => setHover(k)}>
-                <title>{`${q.p.period} · ${fmtValue(q.p.value, unit)}${q.p.n != null ? ` · ${q.p.n.toLocaleString('en-US')} ${nNoun}` : ''}`}</title>
-              </rect>
-            ))}
+            {/* the whole plot answers the pointer; this plate only gives it a surface */}
+            <rect x={padL - band / 2} y={padT} width={plotW + band} height={plotH} fill="transparent" />
           </svg>
+          {/* the same readings as a table, for a reader who cannot see the line */}
+          <table className="sr-only">
+            <caption>{label}</caption>
+            <thead><tr><th scope="col">Period</th><th scope="col">{unit === 'count' ? nNoun : 'Value'}</th>{unit !== 'count' && placed.some(q => q.p.n != null) ? <th scope="col">{nNoun}</th> : null}</tr></thead>
+            <tbody>
+              {placed.map(q => (
+                <tr key={q.p.period}><th scope="row">{q.p.period}</th><td>{fmtValue(q.p.value, unit)}</td>{unit !== 'count' && placed.some(x => x.p.n != null) ? <td>{q.p.n != null ? q.p.n.toLocaleString('en-US') : ''}</td> : null}</tr>
+              ))}
+            </tbody>
+          </table>
         </>
       ) : null}
     </div>
