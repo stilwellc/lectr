@@ -282,7 +282,7 @@ jobs:
       - name: Resolve gated results
         if: matrix.house == 'christies' || matrix.house == 'sothebys' || matrix.house == 'phillips'
         run: |
-          if npx tsx "scripts/resolve-${RAY_HOUSE}.ts" --write; then exit 0; fi
+          if timeout 25m npx tsx "scripts/resolve-${RAY_HOUSE}.ts" --write; then exit 0; fi
           msg="resolve-${RAY_HOUSE}.ts failed — tonight's crawl still ships; gated results stay pending until the next run"
           echo "::warning title=resolver ${RAY_HOUSE} failed::${msg}"
           echo "- ⚠️ ${msg}" >> "$GITHUB_STEP_SUMMARY"

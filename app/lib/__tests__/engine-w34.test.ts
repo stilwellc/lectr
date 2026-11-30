@@ -323,6 +323,7 @@ test('live book: re-floored under the served engine, the stamp, engineFlagOf, va
 
   // the served engine: one number, four readers
   const on = reflooor(null);
+  const stampedFlagged = new Set(book.lots.filter(l => isFlagged(l)).map(l => l.id));
   let withdrawn = 0;
   for (const l of on) {
     const eng = engineFlagOf(l as AuctionLot);
@@ -333,7 +334,9 @@ test('live book: re-floored under the served engine, the stamp, engineFlagOf, va
     const f = lotFace(l as AuctionLot);
     assert.equal(!!f.call, !!eng, `${l.id}: the face prints a call the engine does not make`);
     if (l.value?.abstain === 'flag:bid-passed') {
-      withdrawn++;
+      // only a flag this re-floor took down counts against `served`: on a book the W34 build already stamped, a
+      // bid-passed lot was never in `served` to begin with (the gate runs on exactly that book)
+      if (stampedFlagged.has(l.id)) withdrawn++;
       assert.ok((l.currentBid || 0) >= l.value.maxBidUsd!, `${l.id}: withdrawn under the walk-away`);
       assert.equal(eng, null);
     } else if (below && (l.currentBid || 0) > 0 && typeof l.value?.maxBidUsd === 'number') {
