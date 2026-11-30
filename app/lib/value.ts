@@ -24,10 +24,10 @@ import type { AuctionLot } from '../types';
 import { similarity, sizeRatio, type IdfTable, type Match } from './similarity';
 import { lotAllInFactor, lotHammerFromAllIn } from './premiums';
 import { weightedMedian, quantileSorted } from './stats';
-import { lotShapeOf, shapesCompatible, isCompExcluded } from './comps';
+import { lotShapeOf, shapesCompatible, isCompExcluded, setShapeRules } from './comps';
 import type { CardGateCell } from './cards-gate';
 import { numericWatchRef, editionIdentityKey, isEditionLot, WATCH_SLUGS, ART_SLUGS } from './identity';
-import { compBoundaryFault, compPurityFault, isIdentityLessTitle, isIdentityLessArtTarget, sameWorkComp, mediumFamilyMatch, objectBoundaryFault, isBareSubjectTitle, catalogueNumberOf, uniqueSupportConflict, uniqueSizeConflict, workYearConflict, estMidUsdOf, type Boundary5Rules } from './comp-purity';
+import { compBoundaryFault, compPurityFault, isIdentityLessTitle, isIdentityLessArtTarget, sameWorkComp, mediumFamilyMatch, objectBoundaryFault, isBareSubjectTitle, catalogueNumberOf, uniqueSupportConflict, uniqueSizeConflict, workYearConflict, estMidUsdOf, setPurityRules, type Boundary5Rules } from './comp-purity';
 
 /** THE signal-label vocabulary — one source (P2, Sep 2 2026). Re-exported from
  *  lanes.ts; UI files that hardcode the strings should import from there
@@ -179,6 +179,10 @@ export interface EngineFlags {
    *  estimate abstains ('pool-scale') — the pool prices another object
    *  (prints for a painting, a single for a set) */
   poolScale?: boolean;
+  /** (W33 candidate, Nov 29 2026) nicknamed / issued watch variants are their own watch (comp-purity WATCH_VARIANTS_2) */
+  variants2?: boolean;
+  /** (W33 candidate) a count before a quoted name, and "(N)" before a plural noun, are quantities (comps lotShapeOf) */
+  shapeQty2?: boolean;
   /** (Oct 6, pricing wave 4) the card tiers' published band is the 10/90
    *  quantile band of their point-in-time residuals (cards-gate
    *  CARD_BAND_WIDE_Q), not 13/87 */
@@ -482,11 +486,23 @@ export const ENGINE_FLAGS_W32: EngineFlags = {
 export const ENGINE_FLAGS_CURRENT: EngineFlags = ENGINE_FLAGS_W24;
 /** The candidate under evaluation. Equal to CURRENT's flags when nothing is
  *  pending — a candidate run then reports a no-op comparison. */
-export const ENGINE_FLAGS_CANDIDATE: EngineFlags = { ...ENGINE_FLAGS_CURRENT, version: `${ENGINE_FLAGS_CURRENT.version}+cand` };
+/** (Nov 29 2026, W33) THE CANDIDATE: comps that are a different OBJECT. An audit of the live book found 16 of the 40
+ *  largest flags pooled unlike things — a set of four against single pieces, a nicknamed or military watch against the
+ *  standard reference. Two rules, both narrowing what may sit in a pool: variants2 and shapeQty2. NOT SERVED: run it on
+ *  the holdout beside the current engine (.github/workflows/engine-candidate.yml → validate-engine with
+ *  RAY_ENGINE_CANDIDATE=1) and promote only on `promote: true`. */
+export const ENGINE_FLAGS_W33: EngineFlags = { ...ENGINE_FLAGS_CURRENT, version: '2026.11.29-w33', variants2: true, shapeQty2: true };
+/** The candidate under evaluation (W33 while it is pending). Set it back to CURRENT's flags when nothing is pending. */
+export const ENGINE_FLAGS_CANDIDATE: EngineFlags = ENGINE_FLAGS_W33;
 /** THE served engine version (= ENGINE_FLAGS_CURRENT.version) */
 export const ENGINE_VERSION = ENGINE_FLAGS_CURRENT.version;
 let FLAGS: EngineFlags = ENGINE_FLAGS_CURRENT;
-export function setEngineFlags(f: EngineFlags | null) { FLAGS = f || ENGINE_FLAGS_CURRENT; }
+export function setEngineFlags(f: EngineFlags | null) {
+  FLAGS = f || ENGINE_FLAGS_CURRENT;
+  // the purity and shape readers live in their own modules: they follow the flag set in force
+  setPurityRules({ variants2: !!FLAGS.variants2, shapeQty2: !!FLAGS.shapeQty2 });
+  setShapeRules({ shapeQty2: !!FLAGS.shapeQty2 });
+}
 export function getEngineFlags(): EngineFlags { return FLAGS; }
 
 /* ── THE HOUSE-BIAS INDEX (Oct 3 2026; built by indices.makeHouseBiasIndexer) ──

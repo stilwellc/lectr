@@ -392,10 +392,28 @@ const WATCH_VARIANTS: [string, RegExp][] = [
   ['turquoise', /\bturquoise\b/], ['coral', /\bcoral\b/], ['opal', /\bopal\b/], ['jade', /\bjade\b/], ['tigers-eye', /\btiger'?s?[- ]eye\b/],
   ['aventurine', /\baventurine\b/], ['sodalite', /\bsodalite\b/], ['pave', /\bpav[eé]\b/], ['sigma', /\bsigma\b/],
 ];
+/** (W33 candidate, Nov 29 2026 — EngineFlags.variants2) nicknamed and issued variants that are priced as their own
+ *  watch: a Speedmaster 'Ultraman' was flagged 76% above market off standard 145.012s; a Deepsea 'Royal Navy Clearance
+ *  Diver' off civilian Deepseas (the one same-variant comp sold at 55,480 against a pool median of 12,065); a military
+ *  Seamaster 300 off the civilian model. Read only when the engine flag set asks (setPurityRules). */
+const WATCH_VARIANTS_2: [string, RegExp][] = [
+  ['ultraman', /\bultraman\b/], ['royal-navy', /\broyal navy\b/], ['clearance-diver', /\bclearance diver\b/],
+  ['military', /\bmilitary\b|\bmilsub\b|\bmod[- ]issued?\b|\bbroad arrow\b/], ['comex', /\bcomex\b/], ['snoopy', /\bsnoopy\b/],
+  ['khanjar', /\bkhanjar\b/], ['double-signed', /\bdouble[- ]signed\b|\bretailed by\b/], ['prototype', /\bprototype\b/],
+  ['unique-piece', /\bpi[eè]ce unique\b|\bunique piece\b/], ['skeleton', /\bskeleton(?:i[sz]ed)?\b|\bopenwork(?:ed)?\b/],
+];
+let VARIANTS_2 = false;
+let SHAPE_QTY_2 = false;
+/** which candidate purity rules are live (value.setEngineFlags calls this; the title caches are cleared by the callers) */
+export function setPurityRules(r: { variants2?: boolean; shapeQty2?: boolean } | null) {
+  VARIANTS_2 = !!r?.variants2; SHAPE_QTY_2 = !!r?.shapeQty2;
+}
+export const purityRules = () => ({ variants2: VARIANTS_2, shapeQty2: SHAPE_QTY_2 });
 export function watchVariantsOf(title: string | null | undefined): Set<string> {
   const t = fold((title || '').toLowerCase());
   const out = new Set<string>();
   for (const [k, re] of WATCH_VARIANTS) if (re.test(t)) out.add(k);
+  if (VARIANTS_2) for (const [k, re] of WATCH_VARIANTS_2) if (re.test(t)) out.add(k);
   return out;
 }
 /** Different dial / nickname variants on two watch titles (either side). */

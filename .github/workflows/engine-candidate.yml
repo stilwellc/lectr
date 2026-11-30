@@ -1,0 +1,64 @@
+# THE CANDIDATE ENGINE, MEASURED (Nov 29 2026). Runs the gate's temporal holdout with the candidate flag set
+# (app/lib/value.ts ENGINE_FLAGS_CANDIDATE) priced beside the engine that is live, on the published corpus, and uploads
+# the comparison. Nothing is published and nothing is served: this is how a rule change is weighed before it is
+# promoted (docs/ENGINE_LANES.md "Shadow / promote" — promote only on `promote: true`).
+#   by hand:  gh workflow run engine-candidate.yml
+# Reads R2 only.
+name: Engine candidate (holdout comparison)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'app/lib/value.ts'
+      - 'app/lib/comps.ts'
+      - 'app/lib/comp-purity.ts'
+      - 'app/lib/premiums.ts'
+permissions:
+  contents: read
+concurrency:
+  group: engine-candidate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Pull the published corpus + served payload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_R2_READ_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash scripts/data-store.sh pull
+      # the gate's own verdict on the CURRENT engine is not this job's business (the nightly owns it): a failing gate
+      # must not hide the comparison, so the exit code is kept for the summary and the report is uploaded regardless
+      - name: Holdout — current vs candidate
+        env:
+          RAY_ENGINE_CANDIDATE: '1'
+          NODE_OPTIONS: --max-old-space-size=10240
+        run: |
+          mkdir -p data/qa
+          set +e
+          npx tsx scripts/validate-engine.ts 2>&1 | tee data/qa/engine-candidate.log
+          echo "gate exit: ${PIPESTATUS[0]}" | tee -a data/qa/engine-candidate.log
+          {
+            echo '### Candidate vs current'
+            echo '```'
+            grep -E "candidate|current |promote|medErr|CANDIDATE" data/qa/engine-candidate.log | tail -40
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: engine-candidate
+          path: |
+            data/qa/validate-engine.json
+            data/qa/engine-candidate.log
+          retention-days: 30
+          if-no-files-found: warn

@@ -655,6 +655,16 @@ const SHAPE_ORIGINAL = /\boriginal (?:comic |cover |splash |interior |strip |sun
 const SHAPE_PRINTED = /\b(?:comic books?|comics? (?:#|no\.?|issue)|issue #\d|cgc \d|cbcs \d|cgc graded|pgx \d|newsstand|variant cover|first printing|reprint|facsimile|lithograph|offset|giclee|gicl[ée]e|poster|print(?:ed)?\b|trading cards?|magazine|paperback|hardcover)\b/i;
 
 const SHAPE_QTY_SUFFIX = /\((\d{1,2})\)\s*\.?\s*$/;
+// W33 candidate: the lead count with a quoted or bracketed name between it and the noun; "(N)" directly before a plural noun
+const SHAPE_LEAD_N_QUOTED = new RegExp(`^(?:an?\\s+)?(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen)\\s+(?:["'“”‘’(][^"'“”‘’)]{1,40}["'“”‘’)]\\s+)(?:[\\w'’.-]+\\s+){0,3}?${SHAPE_NOUNS}\\b`, 'i');
+const SHAPE_QTY_MID = new RegExp(`\\((\\d{1,2})\\)\\s+(?:[\\w'’.-]+\\s+){0,3}?${SHAPE_NOUNS}\\b`, 'i');
+let SHAPE_QTY_2_ON = false;
+const shapeQty2 = () => SHAPE_QTY_2_ON;
+/** the engine flag set switches the candidate shape rule; the per-title cache is dropped with it */
+export function setShapeRules(r: { shapeQty2?: boolean } | null) {
+  const on = !!r?.shapeQty2;
+  if (on !== SHAPE_QTY_2_ON) { SHAPE_QTY_2_ON = on; SHAPE_CACHE.clear(); }
+}
 const SHAPE_CACHE = new Map<string, LotShape>();
 /** Parse the lot's shape from its title (cached per title string). */
 export function lotShapeOf(title: string | null | undefined): LotShape {
@@ -677,6 +687,17 @@ export function lotShapeOf(title: string | null | undefined): LotShape {
       const lead = t.match(SHAPE_LEAD_N);
       const ln = lead ? numOf(lead[1]) : null;
       if (ln) count = ln;
+      // (W33 candidate — EngineFlags.shapeQty2) two counts the reader missed, both flagged against SINGLE pieces:
+      // a count before a quoted name (Four "Captain" chairs → 71% above market off single chairs), and RR's count in
+      // brackets mid-title ("David Gahr (9) Original Photographs" → 77% above off single photographs)
+      else if (shapeQty2()) {
+        const q = t.match(SHAPE_LEAD_N_QUOTED);
+        const qn2 = q ? numOf(q[1]) : null;
+        const mid = t.match(SHAPE_QTY_MID);
+        const mn = mid ? parseInt(mid[1], 10) : 0;
+        if (qn2) count = qn2;
+        else if (mn >= 2 && mn <= 48) count = mn;
+      }
     }
   }
   const part = SHAPE_PART.test(t);
