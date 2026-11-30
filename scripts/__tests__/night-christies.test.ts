@@ -107,3 +107,84 @@ test('resolver: withdrawn / unsold on the page settle at once and are explicit; 
   assert.deepEqual(adjudicateResultless({ price_realised: null }, NOW - 15 * DAY, NOW), { status: 'bought_in', explicit: false });
   assert.deepEqual(adjudicateResultless({ is_unsold: null }, NaN, NOW), { status: 'bought_in', explicit: false });
 });
+
+// ── a lot first seen after the results window is owed one read of its own page ──
+import { carryResultCheck } from '../lib/houses/christies';
+import { resolveCandidates, settleFromPage, RESULT_CHECK_MAX_TRIES } from '../resolve-christies';
+import type { AuctionLot } from '../../app/types';
+
+test('only the INFERRED late bought-in is marked unread: the house saying unsold, a pending hold and a sale are not', () => {
+  assert.equal(christiesAuctionLotState(room(), NOW).resultUnread, true);
+  const inWindow = new Date(NOW - 3 * DAY).toISOString();
+  assert.ok(!christiesAuctionLotState(room({ end_date: inWindow, start_date: inWindow }), NOW).resultUnread);
+  assert.ok(!christiesAuctionLotState(room({ is_unsold: true }), NOW).resultUnread);
+  assert.ok(!christiesAuctionLotState(room({ lot_withdrawn: true }), NOW).resultUnread);
+  assert.ok(!christiesAuctionLotState(room({ price_realised: '75600.00' }), NOW).resultUnread);
+});
+
+test('carryResultCheck: first seen late → due; the resolver\'s answer survives the nightly crawl copy; old bought-ins are not queued', () => {
+  const fresh = { status: 'bought_in', resultCheck: 'due' };
+  assert.equal(carryResultCheck(fresh, undefined), 'due', 'a row the corpus has never held');
+  assert.equal(carryResultCheck(fresh, { status: 'upcoming' }), 'due', 'held pending through the window, then inferred: one last read');
+  assert.equal(carryResultCheck(fresh, { status: 'bought_in', resultCheck: 'due' }), 'due', 'still owed (the page failed last night)');
+  assert.equal(carryResultCheck(fresh, { status: 'bought_in', resultCheck: 'done' }), 'done', 'read once — never re-opened');
+  assert.equal(carryResultCheck(fresh, { status: 'bought_in' }), undefined, 'bought in before the marker existed: no backlog');
+  assert.equal(carryResultCheck({ status: 'sold', resultCheck: 'due' }, { status: 'sold' }), undefined, 'a row that stays sold owes nothing');
+  assert.equal(carryResultCheck({ status: 'bought_in' }, undefined), undefined, 'the house said unsold: nothing to read');
+});
+
+const row = (over: Record<string, unknown> = {}) => ({
+  id: 'christies-auc-6551471', auctionHouse: "Christie's", status: 'bought_in', saleDate: '2025-10-22', resultsPending: false,
+  url: 'https://www.christies.com/en/lot/lot-6551471', estLowNative: 30000, estHighNative: 50000,
+  realizedUsd: null, priceUsd: null, ...over,
+}) as unknown as AuctionLot;
+
+test('the resolver reads a due bought-in beside the stuck upcoming rows — and nothing else', () => {
+  const lots = [
+    row({ id: 'a', resultCheck: 'due' }),
+    row({ id: 'b', resultCheck: 'done' }),
+    row({ id: 'c' }),
+    row({ id: 'd', status: 'upcoming', resultsPending: true }),
+    row({ id: 'e', status: 'upcoming', saleDate: '2026-12-20' }),
+    row({ id: 'f', status: 'sold', resultCheck: 'due' }),
+    row({ id: 'g', resultCheck: 'due', url: 'https://example.com/lot' }),
+  ];
+  assert.deepEqual(resolveCandidates(lots as never[], '2026-11-29').map((l: { id: string }) => l.id), ['a', 'd']);
+});
+
+test('a login-gated price on the lot\'s own page corrects the bought-in to sold; a read with no price settles it for good', () => {
+  // the price is there: sold, with its money, and the marker gone
+  const gated = row({ resultCheck: 'due' });
+  const r = settleFromPage(gated, { price_realised: '75600.00', price_realised_txt: 'USD 75,600', estimate_txt: 'USD 30,000 - USD 50,000' }, NOW);
+  const G = gated as unknown as Record<string, unknown>;
+  assert.equal(r.outcome, 'sold');
+  assert.equal(G.status, 'sold'); assert.equal(G.realizedUsd, 75600); assert.equal(G.priceUsd, 75600); assert.equal(G.premiumNative, 75600);
+  assert.equal(G.resultCheck, undefined);
+  // no price on the lot page either: bought in stands, the pass is spent, and the resolver does not pick it again
+  const unsold = row({ resultCheck: 'due' });
+  assert.equal(settleFromPage(unsold, { price_realised: null }, NOW).outcome, 'bought_in');
+  const U = unsold as unknown as Record<string, unknown>;
+  assert.equal(U.status, 'bought_in'); assert.equal(U.resultCheck, 'done'); assert.equal(U.realizedUsd, null);
+  assert.deepEqual(resolveCandidates([unsold] as never[], '2026-11-29'), []);
+  // and tomorrow's crawl copy ('due' again, by inference) does not re-open it
+  assert.equal(carryResultCheck({ status: 'bought_in', resultCheck: 'due' }, U), 'done');
+});
+
+test('a page that cannot be read is never a guess: the row is asked again, a bounded number of nights', () => {
+  const l = row({ resultCheck: 'due' });
+  const L = l as unknown as Record<string, unknown>;
+  for (let night = 1; night < RESULT_CHECK_MAX_TRIES; night++) {
+    assert.equal(settleFromPage(l, null, NOW).outcome, 'unresolved');
+    assert.equal(L.status, 'bought_in'); assert.equal(L.resultCheck, 'due'); assert.equal(L.resultCheckTries, night);
+  }
+  settleFromPage(l, null, NOW);
+  assert.equal(L.resultCheck, 'done'); assert.equal(L.resultCheckTries, undefined);
+  // a stuck upcoming row with a failed page is untouched, as before
+  const up = row({ status: 'upcoming', resultsPending: true });
+  assert.equal(settleFromPage(up, undefined, NOW).outcome, 'unresolved');
+  assert.deepEqual(up, row({ status: 'upcoming', resultsPending: true }));
+  // an upcoming row inside the window stays pending on a priceless page (unchanged behaviour)
+  const recent = row({ status: 'upcoming', resultsPending: true, saleDate: '2026-11-27' });
+  assert.equal(settleFromPage(recent, { price_realised: null }, NOW).outcome, 'pending');
+  assert.equal((recent as unknown as Record<string, unknown>).status, 'upcoming');
+});

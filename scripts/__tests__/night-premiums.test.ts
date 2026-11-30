@@ -174,10 +174,10 @@ test('UNDATED tiered table under EngineFlags.premiumMarginal (Phillips, Bonhams,
       assert.equal(s.rates.length, s.ceilings.length + 1);
       const lot = { auctionHouse: house };
       // the part above a threshold is charged at the next rate only
-      for (const [i, t] of s.ceilings.entries()) {
+      s.ceilings.forEach((t, i) => {
         const price = (h: number) => lotAllInFactor(lot, h) * h;
         assert.ok(Math.abs((price(t + 1_000) - price(t)) - 1_000 * (1 + s.rates[i + 1])) < 1e-6, `${house}: marginal above ${t}`);
-      }
+      });
       // the sentinel's entry point (a date with no dated schedule for the house / currency) inverts the same way
       for (const h of [900_000, 1_000_001, 3_000_000, 7_000_000]) {
         const p = allInFromHammer(h, s);
