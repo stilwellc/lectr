@@ -12,6 +12,7 @@ import type { AuctionLot } from '../types';
 import { normalizeCloseStamp } from './house-tz';
 import { fillHouseImages } from './house-images';
 import { floorAtBid } from './value';
+import { engineFlagOf } from './comps';
 
 export interface CloseBoardJson {
   generatedAt?: string;
@@ -70,6 +71,9 @@ export function prepareEagerLots(lots: AuctionLot[] | undefined, cb: CloseBoardJ
         // hammer under the bid it shows
         if (o.b > baseBid && lw.value && lw.value.compValueUsd > 0) lw.value = floorAtBid(lw.value as unknown as Parameters<typeof floorAtBid>[0], lw, Date.now()) as unknown as typeof lw.value;
       }
+      // an intraday bid that passes the engine's own max bid ends a below-market call (comps.engineFlagOf): the stamp
+      // from last night's build goes with it, so the lists and the lot's own face agree
+      if (o.b > baseBid && lw.signal && !engineFlagOf(lw)) lw.signal = null;
       if (o.n > 0 && o.n >= baseN) lw.bidCount = o.n;
       // the lot's bid state is now INTRADAY-fresh — stamp the overlay's
       // generatedAt so surfaces can say "LIVE · refreshed Nh ago" instead

@@ -104,3 +104,36 @@ test('premiums and venues', () => {
   assert.notEqual(routeRRLot("Marvin Gaye 'Apollo Theatre' concert poster"), 'space-exploration');
   assert.equal(routeRRLot('Apollo 11 flown mission patch'), 'space-exploration');
 });
+
+import { ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_CANDIDATE, ENGINE_VERSION, setEngineFlags } from '../../app/lib/value';
+import { watchVariantConflict } from '../../app/lib/comp-purity';
+import { lotShapeOf } from '../../app/lib/comps';
+test('W33 is a candidate: the served engine is unchanged, and the candidate tells unlike objects apart', () => {
+  assert.equal(ENGINE_VERSION, ENGINE_FLAGS_CURRENT.version);
+  assert.notEqual(ENGINE_FLAGS_CANDIDATE.version, ENGINE_FLAGS_CURRENT.version);
+  const ultraman = "Omega Speedmaster 'Ultraman' Ref. 145.012", plain = 'Omega Speedmaster Professional Ref. 145.012';
+  const chairs = 'Four "Captain" chairs', gahr = 'David Gahr (9) Original Photographs';
+  try {
+    setEngineFlags(ENGINE_FLAGS_CURRENT);
+    assert.equal(watchVariantConflict(ultraman, plain), false, 'served: as before');
+    assert.equal(lotShapeOf(chairs).count, 1);
+    setEngineFlags(ENGINE_FLAGS_CANDIDATE);
+    assert.equal(watchVariantConflict(ultraman, plain), true);
+    assert.equal(watchVariantConflict(plain, plain), false);
+    assert.equal(lotShapeOf(chairs).count, 4);
+    assert.equal(lotShapeOf(gahr).count, 9);
+    assert.equal(lotShapeOf('Three Musketeers first edition').count, 1, 'a title is not a count');
+    assert.equal(lotShapeOf('Conoid bench').count, 1);
+  } finally { setEngineFlags(null); }
+  assert.equal(lotShapeOf(chairs).count, 1, 'back on the served rules');
+});
+
+import { classifySports } from '../lib/sports-crawl';
+test('sports routing: a ring in a title is not an award, a base is not always a base', () => {
+  const kind = (t: string) => String(classifySports(t, ''));
+  assert.notEqual(kind('1923 W515 "Monarchs Of The Ring" Jack Dempsey PSA 6'), 'trophy-award');
+  assert.equal(kind('1998 New York Yankees World Series Championship Ring'), 'trophy-award');
+  assert.equal(kind('1986 NBA MVP Award Trophy'), 'trophy-award');
+  assert.notEqual(kind('1893 Base Ball Pocket Schedule'), 'equipment');
+  assert.equal(kind('Yankee Stadium Seat'), 'equipment');
+});
