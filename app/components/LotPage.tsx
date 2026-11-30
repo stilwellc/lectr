@@ -1312,6 +1312,18 @@ export default function LotPage({ lotId, initialLot }: {
                 feed's exact line (one lot, one number). The byline already
                 prints the estimate and the close day, so the line leaves them
                 out; the ledger below is its derivation. */}
+            {/* (Nov 30) THE BID HAS PASSED THE WALK-AWAY: said in words, in the bad colour. The page printed a green
+                "below market" plate and a Bid button over "worth up to $1.1K" on a lot standing at $1.6K, and left the
+                reader to do the subtraction. Bids on the book are USD hammer, as the walk-away is. */}
+            {isActionable && mounted && (() => {
+              const mb = face?.maxBid?.hammer || 0, bid = lot.currentBid || 0;
+              if (!(mb > 0 && bid > mb) || (lot.currency && lot.currency !== 'USD')) return null;
+              return (
+                <p className="lectr-lot-past" role="note">
+                  The bid ({fmtFace(bid)}) has passed lectr&rsquo;s walk-away ({fmtFace(mb)}). The call above is against the estimate, not the bid.
+                </p>
+              );
+            })()}
             {isActionable && mounted && decisionLineShows(decisionOf(lot), { estimate: false, when: false }) && (
               <div className="lectr-lot-decision">
                 <DecisionLine lot={lot} estimate={false} when={false} />

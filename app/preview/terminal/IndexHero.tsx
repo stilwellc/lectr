@@ -459,15 +459,10 @@ export default function IndexHero({
             </m.div>
           )}
 
-          <m.div className={styles.mtStage} {...rise(0.12)}>
-            {activeKey === 'all'
-              ? <MarketTape market={market} demandAll={demandAll} realized={realized} play={play} />
-              : <SubTape market={market} activeKey={activeKey} play={play} />}
-          </m.div>
-
           {/* the pulse board — the lander's heartbeat, phone-native shell.
-              Settles AFTER the tape. Phone order: board → search → departures. */}
-          <m.div className={styles.mRightNow} {...rise(0.64)}>
+              (Nov 30) BEFORE the tape on a phone: today's call is the product, and it sat under six index rows, two screens down.
+              Phone order: board → search → departures → the indices. */}
+          <m.div className={styles.mRightNow} {...rise(0.12)}>
             {pulseBoard}
             <button type="button" className={styles.cmdPillFull} onClick={onCommand}>
               <RailMark k="search" />
@@ -475,6 +470,13 @@ export default function IndexHero({
             </button>
             {tickerEl}
           </m.div>
+
+          <m.div className={styles.mtStage} {...rise(0.3)}>
+            {activeKey === 'all'
+              ? <MarketTape market={market} demandAll={demandAll} realized={realized} play={play} />
+              : <SubTape market={market} activeKey={activeKey} play={play} />}
+          </m.div>
+
         </section>
       </LazyMotion>
     );

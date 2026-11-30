@@ -40,6 +40,10 @@
 .nsp-byline .v.up { color: var(--color-up); }
 .nsp-byline .v.down { color: var(--color-down-text); }
 .nsp-byline .v .mono { font-family: var(--font-mono), monospace; font-size: 13.5px; }
+/* THE HEADLINE FIGURE of a dossier (Nov 30): the typical sale, at display size and weight, first in the row. */
+.nsp-byline > .nsp-lead { order: -1; min-width: 180px; }
+.nsp-byline > .nsp-lead .v { font-size: 34px; font-weight: 330; letter-spacing: -0.025em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .nsp-byline > .nsp-lead { flex-basis: 100%; } .nsp-byline > .nsp-lead .v { font-size: 30px; } }
 
 /* ── the read as color — compact ns-cell-color face; the ground IS the
       signal (lamp-lawful by construction: up / down / ink only) ─────── */

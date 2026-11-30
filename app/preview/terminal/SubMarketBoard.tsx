@@ -500,13 +500,9 @@ function ValueReceipt({ r, play }: { r: Receipts; play: boolean }) {
         {move != null && (
           <div className={styles.rcptMeta}>vs your last read · {move >= 0 ? '▲' : '▼'} {Math.abs(move).toFixed(1)} pts</div>
         )}
-        <div className={styles.rcptBarcode} aria-hidden />
         <div className={styles.rcptNo}>no. {fmtInt(r.n)}</div>
         <Link href="/value" className={styles.rcptLink}>see the full record →</Link>
-        {/* the stamp — the replay seal pressed in red ink over the totals */}
-        <div className={styles.rcptStamp} aria-hidden>
-          <ReplaySeal n={r.n} play={play && !reduce} />
-        </div>
+        {/* (Nov 30) the barcode and the red stamp are gone: they printed nothing a reader could use. The ledger is the receipt. */}
       </m.div>
     </div>
   );

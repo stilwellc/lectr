@@ -109,6 +109,7 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 .lectr-lot-lv{flex:none}
 /* the read as color — compact ns-cell-color face; ground = the signal */
 .lectr-lot-read{min-height:0;padding:20px 22px;border-radius:16px;margin:18px 0 4px}
+.lectr-lot-past{margin:12px 0 0;font-size:14px;line-height:1.5;color:var(--color-down-text, var(--color-down));max-width:60ch}
 /* the lot's verdict reads from the left, across the plate (it sat in a ragged right-hand column with the left half empty) */
 .ns-cell-color.lectr-lot-read:not(.vd-call-cell){text-align:left;align-items:flex-start}
 .lectr-lot-read-stat{font-family:var(--font-mono),monospace;font-size:clamp(30px,3.2vw,40px);font-weight:500;letter-spacing:-0.02em;line-height:1;font-variant-numeric:tabular-nums;margin:10px 0 8px}

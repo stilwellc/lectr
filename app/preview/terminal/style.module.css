@@ -1501,11 +1501,10 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
 .rcpt {
   position: relative;
   width: min(400px, 88vw);
-  background: var(--paper-card, #FAF5E8);
+  background: #FFFFFF;
   padding: 26px 24px 24px;
   font-family: var(--font-mono-data), monospace;
   color: var(--paper-ink, #1C1712);
-  transform: rotate(-0.6deg);
   box-shadow: 0 18px 34px -20px rgba(28, 23, 18, 0.5);
 }
 /* perforated tear edges */
