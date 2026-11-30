@@ -8,7 +8,7 @@ import { Market } from '../constants';
 import { makerLineOf } from '../lib/lot-labels';
 import { craftTitle, formatDate, httpsImg, localToday, fmtSignedPct, isLiveUpcoming, trueSaleDay } from '../utils';
 import { lotSignal, confidenceMeter, formatEstimate, estimateOnly } from './LotCard';
-import { dealScore, lotFitsMarket, signalMagnitude } from '../lib/comps';
+import { dealScore, callEdgeUsd, lotFitsMarket, signalMagnitude } from '../lib/comps';
 import { lotFace, FACE_LABEL } from '../lib/lot-face';
 import { safeHref } from '../lib/safe-href';
 import Flick from './Flick';
@@ -73,8 +73,12 @@ export function pickCall(lots: AuctionLot[], allLots: AuctionLot[], market: Mark
     // gap), the same order /value and the lander's wall print. Confidence
     // stays a GATE above (never low), not a second sort key.
     .sort((a, b) => dealScore(b.lot, b.signal!.pct) - dealScore(a.lot, a.signal!.pct));
+  // (Nov 30) the headline is a call worth making: at least $500 of edge at the hammer when any flag has it (the
+  // ranking already prefers size inside equal odds; this keeps a $100 lot off the front page on a thin day too)
+  const sized = deals.filter(d => callEdgeUsd(d.lot) >= 500);
+  const pool = sized.length ? sized : deals;
   // the photograph: the best-ranked lot that has one, within the top eight
-  return deals.slice(0, 8).find(d => d.lot.imageUrl) || deals[0] || null;
+  return pool.slice(0, 8).find(d => d.lot.imageUrl) || pool[0] || null;
 }
 
 /* The catalogue-plate layout, scoped to this component. Two ideas:

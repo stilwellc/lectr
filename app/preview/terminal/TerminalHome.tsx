@@ -32,7 +32,7 @@ import { useSavedLots } from '../../hooks/useSavedLots';
 import { closeDayOf, formatDate, formatPrice, getUpcomingCounts, fmtSignedPct, localToday, trueSaleDay, isLiveUpcoming, isClosedPending, overEstimatePct } from '../../utils';
 import ArtistNav from '../../components/ArtistNav';
 import { lotSignal } from '../../components/LotCard';
-import { dealScore } from '../../lib/comps';
+import { dealScore, callDupKey } from '../../lib/comps';
 import ComparableModal from '../../components/ComparableModalLazy';
 import type { AuctionLot } from '../../types';
 import PastResults from '../../components/PastResults';
@@ -447,7 +447,14 @@ function TerminalHome() {
       .filter((x): x is { lot: AuctionLot; signal: NonNullable<ReturnType<typeof lotSignal>> } =>
         !!x.signal && x.signal.label === 'Below Market')
       .sort((a, b) => dealScore(b.lot, b.signal.pct) - dealScore(a.lot, a.signal.pct));
-    for (const x of cands) { if (out.length >= 7) break; out.push(briefOf(x.lot, x.signal.pct)); }
+    // one card per thing: a sale that offers the same signed photograph five times is one call, not five
+    const dup = new Set<string>(todaysCall ? [callDupKey(todaysCall.lot)] : []);
+    for (const x of cands) {
+      if (out.length >= 7) break;
+      const k = callDupKey(x.lot);
+      if (dup.has(k)) continue;
+      dup.add(k); out.push(briefOf(x.lot, x.signal.pct));
+    }
     return out;
   }, [upcoming, belowIds, allLots, todaysCall, partial]);
 
