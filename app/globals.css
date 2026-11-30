@@ -5443,7 +5443,7 @@ html .ray-artist-nav .ray-wordmark {
 /* the rooms: plain words on the bar's own line; the room you are in is ink
    with a rule on the bar's lower edge (the same grammar as .lx-tab) */
 html .ray-artist-nav .ray-nav-links { display: none; align-items: stretch; gap: 0; margin: 0; }
-@media (min-width: 769px) { html .ray-artist-nav .ray-nav-links { display: inline-flex; } }
+@media (min-width: 601px) { html .ray-artist-nav .ray-nav-links { display: inline-flex; } }
 html .ray-artist-nav .ray-nav-link {
   position: relative;
   display: inline-flex;
@@ -5552,7 +5552,7 @@ html .ray-artist-nav .ray-artist-select-btn:hover {
   cursor: pointer;
 }
 .ray-nav-more svg { width: 22px; height: 22px; }
-@media (min-width: 769px) and (max-width: 1020px) {
+@media (min-width: 601px) and (max-width: 1020px) {
   /* a narrow desktop: the search folds to its glass; the words keep the room */
   html .ray-artist-nav .ray-artist-select-wrap { flex: 0 0 40px; }
   html .ray-artist-nav .ray-artist-select-btn { justify-content: center; padding: 0; }
@@ -5561,6 +5561,10 @@ html .ray-artist-nav .ray-artist-select-btn:hover {
   html .ray-artist-nav .ray-wordmark { margin-right: 8px; }
 }
 @media (max-width: 768px) {
+  /* the bars that stick under the nav follow it at every width (their own files say 54/64px) */
+  html .ray-toolbar, html .mk-group .mk-group-head, html .dk-sbar { top: var(--lx-top); transition: top 260ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+}
+@media (max-width: 600px) {
   /* THE PHONE'S TOP BAR: 52px, the mark and the reader's corner. It slides
      away while the page scrolls down (data-lx-nav=hidden, set by ArtistNav)
      and returns on the first scroll up. */
@@ -5572,16 +5576,17 @@ html .ray-artist-nav .ray-artist-select-btn:hover {
   .ray-nav-more[data-active] { background: color-mix(in srgb, var(--color-fg) 7%, transparent); }
   .ray-nav-signin { min-height: 34px; padding: 0 14px; font-size: 13.5px; }
   html[data-lx-nav="hidden"] .ray-artist-nav { transform: translateY(-101%); }
-  /* the bars that stick under the nav follow it (their own files say 54/64px) */
-  html .ray-toolbar, html .mk-group .mk-group-head, html .dk-sbar { top: var(--lx-top); transition: top 260ms cubic-bezier(0.2, 0.7, 0.2, 1); }
   /* anything docked to the bottom edge rides above the tab bar */
   html .mkc { bottom: var(--lx-tabbar-h); }
 }
 @media (prefers-reduced-motion: reduce) { html .ray-artist-nav, html .ray-toolbar { transition: none; } }
 
-/* THE PHONE'S TAB BAR */
+/* THE PHONE'S TAB BAR (to 600px — Nov 30, D10: a tablet wears the desktop shell). A lot page has none: its own
+   action bar takes the bottom edge (ArtistNav does not render the bar there), and --lx-tabbar-h resolves to 0 so the
+   page padding, the toast and anything docked follow. */
 .lx-tabbar { display: none; }
-@media (max-width: 768px) {
+@media (max-width: 600px) {
+  html:not(:has(.lx-tabbar)) { --lx-tabbar-h: 0px; }
   .lx-tabbar {
     position: fixed;
     left: 0;
@@ -6209,7 +6214,12 @@ html .ray-artist-nav .ray-artist-select-btn:hover {
   box-shadow: 0 10px 30px rgba(12, 10, 9, 0.22), 0 1px 3px rgba(12, 10, 9, 0.2);
   animation: lxToastIn 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
-.lx-toast-text { min-width: 0; padding-right: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lx-toast-text {
+  /* up to two lines, broken at a word (a sentence was cut mid-word on a phone); the pill keeps its shape for one */
+  min-width: 0; padding: 8px 13px 8px 0; overflow: hidden; line-height: 1.3;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.lx-toast:has(.lx-toast-text) { border-radius: 24px; }
 .lx-toast-text:last-child { padding-right: 13px; }
 .lx-toast-link {
   flex: none;
@@ -6227,7 +6237,7 @@ html .ray-artist-nav .ray-artist-select-btn:hover {
 }
 .lx-toast-link:hover { background: color-mix(in srgb, var(--color-bg) 24%, transparent); }
 .lx-toast-link:focus-visible { outline: 2px solid var(--color-bg); outline-offset: 2px; }
-@media (max-width: 768px) {
+@media (max-width: 600px) {
   .lx-toast-host { padding: 0 16px 10px; }
   .lx-toast { width: 100%; justify-content: space-between; }
 }
@@ -6236,7 +6246,7 @@ html .ray-artist-nav .ray-artist-select-btn:hover {
 /* THE WAY BACK UP (phone, deep pages): a chevron and the parent's name where
    the mark sits on a top-level page. */
 .lx-navback { display: none; }
-@media (max-width: 768px) {
+@media (max-width: 600px) {
   .lx-navback {
     display: inline-flex;
     align-items: center;
@@ -6312,7 +6322,7 @@ a.ray-feedrow:active { background: color-mix(in srgb, var(--color-fg) 3%, transp
    write) never lands on the tab bar or under the toast: on a phone it sits
    under the top bar; on a desktop it stacks above the toast */
 body > div[role="status"][aria-live="polite"][style*="fixed"]:not(.lx-toast-host) { bottom: 92px !important; border-radius: 14px !important; }
-@media (max-width: 768px) {
+@media (max-width: 600px) {
   body > div[role="status"][aria-live="polite"][style*="fixed"]:not(.lx-toast-host) {
     top: calc(var(--lx-top, 52px) + 10px) !important; bottom: auto !important; width: max-content; max-width: calc(100vw - 32px) !important;
   }
@@ -6445,7 +6455,7 @@ html:not([data-lectr-light]) .lx-plate > img { filter: brightness(0.94); }
   }
 }
 html .ray-artist-nav { padding-top: env(safe-area-inset-top, 0px); }
-@media (max-width: 768px) {
+@media (max-width: 600px) {
   html .ray-artist-nav .ray-artist-nav-inner {
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -6457,7 +6467,7 @@ html .ray-artist-nav { padding-top: env(safe-area-inset-top, 0px); }
   .lx-moresheet-body { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 }
 .lx-toast-host { padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-@media (max-width: 768px) { .lx-toast-host { padding-bottom: 10px; } }
+@media (max-width: 600px) { .lx-toast-host { padding-bottom: 10px; } }
 /* INSTALLED (Add to Home Screen): no browser chrome, so the app owns the
    edges — no rubber-band past the bars, no text selection or long-press
    callout on the navigation, no tap flash */
@@ -6468,23 +6478,29 @@ html .ray-artist-nav { padding-top: env(safe-area-inset-top, 0px); }
 }
 
 /* ── P2 · THE TABLET RANGE (600–1023) ────────────────────────────────────────
-   Decided: up to 768 (a phone, a small tablet, an iPad upright) wears the app
-   shell — the slim top bar and the tab bar, its five tabs held to a 560px
-   centre so they are not strewn across the width. From 769 up it is the
-   desktop bar; until 1100 the search folds to its glass so six words, Desk and
+   (Nov 30, D10) Re-decided: the app shell (slim top bar, tab bar) is the PHONE's,
+   to 600px. From 601 up — an iPad upright included — it is the desktop bar: at
+   768 the tab bar and the "···" read as a stretched phone. Until 1100 the search folds to its glass so six words, Desk and
    Sign in never crowd. The More sheet and the filters sheet are centred cards
    on a tablet, not edge-to-edge slabs. */
-@media (min-width: 769px) and (max-width: 1100px) {
+@media (min-width: 601px) and (max-width: 1100px) {
   html .ray-artist-nav .ray-artist-select-wrap { flex: 0 0 40px; }
   html .ray-artist-nav .ray-artist-select-btn { justify-content: center; padding: 0; min-height: 40px; }
   .ray-nav-find-label, html .ray-artist-nav .ray-nav-kbd { display: none; }
 }
-@media (min-width: 769px) and (max-width: 880px) {
+@media (min-width: 601px) and (max-width: 880px) {
   html .ray-artist-nav .ray-nav-link { padding: 0 8px !important; font-size: 13.5px !important; }
   html .ray-artist-nav .ray-nav-link[data-active=true]::after { left: 8px; right: 8px; }
   html .ray-artist-nav .ray-wordmark { margin-right: 8px; }
   .ray-nav-me { margin-left: 4px; gap: 4px; }
   .ray-nav-signin { padding: 0 13px; }
+}
+@media (min-width: 601px) and (max-width: 720px) {
+  /* the narrowest tablet: six words, the glass, Desk and Sign in on one line */
+  html .ray-artist-nav .ray-nav-link { padding: 0 6px !important; font-size: 13px !important; }
+  html .ray-artist-nav .ray-nav-link[data-active=true]::after { left: 6px; right: 6px; }
+  html .ray-artist-nav .ray-artist-nav-inner { gap: 0; }
+  .ray-nav-signin { padding: 0 11px; font-size: 13px; }
 }
 @media (min-width: 600px) and (max-width: 768px) {
   .lx-moresheet, .ray-feedsheet {
@@ -6636,7 +6652,7 @@ html:not([data-lectr-light]) .dh-plate > img:not([data-lit]) { background: trans
 
 /* THE PHONE'S TOP BAR: the mark and Sign in keep their look and get a 44px
    target (the mark is 24px tall, the pill 34px). */
-@media (max-width: 768px) {
+@media (max-width: 600px) {
   html .ray-artist-nav .ray-wordmark { min-height: 44px; min-width: 44px; }
   .ray-nav-signin, .ray-nav-avatar { position: relative; }
   .ray-nav-signin::after, .ray-nav-avatar::after { content: ''; position: absolute; inset: -5px 0; }
@@ -6692,3 +6708,46 @@ html:not([data-lectr-light]) .dh-plate > img:not([data-lit]) { background: trans
 
 /* the More sheet's rows answer a pointer (they only answered a press) */
 @media (hover: hover) { .lx-moresheet-row:hover { background: color-mix(in srgb, var(--color-fg) 3%, transparent); } }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ROUND 5, Nov 30 2026 (the shell's part)
+   ═══════════════════════════════════════════════════════════════════════════ */
+/* SEARCH: a lot's row prints its title in full on up to two lines, over the line that tells it from its neighbours
+   (maker · reference · estimate · close day · house) */
+.ray-ck-item[data-kind="lot"] .ray-ck-label {
+  white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.ray-ck-item[data-kind="lot"] .ray-ck-hint { font-variant-numeric: tabular-nums; }
+.ray-ck-item[data-kind="lot"] { align-items: flex-start; }
+.ray-ck-item[data-kind="lot"] .ray-ck-lead { margin-top: 2px; }
+.ray-ck-item[data-kind="lot"] .ray-ck-hint { white-space: normal; }
+
+/* THE STAND-IN PHOTO (components/maker-photo): another work by the same maker, shown when the lot has no photo of
+   its own. Set smaller and quieter than a lot's own photo, so it reads as context, never as the lot. */
+.lx-plate[data-standin] > img { padding: 20% !important; opacity: 0.72; filter: saturate(0.6); }
+.lx-lotcard .lx-plate[data-standin]::after, .lx-lotrow .lx-plate[data-standin]::after {
+  content: 'Similar work'; position: absolute; left: 50%; bottom: 8px; translate: -50% 0; white-space: nowrap;
+  font-size: 11px; line-height: 1; color: var(--color-text-muted); pointer-events: none;
+}
+.lx-lotrow .lx-plate[data-standin]::after { content: none; }
+.lx-lotrow .lx-plate[data-standin] > img { padding: 14% !important; }
+/* A ROW WITH NO PHOTO AT ALL: a small plate in the photo column (the text keeps its left edge), a shorter row —
+   a run of them is a list, not a wall of letters. */
+.lx-lotrow .ray-feedrow-thumb.lx-plate[data-noimg=""],
+.lx-lotrow .ray-feedrow-thumb.lx-plate:not(:has(> img:not([style*="none"]))) {
+  width: 44px; height: 44px; margin-inline: 16px; border-radius: 10px;
+}
+.lx-lotrow .ray-feedrow-thumb.lx-plate[data-noimg=""] .lx-plate-mono,
+.lx-lotrow .ray-feedrow-thumb.lx-plate:not(:has(> img:not([style*="none"]))) .lx-plate-mono { font-size: 13px; }
+.lx-lotrow:has(.ray-feedrow-thumb.lx-plate[data-noimg=""]) .ray-feedrow-main,
+.lx-lotrow:has(.ray-feedrow-thumb.lx-plate:not(:has(> img:not([style*="none"])))) .ray-feedrow-main { min-height: 52px; }
+/* a card with no photo: the monogram stays small and quiet */
+.lx-lotcard[data-noimg] .lx-plate-mono, .lx-lotcard .lx-plate[data-noimg=""] .lx-plate-mono { font-size: 17px; font-weight: 400; }
+
+/* the toast's two halves ("On this device only · Sign in to sync"): one line where it fits, stacked on a phone */
+@media (max-width: 600px) {
+  .lx-toast-text:has(.lx-toast-part) { display: flex; flex-direction: column; -webkit-line-clamp: unset; line-clamp: unset; }
+  .lx-toast-sep { display: none; }
+  .lx-toast-part { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lx-toast-part ~ .lx-toast-part { font-size: 13px; font-weight: 400; color: color-mix(in srgb, var(--color-bg) 72%, transparent); }
+}

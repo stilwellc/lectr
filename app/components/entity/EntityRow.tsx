@@ -10,13 +10,14 @@
  * Memoized: every prop is a primitive or a stable reference, so a chip click
  * re-renders only the rows whose live pool or summary changed.
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { liveBookHref } from '../../lib/lot-browser';
 import { formatPrice, httpsImg, sizedImg } from '../../utils';
 import Flick from '../Flick';
 import type { ColKey, LiveSort, SortKey } from '../../lib/entity/view-state';
-import { fmtPct, fmtUsd, yoyDir, yoyTitle, type Row } from '../../lib/entity/ledger';
+import { fmtPct, yoyDir, yoyTitle, type Row } from '../../lib/entity/ledger';
+import { useImgFallback } from './use-img-fallback';
 import EntityPanel from './EntityPanel';
 
 /* ── THE COLUMNS — the Display menu toggles them; a sortable head sorts ── */
@@ -42,6 +43,42 @@ export const gridTemplateOf = (cols: readonly ColKey[]) =>
 /* ── THE TREND — complete quarters; a thin quarter (null) breaks the line ── */
 /** (r8) what a row's trend line reads, by its basis — and, where the line's
  *  year change falls outside the YoY's interval, how the two differ */
+/** THE CHIP'S COLOUR IS THE SIGN OF THE FIGURE IT PRINTS (Nov 30): a rise is green, a fall red, no change ink —
+ *  the name's own page colours its year-on-year the same way, so "+17%" is never grey here and green there. How
+ *  SURE the move is stays where it was: the arrow (yoyDir: a 90% interval clear of no change) and the cell's title. */
+export function yoySign(y: { pct: number } | null | undefined): 'up' | 'down' | 'flat' | undefined {
+  if (!y) return undefined;
+  const p = Math.round(y.pct);
+  return p > 0 ? 'up' : p < 0 ? 'down' : 'flat';
+}
+
+/** THE PLATE'S PHOTO, WITH SOMEWHERE TO FALL BACK TO (Nov 30): the row's flagship, then its live lots' photos, one
+ *  per house (a house whose image host refuses the browser used to leave Picasso and Warhol as a letter while
+ *  eighty of their lots were live with photos elsewhere). The letter shows only when every candidate fails. */
+function faceCandidates(r: Row): string[] {
+  const out: string[] = [];
+  const hosts = new Set<string>();
+  const add = (u: string | null | undefined) => {
+    const h = httpsImg(u ?? null);
+    if (!h || out.includes(h) || out.length >= 4) return;
+    const host = h.replace(/^https?:\/\//, '').split('/')[0];
+    if (hosts.has(host)) return;
+    hosts.add(host);
+    out.push(h);
+  };
+  add(r.hero);
+  for (const l of r.liveLots) { if (out.length >= 4) break; add(l.imageUrl); }
+  return out;
+}
+function Face({ srcs }: { srcs: string[] }) {
+  const { src, ref, onLoad, onError } = useImgFallback(srcs);
+  if (!src) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img key={src} ref={ref} src={sizedImg(src, 120)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" onLoad={onLoad} onError={onError} />
+  );
+}
+
 export function sparkTitle(basis: 'median' | 'matched' | null | undefined, off?: number | null, yoyBasis?: string | null): string {
   const head = basis === 'matched' ? 'Same items, the trailing year at each quarter, chained: a repeat-sales line scaled to the typical sale — four points apart is the year-over-year comparison'
     : basis === 'median' ? 'The trailing year\u2019s median sale at each quarter — four points apart is the year-over-year comparison'
@@ -135,7 +172,7 @@ const EntityRow = React.memo(function EntityRow({
   const [opened, setOpened] = useState(isOpen);
   if (isOpen && !opened) setOpened(true);
   // the plate: the row's flagship photo, else a photo of its first live lot
-  const face = r.hero ?? r.liveLots.find(l => l.imageUrl)?.imageUrl ?? null;
+  const faces = useMemo(() => faceCandidates(r), [r]);
   // (Nov 30, the flows) the name is a real link to its page. On a phone the
   // whole cell goes there (the page carries Follow, the live lots, the sales);
   // on a desktop the row still opens its inline read and the name is the link.
@@ -162,7 +199,7 @@ const EntityRow = React.memo(function EntityRow({
       case 'curve': return <span key={k} className="mk-cell mk-spark" aria-hidden title={r.spark && sparkReadable(r.spark) ? sparkTitle(r.bundle.s.sparkBasis, r.bundle.s.sparkYoyOff, r.yoy?.basis) : undefined}>{r.spark && sparkReadable(r.spark) ? <Spark values={r.spark} /> : <span className="mk-sparkgap" />}</span>;
       case 'yoy': return (
         <span key={k} className="mk-cell mk-delta" data-dir={yoyDir(r.yoy)} title={yoyTitle(r.yoy)}>
-          {r.yoy ? <span className="mk-trend" data-dir={yoyDir(r.yoy)}>{fmtPct(r.yoy.pct)}</span> : <span className="sr-only">no clear read</span>}
+          {r.yoy ? <span className="mk-trend" data-dir={yoyDir(r.yoy)} data-sign={yoySign(r.yoy)}>{fmtPct(r.yoy.pct)}</span> : <span className="sr-only">no clear read</span>}
         </span>
       );
       case 'flags': return <span key={k} className="mk-cell mk-flags" data-hot={r.flags > 0 || undefined}>{r.flags > 0 ? r.flags.toLocaleString('en-US') : <span className="sr-only">none</span>}</span>;
@@ -174,8 +211,8 @@ const EntityRow = React.memo(function EntityRow({
           )}
         </span>
       );
-      case 'record': return <span key={k} className="mk-cell">{r.record ? fmtUsd(r.record.p) : <span className="sr-only">none tracked</span>}</span>;
-      case 'settled': return <span key={k} className="mk-cell mk-faint">{r.revenue > 0 ? fmtUsd(r.revenue) : <span className="sr-only">none</span>}</span>;
+      case 'record': return <span key={k} className="mk-cell">{r.record ? formatPrice(r.record.p) : <span className="sr-only">none tracked</span>}</span>;
+      case 'settled': return <span key={k} className="mk-cell mk-faint">{r.revenue > 0 ? formatPrice(r.revenue) : <span className="sr-only">none</span>}</span>;
       case 'delta': return (
         <span key={k} className="mk-cell mk-delta" data-dir={r.verified ? r.verified.dir : undefined}>
           {r.verified ? fmtPct(r.verified.changePct) : <span className="sr-only">not verified</span>}
@@ -198,10 +235,7 @@ const EntityRow = React.memo(function EntityRow({
       >
         <span className="mk-mono" aria-hidden>
           <span className="mk-mono-letter">{r.label.charAt(0)}</span>
-          {face && (
-            <img src={sizedImg(httpsImg(face), 120)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
-              onError={e => e.currentTarget.remove()} />
-          )}
+          <Face srcs={faces} />
         </span>
         <span className="mk-id">
           {pageHref
@@ -232,7 +266,7 @@ const EntityRow = React.memo(function EntityRow({
             year-on-year chip — green up, red down, grey when the move is not clear */}
         <span className="mk-mob">
           {r.median ? <span className="mk-mob-fig" title={medianTitle(r)}>{formatPrice(r.median)}</span> : null}
-          {r.yoy && <span className="mk-trend" data-dir={yoyDir(r.yoy)} title={yoyTitle(r.yoy)}>{fmtPct(r.yoy.pct)}</span>}
+          {r.yoy && <span className="mk-trend" data-dir={yoyDir(r.yoy)} data-sign={yoySign(r.yoy)} title={yoyTitle(r.yoy)}>{fmtPct(r.yoy.pct)}</span>}
         </span>
       </div>
 

@@ -88,6 +88,14 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     const fail = (img: HTMLImageElement) => {
       const plate = img.closest<HTMLElement>('.lx-plate');
       if (!plate) return;
+      // a stand-in is tried once before the plate steps back (components/maker-photo: the maker's latest sold photo)
+      const standIn = img.dataset.standin;
+      if (standIn && img.getAttribute('src') !== standIn) {
+        delete img.dataset.standin;
+        plate.setAttribute('data-standin', '');
+        img.src = standIn;
+        return;
+      }
       img.style.display = 'none';
       img.removeAttribute('data-lit');
       plate.setAttribute('data-noimg', '');

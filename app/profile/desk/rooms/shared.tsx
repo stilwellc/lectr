@@ -4,21 +4,23 @@
 import React from 'react';
 import type { AuctionLot } from '../../../types';
 import { signalCallOf, type SavedMeta } from '../../../lib/account';
-import { sigInk, sigText, type LiveSignal } from '../derive';
-import { signalMagnitude } from '../../../lib/comps';
+import { sigInk, type LiveSignal } from '../derive';
+import { callWords } from '../../../lib/call-figures';
+import { sigWords } from '../call';
 
-/** the at-save CALL's magnitude through THE one formatter (comps.signalMagnitude
- *  — "+38%", "3.2×" past 2×, "−50%"): signed by the direction recorded at save
- *  time (the signed-signal law); a legacy save with no direction prints "±" */
+/** the at-save CALL in the one grammar (lib/call-figures callWords — "2.6× under
+ *  comps" / "42% over comps"), by the direction recorded at save time (the
+ *  signed-signal law); a legacy save with no direction has only its size and
+ *  says so: "38% off comps, side not recorded" */
 export function callText(call: { dir: 'below' | 'above' | 'unknown'; pct: number }): string {
-  const m = signalMagnitude(call.dir === 'above' ? 'Above Market' : 'Below Market', Math.round(call.pct));
-  return call.dir === 'unknown' ? m.replace(/^[+−-]/, '±') : m;
+  if (call.dir === 'unknown') return `${Math.round(call.pct)}% off comps, side not recorded`;
+  return callWords(call.dir === 'above' ? 'Above Market' : 'Below Market', Math.round(call.pct));
 }
 
 /* ── THE GLOSSARY — the cockpit's measured jargon, tappable. Terms live in
    captions and heads, never inside an ellipsized cell. ── */
 export const GLOSSARY: Record<string, string> = {
-  'signal now': 'The engine’s live read on the lot — its comp median against the current ask. Below Market prints +% mint: the comps sit above the price on the block.',
+  'signal now': 'The engine’s live read on the lot: what comparable lots sold for against the price on the block. “2.6× under comps” means they sold for 2.6 times the ask (green); “42% over comps” means the ask stands 42% above them (red).',
   'delta saved': 'How the signal moved since the day you started watching the lot, in percentage points. “Flipped” means it crossed to the other side of market — directions compare only for watches that recorded one.',
   'vs estimate': 'The realized all-in price against the house estimate midpoint — the one yardstick every settled watch is judged by. All-in = hammer plus buyer’s premium.',
   'appraisal': 'The median its comparable sales currently trade at — our read from the data, not a formal appraisal. Pieces without a usable comp pool carry at their bought price.',
@@ -59,14 +61,14 @@ export function SavedDelta({ lot, meta, sig }: { lot: AuctionLot; meta?: SavedMe
   if (call && sig) {
     const sameAxis = (call.dir === 'below' && sig.label === 'Below Market') || (call.dir === 'above' && sig.label === 'Above Market');
     if (call.dir === 'unknown') {
-      bits.push(<span key="s">signal now <b style={{ color: sigInk(sig.label) }}>{sigText(sig)}</b></span>);
+      bits.push(<span key="s">the call now <b style={{ color: sigInk(sig.label) }}>{sigWords(sig)}</b></span>);
     } else if (!sameAxis) {
-      bits.push(<span key="s">signal flipped since you started watching · now <b style={{ color: sigInk(sig.label) }}>{sigText(sig)}</b></span>);
+      bits.push(<span key="s">the call has flipped since you started watching · now <b style={{ color: sigInk(sig.label) }}>{sigWords(sig)}</b></span>);
     } else if (Math.round(sig.pct) !== Math.round(call.pct)) {
       bits.push(
         <span key="s">
-          signal {callText(call)} <span aria-hidden>↝</span>{' '}
-          <b style={{ color: sigInk(sig.label) }}>{sigText(sig)}</b> since you started watching
+          was {callText(call)} when you started watching · now{' '}
+          <b style={{ color: sigInk(sig.label) }}>{sigWords(sig)}</b>
         </span>
       );
     }

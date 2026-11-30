@@ -82,7 +82,15 @@ export default function ToastHost() {
     <div className="lx-toast-host" role="status" aria-live="polite" aria-atomic="true" style={{ bottom: lift }}>
       {item && (
         <div className="lx-toast" key={item.key} onPointerEnter={e => { if (e.pointerType === 'mouse') hold(); }} onPointerLeave={e => { if (e.pointerType === 'mouse') release(); }} onFocus={hold} onBlur={release}>
-          <span className="lx-toast-text">{item.text}</span>
+          {/* "what happened · what next": one line where it fits; on a phone the two halves stack (never a line that
+              starts with the dot, never a sentence cut mid-word) */}
+          <span className="lx-toast-text">
+            {(() => {
+              const at = item.text.indexOf(' · ');
+              if (at < 0) return item.text;
+              return <><span className="lx-toast-part">{item.text.slice(0, at)}</span><span className="lx-toast-sep" aria-hidden="true"> · </span><span className="sr-only">. </span><span className="lx-toast-part">{item.text.slice(at + 3)}</span></>;
+            })()}
+          </span>
           {item.href && (
             <Link href={item.href} className="lx-toast-link" onClick={() => setItem(null)}>
               {item.hrefLabel || 'View'}

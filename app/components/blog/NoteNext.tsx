@@ -14,10 +14,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRayDataWhen } from '../../hooks/useRayData';
-import { isOnBlock, localToday, craftTitle, httpsImg, sizedImg } from '../../utils';
+import { isOnBlock, localToday, closeDayOf, craftTitle, httpsImg, sizedImg } from '../../utils';
 import { marketArtists, type Market } from '../../constants';
 import { MARKET_PATH } from '../../lib/market';
 import { liveSignalOf } from '../../lib/lot-face';
+import { callWords } from '../../lib/call-figures';
 import { formatEstimate } from '../../lib/estimate-text';
 import { imageOf } from '../../lib/house-images';
 import { closeMsOf } from '../../lib/priority';
@@ -54,7 +55,9 @@ export default function NoteNext({ title, market, marketLabel, makers, links = [
     const today = localToday(), now = Date.now();
     const named = new Set(makers.map(m => m.slug));
     const inMarket = marketArtists(market);
-    const live = ray.allLots.filter(l => l.status === 'upcoming' && inMarket.has(l.artist) && isOnBlock(l, today, now));
+    // on the block AND still open (its close instant ahead, its sale day not behind the reader's): a lot past its
+    // close is never listed as "on the block now"
+    const live = ray.allLots.filter(l => l.status === 'upcoming' && inMarket.has(l.artist) && isOnBlock(l, today, now) && (closeMsOf(l) ?? Infinity) > now && !(closeDayOf(l) < today));
     const rank = (l: (typeof live)[number]) => (named.has(l.artist) ? 0 : 2) + (liveSignalOf(l)?.label === 'Below Market' ? 0 : 1);
     return live
       .map(l => ({ l, r: rank(l), ms: closeMsOf(l) ?? Infinity }))
@@ -92,7 +95,9 @@ export default function NoteNext({ title, market, marketLabel, makers, links = [
             <ul className="nt-lots">
               {lots.map(l => {
                 const t = craftTitle(l.title, l.auctionHouse);
-                const flagged = liveSignalOf(l)?.label === 'Below Market';
+                // the engine's call in the one grammar every surface prints ("2.6× under comps", lib/call-figures)
+                const sig = liveSignalOf(l);
+                const call = sig && sig.label === 'Below Market' ? callWords(sig.label, sig.pct) : null;
                 const img = imageOf(l);
                 return (
                   <li key={l.id} className="nt-lot">
@@ -102,7 +107,7 @@ export default function NoteNext({ title, market, marketLabel, makers, links = [
                     </Link>
                     <Link href={`/lot?id=${encodeURIComponent(l.id)}`} className="nt-lot-t" title={t} onClick={() => setTrail(lots.map(x => x.id), title, here())}><span className="nt-t-s">{cutWords(t, 48)}</span><span className="nt-t-l">{cutWords(t, 110)}</span></Link>
                     <span className="nt-lot-m">{[l.auctionHouse, formatEstimate(l)].filter(Boolean).join(' · ')}</span>
-                    <span className="nt-lot-v">{flagged ? <span className="lx-signal is-good">Below market</span> : null}</span>
+                    <span className="nt-lot-v">{call ? <span className="lx-signal is-good">{call}</span> : null}</span>
                   </li>
                 );
               })}

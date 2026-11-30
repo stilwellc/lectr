@@ -107,7 +107,7 @@ export interface FaceCall {
   pct: number;
   /** the engine's flag ratio (null on a legacy crawl-stamped signal) */
   ratio: number | null;
-  /** "4.0×" / "+45%" / "−20%" — signalMagnitude, the capped token */
+  /** "4.0×" / "1.4×" / "20%" — signalMagnitude, the capped token (a multiple under comps, an unsigned percent over) */
   text: string;
   confidence: 'very-high' | 'high' | 'medium' | 'low';
   /** the comps median's hammer — the numerator the ratio reads */

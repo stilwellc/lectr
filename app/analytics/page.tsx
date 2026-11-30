@@ -68,6 +68,8 @@ const LabFiguresP = {
    ============================================================ */
 
 /** a "this · that" line that may wrap only BEFORE a middle dot: each part keeps its words together */
+/** the record's edge in points, as /value and the record print it: "+18 pts" */
+const ptsText = (d: number): string => `${d >= 0 ? '+' : '−'}${Math.abs(Math.round(d * 10) / 10)} pts`;
 const parts = (t: string): string => t.split(' · ').map(x => x.replace(/ /g, '\u00a0')).join(' ·\u00a0');
 
 export default function AnalyticsPage() {
@@ -82,6 +84,18 @@ export default function AnalyticsPage() {
   const activeKey = MARKETS.find(m => m.key === market)?.live ? market : 'all';
   // THE RECORD's one figure + label (lib/record-lead), /value's dial exactly
   const recordLeadNow = recordLead(backtest as Parameters<typeof recordLead>[0], recordScope(activeKey));
+  // THE ONE RECORD FIGURE (Nov 30): where the record is the all-market replay, the cell leads with what /value, the
+  // home page, /about and the record itself lead with: the EDGE at the hammer, in points (flagged median less
+  // unflagged median). It printed the flagged median alone ("+13%") under the same title as "+18 pts" elsewhere;
+  // that median is now the labelled secondary. A market with a replay of its own keeps its scoped median, labelled.
+  const recEdge = useMemo(() => {
+    const F = backtest?.flagged, U = backtest?.unflagged;
+    if (!F || !U) return null;
+    const ham = F.hammerMedianPct != null && U.hammerMedianPct != null;
+    const f = ham ? F.hammerMedianPct! : F.medianPerfPct, u = ham ? U.hammerMedianPct! : U.medianPerfPct;
+    return typeof f === 'number' && typeof u === 'number' ? { ham, f, u, edge: f - u } : null;
+  }, [backtest]);
+  const recPts = recordLeadNow && !recordLeadNow.scope && recEdge ? recEdge : null;
   const mktSet = useMemo(() => marketArtists(activeKey), [activeKey]);
   const marketStats = useMemo(() => {
     const out: typeof statsByArtist = {};
@@ -165,15 +179,21 @@ export default function AnalyticsPage() {
           {/* THE LEAD: the record (lib/record-lead — /value's dial figure and
               label, the same scope). Until backtest lands it abstains with a
               quiet bar, never a made-up %. */}
-          <div className="an-kpi" title={recordLeadNow ? recordLeadNow.sub : undefined}>
-            <dt><Link href="/receipts" className="an-kpi-a">{parts(`The record${cov.partial && cov.markets && recordLeadNow && !recordLeadNow.scope ? ` · ${cov.markets}` : ''}`)}</Link></dt>
-            {recordLeadNow ? (
+          <div className="an-kpi" title={recPts
+            ? `The edge ${recPts.ham ? 'at the hammer' : 'all-in'}: flagged lots ${fmtSignedPct(recPts.f)} against unflagged lots ${fmtSignedPct(recPts.u)}, median vs estimate · n ${recordLeadNow!.n.toLocaleString()}`
+            : recordLeadNow ? recordLeadNow.sub : undefined}>
+            <dt><Link href="/receipts" className="an-kpi-a">{parts(recordLeadNow?.scope ? `The ${whereLc} record` : `The record${cov.partial && cov.markets && recordLeadNow ? ` · ${cov.markets}` : ''}`)}</Link></dt>
+            {recPts ? (
+              <dd className={`an-kpi-v ${recPts.edge > 0 ? 'is-good' : recPts.edge < 0 ? 'is-bad' : ''}`}>{ptsText(recPts.edge)}</dd>
+            ) : recordLeadNow ? (
               <dd className={`an-kpi-v ${recordLeadNow.pct >= 0 ? 'is-good' : 'is-bad'}`}>{fmtSignedPct(recordLeadNow.pct)}</dd>
             ) : (
               <dd className="an-kpi-v is-words">{backtest ? 'None yet' : <span className="an-kpi-wait" aria-hidden />}</dd>
             )}
             <dd className="an-kpi-s">
-              {recordLeadNow
+              {recPts
+                ? parts(`${recPts.ham ? 'at the hammer' : 'all-in'} · n ${recordLeadNow!.n.toLocaleString()}`)
+                : recordLeadNow
                 ? parts(`${recordLeadNow.basis === 'hammer' ? 'hammer' : 'all-in'} vs est. · n ${recordLeadNow.n.toLocaleString()}`)
                 : !backtest
                   ? 'flagged calls, replayed'
@@ -292,7 +312,9 @@ export default function AnalyticsPage() {
             {recordLeadNow ? (
               <div className="ns-ledger-row">
                 <span className="k">The record, today</span>
-                <span className="val">{fmtSignedPct(recordLeadNow.pct)} · {recordLeadNow.sub}.</span>
+                <span className="val">{recPts
+                  ? <>{ptsText(recPts.edge)} {recPts.ham ? 'at the hammer' : 'all-in'}: flagged lots {fmtSignedPct(recPts.f)} against unflagged lots {fmtSignedPct(recPts.u)}, the median vs the estimate · {recordLeadNow.sub}.</>
+                  : <>{fmtSignedPct(recordLeadNow.pct)} · {recordLeadNow.sub}.</>}</span>
               </div>
             ) : null}
             <div className="ns-ledger-row">

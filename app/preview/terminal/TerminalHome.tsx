@@ -58,6 +58,8 @@ import { staleHouse } from '../../components/home/matters';
 // Terminal design assets (the DESIGN win)
 import IndexHero, { MARKET_NOUN } from './IndexHero';
 import SubMarketBoard from './SubMarketBoard';
+import { callWords, signalMagnitude } from '../../lib/call-figures';
+import { stillOpen } from '../../value/still-open';
 import TonightsWall, { type WallItem } from './TonightsWall';
 import { useMediaQuery, useMounted } from './hooks';
 import FirstPaintIsland, { useFirstPaint, useFirstPaintShown } from '../../components/FirstPaint';
@@ -385,7 +387,9 @@ function TerminalHome() {
   }, [upcoming]);
 
   // One shared below-market pass.
-  const belowSignal = useMemo(() => belowSignalOf(onBlockLots, marketLots), [onBlockLots, marketLots]);
+  // (D8) a lot past its close is never a flag: the count, the calls and the closing strip all read lots still open
+  // (the value desk's own rule, app/value/still-open — "See all N" lands on a desk that lists the same N)
+  const belowSignal = useMemo(() => { const now = Date.now(); return belowSignalOf(onBlockLots.filter(l => stillOpen(l, now)), marketLots); }, [onBlockLots, marketLots]);
   const belowIds = belowSignal.ids;
 
   // WHAT CHANGED SINCE THE LAST VISIT — counted from the book already in
@@ -528,7 +532,9 @@ function TerminalHome() {
     if (wallItems.length >= 3) return { items: wallItems, title: 'Closing soon', note: 'The next 48 hours' as string | null };
     const pct = belowSignal.pct;
     const next = upcoming
-      .filter(l => l.imageUrl && !l.resultsPending && !inCalls.has(l.id))
+      // (D8) never a lot past its close: the call picker's check — not results-pending, and a known close time still ahead
+      .filter(l => l.imageUrl && !l.resultsPending && !inCalls.has(l.id)
+        && stillOpen(l))
       .slice(0, 14)
       .map<WallItem>(l => ({ lot: l, flagged: belowIds.has(l.id), pct: pct.get(l.id) }));
     return { items: next, title: 'Closing next', note: null as string | null };
@@ -726,7 +732,7 @@ function TerminalHome() {
       <span className={styles.bfDeskLine}>
         {watchStrip.next ? <>next hammer {daysWord(closeDayOf(watchStrip.next))}</> : 'on your desk'}
         {watchStrip.bestMove && (
-          <> · <b>+{Math.round(watchStrip.bestMove.from)}% → +{Math.round(watchStrip.bestMove.to)}%</b></>
+          <> · <b>{signalMagnitude('Below Market', Math.round(watchStrip.bestMove.from))} → {callWords('Below Market', Math.round(watchStrip.bestMove.to))}</b></>
         )}
       </span>
       <span className={styles.bfDeskGo}>Your desk</span>
@@ -806,6 +812,7 @@ function TerminalHome() {
                 : { label: 'See the calls in every market', href: '/', onClick: () => { setMarket('all'); window.scrollTo({ top: 0 }); } }}
               skip={phone ? 0 : 1}
               cap={phone ? 7 : 3}
+              stack={phone}
             />
 
             <TonightsWall
@@ -815,6 +822,7 @@ function TerminalHome() {
               title={closing.title}
               note={closing.note}
               pending={partial}
+              onSeeAll={() => openFeed(closing.note ? { win: '48h', sort: 'soonest' } : { sort: 'soonest' })}
             />
 
             {marketData && (

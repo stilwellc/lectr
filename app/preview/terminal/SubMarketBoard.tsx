@@ -9,7 +9,7 @@ import { makerLineOf } from '../../lib/lot-labels';
 import { median as statsMedian } from '../../lib/stats';
 import type { AuctionLot } from '../../types';
 import { closeDayOf, formatPrice, httpsImg } from '../../utils';
-import { lotFace, fmtFace } from '../../lib/lot-face';
+import { lotFace } from '../../lib/lot-face';
 import { countSubMarkets } from '../../lib/submarkets';
 import { fmtInt, fmtMoneyCompact, useInView, useReducedMotion } from './hooks';
 import { fmtPct, indexVolume, demandWord, subFrontRow } from './verified';
@@ -17,6 +17,7 @@ import { daysWord } from '../../components/Terminal';
 import { confidenceMeter } from '../../components/LotCard';
 import MarketIcon from '../../components/MarketIcon';
 import { CIBeam } from './CIBeam';
+import { callWords, compsAtHammerUsd } from '../../lib/call-figures';
 import styles from './style.module.css';
 import { makerHref } from '../../lib/entity/retired';
 
@@ -342,8 +343,10 @@ function EngineHero({ h, onOpen }: { h: EngineHeroData; onOpen?: (lot: AuctionLo
   // plate's, the modal's, the lot page's (the estMid × (1 + pct) derivation
   // printed a median the engine never made)
   const face = lotFace(lot);
-  const med = face.comps?.med ?? null;
-  const ratioText = face.call?.text ?? (signal.pct > 400 ? '5×+' : `${(signal.pct / 100 + 1).toFixed(1)}×`);
+  // (Nov 30) one grammar and one comps figure (lib/call-figures): the call in words, the comps at the hammer
+  const words = callWords('Below Market', face.call && face.call.label === 'Below Market' ? face.call.pct : signal.pct);
+  const ratioText = words.slice(0, words.indexOf(' '));
+  const med = compsAtHammerUsd(lot);
   const conf = confidenceMeter(signal.confidence);
   return (
     <button type="button" className={styles.engineHero} onClick={() => onOpen?.(lot)}>
@@ -369,13 +372,13 @@ function EngineHero({ h, onOpen }: { h: EngineHeroData; onOpen?: (lot: AuctionLo
         </span>
         <span className={styles.ehTitle}>{lot.title}</span>
         <span className={styles.ehVerdict}>
-          <span className={styles.ehRatio}>{ratioText.replace(/^[+−-]/, '')}</span>
+          <span className={styles.ehRatio}>{ratioText}</span>
           <span className={styles.ehVerdictCap}><b>under comps</b>its comparables sell above this ask, at the median</span>
         </span>
         <span className={styles.ehRows}>
           <span className={styles.ehRow}><span>The ask</span><span className={styles.ehDots} /><span>{askText}</span></span>
           {med != null && (
-            <span className={styles.ehRow}><span>Comps median</span><span className={styles.ehDots} /><span>{fmtFace(med)}{face.comps ? ` · ${face.comps.sub}` : ''}</span></span>
+            <span className={styles.ehRow}><span>Comps</span><span className={styles.ehDots} /><span>{formatPrice(med)} · at the hammer</span></span>
           )}
           <span className={styles.ehRow}><span>Confidence</span><span className={styles.ehDots} /><span><b className={styles.ehConfDots}>{conf.dots}</b> {conf.word}</span></span>
         </span>

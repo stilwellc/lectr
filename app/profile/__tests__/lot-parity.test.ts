@@ -119,9 +119,9 @@ test('the signal: the desk pill, the lot page\'s read cell and the paper print t
     assert.ok(paper.sig && paper.sig.text.startsWith(`${desk} vs comps · `), `${l.id}: the paper leads with the same magnitude: ${paper.sig?.text}`);
     assert.equal(paper.sig!.dir, sig.label === 'Below Market' ? 'up' : 'down');
   }
-  assert.equal(D.sigText({ label: 'Below Market', pct: 38 } as Parameters<typeof D.sigText>[0]), '+38%');
-  assert.equal(D.sigText({ label: 'Above Market', pct: 12 } as Parameters<typeof D.sigText>[0]), '−12%');
-  assert.equal(paperRow(eur)!.sig!.text, '−12% vs comps · above market');
+  assert.equal(D.sigText({ label: 'Below Market', pct: 38 } as Parameters<typeof D.sigText>[0]), '1.4×');
+  assert.equal(D.sigText({ label: 'Above Market', pct: 12 } as Parameters<typeof D.sigText>[0]), '12%');
+  assert.equal(paperRow(eur)!.sig!.text, '12% vs comps · above market');
 });
 
 test('the close: every surface lands the lot on the same reader-day and prints the same clock — the row\'s figure, the cockpit\'s word, the paper\'s when, the lot page\'s daysWord', () => {
@@ -161,7 +161,7 @@ test('the close: every surface lands the lot on the same reader-day and prints t
 
 test('the lot page keeps to the shared rules (source guard): the signal read is lot-face\'s / signalMagnitude\'s, the day word is daysWord over closeDayOf, the byline estimate is estimate-text\'s', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'LotPage.tsx'), 'utf8');
-  assert.match(src, /face\?\.call\?\.text \?\? signalMagnitude\(sig\.label, sig\.pct\)/);
+  assert.match(src, /callWords\(sig\.label, sig\.pct\)/, 'the call in the one grammar (lib/call-figures), never a page-built string');
   assert.match(src, /daysWord\(closeDayOf\(lot\)\)/);
   assert.match(src, /return formatEstimate\(lot\);/);
 });
@@ -185,7 +185,7 @@ test('My max: the lot page prints the desk row\'s words (desk/mymax myMaxText) �
 
 test('the lot page keeps to the desk\'s My max and pending words (source guard)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'LotPage.tsx'), 'utf8');
-  assert.match(src, /<MyMaxEditor lot=\{lot\} max=\{myMax\}/, 'the same editor as the desk row');
+  assert.match(src, /myMaxText\(lot, myMax\)/, 'the desk row\'s own words for My max (one entry point: the docked panel)');
   assert.match(src, /setSavedFields\(savedId, \{ maxUsd: n \}\)/, 'the same persistence path, by the saved id');
   assert.match(src, /result pending\{savedId \? ' · the result lands on your desk under Record' : ''\}/);
   assert.doesNotMatch(src, /results pending</, 'one phrase: the desk\'s');
@@ -209,7 +209,7 @@ test('the feed, the strips and /value keep to the shared rules (source guard): e
   const read = (p: string) => fs.readFileSync(path.join(__dirname, '..', '..', p), 'utf8');
   const card = read('components/LotCard.tsx');
   assert.match(card, /\{isNoSale \? 'Bought in' : formatEstimate\(lot\)\}/, 'the card\'s price slot is estimate-text\'s');
-  assert.match(card, /lotFace\(lot\)\.call\?\.text \?\? signalMagnitude\(buySignal\.label, buySignal\.pct\)/, 'the card\'s signal is lot-face\'s');
+  assert.match(card, /\{callText\(buySignal\)\}/, 'the card\'s call is the one grammar (lib/call-figures callWords over the lot-face signal)');
   assert.match(card, /result pending/); assert.doesNotMatch(card, /results pending/, 'one phrase: the desk\'s');
   assert.match(card, /onToggleSave\(lot\.id, lot\)/, 'the card\'s save carries the lot (account.entryFromLot writes bid_count, est_mid, the signed signal)');
   const strips = read('components/PickStrips.tsx');

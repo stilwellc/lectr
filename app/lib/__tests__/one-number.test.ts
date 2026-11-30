@@ -42,7 +42,9 @@ const RAW = /\b(compMedianUsd|expectedHammerUsd|bandLowUsd|bandHighUsd|maxBidUsd
 test('every value surface prints lotFace — and reads no engine figure of its own', () => {
   for (const f of SURFACES) {
     const s = src(f);
-    assert.match(s, /import \{[^}]*\blotFace\b[^}]*\} from '[./]+\/?(lib\/)?lot-face'/, `${f} must import lotFace`);
+    // (Nov 30) the card prints the call's words and its comps figure through lib/call-figures — the one source the
+    // face itself is formatted by — so either import satisfies the law: no surface formats a figure of its own
+    assert.match(s, /import \{[^}]*\blotFace\b[^}]*\} from '[./]+\/?(lib\/)?lot-face'|import \{[^}]*\bcallWords\b[^}]*\} from '[./]+\/?(lib\/)?call-figures'/, `${f} must import lotFace (or call-figures)`);
     const code = s.split('\n').filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
     const hit = code.match(RAW);
     assert.equal(hit, null, `${f} reads ${hit?.[0]} directly — print lotFace(lot) instead`);

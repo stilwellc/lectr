@@ -10,7 +10,9 @@ import { makerLineOf, labelLineOf, drillLabelOf } from '../lib/lot-labels';
 import { closeDayOf, houseColors, categoryColors, formatDate, craftTitle, httpsImg, sizedImg, cleanText } from '../utils';
 import { contextComps, isSportsScienceObject, FORM_LABEL, signalMagnitude, type Form } from '../lib/comps';
 import { enginePoolOf } from '../lib/engine-pool';
-import { lotFace, fmtFace, medianRowId, valueSentence, FACE_LABEL, splitOtherWorks, otherWorksLabel, otherWorksCount, formNoun } from '../lib/lot-face';
+import { lotFace, fmtFace, liveBidUsd, medianRowId, valueSentence, FACE_LABEL, splitOtherWorks, otherWorksLabel, otherWorksCount, formNoun } from '../lib/lot-face';
+import { callWords, compsAtHammerUsd, compsAllInUsd } from '../lib/call-figures';
+import { FIGURES_CSS } from './lotpage-css';
 import { rungView, valueRowFlags, yearsText } from '../lib/card-record';
 import { latestExactSale } from '../lib/exact-sale';
 import { lotHammerFromAllIn } from '../lib/premiums';
@@ -28,13 +30,17 @@ import { useSoldArchive, retryArchiveLoad, useFullLots } from '../hooks/useRayDa
 // estimate for the same lot (the modal's old local copy produced
 // "$500–$500 EUR" where the card said "$500 est.").
 import { formatEstimate } from './LotCard';
-import { CopyLinkButton, dayText, saleNameWhole } from './LotPage';
+import { CopyLinkButton, dayText, saleNameWhole, marksOf, PositionBar } from './LotPage';
 import Flick from './Flick';
 // hotlinked photo that unmounts on failure so the monogram plate under it shows
 import PlateImg from './PlateImg';
 import '../northstar-pages.css';
 import PriceBand from './PriceBand';
 
+// (Nov 30 2026) THE SHEET LEADS WITH THE DECISION: the call in the one grammar, three figures (Ask, Walk-away,
+// Comps at the hammer) on one bar, then the sales. Everything this block prints (the odds, the lectr value, the
+// all-in walk-away, the calibration, the sub-market) is how that was measured, and sits behind the
+// "How this is measured" disclosure; the one line that stays out is the exact item's last sale.
 // ── LotValueBlock — the engine's under/over-valued read + the exact-item moment.
 // Reads the build-time `value` stamped on upcoming lots (app/lib/value.ts). Only
 // makes a claim the temporal holdout validated: a DIRECTIONAL "trading below/
@@ -43,7 +49,7 @@ import PriceBand from './PriceBand';
 // (W23) the face formatter — "last sold for $8K" sat over the same sale's
 // "$8.3K" row in the list under it
 const usd = fmtFace;
-function LotValueBlock({ lot, allLots, market, backtest }: { lot: AuctionLot; allLots: AuctionLot[]; market: MarketData | null; backtest: Backtest | null }) {
+function LotValueBlock({ lot, allLots, market, backtest, part }: { lot: AuctionLot; allLots: AuctionLot[]; market: MarketData | null; backtest: Backtest | null; part: 'exact' | 'how' }) {
   const v = (lot as AuctionLot & { value?: NonNullable<AuctionLot['value']> }).value;
   // ×5 ESTIMATE-BAND SANITY (mirrors scripts/build-upcoming.ts): a compRatio
   // outside [1/5, 5] is a data fault the build killed at the source — never
@@ -73,16 +79,21 @@ function LotValueBlock({ lot, allLots, market, backtest }: { lot: AuctionLot; al
   // the band served lots now wear is calibration.valueBand[path][tier] (Sep 2026;
   // keyed .e/.n first — app/lib/value-band.ts); band on older data
   const calBand = confidence ? calibratedBand(backtest?.calibration as BandCalibration | undefined, confidence, bandPathOf(lot), marketOf(lot.artist)) : null;
+  if (part === 'exact') {
+    return v && exact ? (
+      <p className="cm-exact">
+        {exact.cls === 'physicalMatch' ? 'This exact item' : 'This model'} last sold for{' '}
+        <b>{usd(exact.realizedUsd)}</b>{' '}
+        <span>· {formatDate(exact.saleDate, { month: 'short', year: 'numeric' })}</span>
+      </p>
+    ) : null;
+  }
+  const allIn = compsAllInUsd(lot);
   if (!v && !sig && !calBand && !(drow && dslug)) return null;
   return (
-    <div className="ray-lv" style={{ margin: '10px 0 2px', padding: '10px 12px', border: '1px solid var(--hairline)', borderRadius: 10, background: 'var(--panel)' }}>
-      {v && exact && (
-        <div style={{ fontSize: 13.5, color: 'var(--color-fg)', fontWeight: 500, marginBottom: dir || v.estimateUsd ? 8 : 0 }}>
-          {exact.cls === 'physicalMatch' ? 'This exact item' : 'This model'} last sold for{' '}
-          <b style={{ fontWeight: 500 }}>{usd(exact.realizedUsd)}</b>{' '}
-          <span style={{ color: 'var(--color-text-faint)', fontWeight: 400 }}>· {formatDate(exact.saleDate, { month: 'short', year: 'numeric' })}</span>
-        </div>
-      )}
+    <details className="cm-how">
+      <summary>How this is measured</summary>
+      <div className="ray-lv cm-how-body">
       {v && dir && (
         <div style={{ fontSize: 13.5 }}>
           {/* the lamp: green only for a real below-market call; 'above' is
@@ -104,7 +115,7 @@ function LotValueBlock({ lot, allLots, market, backtest }: { lot: AuctionLot; al
             Trading {sig.label === 'Below Market' ? 'below' : 'above'} comparable market
           </span>
           <span style={{ color: 'var(--color-text-muted)' }}>
-            {' '}· comps median vs ask {signalMagnitude(sig.label, sig.pct)}{sig.basis ? ` · ${sig.basis} sales` : ''}
+            {' '}· {callWords(sig.label, sig.pct)}{sig.basis ? ` · ${sig.basis} sales` : ''}
           </span>
         </div>
       )}
@@ -138,6 +149,12 @@ function LotValueBlock({ lot, allLots, market, backtest }: { lot: AuctionLot; al
         </div>
       )}
 
+      {/* the comps median as buyers paid it: here only, and labelled all-in */}
+      {allIn != null && face.comps && (
+        <div style={{ fontSize: 13.5, marginTop: 4, color: 'var(--color-text-muted)' }}>
+          {FACE_LABEL.comps}, all-in <b style={{ color: 'var(--color-fg)', fontWeight: 500 }}>{fmtFace(allIn)}</b> · {face.comps.listSub} · premium included
+        </div>
+      )}
       {/* #13 · CALIBRATION PROOF at the decision point: the honest conformal
           coverage for this confidence tier — how tightly calls like this have
           landed against lectr's own value across the full replay. Never a
@@ -190,7 +207,8 @@ function LotValueBlock({ lot, allLots, market, backtest }: { lot: AuctionLot; al
           </div>
         );
       })()}
-    </div>
+      </div>
+    </details>
   );
 }
 
@@ -592,6 +610,39 @@ export default function ComparableModal({
   const otherRows = otherIdSet.size ? comparables.filter(c => otherIdSet.has(c.lot.id)) : [];
   const sameN = otherRows.length && face.comps ? face.comps.sameN : null;
 
+  // THE LEAD: the call in words (call-figures callWords, the cards' own string), or the lectr value when the
+  // engine valued the lot without a call; neutral when the live bid is at or past the walk-away.
+  const engineRead = !!(called || valued) && !band;
+  const live = lot.status === 'upcoming';
+  const walkUsd = live && face.maxBid && face.maxBid.hammer > 0 ? face.maxBid.hammer : null;
+  const bidUsd = live ? liveBidUsd(lot) : null;
+  const noRoom = bidUsd != null && walkUsd != null && bidUsd >= walkUsd;
+  const estMidUsd = (() => {
+    const lo = lot.estLowUsd ?? lot.estimateLow ?? lot.estHighUsd ?? lot.estimateHigh ?? null;
+    const hi = lot.estHighUsd ?? lot.estimateHigh ?? lo;
+    return lo && hi ? (lo + hi) / 2 : null;
+  })();
+  const askUsd = face.call?.askAdj ?? (estMidUsd ? Math.round(estMidUsd) : null);
+  const marks = live || engineRead
+    ? marksOf({
+        ask: askUsd, askAdjusted: !!(face.call?.askAdj && estMidUsd && Math.abs(face.call.askAdj / estMidUsd - 1) >= 0.005),
+        walk: walkUsd, bid: null, bidCap: '', comps: engineRead ? compsAtHammerUsd(lot) : null,
+      })
+    : [];
+  type Lead = { tone: 'good' | 'bad' | 'ink'; big: string; sub: string };
+  const lead: Lead | null = called && !band
+    ? ((): Lead => {
+        const words = callWords(called.signal.label, called.signal.pct);
+        const basis = `${face.comps?.n || called.signal.basis} sales · ${called.signal.confidence} confidence`;
+        if (noRoom && called.signal.label === 'Below Market') {
+          return { tone: 'ink', big: bidUsd! > walkUsd! ? 'Bid past the walk-away' : 'Bid at the walk-away', sub: `Against the estimate the lot reads ${words} · ${basis}` };
+        }
+        return { tone: called.signal.label === 'Below Market' ? 'good' : 'bad', big: words, sub: `${called.signal.label === 'Below Market' ? 'Comps sold over the ask' : 'Comps sold under the ask'} · ${basis}` };
+      })()
+    : engineValue
+      ? { tone: 'ink', big: engineValue.text, sub: `${FACE_LABEL.value} · ${FACE_LABEL.range} ${engineValue.range} · no call` }
+      : null;
+
   const houseColor = houseColors[lot.auctionHouse] || 'var(--color-text-secondary)';
   // the home feed's label line (app/lib/lot-labels): "Pokémon · Vintage ·
   // PSA 10", "Wristwatches · GMT" — never the medium enum's "Object"
@@ -714,11 +765,12 @@ export default function ComparableModal({
                 color: 'var(--color-text-secondary)',
                 fontWeight: 500,
               }}>
+                {/* a sale over the ask is a multiple of it ("2.3× the ask"); one under it, a share ("25% under the ask") */}
                 {Math.round(Math.abs(ratio - 1) * 100) === 0
-                  ? (askAdj ? <>at <span className="comp-modal-long">the call&rsquo;s </span>ask</> : 'at est.')
-                  : <>{ratio >= 1
-                    ? signalMagnitude('Below Market', Math.round((ratio - 1) * 100))
-                    : signalMagnitude('Above Market', Math.round((1 - ratio) * 100))} {askAdj ? <>vs <span className="comp-modal-long">the call&rsquo;s </span>ask</> : 'vs est.'}</>}
+                  ? (askAdj ? <>at <span className="comp-modal-long">the </span>ask</> : 'at est.')
+                  : ratio >= 1
+                    ? <>{signalMagnitude('Below Market', Math.round((ratio - 1) * 100))} {askAdj ? <><span className="comp-modal-long">the </span>ask</> : 'est.'}</>
+                    : <>{signalMagnitude('Above Market', Math.round((1 - ratio) * 100))} under {askAdj ? <><span className="comp-modal-long">the </span>ask</> : 'est.'}</>}
               </div>
             )}
             {/* the weighted median IS one of these sales: the row is washed and tagged (the lot page's tag) */}
@@ -763,6 +815,32 @@ export default function ComparableModal({
         @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
           .comp-modal-panel { animation: compModalRise 220ms cubic-bezier(0.22, 0.9, 0.24, 1) backwards; }
         }
+        ${FIGURES_CSS}
+        /* THE LEAD: the call, three figures, one bar */
+        .cm-lead { padding: 20px 28px 6px; border-bottom: 1px solid var(--color-border); }
+        .cm-call { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 16px; }
+        .cm-call b { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; color: var(--lx-ink); font-variant-numeric: tabular-nums; }
+        .cm-call[data-tone=good] b { color: var(--lx-good); }
+        .cm-call[data-tone=bad] b { color: var(--lx-bad); }
+        .cm-call span { font-size: 13px; line-height: 1.4; color: var(--lx-ink-3); }
+        .cm-lead .lp-g.is-comps, .cm-lead .lp-g.is-ask { background: var(--color-bg); }
+        .cm-lead .lp-bar-mark .lp-g.is-bid { box-shadow: none; }
+        .cm-lead .lp-bar-cap { margin-bottom: 12px; }
+        .cm-nums + .cm-nums, .cm-nums:last-child { margin-bottom: 14px; }
+        .cm-exact { margin: 0 0 12px; font-size: 13.5px; line-height: 1.4; color: var(--lx-ink); }
+        .cm-exact b { font-weight: 500; }
+        .cm-exact span { color: var(--lx-ink-3); }
+        .cm-how { border-top: 1px solid var(--color-border); }
+        .cm-how > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; font-size: 13px; color: var(--lx-ink-2); }
+        .cm-how > summary::-webkit-details-marker { display: none; }
+        .cm-how > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 4px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+        .cm-how[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+        .cm-how > summary:hover { color: var(--lx-ink); }
+        .cm-how > summary:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; border-radius: 6px; }
+        .cm-how-body { padding: 0 0 14px; line-height: 1.5; }
+        .cm-how-body > div { margin-top: 6px !important; }
+        .cm-how-body > div:first-child { margin-top: 0 !important; }
+        .cm-basis { margin: 0 0 12px; font-size: 12.5px; line-height: 1.4; color: var(--color-text-faint); }
         .comp-modal-row[href]:hover { background: var(--color-bg-elevated) !important; }
         .comp-modal-row[href]:active { opacity: .6; }
         .comp-modal-panel a:focus-visible, .comp-modal-panel button:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
@@ -802,12 +880,6 @@ export default function ComparableModal({
         .comp-modal-img img { object-fit: contain !important; padding: 14px; box-sizing: border-box; }
         /* dark: the plate and the photograph dim together (the lot page's rule) */
         html:not([data-lectr-light]) .comp-modal-img { filter: brightness(.88); border-color: transparent !important; }
-        /* the figures: left-aligned cells on one hairline grid */
-        .comp-modal-stats { gap: 24px !important; }
-        .comp-modal-stats > div { text-align: left; min-width: 0; }
-        .comp-modal-stats .nsp-modal-stat { font-family: var(--font-mono), monospace; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
-        .comp-modal-stats .nsp-modal-stat.down { color: var(--color-down-text, var(--color-down)); }
-        .comp-modal-stats .nsp-modal-stat-k { font-size: 12.5px; line-height: 1.4; text-wrap: pretty; }
         /* the actions: the lectr-system pills */
         .comp-modal-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; align-self: stretch; }
         .comp-modal-ctas .lx-pill, .comp-modal-ctas .lectr-lot-copy { min-height: 40px; padding: 0 16px; font-size: 14px; }
@@ -865,13 +937,14 @@ export default function ComparableModal({
           .comp-modal-img { width: 100% !important; height: min(30vh, 240px) !important; min-height: auto !important; border-right: 0; border-bottom: 1px solid var(--color-border); }
           .comp-modal-header-info { padding: 16px 16px 18px !important; }
           .comp-modal-row-title { font-size: 14px; }
-          /* the figures as a ledger: the label on the left (two lines at most), the figure on the right */
-          .comp-modal-stats { padding: 4px 16px !important; gap: 0 !important; flex-direction: column; }
-          .comp-modal-stats > div { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--hairline); }
-          .comp-modal-stats > div:first-child { border-top: 0; }
-          .comp-modal-stats .nsp-modal-stat { flex: none; font-size: 17px; white-space: nowrap; }
-          .comp-modal-stats .nsp-modal-stat-k { margin-top: 0; min-width: 0; }
           .comp-modal-comps { padding: 20px 16px 28px !important; min-height: 34vh; }
+          .cm-lead { padding: 16px 16px 4px; }
+          .cm-call b { font-size: 21px; }
+          .cm-lead .lp-v-nums { display: flex; justify-content: space-between; gap: 8px 10px; }
+          .cm-lead .lp-v-nums[data-n="1"], .cm-lead .lp-v-nums[data-n="2"] { justify-content: flex-start; gap: 8px 40px; }
+          .cm-lead .lp-v-num-v { font-size: 18px; }
+          .cm-lead .lp-v-num-k { font-size: 12px; }
+          .cm-lead .lp-bar-cap > span:first-child { display: none; }
           .comp-modal-row-inner { gap: 12px !important; }
           .comp-modal-thumb { width: 48px !important; height: 48px !important; }
           /* the actions ride a bar pinned to the foot of the sheet */
@@ -972,9 +1045,10 @@ export default function ComparableModal({
             <svg width="12" height="14" viewBox="0 0 12 14" fill="none" aria-hidden="true">
               <path
                 d="M1 1.5C1 1.22386 1.22386 1 1.5 1H10.5C10.7761 1 11 1.22386 11 1.5V12.5C11 12.6894 10.8862 12.8625 10.7096 12.9472C10.533 13.0319 10.3239 13.0136 10.1646 12.8994L6 9.91421L1.83541 12.8994C1.67614 13.0136 1.46698 13.0319 1.29037 12.9472C1.11377 12.8625 1 12.6894 1 12.5V1.5Z"
-                fill={saved ? 'var(--color-bg)' : 'var(--color-text-faint)'}
-                stroke={saved ? 'var(--color-bg)' : 'var(--color-text-faint)'}
-                strokeWidth="0.8"
+                // an outline until the lot is watched (a filled mark on an unwatched lot read as "already watching")
+                fill={saved ? 'var(--color-bg)' : 'none'}
+                stroke={saved ? 'var(--color-bg)' : 'var(--color-text-secondary)'}
+                strokeWidth="1.1"
               />
             </svg>
           </button>
@@ -1089,11 +1163,10 @@ export default function ComparableModal({
             <div style={{ fontSize: 16, color: 'var(--color-fg)', fontWeight: 450, fontVariantNumeric: 'tabular-nums', marginBottom: 3 }}>
               {formatEstimate(lot)}
             </div>
-            <LotValueBlock lot={lot} allLots={allLots} market={market} backtest={backtest} />
-            <CardCompsBlock lot={lot} />
+            {/* the day, said with what it is (it stood alone: "Nov 30") */}
             <div style={{ fontSize: 12.5, color: 'var(--color-text-faint)' }}>
-              {dayText(closeDayOf(lot))}
-              {saleNameWhole(lot.saleName) ? ` · ${saleNameWhole(lot.saleName)}` : ''}
+              {lot.status === 'sold' ? 'Sold' : lot.status === 'upcoming' ? 'Closes' : 'Closed'} {dayText(closeDayOf(lot))}
+              {saleNameWhole(lot.saleName) && saleNameWhole(lot.saleName).toLowerCase() !== lot.auctionHouse.toLowerCase() ? ` · ${saleNameWhole(lot.saleName)}` : ''}
             </div>
 
             <div className="comp-modal-ctas">
@@ -1118,77 +1191,63 @@ export default function ComparableModal({
           </div>
         </div>
 
-        {/* The decision picture: comps plotted against this lot's estimate.
-            For a Goldin realized band there IS no estimate to plot — pass null
-            band bounds and a null "below" so the median line stays neutral
-            (no red/green): realized prices are not a call.
-            Gated on archiveLoaded/compsPending exactly like the rows below —
-            the band stats must never print from a truncated corpus and then
-            silently swap when the full pool lands.
-            `below` is the ENGINE's call (its 1.3 threshold lives in
-            lib/comps.ts — 1.2–1.3 is pure buyer's premium, not edge); the
-            modal never re-derives it. */}
-        {compStats && archiveLoaded && !compsPending && (
-          <PriceBand
-            prices={comparables.map(c => c.lot.priceUsd!)}
-            median={compStats.median}
-            estLow={band ? null : lot.estimateLow}
-            estHigh={band ? null : lot.estimateHigh}
-            below={band || !called ? null : called.signal.label === 'Below Market'}
-          />
-        )}
-
-        {/* Summary Stats */}
-        {compStats && archiveLoaded && !compsPending && (
-          <div className="comp-modal-stats" style={{
-            padding: '18px 28px',
-            borderBottom: '1px solid var(--color-border)',
-            display: 'flex',
-            gap: 0,
-          }}>
-            <div style={{ flex: 1 }}>
-              <div className="nsp-modal-stat">{fmtFace(compStats.median)}</div>
-              <div className="nsp-modal-stat-k">{medianLabel}</div>
-            </div>
-            {engineValue ? (
-              <div style={{ flex: 1 }}>
-                <div className="nsp-modal-stat">{engineValue.text}</div>
-                <div className="nsp-modal-stat-k">{FACE_LABEL.value} · {FACE_LABEL.range} {engineValue.range}</div>
-              </div>
-            ) : (
-              <div style={{ flex: 1 }}>
-                <div className="nsp-modal-stat">{fmtFace(compStats.low)} — {fmtFace(compStats.high)}</div>
-                <div className="nsp-modal-stat-k">Range</div>
-              </div>
-            )}
-            {/* THE CALL — the engine's own comps-vs-ask read (label + pct
-                from the signal the card already printed), never a ratio
-                this modal computed. Green for Below Market, red for Above
-                (the owner's rule: green is good for the reader, red is bad).
-                No call → no cell: the engine looked and called it fair, or
-                had no pool. */}
-            {!band && called && (
-              <>
-                    <div style={{ flex: 1 }}>
-                  <div className={`nsp-modal-stat mono${called.signal.label === 'Below Market' ? ' up' : ' down'}`}>
-                    {/* signalMagnitude caps broken percents — never "+5976%" */}
-                    {face.call?.text ?? signalMagnitude(called.signal.label, called.signal.pct)}
-                  </div>
-                  <div className="nsp-modal-stat-k">
-                    {face.call?.derivation ?? 'comps vs. ask'} · {called.signal.label.toLowerCase()}
-                  </div>
+        {/* THE DECISION, FIRST: the call in the one grammar every card prints, then three figures on one bar
+            (Ask, Walk-away, Comps at the hammer: the figure the call was computed on). The all-in median, the
+            odds and the calibration are behind "How this is measured". The call is the ENGINE's (label + pct
+            from the signal the card already printed); the sheet computes no ratio of its own. A lot with no
+            engine pool keeps the plain strip: the median and range of the sales listed, labelled all-in. */}
+        <div className="cm-lead">
+          {lead && (
+            <p className="cm-call" data-tone={lead.tone}>
+              <b>{lead.big}</b>
+              <span>{lead.sub}</span>
+            </p>
+          )}
+          {marks.length > 0 && (
+            <dl className="lp-v-nums cm-nums" data-n={marks.length} style={{ '--lp-n': marks.length } as React.CSSProperties}>
+              {marks.map(m => (
+                <div key={m.key} className="lp-v-num" title={`${m.long} ${m.text}`}>
+                  <dt className="lp-v-num-k"><i className="lp-gk" aria-hidden><i className={`lp-g is-${m.key}`} /></i>{m.label}</dt>
+                  <dd className="lp-v-num-v">{m.text}</dd>
+                  <dd className="lp-v-num-s">{m.cap}</dd>
                 </div>
-              </>
-            )}
-          </div>
-        )}
+              ))}
+            </dl>
+          )}
+          {marks.length >= 2 && (
+            <>
+              <span className="sr-only">
+                One money axis, at the hammer: {[...marks].sort((x, y) => x.usd - y.usd).map(m => `${m.long} ${m.text}`).join('; ')}.
+              </span>
+              <PositionBar marks={marks} bidTone={null} />
+              <div className="lp-bar-cap"><span>{marks.some(m => m.key === 'walk') ? 'Green is the room under the walk-away.' : 'One axis, in dollars.'}</span><span>At the hammer, before premium</span></div>
+            </>
+          )}
+          {!engineRead && compStats && archiveLoaded && !compsPending && (
+            <dl className="lp-v-nums cm-nums" data-n={2} style={{ '--lp-n': 2 } as React.CSSProperties}>
+              <div className="lp-v-num">
+                <dt className="lp-v-num-k">{medianLabel}</dt>
+                <dd className="lp-v-num-v">{fmtFace(compStats.median)}</dd>
+                <dd className="lp-v-num-s">all-in · no call</dd>
+              </div>
+              <div className="lp-v-num">
+                <dt className="lp-v-num-k">Range</dt>
+                <dd className="lp-v-num-v">{fmtFace(compStats.low)}–{fmtFace(compStats.high)}</dd>
+                <dd className="lp-v-num-s">of the sales listed</dd>
+              </div>
+            </dl>
+          )}
+          <LotValueBlock lot={lot} allLots={allLots} market={market} backtest={backtest} part="exact" />
+          <CardCompsBlock lot={lot} />
+          <LotValueBlock lot={lot} allLots={allLots} market={market} backtest={backtest} part="how" />
+        </div>
 
         {/* Comparables — suppressed for card-comp lots (CardCompsBlock in the
             header already carries their same-card evidence; the poolIds resolve
             to sold-card ids that aren't in the client corpus). */}
         {!isCardComp && (
         <div className="comp-modal-comps">
-          <div className="nsp-modal-cap" style={{ marginBottom: band ? 6 : 16 }}>
+          <div className="nsp-modal-cap" style={{ marginBottom: 4 }}>
             {/* the count is the CALL's basis (called.signal.basis — the pool
                 the engine priced from), never the number of evidence rows
                 the client managed to show; when fewer rows load than the
@@ -1222,6 +1281,7 @@ export default function ComparableModal({
                     : `Context — ${comparables.length} comparable sales (no call on this lot)`}
           </div>
 
+          {!band && <div className="cm-basis">Sold prices are all-in: the hammer plus the buyer&rsquo;s premium.</div>}
           {/* Realized prices are hammer + premium, not an estimate call —
               Goldin runs bid auctions and publishes no estimates, so there is
               nothing to be above or below. Say so plainly. */}

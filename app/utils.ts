@@ -1,6 +1,7 @@
 import { medianOr } from './lib/stats';
-import { isDayStamp, dayOfDayStamp, liveUntilMs } from './lib/house-tz';
+import { isDayStamp, dayOfDayStamp, liveUntilMs, closeIsTimed } from './lib/house-tz';
 import { leadYearOf } from './lib/lead-year';
+import { fmtUsd } from './lib/fmt-usd';
 
 // Neutral ivory ramp: houses are distinguished by LIGHTNESS, not hue — hue is
 // reserved for meaning (wine = emphasis, gold = site primary). Each step mixes
@@ -515,15 +516,10 @@ export function formatMoneyAxis(n: number): string {
   return `${sign}$${Math.round(v)}`;
 }
 
+/** THE ONE MONEY FORMATTER — $850 / $1.2K / $12K / $1.25M; the rule lives in app/lib/fmt-usd.ts (`fmtUsd` is the same
+ *  function under its older name), so two pages can no longer round one figure two ways. */
 export function formatPrice(n: number): string {
-  if (n >= 999_995_000) return `$${(n / 1_000_000_000).toFixed(2)}B`;
-  // 999,500 and up rounds to a thousand thousands: that is $1.00M, not "$1000K"
-  if (n >= 999_500) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 10_000) return `$${(n / 1_000).toFixed(0)}K`;
-  // (Nov 29) one decimal under $10K, as fmtUsd prints. Whole thousands made $1,499 "$1K" and $1,500 "$2K", and on the
-  // public record a call of $2,416 against a hammer of $1,623 read "$2K" and "$2K" beside a 49% miss.
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
-  return `$${Math.round(n).toLocaleString()}`;
+  return fmtUsd(n);
 }
 
 export const categoryLabels: Record<string, string> = {
@@ -592,8 +588,7 @@ export function makeAuctionIcs(lot: {
   const fmtDate = (iso: string) => iso.replace(/-/g, '').slice(0, 8);
   const nextDay = new Date(d.getTime() + 86_400_000);
 
-  const fmtPrice = (n: number) =>
-    n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `$${(n / 1_000).toFixed(0)}K` : `$${n}`;
+  const fmtPrice = fmtUsd;
 
   // NOT lot.currency: the served money aliases (estimateLow/High, priceUsd) all
   // carry USD by contract, while `currency` still names the sale's NATIVE
@@ -742,6 +737,26 @@ export function isOnBlock(
   nowMs: number = Date.now(),
 ): boolean {
   return isLiveUpcoming(l, todayIso, 1, nowMs) && !isClosedPending(l, nowMs);
+}
+
+/** BEFORE ITS CLOSE (Nov 30 2026, decision D8) — the STRICT sibling of isOnBlock, for every list that presents a lot as
+ *  something to act on (a flag, a pick, a call, "closing soon"). isLiveUpcoming / isOnBlock deliberately keep a lot
+ *  VISIBLE after its stamp — the 3h online stagger, the 8h extended-bidding slack, the end of the sale day where it is
+ *  held (closes.test.ts pins each) — so a lot "hammered Nov 29" could still lead Nov 30's picks at 1:45 AM. This one
+ *  does not: on the block AND
+ *    a timed close        → the stamp is not yet behind the reader's clock (a live-room 'session' stamp is the session
+ *                           START, so those lots stay through their on-block window instead);
+ *    a date-only sale     → its true sale day is the reader's local today or later (today itself stays);
+ *    results pending      → only while its close is still ahead (isOnBlock's rule, then the two above).
+ *  Visibility is unchanged: a lot this drops still lists wherever isLiveUpcoming lists it. */
+export function isBeforeClose(
+  l: Parameters<typeof isLiveUpcoming>[0],
+  todayIso: string = localToday(),
+  nowMs: number = Date.now(),
+): boolean {
+  if (!isOnBlock(l, todayIso, nowMs)) return false;
+  if (closeIsTimed(l)) return l.closeKind === 'session' ? true : Date.parse(l.saleDateTime as string) >= nowMs;
+  return trueSaleDay(l) >= todayIso;
 }
 
 /** live lots per maker slug — the nav, the market rail, ⌘K. (r7, QA2 Q4) on

@@ -11,7 +11,8 @@ import { closeDayOf, getUpcomingCounts, formatPrice, formatDate, craftTitle, fmt
 import { ARTIST_LABEL } from '../constants';
 import { makerLineOf } from '../lib/lot-labels';
 import type { AuctionLot } from '../types';
-import { recordCoverage } from '../lib/record-lead';
+import { recordCoverage } from '../lib/record-lead'; // what the record covers: markets, years
+import { callWords } from '../lib/call-figures';
 import { setTrail } from '../lib/lot-trail';
 
 /* THE TRUST PATH (Nov 30): a row opens its lot on the record's own trail (the
@@ -66,8 +67,9 @@ const HIT_BAND = 0.3;
 const TAPE_CAP = 12;
 const KIND: Record<ReceiptRow['k'], string> = { card: 'comps call', vsbid: 'bid projection', gap: 'gap call', quiet: 'sleeper appraisal' };
 const ptsText = (d: number): string => `${d >= 0 ? '+' : '−'}${Math.abs(Math.round(d * 10) / 10)} pts`;
-/** a flag's gap in one unit: comps over the ask as a multiple (the /value column's) */
-const gapMultiple = (pct: number): string => (pct > 400 ? '5×+' : `${(pct / 100 + 1).toFixed(1)}×`);
+/** how far a call landed from the price paid, in words: "within 5%" (a hit) / "off by 316%" (a miss). The colour and
+ *  the words say the same thing; no tick, no cross, no sign to fight them. */
+const landedText = (hit: boolean, deltaPct: number): string => `${hit ? 'within' : 'off by'} ${Math.abs(deltaPct).toLocaleString()}%`;
 /** "Dec 9" in the reader's year, "Dec 9, 2025" otherwise; a date that does not parse prints nothing wrong */
 const dayText = (day: string | null | undefined): string => {
   if (!day || isNaN(new Date(day).getTime())) return 'date not on file';
@@ -434,7 +436,7 @@ export default function ReceiptsPage() {
                                   <span className="rx-call-w">{KIND[r.k] || r.k} <b>{formatPrice(r.p)}</b> → sold <b>{formatPrice(r.r)}</b></span>
                                   {/* green is good and red is bad (the owner's rule): within 30% is a hit */}
                                   <span className={`lx-signal rx-call-d ${hit ? 'is-good' : 'is-bad'}`}>
-                                    <span aria-hidden="true" className="rx-call-m">{hit ? '✓' : '✕'}</span>{fmtSignedPct(delta)}<span className="sr-only"> {hit ? 'within 30% of the price paid' : 'more than 30% from the price paid'}</span>
+                                    {landedText(hit, delta)}<span className="sr-only"> {delta === 0 ? 'of' : delta > 0 ? 'under' : 'over'} the price paid, {hit ? 'a hit' : 'a miss'}</span>
                                   </span>
                                 </span>
                               );
@@ -561,7 +563,7 @@ export default function ReceiptsPage() {
                       <Link key={l.id} href={lotHref(l.id)} className="rcp-cols rcp-row" onClick={() => openFrom(settledFlags.map(x => x.l.id))}>
                         <span className="rcp-date">{dayText(closeDayOf(l))}</span>
                         <span className="rcp-work">{makerLineOf(l).name && <><b>{makerLineOf(l).name}</b> </>}{craftTitle(l.title, l.auctionHouse)}</span>
-                        <span className="rcp-num">{gapMultiple(Math.abs(Math.round(sig.pct)))}<span className="rcp-kind">under comps</span></span>
+                        <span className="rcp-num">{callWords(sig.label, Math.abs(Math.round(sig.pct))).replace(/ (under|over) comps$/, '')}<span className="rcp-kind">{sig.label === 'Below Market' ? 'under' : 'over'} comps</span></span>
                         <span className="rcp-num" style={{ fontWeight: 600 }}>{formatPrice(l.priceUsd!)}</span>
                         <span className="rcp-num" style={vsEst != null ? { color: vsEst > 0 ? 'var(--color-up)' : vsEst < 0 ? 'var(--color-down-text)' : 'var(--color-text-muted)', fontWeight: 600 } : { color: 'var(--color-text-faint)' }}>
                           {vsEst != null ? fmtSignedPct(Math.round(vsEst)) : 'no est.'}
@@ -681,8 +683,7 @@ const RECEIPTS_CSS = `
   .rx-call-w b { font-family: var(--font-mono), monospace; font-size: 13px; font-weight: 400; color: var(--lx-ink); }
   .rx-call-d { flex: none; min-width: 66px; justify-content: center; font-family: var(--font-mono), monospace; font-size: 12.5px; min-height: 24px; padding: 0 9px; }
   .rx-call-d::before { display: none; }
-  .rx-call-d { min-width: 78px; gap: 5px; }
-  .rx-call-m { font-family: var(--font-sans), sans-serif; font-size: 11px; line-height: 1; }
+  .rx-call-d { min-width: 96px; white-space: nowrap; font-family: var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; font-weight: 500; }
   .rx-more { display: flex; justify-content: center; padding-top: var(--s-5); }
 
   /* the definitions: one disclosure */

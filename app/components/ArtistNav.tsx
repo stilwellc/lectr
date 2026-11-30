@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter, usePathname } from 'next/navigation';
-import { MARKETS, ARTIST_LABEL } from '../constants';
+import { ARTIST_LABEL } from '../constants';
 import { readTrail, type LotTrail } from '../lib/lot-trail';
 import { makerHref } from '../lib/entity/retired';
 import { useMarket, MARKET_PATH } from '../lib/market';
@@ -121,8 +121,14 @@ function lotIdFromLocation(): string | null {
   } catch { return null; }
 }
 
-export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts = {} }: { activeSlug: string | null; savedCount?: number; upcomingCounts?: Record<string, number>; lastCrawl?: string }) {
-  // the phone's "More" sheet (Analytics, the record, the blog, how it works, the markets)
+export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts = {}, parentHint = null }: {
+  activeSlug: string | null; savedCount?: number; upcomingCounts?: Record<string, number>; lastCrawl?: string;
+  /** a deep page's own parent, when the path cannot name it — the lot page passes its market ("Pop Culture") so a lot
+   *  opened cold reads "‹ Pop Culture", by the page's rule: the trail's label → the named maker → the market → Home */
+  parentHint?: { label: string; href: string } | null;
+}) {
+  // the phone's "More" sheet (Analytics, the record, the blog, how it works, the theme — the markets live in the
+  // one market switch on the page, never twice)
   const [open, setOpenState] = useState(false);
   // (the nav re-mounts when a page swaps its loading shell for its content:
   // an open sheet survives that in module memory)
@@ -171,7 +177,7 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
   }, []);
 
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 768px)');
+    const mq = window.matchMedia('(max-width: 600px)'); // the phone shell (a tablet wears the desktop bar)
     const on = () => setIsMobile(mq.matches);
     on();
     // a link can open the sheet on a phone: /#more (once: the hash has then
@@ -275,6 +281,7 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
   if (onLot) {
     parent = trail ? { label: trail.label, href: trail.href }
       : makerSlug ? { label: ARTIST_LABEL[makerSlug], href: makerHref(makerSlug) }
+      : parentHint && parentHint.label && parentHint.href ? parentHint
       : { label: 'Home', href: homePath };
   } else if (onName) parent = { label: 'Makers', href: makersPath };
   else if (/^\/ref\/[^/]+/.test(pathname)) parent = makerSlug ? { label: ARTIST_LABEL[makerSlug], href: makerHref(makerSlug) } : { label: 'Makers', href: makersPath };
@@ -408,7 +415,7 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
       {/* THE PHONE'S TAB BAR (Nov 30): fixed to the bottom edge, opaque, safe-
           area aware. Four rooms and search; the active room is ink. Hidden at
           desktop widths in CSS (globals: the shell block). */}
-      <nav className="lx-tabbar" aria-label="Primary">
+      {!onLot && <nav className="lx-tabbar" aria-label="Primary">
         {tabs.map(t => (
           <a
             key={t.key}
@@ -430,7 +437,7 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
           <span className="lx-tabbar-ico" aria-hidden>{NAV_ICONS.search}</span>
           <span className="lx-tabbar-label">Search</span>
         </button>
-      </nav>
+      </nav>}
 
       {open && isMobile && typeof document !== 'undefined' && createPortal(
         <div className="ray-maker-scrim" onClick={() => setOpen(false)} role="presentation">
@@ -474,21 +481,6 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
                   </a>
                 ))}
               </nav>
-              <span className="lx-kicker lx-moresheet-k" id="lx-moresheet-markets">Markets</span>
-              <div className="lx-moresheet-markets" role="group" aria-labelledby="lx-moresheet-markets">
-                {MARKETS.filter(m => m.live).map(m => (
-                  <a
-                    key={m.key}
-                    href={MARKET_PATH[m.key]}
-                    className="lx-chip"
-                    aria-current={isHome && market === m.key ? 'page' : undefined}
-                    data-on={isHome && market === m.key ? 'true' : undefined}
-                    onClick={e => linkNav(e, MARKET_PATH[m.key])}
-                  >
-                    {m.short}
-                  </a>
-                ))}
-              </div>
               {/* the theme: the reader's choice, kept on this device */}
               <span className="lx-kicker lx-moresheet-k" id="lx-moresheet-theme">Appearance</span>
               <div className="lx-moresheet-markets" role="radiogroup" aria-labelledby="lx-moresheet-theme">

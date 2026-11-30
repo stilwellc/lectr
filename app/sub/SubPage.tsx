@@ -33,6 +33,8 @@ import MarketIcon from '../components/MarketIcon';
 import { usePersisted, useReturnScroll } from '../components/analytics/return-state';
 import { usePhone } from '../components/analytics/parts';
 import { closeDayOf, craftTitle, formatPrice, formatDate, getUpcomingCounts, httpsImg, isOnBlock, localToday, sizedImg } from '../utils';
+import { withoutPastClose } from '../components/entity/open-now';
+import { callWords } from '../lib/call-figures';
 import { signedPct, dirOf } from '../components/SubMarketDirectory';
 import { SectionHead, How } from '../components/entity/modules';
 import '../northstar-pages.css';
@@ -43,8 +45,6 @@ const LIVE_FIRST = 6;
 const LIVE_STEP = 24;
 /** names and neighbours shown before "Show all" */
 const CHIPS_FIRST = 8;
-/** the one gap grammar (preview/terminal/TonightsWall gapMultiple): comps sell at X× this ask */
-const gapWords = (pct: number): string => `${pct > 400 ? '5×+' : `${(pct / 100 + 1).toFixed(1)}×`} under comps`;
 
 /** a title cut at a word (never mid-word) with an ellipsis; the two-line clamp is only the fallback */
 const clipWords = (t: string, max: number): string =>
@@ -185,7 +185,9 @@ function leadOf(row: DrillRow): { k: string; v: string; tone: '' | ' is-good' | 
 }
 
 export default function SubPage({ slug }: { slug: string }) {
-  const { market, allLots, lastCrawl, totalLots, loading: bookLoading } = useRayData();
+  const { market, allLots: bookLots, lastCrawl, totalLots, loading: bookLoading } = useRayData();
+  // a lot past its close day is never counted or listed as on the block (components/entity/open-now)
+  const allLots = useMemo(() => withoutPastClose(bookLots), [bookLots]);
   const { savedIds } = useSavedLots();
   const upcomingCounts = useMemo(() => getUpcomingCounts(allLots), [allLots]);
 
@@ -436,7 +438,8 @@ export default function SubPage({ slug }: { slug: string }) {
             <SectionHead title="On the block" count={live.length} ctx="the soonest to close first" />
             <div className="sbp-lots">
               {shownLive.map(l => {
-                const sig = l.signal && l.signal.label === 'Below Market' && typeof l.signal.pct === 'number' ? gapWords(l.signal.pct) : null;
+                const call = l.signal && typeof l.signal.pct === 'number' ? l.signal : null;
+                const sig = call ? callWords(call.label, call.pct) : null;
                 const src = httpsImg(l.imageUrl);
                 const bid = l.currentBid && l.currentBid > 0 ? l.currentBid : null;
                 const fig = bid ?? l.estimateLow ?? null;
@@ -456,7 +459,7 @@ export default function SubPage({ slug }: { slug: string }) {
                     <span className="sbp-lot-main">
                       <span className="sbp-lot-t">{clipWords(full, titleMax)}</span>
                       <span className="sbp-lot-m">
-                        {sig ? <span className="lx-signal is-good">{sig}</span> : null}
+                        {sig ? <span className={`lx-signal ${call!.label === 'Below Market' ? 'is-good' : 'is-bad'}`}>{sig}</span> : null}
                         <span>{l.auctionHouse} · closes {formatDate(closeDayOf(l), { month: 'short', day: 'numeric' })}</span>
                       </span>
                     </span>

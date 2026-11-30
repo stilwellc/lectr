@@ -5,7 +5,8 @@
  *     comps.engineFlagOf — the same read lot-face makes — never a client
  *     recompute over the pool the page happens to hold (flags.ts law).
  *  2. ONE MAGNITUDE FORMATTER: every surface prints a signal through
- *     comps.signalMagnitude ("+38%", "3.2×", "5×+", "−50%") — the desk's
+ *     comps.signalMagnitude ("1.4×", "3.2×", "5×+", "50%" — Nov 30: one grammar,
+ *     a below-market call is always the multiple, an above-market call an unsigned percent) — the desk's
  *     sigText and lot-face call.text are the same string.
  *  3. THE COMPS RULE on the decision line (lot-face decisionOf): a Below
  *     Market call of ≥ 2× whose max bid sits under half the comps median
@@ -78,20 +79,20 @@ test('Calder, Fêtes (wright, est $3K–$5K, comps 2.1×) and two Picasso prints
 });
 
 test('lots NOT meeting the rule print exactly what they printed before', () => {
-  // Below +38% — under 2×: "worth up to" as before
+  // Below 1.4× (38% over the ask) — under 2×: "worth up to" as before
   let l = row('christies-6608618');
   let f = lotFace(l);
-  assert.equal(f.call?.text, '+38%');
+  assert.equal(f.call?.text, '1.4×');
   assert.ok(f.maxBid && f.comps && f.maxBid.hammer < f.comps.med / 2, 'the share gate alone would pass');
   assert.equal(compsRuleFires(f), false);
   let d = decisionOf(l, NOW, f);
   assert.equal(d.worth?.kind, 'max');
   assert.equal(d.worth?.text, `worth up to ${fmtFace(f.maxBid!.hammer)}`);
   assert.equal(d.worth?.title, `lectr’s walk-away ${f.maxBid!.text} — ${f.maxBid!.sub}`);
-  // Below +38% at low confidence — no certified max bid, so no worth at all (lot page: no line)
+  // Below 1.4× at low confidence — no certified max bid, so no worth at all (lot page: no line)
   l = row('bonhams-31799-17');
   f = lotFace(l);
-  assert.equal(f.call?.text, '+38%');
+  assert.equal(f.call?.text, '1.4×');
   assert.equal(f.maxBid, null);
   assert.equal(compsRuleFires(f), false);
   assert.equal(decisionOf(l, NOW, f).worth, null);
@@ -113,17 +114,17 @@ test('lots NOT meeting the rule print exactly what they printed before', () => {
   // Above Market
   l = row('bonhams-31799-31');
   f = lotFace(l);
-  assert.equal(f.call?.text, '−50%');
+  assert.equal(f.call?.text, '50%');
   assert.equal(compsRuleFires(f), false);
   assert.match(decisionOf(l, NOW, f).worth!.text, /^worth up to \$/);
 });
 
 test('the rule\'s two gates, at their edges (Cow re-stamped)', () => {
   assert.deepEqual(DECISION_COMPS_RULE, { minPct: 100, maxBidShare: 0.5 });
-  // magnitude: +99% is under 2× → the max bid prints
+  // magnitude: 99% over the ask prints "2.0×" but is still under the 2× gate → the max bid prints
   let l = row('bonhams-31799-61');
   l.signal = { ...l.signal!, pct: 99 };
-  assert.equal(lotFace(l).call?.text, '+99%');
+  assert.equal(lotFace(l).call?.text, '2.0×');
   assert.equal(compsRuleFires(lotFace(l)), false);
   l.signal = { ...l.signal!, pct: 100 };
   assert.equal(compsRuleFires(lotFace(l)), true, '+100% is 2×');
@@ -181,9 +182,9 @@ test('one magnitude formatter: the desk\'s sigText IS lot-face call.text IS sign
     assert.equal(sigText(sig!), lotFace(l).call?.text, id);
   }
   assert.equal(sigText({ label: 'Below Market', pct: 224 }), '3.2×', 'never "+224%" beside a "3.2×"');
-  assert.equal(sigText({ label: 'Below Market', pct: 97 }), '+97%');
+  assert.equal(sigText({ label: 'Below Market', pct: 97 }), '2.0×', 'never "+97%" on one page and "2.0×" on another');
   assert.equal(sigText({ label: 'Below Market', pct: 480 }), '5×+');
-  assert.equal(sigText({ label: 'Above Market', pct: 31 }), '−31%');
+  assert.equal(sigText({ label: 'Above Market', pct: 31 }), '31%', 'unsigned: the words carry the direction');
 });
 
 test('one signal source: liveSignalOf reads the stamp, else engineFlagOf — never a client recompute', () => {

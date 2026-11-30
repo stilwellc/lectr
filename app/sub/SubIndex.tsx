@@ -12,6 +12,14 @@
  * its clearest read as a chip — a verified index move, else demand against the
  * estimate. Every market shows its deepest few with "Show all"; the market
  * switch narrows the page to one market, grouped by maker / kind.
+ *
+ * (Nov 30, ONE TILE GRAMMAR) Every tile is the same four parts in the same
+ * places: a plate (the lot photo, else the same plate with the market's mark —
+ * never a chart standing in for a picture), the name, the typical sale with
+ * its label, and ONE trend slot: a chip, then the measure it is ("5Y price
+ * index" / "vs estimate"), or the quiet "No trend yet". The default order puts
+ * like with like: the sub-markets with an index first, then those read against
+ * the estimate, then the rest, the deepest book first inside each.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -26,6 +34,8 @@ import { subCatLabel } from '../lib/subcat-labels';
 import { drillSlugFor, type DrillRow } from '../lib/submarkets';
 import { signedPct, dirOf } from '../lib/signed';
 import { formatDate, formatPrice, getUpcomingCounts, httpsImg, isOnBlock, localToday, sizedImg } from '../utils';
+import { withoutPastClose } from '../components/entity/open-now';
+import { useImgFallback } from '../components/entity/use-img-fallback';
 import { usePersisted, useReturnScroll } from '../components/analytics/return-state';
 import '../northstar-pages.css';
 import './sub-index.css';
@@ -35,6 +45,7 @@ const TOP_N = 12;
 
 /** the directory's orders. Each is one plain count or price: no order mixes two kinds of read */
 const SORTS = [
+  { key: 'read', label: 'By trend', title: 'Sub-markets with a price index first, then those read against the estimate, then the rest; the most lots tracked first within each' },
   { key: 'lots', label: 'Biggest', title: 'Most lots tracked first' },
   { key: 'live', label: 'Live now', title: 'Most lots on the block first' },
   { key: 'price', label: 'Priciest', title: 'Highest typical sale first' },
@@ -61,35 +72,27 @@ const rowName = (r: DrillRow, group: string): string => {
 
 interface Tile { r: DrillRow; name: string; group: string | null }
 
+/** the kind of trend a tile prints: 0 a verified index, 1 demand against the estimate, 2 none */
+const readRank = (r: DrillRow): number => (r.readType === 'index' && r.index ? 0 : r.readType === 'demand' && r.demandNow != null ? 1 : 2);
+/** like with like, the deepest book first inside each kind */
+const byRead = (a: Tile, b: Tile): number => readRank(a.r) - readRank(b.r) || b.r.lots - a.r.lots;
+
 /** one sub-market: photo · name · the typical sale · its clearest read */
-function SubTile({ t, img, market, live }: { t: Tile; img: string | undefined; market: Market; live: number }) {
+function SubTile({ t, imgs, market, live }: { t: Tile; imgs: string[] | undefined; market: Market; live: number }) {
   const { r } = t;
+  // a photo that fails or stalls hands over to the sub-market's next lot photo, then to the plate's mark
+  const { src: img, ref: imgRef, onLoad, onError } = useImgFallback(imgs);
   const idx = r.readType === 'index' && r.index ? r.index : null;
   const dem = r.readType === 'demand' && r.demandNow != null ? r.demandNow : null;
   const lots = `${r.lots.toLocaleString('en-US')} lots tracked`;
-  // no photo: the plate draws the read's own series (the index level, else
-  // demand against the estimate, by period) — the line behind the chip
-  const line = useMemo(() => {
-    const ser = (idx ? r.indexSeries : dem != null ? r.demandSeries : null) ?? [];
-    // the last 16 periods: a longer run is noise at this size
-    const vals = ser.map(p => p.value).filter(v => Number.isFinite(v)).slice(-16);
-    if (vals.length < 4) return null;
-    const lo = Math.min(...vals), span = (Math.max(...vals) - lo) || 1;
-    return vals.map((v, i) => `${((i / (vals.length - 1)) * 100).toFixed(1)},${(34 - ((v - lo) / span) * 28).toFixed(1)}`).join(' ');
-  }, [r, idx, dem]);
   return (
     <Link href={`/sub/${r.slug.replace(':', '/')}`} className="sbx-tile" title={`${r.label} · ${lots}${live > 0 ? ` · ${live.toLocaleString('en-US')} on the block now` : ''}`}>
       <span className="sbx-plate" aria-hidden>
-        {line ? (
-          <svg className="sbx-plate-line" viewBox="0 0 100 40" preserveAspectRatio="none">
-            <polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-          </svg>
-        ) : <span className="sbx-plate-mark"><MarketIcon market={market} size={20} /></span>}
+        <span className="sbx-plate-mark"><MarketIcon market={market} size={20} /></span>
         {img && (
-          <img src={sizedImg(img, 400)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
-            ref={el => { if (el?.complete && el.naturalWidth > 0) el.dataset.on = '1'; }}
-            onLoad={e => { e.currentTarget.dataset.on = '1'; }}
-            onError={e => e.currentTarget.remove()} />
+          <img key={img} src={sizedImg(img, 400)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
+            ref={el => { imgRef.current = el; if (el?.complete && el.naturalWidth > 0) el.dataset.on = '1'; }}
+            onLoad={onLoad} onError={onError} />
         )}
         {live > 0 ? <span className="sbx-live">{live.toLocaleString('en-US')} live</span> : null}
       </span>
@@ -99,18 +102,20 @@ function SubTile({ t, img, market, live }: { t: Tile; img: string | undefined; m
       </span>
       <span className="sbx-foot">
         <span className="sbx-fig" title="Typical sale: the median price of the past 12 months">
-          {r.typicalUsd != null ? formatPrice(r.typicalUsd) : <span className="sbx-none">No typical yet</span>}
+          {r.typicalUsd != null ? <>{formatPrice(r.typicalUsd)}<i>typical sale</i></> : <span className="sbx-none">No typical sale yet</span>}
         </span>
         {idx ? (
-          <span className="sbx-read" title={`Verified index, ${idx.horizon}, 95% interval [${idx.ciLoPct.toFixed(0)}%, ${idx.ciHiPct.toFixed(0)}%]`}>
-            <span className="sbx-chip" data-dir={dirOf(idx.changePct)}>{signedPct(idx.changePct)}</span> index, {idx.horizon}
+          <span className="sbx-read" title={`Verified price index, ${idx.horizon}, 95% interval [${Math.round(idx.ciLoPct)}%, ${Math.round(idx.ciHiPct)}%]`}>
+            <span className="sbx-chip" data-dir={dirOf(idx.changePct)}>{signedPct(idx.changePct)}</span><span className="sbx-read-k">{idx.horizon} price index</span>
           </span>
         ) : dem != null ? (
           <span className="sbx-read" title="Median realized price over the house estimate, trailing year">
-            <span className="sbx-chip" data-dir={dirOf(dem)}>{signedPct(dem)}</span> vs estimate
+            <span className="sbx-chip" data-dir={dirOf(dem)}>{signedPct(dem)}</span><span className="sbx-read-k">vs estimate</span>
           </span>
         ) : (
-          <span className="sbx-read">{r.lots.toLocaleString('en-US')} lots</span>
+          <span className="sbx-read" title="No price move clears the evidence gate here yet: the typical sale and the counts are what is measured">
+            <span className="sbx-chip" data-none>No trend yet</span>
+          </span>
         )}
       </span>
     </Link>
@@ -118,7 +123,9 @@ function SubTile({ t, img, market, live }: { t: Tile; img: string | undefined; m
 }
 
 export default function SubIndex() {
-  const { market, allLots, lastCrawl, totalLots, loading: bookLoading } = useRayData();
+  const { market, allLots: bookLots, lastCrawl, totalLots, loading: bookLoading } = useRayData();
+  // a lot past its close day is never counted or listed as on the block (components/entity/open-now)
+  const allLots = useMemo(() => withoutPastClose(bookLots), [bookLots]);
   const { savedIds } = useSavedLots();
   const upcomingCounts = useMemo(() => getUpcomingCounts(allLots), [allLots]);
 
@@ -140,7 +147,7 @@ export default function SubIndex() {
           const group = properName(w.title);
           // the market's own key as a group ("tcg") is headed by the market's name ("TCG"), never "Tcg"
           const head = group.toLowerCase() === m.key ? m.label : group;
-          return { group: head, tiles: w.rows.map<Tile>(r => ({ r, name: rowName(r, group), group: head })) };
+          return { group: head, tiles: w.rows.map<Tile>(r => ({ r, name: rowName(r, group), group: head })).sort(byRead) };
         });
         const solo = wells.length < 2;
         // the directory's order: the deepest books first, whatever their group
@@ -148,45 +155,46 @@ export default function SubIndex() {
         // (a group that only repeats the market's own name, "Tcg" under TCG, says nothing: it is not printed)
         const echo = (g: string | null) => !!g && (g.toLowerCase() === m.key || g.toLowerCase() === m.label.toLowerCase());
         const flat = wells.flatMap(w => w.tiles.map(t => ({ ...t, group: solo || t.name === t.group || /^by /i.test(t.group ?? '') || echo(t.group) ? null : t.group })))
-          .sort((a, b) => b.r.lots - a.r.lots);
+          .sort(byRead);
         return { key: m.key as Market, label: m.label, n: rows.length, wells, flat };
       });
   }, [market]);
   const total = sections.reduce((s, v) => s + v.n, 0);
 
-  // a photo per sub-market: the live book's highest-estimate lot that sits in it
+  // photos per sub-market: the live book's highest-estimate lots that sit in it (the first that loads is shown)
   const photos = useMemo(() => {
-    const best = new Map<string, { u: string; v: number }>();
+    const KEEP = 4;
+    const best = new Map<string, { u: string; v: number }[]>();
+    const offer = (slug: string, u: string, v: number) => {
+      const list = best.get(slug);
+      if (!list) { best.set(slug, [{ u, v }]); return; }
+      if (list.length >= KEEP && v <= list[list.length - 1].v) return;
+      if (list.some(x => x.u === u)) return;
+      list.push({ u, v });
+      list.sort((a, b) => b.v - a.v);
+      if (list.length > KEEP) list.length = KEEP;
+    };
+    const worth = (l: { estimateHigh?: number | null; estimateLow?: number | null; currentBid?: number | null }) => l.estimateHigh || l.estimateLow || l.currentBid || 0;
     for (const l of allLots) {
       if (!l.imageUrl) continue;
       const d = drillSlugFor(l);
-      if (!d) continue;
-      const v = l.estimateHigh || l.estimateLow || l.currentBid || 0;
-      const hit = best.get(d.slug);
-      if (!hit || v > hit.v) best.set(d.slug, { u: l.imageUrl, v });
+      if (d) offer(d.slug, l.imageUrl, worth(l));
     }
-    const out = new Map<string, string>();
-    best.forEach((b, k) => { const u = httpsImg(b.u); if (u) out.set(k, u); });
     // a split the lots carry no stamp for (design by material: Walnut, Teak…):
-    // the market's highest-estimate lot whose title names it
+    // the market's highest-estimate lots whose title names it
     const want: { slug: string; market: string; re: RegExp }[] = [];
     for (const sec of sections) for (const t of sec.flat) {
-      if (!out.has(t.r.slug) && /^[A-Za-z]{4,}$/.test(t.name)) want.push({ slug: t.r.slug, market: sec.key, re: new RegExp(`\\b${t.name}\\b`, 'i') });
+      if (!best.has(t.r.slug) && /^[A-Za-z]{4,}$/.test(t.name)) want.push({ slug: t.r.slug, market: sec.key, re: new RegExp(`\\b${t.name}\\b`, 'i') });
     }
     if (want.length) {
-      const top = new Map<string, { u: string; v: number }>();
       for (const l of allLots) {
         if (!l.imageUrl) continue;
         const m = ARTIST_MARKET[l.artist];
-        for (const w of want) {
-          if (w.market !== m || !w.re.test(l.title || '')) continue;
-          const v = l.estimateHigh || l.estimateLow || l.currentBid || 0;
-          const hit = top.get(w.slug);
-          if (!hit || v > hit.v) top.set(w.slug, { u: l.imageUrl, v });
-        }
+        for (const w of want) if (w.market === m && w.re.test(l.title || '')) offer(w.slug, l.imageUrl, worth(l));
       }
-      top.forEach((b, k) => { const u = httpsImg(b.u); if (u) out.set(k, u); });
     }
+    const out = new Map<string, string[]>();
+    best.forEach((list, k) => { const us = list.map(x => httpsImg(x.u)).filter((u): u is string => !!u); if (us.length) out.set(k, us); });
     return out;
   }, [allLots, sections]);
 
@@ -217,7 +225,7 @@ export default function SubIndex() {
   const mParam = query.m;
   const sParam = query.s;
   const only: string = sections.some(s => s.key === mParam) ? mParam : 'all';
-  const sort: SortKey = SORTS.some(x => x.key === sParam) ? (sParam as SortKey) : 'lots';
+  const sort: SortKey = SORTS.some(x => x.key === sParam) ? (sParam as SortKey) : 'read';
   const setQuery = (k: 'm' | 's' | 'q', v: string | null) => {
     const q = new URLSearchParams(window.location.search);
     if (v) q.set(k, v); else q.delete(k);
@@ -233,7 +241,8 @@ export default function SubIndex() {
   const order = useMemo(() => {
     if (sort === 'live') return (a: Tile, b: Tile) => (liveBy.get(b.r.slug) || 0) - (liveBy.get(a.r.slug) || 0) || b.r.lots - a.r.lots;
     if (sort === 'price') return (a: Tile, b: Tile) => (b.r.typicalUsd ?? -1) - (a.r.typicalUsd ?? -1) || b.r.lots - a.r.lots;
-    return null; // the book's own order: the deepest first
+    if (sort === 'lots') return (a: Tile, b: Tile) => b.r.lots - a.r.lots;
+    return null; // the book's own order: like with like, the deepest first inside each (byRead)
   }, [sort, liveBy]);
   const shown = only === 'all' ? sections : sections.filter(s => s.key === only);
   // THE SEARCH: a name typed narrows the directory to the sub-markets (and the
@@ -247,7 +256,7 @@ export default function SubIndex() {
       const hay = `${t.r.label} ${t.name} ${t.group ?? ''} ${sec.label}`.toLowerCase();
       if (words.every(x => hay.includes(x))) out.push({ t: { ...t, group: t.name === t.group || /^by /i.test(t.group ?? '') || (t.group ?? '').toLowerCase() === sec.label.toLowerCase() ? (only === 'all' ? sec.label : null) : t.group }, market: sec.key });
     }
-    return order ? out.sort((a, b) => order(a.t, b.t)) : out.sort((a, b) => b.t.r.lots - a.t.r.lots);
+    return out.sort((a, b) => (order ?? byRead)(a.t, b.t));
   }, [needle, shown, order, only]);
   const liveTotal = useMemo(() => { let n = 0; liveBy.forEach(v => { n += v; }); return n; }, [liveBy]);
 
@@ -297,7 +306,7 @@ export default function SubIndex() {
         {sections.length > 0 && (
           <div className="sbx-sort" role="group" aria-label="Order">
             {SORTS.map(x => (
-              <button key={x.key} type="button" aria-pressed={sort === x.key} title={x.title} onClick={() => setQuery('s', x.key === 'lots' ? null : x.key)}>
+              <button key={x.key} type="button" aria-pressed={sort === x.key} title={x.title} onClick={() => setQuery('s', x.key === 'read' ? null : x.key)}>
                 {x.label}
               </button>
             ))}
@@ -327,7 +336,7 @@ export default function SubIndex() {
                   <span className="sbx-sec-w">{only === 'all' ? 'in every market' : `in ${shown[0]?.label ?? ''}`}</span>
                 </div>
                 <div className="sbx-grid">
-                  {found.map(f => <SubTile key={f.t.r.slug} t={f.t} img={photos.get(f.t.r.slug)} market={f.market} live={liveBy.get(f.t.r.slug) || 0} />)}
+                  {found.map(f => <SubTile key={f.t.r.slug} t={f.t} imgs={photos.get(f.t.r.slug)} market={f.market} live={liveBy.get(f.t.r.slug) || 0} />)}
                 </div>
               </>
             ) : (
@@ -366,20 +375,21 @@ export default function SubIndex() {
                 <div key={w.group} className="sbx-well">
                   <h3 className="sbx-h3">{w.group}</h3>
                   <div className="sbx-grid">
-                    {w.tiles.map(t => <SubTile key={t.r.slug} t={{ ...t, group: null }} img={photos.get(t.r.slug)} market={sec.key} live={liveBy.get(t.r.slug) || 0} />)}
+                    {w.tiles.map(t => <SubTile key={t.r.slug} t={{ ...t, group: null }} imgs={photos.get(t.r.slug)} market={sec.key} live={liveBy.get(t.r.slug) || 0} />)}
                   </div>
                 </div>
               )) : (
                 <div className="sbx-grid">
                   {((list: Tile[]) => (open ? list : list.slice(0, TOP_N)))(order ? sec.flat.slice().sort(order) : sec.flat)
-                    .map(t => <SubTile key={t.r.slug} t={t} img={photos.get(t.r.slug)} market={sec.key} live={liveBy.get(t.r.slug) || 0} />)}
+                    .map(t => <SubTile key={t.r.slug} t={t} imgs={photos.get(t.r.slug)} market={sec.key} live={liveBy.get(t.r.slug) || 0} />)}
                 </div>
               )}
             </section>
           );
         })}
 
-        <div className="sbx-links">
+        {/* the ways on wait for the book: under the loading tiles they sat on the first screen, then jumped away */}
+        <div className="sbx-links" hidden={market === null && bookLoading}>
           <Link href={only === 'all' ? '/analytics' : `/analytics/${only}`} className="lx-pill">{only === 'all' ? 'The research desk' : `${shown[0]?.label ?? 'This market'} in numbers`}</Link>
           <Link href="/makers" className="lx-pill">The makers roster</Link>
         </div>

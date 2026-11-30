@@ -143,7 +143,10 @@ function DeskMasthead() {
   const nowD = new Date(desk.now);
   const dateLine = nowD.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const hour = nowD.getHours();
-  const hello = `Good ${hour < 5 ? 'evening' : hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}${i.givenName ? `, ${i.givenName}` : ''}.`;
+  // the reader's own clock, in four bands: 5–12 morning, 12–17 afternoon, 17–22 evening; late at night it is a plain hello
+  // (01:45 read "Good evening.")
+  const part = hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 17 ? 'Good afternoon' : hour >= 17 && hour < 22 ? 'Good evening' : 'Hello';
+  const hello = `${part}${i.givenName ? `, ${i.givenName}` : ''}.`;
   const signedIn = auth.authEnabled && !!auth.user;
   const initial = (i.givenName || auth.user?.email || 'A').trim().charAt(0).toUpperCase();
   const top = (
@@ -173,7 +176,7 @@ function DeskMasthead() {
         <header className="dh-hello">
           {top}
           <h1 className="dh-h1">{hello}</h1>
-          <p className="dh-statement">Watch a lot anywhere on lectr and it tracks here to the hammer.</p>
+          <p className="dh-statement">Watch a lot anywhere on lectr and it is tracked here until it sells.</p>
           {/* an empty desk names the taps that fill it */}
           <div className="dh-actions">
             <Link href="/value" className="lx-pill lx-pill--ink">Find something on the value desk</Link>
@@ -186,18 +189,18 @@ function DeskMasthead() {
             {top}
             <h1 className="dh-h1">{hello}</h1>
             <p className="dh-statement">
+              {/* plain words: how many lots, what they add up to at their estimates, and how many of them carry one */}
               {(summary.totalEst > 0
               ? <>
-                  Watching{' '}
+                  Watching <b>{upcoming.length} {upcoming.length === 1 ? 'lot' : 'lots'}</b>{' · '}
                     <b style={{ fontVariantNumeric: 'tabular-nums' }}>
                       <CountUp to={summary.totalEst} format={fmtFace} duration={1100} animate={!fromCache} />
                     </b>
-                  {' '}
-                  to the hammer{summary.priced < upcoming.length ? <> across {summary.priced} of {upcoming.length} lots</> : null}.
+                  {' '}at {summary.priced === 1 ? 'its estimate' : 'their estimates'}{summary.priced < upcoming.length ? <> ({summary.priced} of {upcoming.length} {summary.priced === 1 ? 'has' : 'have'} one)</> : null}.
                 </>
               : upcoming.length > 0
                 ? <>
-                    Watching {upcoming.length} {upcoming.length === 1 ? 'lot' : 'lots'} to the hammer{summary.closesToday > 0 ? <>, {summary.closesToday} {summary.closesToday === 1 ? 'closes' : 'close'} today</> : null}.
+                    Watching <b>{upcoming.length} {upcoming.length === 1 ? 'lot' : 'lots'}</b>. {upcoming.length === 1 ? 'It carries no estimate range.' : 'None carries an estimate range, so there is no total.'}
                   </>
                 : collection.rows.length > 0
                 ? <>{collection.rows.length} owned, {settledN} settled{i.pendingResultsN > 0 ? <> · {i.pendingResultsN} awaiting results</> : null}.</>
@@ -219,7 +222,7 @@ function DeskMasthead() {
               <ul className="ck-deskdetails-list">
                 {changes.moved > 0 && <li><b>{changes.moved}</b> {changes.moved === 1 ? 'signal' : 'signals'} moved since you started watching — the rows say which way</li>}
                 {changes.newBids > 0 && <li><b>{changes.newBids}</b> new {changes.newBids === 1 ? 'bid' : 'bids'} on your watches since you started watching</li>}
-                {summary.totalEst > 0 && <li>{fmtFace(summary.totalEst)} at estimate midpoint · {summary.priced} of {upcoming.length} lots priced{summary.oneSided > 0 && <> · {summary.oneSided} from one bound, not summed</>}</li>}
+                {summary.totalEst > 0 && <li>{fmtFace(summary.totalEst)} is the sum of the estimate midpoints · {summary.priced} of {upcoming.length} lots carry a two-sided estimate{summary.oneSided > 0 && <> · {summary.oneSided} from one bound, not summed</>}</li>}
                 {tasteLabels.length > 0 && <li>you watch {tasteLabels.join(' · ')}</li>}
                 {tenure && <li>on the desk since {tenure}</li>}
                 {auth.authEnabled && auth.user && <li>signed in as {auth.user.email || 'you'} · <a href="#account" className="ck-away-link">Account</a></li>}

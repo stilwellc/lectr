@@ -14,7 +14,7 @@
  * one line cannot hold. The same parts build the watch reference page
  * (components/RefPage) and the sub-market page (app/sub/SubPage).
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import type { EntityDetail, EntityResultRow, EntityKind } from '../../lib/entity/model';
@@ -90,23 +90,53 @@ export interface HeroTile { key: string; img: string | null | undefined; href: s
   onOpen?: () => void }
 
 /** the page's photographs: the record first (wider), then what is live or
- *  what sold. A photo that fails to load takes its tile with it; while the
- *  book is still loading the strip holds its height with quiet plates. */
-export function HeroStrip({ tiles, ready, show }: { tiles: HeroTile[]; ready: boolean; show: boolean }) {
+ *  what sold.
+ *
+ *  (Nov 30) NOTHING IN THE STRIP MOVES ONCE IT IS DRAWN. Every photograph has a fixed slot (the first is the wide
+ *  one) and shows there as a quiet plate until its pixels land; a photo that arrives later takes the next slot,
+ *  never one in front. Until the page knows whether a record leads the strip (`settled`) it holds four quiet
+ *  plates; a photo whose host refuses it gives its slot up. The strip used to re-flow as each photo loaded and
+ *  again when the record arrived in front: a maker page measured 0.10 of layout shift on a desktop. */
+export function HeroStrip({ tiles, ready, show, settled = ready }: { tiles: HeroTile[]; ready: boolean; show: boolean;
+  /** the lead slot is decided: the record's photo is in `tiles`, or there is none to wait for */
+  settled?: boolean }) {
   // a photo's fate by tile key: 'ok' once it has pixels, 'dead' when its host refused it
   const [fate, setFate] = useState<Record<string, 'ok' | 'dead'>>({});
   const mark = (k: string, f: 'ok' | 'dead') => setFate(m => (m[k] === f ? m : { ...m, [k]: f }));
-  const live = show ? tiles.filter(t => t.img && fate[t.key] !== 'dead').slice(0, 5) : [];
-  const seen = live.filter(t => fate[t.key] === 'ok').length;
-  // while the book loads (or before the first photo lands) quiet plates hold the strip's height
-  const wait = !ready || (live.length > 0 && seen === 0) ? Math.max(0, 4 - seen) : 0;
+  // slot order is sticky: a tile keeps the place it was first given (the record always leads)
+  const orderRef = useRef<string[]>([]);
+  const offered = show && settled ? tiles.filter(t => t.img && fate[t.key] !== 'dead') : [];
+  const lead = offered.find(t => t.key.startsWith('rec:')) ?? null;
+  const rest = offered.filter(t => t !== lead);
+  // a slot whose photo is gone is taken by the next photo standing by (the ones past the fifth), so its
+  // neighbours stay where they are; with none standing by the strip closes up
+  const alive = (k: string) => rest.some(t => t.key === k);
+  const shownN = lead ? 4 : 5;
+  const order = [...orderRef.current, ...rest.map(t => t.key).filter(k => !orderRef.current.includes(k))];
+  for (let i = 0; i < Math.min(shownN, order.length); i++) {
+    if (alive(order[i])) continue;
+    const j = order.findIndex((k, at) => at >= shownN && alive(k));
+    if (j >= 0) { order[i] = order[j]; order.splice(j, 1); }
+  }
+  const kept = order.filter(alive);
+  orderRef.current = kept;
+  const live = [...(lead ? [lead] : []), ...kept.map(k => rest.find(t => t.key === k)!)].slice(0, 5);
+  // a host that neither answers nor refuses: a photo still not there twelve seconds after the last one landed gives
+  // its slot up (long enough for a slow phone connection; a refusal proper is caught at once by onError)
+  const pendingKeys = live.filter(t => !fate[t.key]).map(t => t.key).join('|');
+  useEffect(() => {
+    if (!pendingKeys) return;
+    const keys = pendingKeys.split('|');
+    const t = setTimeout(() => setFate(m => { const o = { ...m }; let ch = false; for (const k of keys) if (!o[k]) { o[k] = 'dead'; ch = true; } return ch ? o : m; }), 12000);
+    return () => clearTimeout(t);
+  }, [pendingKeys]);
+  // while the book loads quiet plates hold the slots still to fill
+  const wait = !ready ? Math.max(0, 4 - live.length) : 0;
   if (!live.length && !wait) return null;
-  const leadKey = live.find(t => fate[t.key] === 'ok')?.key;
   return (
-    <div className="dz-hero" data-n={seen + wait}>
-      {live.map(t => {
+    <div className="dz-hero" data-n={ready ? live.length : undefined}>
+      {live.map((t, i) => {
         const ok = fate[t.key] === 'ok';
-        const first = t.key === leadKey;
         const body = (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -119,12 +149,12 @@ export function HeroStrip({ tiles, ready, show }: { tiles: HeroTile[]; ready: bo
             <span className={`dz-hero-cap${t.good ? ' is-good' : ''}`}>{t.cap}{t.fig ? <b>{t.fig}</b> : null}</span>
           </>
         );
-        const cls = `dz-hero-tile${first ? ' is-lead' : ''}${ok ? '' : ' is-pending'}`;
+        const cls = `dz-hero-tile${i === 0 ? ' is-lead' : ''}${ok ? '' : ' is-pending'}`;
         return t.href
           ? <Link key={t.key} href={t.href} className={cls} title={t.title} aria-label={[t.cap, t.fig, t.title].filter(Boolean).join(', ')} onClick={t.onOpen} tabIndex={ok ? undefined : -1} aria-hidden={ok ? undefined : true}>{body}</Link>
           : <span key={t.key} className={cls} title={t.title} aria-hidden={ok ? undefined : true}>{body}</span>;
       })}
-      {Array.from({ length: wait }, (_, i) => <span key={`w${i}`} className={`dz-hero-tile is-wait${seen === 0 && i === 0 ? ' is-lead' : ''}`} aria-hidden />)}
+      {Array.from({ length: wait }, (_, i) => <span key={`w${live.length + i}`} className={`dz-hero-tile is-wait${live.length === 0 && i === 0 ? ' is-lead' : ''}`} aria-hidden />)}
     </div>
   );
 }
@@ -438,6 +468,8 @@ export function ReadColsHead({ first }: { first: string }) {
 /* ── §4 THE ONE YEARLY LINE ────────────────────────────────────────── */
 
 type Year = EntityDetail['yearly'][number];
+/** a full year this many times below (or above) both neighbouring years reads the year's intake, not prices */
+const MIX_BREAK = 4;
 
 export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail; name: string; defaultLens: string | null }) {
   // the lenses worth a line of their own (≥3 years with a printable median)
@@ -451,10 +483,20 @@ export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail
   const yearly: Year[] = cur ? cur.yearly : detail.yearly;
   const lensLabel = cur ? shortLens(cur.key, cur.label) : 'every sale';
 
-  const { points, axis, partial } = useMemo(() => {
+  const { points, axis, partial, breaks } = useMemo(() => {
     const done = yearly.filter(y => !y.partial);
-    const drawn = done.filter(y => y.med != null);
-    if (!drawn.length) return { points: [], axis: [], partial: yearly.find(y => y.partial) ?? null };
+    const all = done.filter(y => y.med != null);
+    // A YEAR THAT READS THE MIX, NOT THE MARKET (Nov 30): a full year whose median sits four times or more below
+    // (or above) BOTH of its neighbours is one year's intake, not a price move — Michael Jordan's 2023 printed $50
+    // between $2.5K and $826 because 5,937 low-value card lots were filed that year against 600 the year before.
+    // It is left out of the line (a gap) and named, with its count, under "How this is measured".
+    const breaks = all.filter((y, i) => {
+      const a = all[i - 1]?.med, c = all[i + 1]?.med, b = y.med!;
+      if (a == null || c == null || !(a > 0) || !(c > 0) || !(b > 0)) return false;
+      return b * MIX_BREAK < Math.min(a, c) || b > MIX_BREAK * Math.max(a, c);
+    });
+    const drawn = all.filter(y => !breaks.includes(y));
+    if (!drawn.length) return { points: [], axis: [], partial: yearly.find(y => y.partial) ?? null, breaks: [] as Year[] };
     const lo = drawn[0].y, hi = drawn[drawn.length - 1].y;
     const axis: string[] = [];
     for (let y = lo; y <= hi; y++) axis.push(String(y));
@@ -462,9 +504,13 @@ export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail
       points: drawn.map(y => ({ period: String(y.y), value: y.med!, n: y.n })),
       axis,
       partial: yearly.find(y => y.partial) ?? null,
+      breaks: breaks.filter(y => y.y > lo && y.y < hi),
     };
   }, [yearly]);
-  const gaps = axis.length - points.length;
+  const gaps = axis.length - points.length - breaks.length;
+  const breakSay = breaks.length
+    ? ` ${breaks.map(y => `${y.y} (a median of ${formatPrice(y.med!)} over ${y.n.toLocaleString()} sales)`).join(' and ')} ${breaks.length === 1 ? 'is' : 'are'} left out of the line: ${breaks.length === 1 ? 'that year sits' : 'those years sit'} four times or more away from the years on both sides, which is the mix of what was filed that year, not a price move.`
+    : '';
 
   if (points.length < 3 && lenses.length === 0) return null;
   const sales = points.reduce((t, p) => t + p.n, 0);
@@ -472,7 +518,7 @@ export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail
   const partialSay = partial ? `${partial.y} so far: ${partial.med != null ? `${formatPrice(partial.med)} over ` : ''}${partial.n.toLocaleString()} ${partial.n === 1 ? 'sale' : 'sales'}` : '';
   return (
     <section className="dz-sec" aria-label="Yearly median">
-      <SectionHead title="What it sells for" ctx={points.length ? `yearly median, ${axis[0]}–${axis[axis.length - 1]}` : 'yearly median'} />
+      <SectionHead title="What it sells for" ctx={points.length ? `yearly median of ${cur ? lensLabel.toLowerCase() : 'every sale'}, ${axis[0]}–${axis[axis.length - 1]}${breaks.length ? ` · ${breaks.map(y => y.y).join(', ')} not drawn` : ''}` : 'yearly median'} />
       {lenses.length > 1 && (
         <div className="dz-pills" role="group" aria-label="Which sales the line reads">
           <button type="button" className="lx-chip" aria-pressed={lens === 'all'} onClick={() => setLens('all')}>Every sale</button>
@@ -492,6 +538,7 @@ export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail
               {' '}A level that moves with the mix of what came up, not an appreciation rate.
               {log ? ' Log scale: each step up the axis is the same multiple, so a quiet year stays readable beside a record one.' : ''}
               {gaps > 0 ? ` ${gaps} ${gaps === 1 ? 'year' : 'years'} inside the span had fewer than five sales and ${gaps === 1 ? 'is' : 'are'} left as a gap.` : ''}
+              {breakSay}
               {partialSay ? ` ${partialSay} — not drawn until the year closes.` : ''}
             </p>
           </How>

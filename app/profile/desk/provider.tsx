@@ -51,13 +51,14 @@ import { drillLabelOf } from '../../lib/lot-labels';
 import { useStalled, useAfterPaint } from '../stall';
 import { readSettledRows, writeSettledRows, type SettledRows } from '../settled-cache';
 import {
-  closeDays, isPastPending, sigText, watchTagOf, type LiveSignal,
+  closeDays, isPastPending, watchTagOf, type LiveSignal,
   resolveSaved, splitOrphans, partitionSaved, watchSummaryOf, watchChangesOf, recordOf, sinceLastOf, unclaimedOf,
   collectionTotalsOf, exposureOf, tenureOf, settledShelfOf, type WatchSummary, type RecordRead, type CollectionTotals,
 } from './derive';
 import { fmtFace } from '../../lib/lot-face';
 import { markBasisText } from './rooms/collection-logic';
 import { todayReadsOf, hammersIn } from './rooms/today-logic';
+import { openAt, sigWords } from './call';
 import { PICKS_KEY, WEEK_PICKS_EVENT } from '../week/week';
 import { storageGet } from '../../lib/safe-storage';
 import type { DeskData, DeskActions } from './types';
@@ -68,11 +69,16 @@ import type { DeskData, DeskActions } from './types';
 export const RECS_MAX = 24;
 const EMPTY_RECS: readonly Rec<AuctionLot>[] = [];
 export interface Deal { pool: AuctionLot[]; recs: Rec<AuctionLot>[]; loop: ReturnLoop | null }
-function useDeal(book: AuctionLot[], taste: Taste, ready: boolean): Deal {
+function useDeal(book: AuctionLot[], taste: Taste, ready: boolean, tick: number): Deal {
   // the block (isOnBlock — every live count's pool), re-cut per book
   // (pass 6) the shared on-block index (lib/live-pool onBlockOf): one scan per
   // book, day and 10-minute bucket, the same array Names / Your market / Budget read
-  const pool = useMemo<AuctionLot[]>(() => onBlockNow<AuctionLot>(book), [book]);
+  // (Nov 30) A PICK IS A LOT THAT CAN STILL BE BID ON: the on-block index keeps a lot for a few hours past its
+  // close (right for a count while the house posts results); a pick, a closer or a "new for you" card past its
+  // close was a "Top pick today" that had hammered yesterday. The pool is cut at the true close (call.openAt),
+  // re-cut every ten minutes (`tick`), so every list dealt from it — picks, the return loop, Today's top — agrees.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pool = useMemo<AuctionLot[]>(() => { const t = Date.now(); return onBlockNow<AuctionLot>(book).filter(l => openAt(l, t)); }, [book, tick]);
   // (r9) a narrow taste (one followed maker) deals deeper — Show more walks it
   const recs = useMemo(() => (ready && taste.seeds.length ? recommend(pool, taste, { n: Math.max(RECS_MAX, recDepth(taste)) }) : []), [ready, pool, taste]);
   // THE RETURN LOOP — what is new in your picks since you were last here,
@@ -409,7 +415,7 @@ export function useDeskState(): DeskState {
       : f.kind === 'quiet' ? <>no bids yet · hammers {hammersIn(f.days)}{f.entry != null ? <> · opens at {fmtFace(f.entry)}</> : null} · appraised {fmtFace(f.cvu)}{f.atEstimate ? ', at estimate' : ''}</>
       : f.kind === 'soon' ? <>hammers {hammersIn(f.days)}{f.estText ? <> · {f.estText}</> : null}{f.bids != null ? <> · {f.bids} {f.bids === 1 ? 'bid' : 'bids'}</> : null}</>
       : f.kind === 'comps' ? <>{f.n} {f.n === 1 ? 'sale' : 'sales'}, same card &amp; grade · {fmtFace(f.med)} median</>
-      : <><SigPill dir="up">{sigText(f.sig as LiveSignal)}</SigPill> vs comps{f.estText ? <> · {f.estText}</> : null}{f.bid != null ? <> · {fmtFace(f.bid)} bid</> : null}</>;
+      : <><SigPill dir="up">{sigWords(f.sig)}</SigPill>{f.estText ? <> · {f.estText}</> : null}{f.bid != null ? <> · {fmtFace(f.bid)} bid</> : null}</>;
     return { key: r.key, tag: r.tag, lot: r.lot, tone: r.tone, fact };
   }), [upcoming, fullLoaded, signalById, now, lastCrawl]);
 
@@ -527,7 +533,7 @@ export function useDeskState(): DeskState {
     writeSettledRows(savedIds, resolve);
   }, [fullLoaded, savedReady, savedIds, savedLots]);
   // ONE deal per page: the Today band, the rail's count and the room agree
-  const deal = useDeal(allLots, recTaste, recsReady);
+  const deal = useDeal(allLots, recTaste, recsReady, Math.floor(now / 600_000));
 
   // the record's lead cell is appraised-vs-bought only once it measures
   // something (≥1 piece with a bought price has a comp-based appraisal)
@@ -563,8 +569,9 @@ export function useDeskState(): DeskState {
 
   /* ── TODAY: watches that hammer today, soonest first ── */
   const closingWatches = useMemo(() => upcoming
-    .filter(l => closeDays(l) === 0)
-    .sort((a, b) => (closeMsOf(a) ?? Infinity) - (closeMsOf(b) ?? Infinity)), [upcoming]);
+    // still open: a watch that closed earlier today waits on the house — it is not "closing tonight"
+    .filter(l => closeDays(l) === 0 && openAt(l, now))
+    .sort((a, b) => (closeMsOf(a) ?? Infinity) - (closeMsOf(b) ?? Infinity)), [upcoming, now]);
   /* ── the while-you-were-away facts, as the Today band's header line ── */
   const awayLine = (sinceLast || unseenAlerts > 0 || summary.closesToday > 0 || unclaimedWins > 0) ? (
     <>

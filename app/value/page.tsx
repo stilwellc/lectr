@@ -30,6 +30,8 @@ import PlateImg from '../components/PlateImg';
 import CountUp from '../components/CountUp';
 import { closeDayOf, getUpcomingCounts, formatPrice, formatDate, craftTitle, httpsImg, sizedImg, fmtSignedPct, localToday, isOnBlock, trueSaleDay, toneOf } from '../utils';
 import { closeMs as closeAt } from '../lib/house-tz';
+import { stillOpen } from './still-open';
+import { callWords, compsAtHammerUsd, signalMagnitude } from '../lib/call-figures';
 import { dealScore, estUsdBand } from '../lib/comps';
 import { lotFace, FACE_LABEL, fmtFace, liveBidUsd } from '../lib/lot-face';
 import { myMaxText } from '../profile/desk/words';
@@ -626,9 +628,20 @@ function SleepersAnnex({ rows, total, queued, receipts, activeLabel, play, isSav
    never "+95%" on one row and "3.5×" on the next. Same cap as
    comps.signalMagnitude: past 5× the precise multiple stops being credible. ── */
 function gapMultiple(pct: number): string {
-  if (pct > 400) return '5×+';
-  return `${(pct / 100 + 1).toFixed(1)}×`;
+  return signalMagnitude('Below Market', pct);
 }
+/** THE CALL IN WORDS for a flag: the lot page's own call (lib/lot-face) in the one grammar (lib/call-figures) */
+function flagWords(lot: AuctionLot, pct: number): string {
+  const c = lotFace(lot).call;
+  return callWords('Below Market', c && c.label === 'Below Market' ? c.pct : pct);
+}
+/** THE COMPS FIGURE BESIDE A CALL: the pool's median at the hammer, the basis the call is measured on
+ *  (lib/call-figures; the lot page prints the same number). The all-in median sits behind "See the comps". */
+function compsText(lot: AuctionLot): string | null {
+  const v = compsAtHammerUsd(lot);
+  return v != null ? formatPrice(v) : null;
+}
+const MARKET_NOUN: Record<string, string> = { art: 'art', design: 'design', watches: 'watch', sports: 'sports', tcg: 'TCG', science: 'science', culture: 'pop culture' };
 const ptsText = (d: number): string => `${d >= 0 ? '+' : '−'}${Math.abs(Math.round(d * 10) / 10)} pts`;
 /** "Dec 9" in the reader's year, "Jan 9, 2027" otherwise; never the raw string of a date that does not parse */
 const shortDate = (day: string | null | undefined): string => {
@@ -654,7 +667,7 @@ function flagsOf(lots: AuctionLot[]) {
   // THE ONE FLAGGED RANKING — dealScore (lib/comps): calibrated odds first,
   // then the gap capped at 400%. Same ordering as every other surface.
   const ranked = lots
-    .filter(l => isOnBlock(l, today))
+    .filter(l => isOnBlock(l, today) && stillOpen(l))
     .map(l => ({ lot: l, signal: lotSignal(l, lots) }))
     .filter(d => d.signal && d.signal.label === 'Below Market')
     .sort((a, b) => dealScore(b.lot, b.signal!.pct) - dealScore(a.lot, a.signal!.pct));
@@ -683,12 +696,13 @@ function DeskCall({ call, saved, seen, onToggleSave, onSeeComps, onOpen }: {
 }) {
   const { lot, signal } = call;
   const [imgOk, setImgOk] = useState(true);
-  const face = lotFace(lot);
   const maker = makerLineOf(lot).name || '';
   const title = craftTitle(lot.title, lot.auctionHouse);
   const day = trueSaleDay(lot) || lot.saleDate;
   const dU = daysUntil(day);
   const closesToday = dU != null && dU <= 0;
+  const callText = flagWords(lot, signal!.pct);
+  const comps = compsText(lot);
   return (
     <div className="lx-card vd-call" data-seen={seen || undefined}>
       <Link className="vd-call-img" href={lotHref(lot.id)} onClick={() => onOpen(lot.id)} aria-label={`Open the lot: ${title}`}>
@@ -704,8 +718,8 @@ function DeskCall({ call, saved, seen, onToggleSave, onSeeComps, onOpen }: {
           {maker && !title.toLowerCase().includes(maker.toLowerCase()) ? <>{maker} · </> : null}{title}
         </h3>
         <p className="vd-call-gap" title="Comparable sales cleared at that multiple of the ask">
-          <b>{gapMultiple(Math.round(signal!.pct))}</b>
-          <span>under comps</span>
+          <b>{callText.slice(0, callText.indexOf(' '))}</b>
+          <span>{callText.slice(callText.indexOf(' ') + 1)}</span>
         </p>
         <dl className="vd-call-facts">
           <div>
@@ -713,8 +727,8 @@ function DeskCall({ call, saved, seen, onToggleSave, onSeeComps, onOpen }: {
             <dd>{lot.estimateLow || lot.estimateHigh ? estimateOnly(lot) : formatEstimate(lot)}</dd>
           </div>
           <div>
-            <dt>{FACE_LABEL.comps}</dt>
-            <dd>{face.comps ? <>{face.comps.text} <i>{face.comps.sub}</i></> : 'not on file'}</dd>
+            <dt>Comps</dt>
+            <dd>{comps ? <>{comps} <i>at the hammer</i></> : 'not on file'}</dd>
           </div>
           <div>
             <dt>{closesToday ? 'Closes' : 'Hammers'}</dt>
@@ -766,8 +780,8 @@ function ValueSkeleton({ part = 'page' }: { part?: 'page' | 'board' | 'below' })
       <div className="rail vd-tabs-wrap">
         <div className="lx-tabs">
           <span className="lx-tab">{t('Flags 000')}</span>
-          <span className="lx-tab">{t('The Gap 0')}</span>
-          <span className="lx-tab">{t('Sleepers 0')}</span>
+          <span className="lx-tab">{t('The Gap')}</span>
+          <span className="lx-tab">{t('Sleepers 00')}</span>
         </div>
       </div>
       <div className="vd-bar vd-room">
@@ -792,8 +806,8 @@ function ValueSkeleton({ part = 'page' }: { part?: 'page' | 'board' | 'below' })
               <h3 className="vd-call-title">{t('The lot the desk would open first today, by name')}</h3>
               <p className="vd-call-gap"><b>{t('0.0×')}</b><span>{t('under comps')}</span></p>
               <dl className="vd-call-facts">
-                {['Estimate', 'Comps median', 'Hammers'].map(k => (
-                  <div key={k}><dt>{t(k)}</dt><dd>{t('$00K')} <i>{t('weighted · 0 sales')}</i></dd></div>
+                {['Estimate', 'Comps', 'Hammers'].map(k => (
+                  <div key={k}><dt>{t(k)}</dt><dd>{t('$00K')} <i>{t('at the hammer')}</i></dd></div>
                 ))}
               </dl>
               <div className="vd-call-ctas">
@@ -823,14 +837,15 @@ function ValueSkeleton({ part = 'page' }: { part?: 'page' | 'board' | 'below' })
   if (part === 'board') return board;
   return (
     <div className="vd-skel" role="status" aria-label="Loading the value desk">
-      <div className="rail" style={{ paddingTop: 'var(--space-4)' }}><MarketSwitch compact /></div>
+      <div className="rail vd-switch" style={{ paddingTop: 'var(--space-4)' }}><MarketSwitch compact /></div>
       <section className="rail vd-room vd-top">
         <div className="vd-head">
           <div className="vd-head-words">
             <h1 className="lx-h1 vd-h1">The value desk</h1>
-            <p className="lx-lede vd-lede">Live lots priced under where the market clears.</p>
+            <p className="lx-lede vd-lede vd-lede--plain">Live lots priced under where the market clears.</p>
           </div>
           <div className="vd-head-figs vd-sk" aria-hidden="true">
+            <span className="vd-statline"><span className="vd-statline-t">{t('000 flags · 0.0× median gap · +00 pts record')}</span></span>
             <div className="lx-stats vd-stats">
               {['Flags live', 'Median gap', 'The record', 'Next hammer', 'Coverage'].map(k => (
                 <div key={k} className="lx-stat"><span className="lx-stat-k">{k}</span><span className="lx-stat-v">{t('000')}</span><span className="lx-stat-s">{t('of 00,000')}</span></div>
@@ -904,6 +919,25 @@ function ValueDesk() {
   // EVIDENCE WITHOUT LEAVING: the comps open over the board and closing them
   // hands the keyboard back to the row they were opened from
   const modalOpener = useRef<HTMLElement | null>(null);
+  // THE PLACE UNDER THE SHEET (round 5). Closing the sheet pops the history entry it pushed, and the browser then
+  // restores the scroll it saved for the entry underneath — the position at the moment the sheet OPENED. Anything
+  // that moved the page while the sheet was up (the Filters panel folding away, the "reviewed today" line arriving)
+  // was undone, and the reader landed somewhere else in the list. The page's position under the sheet is kept here
+  // and put back once the pop has settled.
+  const sheetY = useRef<number | null>(null);
+  const sheetClosing = useRef(false);
+  const holdPlace = useCallback(() => {
+    const y = sheetY.current;
+    if (y == null) return;
+    const put = () => { if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior }); };
+    // held for a few frames: the market provider also answers the pop, two frames later, with the position it last
+    // stamped on the entry (a smooth scroll to wherever the reader was a moment before the sheet opened)
+    put();
+    let n = 0;
+    const tick = () => { put(); if (++n < 8) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    window.setTimeout(() => { put(); sheetY.current = null; sheetClosing.current = false; }, 280);
+  }, []);
   const setModalLot = useCallback((lot: AuctionLot | null) => {
     if (lot) {
       modalOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -917,6 +951,8 @@ function ValueDesk() {
       }
       setModalLotRaw(lot);
     } else {
+      sheetY.current = window.scrollY;
+      sheetClosing.current = true;
       if (modalPushed.current) {
         modalPushed.current = false;
         // only pop while our entry is still live — after a pushState landed
@@ -926,6 +962,7 @@ function ValueDesk() {
           try { window.history.back(); } catch { pendingBack.current = false; }
         }
       }
+      if (!pendingBack.current) { sheetY.current = null; sheetClosing.current = false; }
       setModalLotRaw(null);
     }
   }, []);
@@ -938,13 +975,23 @@ function ValueDesk() {
           reopenedDuringBack.current = false;
           try { window.history.pushState({ ...window.history.state, lectrLot: true }, ''); } catch { /* ignore */ }
         }
+        holdPlace();
         return; // our own close-pop settling — the modal is already closed
       }
-      if (modalPushed.current) { modalPushed.current = false; setModalLotRaw(null); }
+      if (modalPushed.current) { modalPushed.current = false; sheetClosing.current = true; holdPlace(); setModalLotRaw(null); }
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [holdPlace]);
+  // while the sheet is up, remember where the page sits under it (the browser's Back closes it too)
+  useEffect(() => {
+    if (!modalLot) return;
+    sheetClosing.current = false;
+    sheetY.current = window.scrollY;
+    const onScroll = () => { if (!sheetClosing.current && !pendingBack.current) sheetY.current = window.scrollY; };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [modalLot]);
   useEffect(() => {
     if (modalLot) return;
     const el = modalOpener.current;
@@ -1211,12 +1258,14 @@ function ValueDesk() {
   const gapRows = useMemo(() => {
     const now = Date.now();
     return liveLots
+      .filter(l => stillOpen(l, now))
       .map(lot => ({ lot, g: gapRead(lot, now) }))
       .filter((x): x is { lot: AuctionLot; g: GapRead } => !!x.g);
   }, [liveLots]);
   const sleeperRows = useMemo(() => {
     const now = Date.now();
     return liveLots
+      .filter(l => stillOpen(l, now))
       .map(lot => ({ lot, q: sleeperRead(lot, now) }))
       .filter((x): x is { lot: AuctionLot; q: SleeperRead } => !!x.q)
       .sort((a, b) => (a.q.closes || '').localeCompare(b.q.closes || ''));
@@ -1567,6 +1616,11 @@ function ValueDesk() {
     return { ham, f, u, edge: f - u, allInEdge: F.medianPerfPct - U.medianPerfPct, scope };
   }, [backtest]);
   const marketName = activeKey === 'all' ? 'all markets' : (MARKETS.find(m => m.key === activeKey)?.label || activeLabel);
+  // whether this scope has a record at all (lib/record-lead: a market with no replayed flags prints none)
+  const recShown = useMemo(
+    () => !!backtest && !!recordLead(backtest as Parameters<typeof recordLead>[0], recordScope(activeKey)),
+    [backtest, activeKey]
+  );
 
   // (r4) STILL READING: the first slice carried no flag for this scope and the
   // live book has not answered. The desk holds its place (ValueSkeleton's
@@ -1612,24 +1666,19 @@ function ValueDesk() {
       // lib/record-lead decides WHETHER this scope has a record (a market
       // with no replayed flags prints none) and, where the replay published
       // this market's own median, that scoped figure with its own label
+      // (D3) ONE RECORD FIGURE: the edge at the hammer, on every scope that has a record. A market with replayed
+      // flags of its own keeps its own median in the cell's basis line, never in place of the lead.
       const lead = recordLead(backtest as Parameters<typeof recordLead>[0], recordScope(activeKey));
-      if (lead && lead.scope) {
-        out.push({
-          id: 'record',
-          k: `The ${marketName} record`,
-          v: fmtSignedPct(lead.pct),
-          tone: lead.pct > 0 ? 'up' : lead.pct < 0 ? 'down' : undefined,
-          sub: <>{lead.sub}</>,
-          title: lead.sub,
-        });
-      } else if (lead && rec) {
+      if (lead && rec) {
+        const own = lead.scope ? `${marketName} flags ${fmtSignedPct(lead.pct)} vs estimate, all-in` : null;
         out.push({
           id: 'record',
           k: 'The record',
           v: ptsText(rec.edge),
           tone: rec.edge > 0 ? 'up' : rec.edge < 0 ? 'down' : undefined,
-          sub: <>{rec.ham ? 'hammer' : 'all-in'} · n&nbsp;{backtest.flagged.n.toLocaleString()}</>,
-          title: `The edge ${rec.ham ? 'at the hammer' : 'all-in'}: flagged against unflagged lots, median vs estimate · n ${backtest.flagged.n.toLocaleString()}${rec.scope ? ` · ${rec.scope}` : ''}`,
+          // the basis alone: with the n beside it the line was cut ("at the hammer · n …") in a five-cell strip
+          sub: <>{rec.ham ? 'at the hammer' : 'all-in'}</>,
+          title: `The edge ${rec.ham ? 'at the hammer' : 'all-in'}: flagged against unflagged lots, median vs estimate · n ${backtest.flagged.n.toLocaleString()}${rec.scope ? ` · ${rec.scope}` : ''}${own ? ` · ${own}` : ''}`,
         });
       }
     }
@@ -1702,6 +1751,24 @@ function ValueDesk() {
       window.scrollBy({ top: -(need + navBack), behavior: 'instant' as ScrollBehavior });
     }));
   };
+  /** SEE THE COMPS from the board: the sheet opens over the list, the Filters panel (if open) folds away behind
+   *  it, and the row the reader tapped stays exactly where it was — closing the sheet returns to the same place.
+   *  The row's position is measured before and after (the panel, or the first "reviewed today" line, changes the
+   *  height above it) and the difference is scrolled away under the sheet. */
+  const openComps = (lot: AuctionLot) => {
+    let anchor: HTMLElement | null = null;
+    try { anchor = document.querySelector<HTMLElement>(`[data-flip-id="${CSS.escape(lot.id)}"]`); } catch { anchor = null; }
+    anchor = anchor || document.getElementById('board-top');
+    const before = anchor ? anchor.getBoundingClientRect().top : null;
+    markSeen(lot.id);
+    setModalLot(lot);
+    if (filtersOpen) setFiltersOpen(false);
+    if (!anchor || before == null) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const d = anchor!.getBoundingClientRect().top - before;
+      if (Math.abs(d) > 1) window.scrollBy({ top: d, behavior: 'instant' as ScrollBehavior });
+    }));
+  };
   const [helpOpen, setHelpOpen] = useState(false);
   const [measOpen, setMeasOpen] = useState(false);
   const [recMeasOpen, setRecMeasOpen] = useState(false);
@@ -1739,7 +1806,8 @@ function ValueDesk() {
   const flagRow = (d: (typeof deals)[number], i: number) => {
     const conf = d.lot.value?.signal ? null : (d.lot.signal?.confidence ?? d.signal?.confidence);
     const face = lotFace(d.lot);
-    const gap = gapMultiple(Math.round(d.signal!.pct));
+    const callText = flagWords(d.lot, d.signal!.pct);
+    const comps = compsText(d.lot);
     const maker = makerLineOf(d.lot).name || '';
     const title = craftTitle(d.lot.title, d.lot.auctionHouse);
     const day = trueSaleDay(d.lot) || d.lot.saleDate;
@@ -1804,24 +1872,24 @@ function ValueDesk() {
             )}
             {/* the phone's one line of meta: the estimate against the comps */}
             <span className="vd-row-mobline">
-              {estText}{face.comps ? <> · comps {face.comps.text}</> : null}{wasSeen ? <i> · seen</i> : null}
+              {estText}{comps ? <> · comps {comps}</> : null}{wasSeen ? <i> · seen</i> : null}
             </span>
             {/* the phone's foot: the call as a green chip, the close on the right */}
             <span className="vd-row-mobfoot">
-              <span className="lx-signal is-good">{gap} under comps</span>
-              <span className="vd-row-mobclose" data-soon={today || undefined}>
+              <span className="lx-signal is-good">{callText}</span>
+              <span className="vd-row-mobclose" data-soon={today || past || undefined}>
                 {today
                   ? <>closes {iso && new Date(iso).getHours() >= 17 ? 'tonight' : 'today'}</>
-                  : <>{past ? 'hammered' : 'closes'} {shortDate(day)}</>}
+                  : past ? <>closing now</> : <>closes {shortDate(day)}</>}
               </span>
             </span>
           </span>
           <span className="ray-value-cell vd-gapcell">
-            <span className="lx-signal is-good">{gap} under comps</span>
+            <span className="lx-signal is-good">{callText}</span>
           </span>
           <span className="ray-value-cell ray-value-cell-num ray-value-cell-est">{estimateOnly(d.lot)}</span>
           <span className="ray-value-cell ray-value-cell-num">
-            {face.comps ? face.comps.text : '—'}
+            {comps ?? <span className="sr-only">not on file</span>}
           </span>
           <span className="ray-value-cell ray-value-cell-num ray-value-cell-odds">
             {uniformOdds != null
@@ -1843,15 +1911,15 @@ function ValueDesk() {
           {/* row-hover leader — the certificate sentence, the same
               statistic the modal shows; mono only on the figure */}
           <span className="ray-value-leader" aria-hidden="true">
-            {face.comps
-              ? <>comps median <b>{face.comps.text}</b> ({face.comps.sub}) against the {estimateOnly(d.lot)} estimate · <span className="up">{gap} under comps</span>{face.call?.derivation ? <> · {face.call.derivation}</> : null}{face.value ? <> · {FACE_LABEL.value} <b>{face.value.text}</b></> : null}</>
-              : <><span className="up">{gap} under comps</span>{d.signal!.basis ? <> · {d.signal!.basis} sales</> : null}</>}
+            {comps
+              ? <>comps <b>{comps}</b> at the hammer against the {estimateOnly(d.lot)} estimate · <span className="up">{callText}</span>{face.value ? <> · {FACE_LABEL.value} <b>{face.value.text}</b></> : null}</>
+              : <><span className="up">{callText}</span>{d.signal!.basis ? <> · {d.signal!.basis} sales</> : null}</>}
           </span>
         </Link>
         {/* TRIAGE IN PLACE — siblings of the row link: the evidence, the watch, the pass */}
         <div className="vd-acts">
           <button type="button" className="vd-act" data-comps-btn aria-haspopup="dialog"
-            aria-label="See the comps" onClick={() => { markSeen(d.lot.id); setModalLot(d.lot); }}>
+            aria-label="See the comps" onClick={() => openComps(d.lot)}>
             <span className="vd-act-l">See the comps</span><span className="vd-act-s" aria-hidden="true">Comps</span>
           </button>
           <button type="button" className="vd-act vd-act-watch" data-save-btn aria-pressed={saved}
@@ -1879,19 +1947,17 @@ function ValueDesk() {
   // build, the one thing a first-paint step prints)
   const body = (
         <RayEntrance animate={!fromCache}>
-          <div className="rail ray-enter" style={{ paddingTop: 'var(--space-4)' }}><MarketSwitch compact /></div>
+          <div className="rail ray-enter vd-switch" style={{ paddingTop: 'var(--space-4)' }}><MarketSwitch compact /></div>
 
           {/* ════ THE HEADER: the title, one line, the key figures. ════ */}
           <section id="desk" className="rail ray-enter vd-room vd-top">
             <div className="vd-head">
               <div className="vd-head-words">
                 <h1 className="lx-h1 vd-h1">The value desk</h1>
-                <p className="lx-lede vd-lede">
-                  {loadError || hasFlags || reading
+                <p className={`lx-lede vd-lede${loadError || hasFlags || reading || crossMode ? ' vd-lede--plain' : ''}`}>
+                  {loadError || hasFlags || reading || crossMode
                     ? <>Live lots priced under where the {activeLabel === 'collectible' ? 'market' : `${activeLabel} market`} clears.</>
-                    : crossMode
-                      ? <>No {marketName} flags today. Showing the {allDeals.length.toLocaleString()} live across all markets.</>
-                      : partial
+                    : partial
                         ? <>The engine abstains rather than force a thin call.</>
                         : <>
                             No {activeLabel === 'collectible' ? 'lot' : `${activeLabel} lot`} clears the bar today:{' '}
@@ -1903,6 +1969,23 @@ function ValueDesk() {
                 </p>
               </div>
               {!loadError && <div className="vd-head-figs">
+                {/* THE PHONE'S STRIP IS ONE LINE (round 5): the three figures, and the method behind the chevron.
+                    It was three cells and a link, 130px that pushed the first flag under the fold. */}
+                <button type="button" className="vd-statline" aria-expanded={measOpen} aria-controls="vd-meas" onClick={() => setMeasOpen(v => !v)}
+                  title="How this is measured">
+                  <span className="vd-statline-t">
+                    {reading
+                      ? <span className="vd-sk-t" aria-hidden="true">000 flags · 0.0× median gap · +00 pts record</span>
+                      : <>
+                          <span><b>{deals.length.toLocaleString()}</b> {activeKey !== 'all' && !hasFlags ? `${MARKET_NOUN[activeKey] ?? activeLabel} ` : ''}{deals.length === 1 ? 'flag' : 'flags'}</span>
+                          {!hasFlags && allDeals.length > 0 && <span><b>{allDeals.length.toLocaleString()}</b> in other markets</span>}
+                          {hasFlags && <span><b className="is-good">{gapMultiple(Math.round(summary.medianGap))}</b> median gap</span>}
+                          {recShown && rec && <span><b className={rec.edge > 0 ? 'is-good' : rec.edge < 0 ? 'is-bad' : undefined}>{ptsText(rec.edge)}</b> record</span>}
+                        </>}
+                  </span>
+                  <span className="sr-only">How this is measured</span>
+                  <svg className="vd-statline-chev" width="8" height="13" viewBox="0 0 8 13" fill="none" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
                 <DialStrip dials={dials} />
                 <button type="button" className="vd-helpbtn vd-measbtn" aria-expanded={measOpen} aria-controls="vd-meas" onClick={() => setMeasOpen(v => !v)}>
                   How this is measured
@@ -1935,17 +2018,19 @@ function ValueDesk() {
           {(gapAvail || slpAvail) && (
             <div className="rail ray-enter vd-tabs-wrap">
               <div className="lx-tabs" role="tablist" aria-label="Lanes" onKeyDown={onTabKey}>
-                <button type="button" role="tab" id="vd-tab-flags" aria-controls="flags" tabIndex={laneShown === 'flags' ? 0 : -1} className="lx-tab" aria-selected={laneShown === 'flags'} onClick={() => changeLane('flags')}>
-                  Flags <i>{(crossMode ? allDeals.length : dealsView.length).toLocaleString()}</i>
+                <button type="button" role="tab" id="vd-tab-flags" aria-controls="flags" tabIndex={laneShown === 'flags' ? 0 : -1} className="lx-tab" aria-selected={laneShown === 'flags'} data-empty={deals.length === 0 || undefined} onClick={() => changeLane('flags')}>
+                  Flags{deals.length > 0 ? <> <i>{deals.length.toLocaleString()}</i></> : null}
                 </button>
                 {gapAvail && (
-                  <button type="button" role="tab" id="vd-tab-gap" aria-controls="gap" tabIndex={laneShown === 'gap' ? 0 : -1} className="lx-tab" aria-selected={laneShown === 'gap'} onClick={() => changeLane('gap')}>
-                    The Gap <i>{gapRowsView.length.toLocaleString()}</i>
+                  <button type="button" role="tab" id="vd-tab-gap" aria-controls="gap" tabIndex={laneShown === 'gap' ? 0 : -1} className="lx-tab" aria-selected={laneShown === 'gap'} data-empty={gapRows.length === 0 || undefined}
+                    title={gapRows.length === 0 ? 'No lot is in the Gap today' : undefined} onClick={() => changeLane('gap')}>
+                    The Gap{gapRows.length > 0 ? <> <i>{gapRows.length.toLocaleString()}</i></> : null}
                   </button>
                 )}
                 {slpAvail && (
-                  <button type="button" role="tab" id="vd-tab-sleepers" aria-controls="sleepers" tabIndex={laneShown === 'sleepers' ? 0 : -1} className="lx-tab" aria-selected={laneShown === 'sleepers'} onClick={() => changeLane('sleepers')}>
-                    Sleepers <i>{sleeperRowsView.length.toLocaleString()}</i>
+                  <button type="button" role="tab" id="vd-tab-sleepers" aria-controls="sleepers" tabIndex={laneShown === 'sleepers' ? 0 : -1} className="lx-tab" aria-selected={laneShown === 'sleepers'} data-empty={sleeperRows.length === 0 || undefined}
+                    title={sleeperRows.length === 0 ? 'No sleeper closes inside seven days' : undefined} onClick={() => changeLane('sleepers')}>
+                    Sleepers{sleeperRows.length > 0 ? <> <i>{sleeperRows.length.toLocaleString()}</i></> : null}
                   </button>
                 )}
               </div>
@@ -2019,24 +2104,45 @@ function ValueDesk() {
                   saved={isSaved(call.lot.id)}
                   seen={seen.has(call.lot.id)}
                   onToggleSave={watchToggle}
-                  onSeeComps={l => { markSeen(l.id); setModalLot(l); }}
+                  onSeeComps={openComps}
                   onOpen={id => leaveFor(id, trailIds)}
                 />
               </div>
             )}
 
+            {/* A MARKET WITH NO FLAGS OF ITS OWN (round 5): say so first, with the next step; the other markets'
+                flags follow under their own heading. It listed 130 other-market rows under a selected "Watches". */}
+            {crossMode && (
+              <>
+                <div className="vd-empty vd-none ray-enter" role="status">
+                  <h2 className="vd-none-h">No {MARKET_NOUN[activeKey] ?? activeLabel} flags today</h2>
+                  <p>
+                    {partial
+                      ? <>The live {MARKET_NOUN[activeKey] ?? activeLabel} lots are still being read.</>
+                      : appraisedCount > 0
+                        ? <>{appraisedCount.toLocaleString()} live {MARKET_NOUN[activeKey] ?? activeLabel} {appraisedCount === 1 ? 'lot' : 'lots'} read; none is priced under its comps by 1.3× or more.</>
+                        : <>None of the {liveLots.length.toLocaleString()} live {MARKET_NOUN[activeKey] ?? activeLabel} lots carries a comps read yet.</>}
+                  </p>
+                  <div className="vd-empty-links">
+                    <button type="button" className="lx-pill lx-pill--sm lx-pill--ink" onClick={() => setMarket('all')}>
+                      See all {allDeals.length.toLocaleString()} {allDeals.length === 1 ? 'flag' : 'flags'}
+                    </button>
+                    <Link href={`/${activeKey}#on-the-block`} className="lx-pill lx-pill--sm">Browse live {MARKET_NOUN[activeKey] ?? activeLabel} lots</Link>
+                  </div>
+                </div>
+                <h2 className="lx-h2 vd-other-h">Flags in other markets</h2>
+              </>
+            )}
             {(hasFlags || crossMode) && boardDeals.length > 0 && (
               <div className="vd-board-head ray-enter">
                 <p>
-                  <b>{boardDeals.length.toLocaleString()}</b> {callShown ? 'more ' : ''}{boardDeals.length === 1 ? 'flag' : 'flags'}{crossMode ? ', all markets' : ''}
+                  <b>{boardDeals.length.toLocaleString()}</b> {callShown ? 'more ' : ''}{boardDeals.length === 1 ? 'flag' : 'flags'}
                   {isTriageActive(triage) && !crossMode ? <> of {deals.length.toLocaleString()}</> : null}
                   <span className="vd-board-order"> · by {orderWords}</span>
                 </p>
                 {/* /value bare resolves to the STORED market, so the switch
                     goes through setMarket (pushStates the bare path, flips storage) */}
-                {crossMode
-                  ? <button type="button" className="vd-helpbtn" onClick={() => setMarket('all')}>Switch to all markets</button>
-                  : <button type="button" className="vd-helpbtn" aria-expanded={helpOpen} onClick={() => setHelpOpen(v => !v)}>How to read</button>}
+                <button type="button" className="vd-helpbtn" aria-expanded={helpOpen} onClick={() => setHelpOpen(v => !v)}>How to read</button>
               </div>
             )}
             {helpOpen && (
@@ -2065,7 +2171,7 @@ function ValueDesk() {
                 <span className="kicker">Lot</span>
                 <span className="kicker">The call</span>
                 <span className="kicker" style={{ textAlign: 'right' }}>Estimate</span>
-                <span className="kicker" style={{ textAlign: 'right' }}>Comps median</span>
+                <span className="kicker" style={{ textAlign: 'right' }} title="The median its comparable lots sold for, at the hammer (before buyer’s premium): the figure the call is measured on">Comps <i className="vd-colsub">at the hammer</i></span>
                 <span className="kicker" style={{ textAlign: 'right' }}>Odds{uniformOdds != null && <> {uniformOdds}%</>}</span>
                 <span className="kicker">Closes</span>
               </div>}
@@ -3132,6 +3238,52 @@ function ValueDesk() {
           .vd-breathe { animation: vdBreathe 2.6s ease-in-out infinite; }
         }
         @keyframes vdBreathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.68; } }
+
+        /* ══ ROUND 5 (Nov 30) ══ */
+        /* the phone's strip is one line (below); a desk keeps the cells */
+        .vd-statline { display: none; }
+        .vd-colsub { display: block; margin-top: 1px; font-style: normal; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--lx-ink-3); white-space: nowrap; }
+        /* a lane with nothing in it today is quiet: its name, no "0" */
+        .vd-desk .lx-tab[data-empty]:not([aria-selected="true"]) { color: var(--lx-ink-3); }
+        /* a market with no flags of its own: the empty state first, then the other markets under their own head */
+        .vd-none { margin: 0 0 var(--s-6); padding: var(--s-5); border: 1px solid var(--lx-line); border-radius: var(--r-card); background: var(--lx-raised); text-align: left; }
+        .vd-none-h { margin: 0 0 6px; font-size: 20px; font-weight: 450; line-height: 1.2; letter-spacing: -0.015em; color: var(--lx-ink); }
+        .vd-none p { margin: 0 0 var(--s-4); max-width: 60ch; font-size: var(--t-body); line-height: 1.5; color: var(--lx-ink-2); }
+        .vd-none .vd-empty-links { justify-content: flex-start; }
+        .vd-other-h { margin: 0 0 var(--s-2); font-size: 24px; letter-spacing: -0.02em; }
+        @media (max-width: 640px) {
+          .vd-switch { padding-top: 10px !important; }
+          .vd-top { padding-top: 12px; }
+          .vd-head { gap: 8px; }
+          .vd-h1 { font-size: 26px !important; line-height: 1.15 !important; }
+          /* the plain line under the title says what the title already says: read to AT only on a phone */
+          .vd-lede--plain { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+          .vd-head-figs { align-items: stretch; }
+          .vd-head-figs .vd-stats, .vd-head-figs .vd-measbtn { display: none; }
+          .vd-statline {
+            position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px 0 14px;
+            border: 1px solid var(--lx-line); border-radius: 12px; background: var(--lx-raised); color: var(--lx-ink-2); cursor: pointer;
+            font-family: var(--font-sans), sans-serif; font-size: clamp(12px, 3.5vw, 13.5px); line-height: 1; text-align: left;
+            -webkit-tap-highlight-color: transparent;
+          }
+          button.vd-statline::after { content: ''; position: absolute; inset: -3px 0; }
+          .vd-statline:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+          .vd-statline:active { background: color-mix(in srgb, var(--lx-ink) 5%, var(--lx-raised)); }
+          .vd-statline-t { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; overflow: hidden; }
+          .vd-statline-t > span + span::before { content: '·'; margin: 0 0.5em; color: var(--lx-ink-3); }
+          .vd-statline-t b { font-weight: 500; color: var(--lx-ink); font-variant-numeric: tabular-nums; }
+          .vd-statline-t b.is-good { color: var(--lx-good); }
+          .vd-statline-t b.is-bad { color: var(--lx-bad); }
+          .vd-statline-chev { flex: none; color: var(--lx-ink-3); transition: transform .2s ease; }
+          .vd-statline[aria-expanded="true"] .vd-statline-chev { transform: rotate(90deg); }
+          span.vd-statline { cursor: default; }
+          .vd-meas { margin-top: 10px; }
+          .vd-tabs-wrap { padding-top: 6px !important; }
+          .vd-none { padding: var(--s-4); margin-bottom: var(--s-5); }
+          .vd-none-h { font-size: 18px; }
+          .vd-other-h { font-size: 20px !important; }
+        }
+        @media (prefers-reduced-motion: reduce) { .vd-statline-chev { transition: none; } }
       ` }} />
 
       <ArtistNav activeSlug="value" savedCount={savedIds.length} upcomingCounts={upcomingCounts} lastCrawl={lastCrawl ? formatDate(lastCrawl) : undefined} />

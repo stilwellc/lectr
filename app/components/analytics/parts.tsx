@@ -8,6 +8,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MARKETS } from '../../constants';
+import { formatPrice } from '../../utils';
 import { usePersisted } from './return-state';
 
 /** a market key as a reader's name: 'tcg' → 'TCG', 'culture' → 'Pop Culture' */
@@ -167,16 +168,10 @@ export function ChartText({ lines, fmt }: {
   return said.length ? <p className="sr-only">{said.join('. ')}.</p> : null;
 }
 
-/** money at three significant figures, one rule for every size:
-    $8.93B · $12.4M · $650K · $9.50K · $820 */
+/** money, the one rounding every page prints (utils formatPrice): a record reads the same in the rankings, on its
+    maker's page and on its lot. (It was a three-significant-figure rule of its own: $17.8M here, $17.75M there.) */
 export function fmtMoney3(n: number): string {
-  if (!(n >= 1000)) return `$${Math.round(Math.max(0, n || 0)).toLocaleString()}`;
-  const units = [{ d: 1e3, s: 'K' }, { d: 1e6, s: 'M' }, { d: 1e9, s: 'B' }];
-  const sig3 = (x: number) => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2));
-  let u = n >= 1e9 ? 2 : n >= 1e6 ? 1 : 0;
-  let t = sig3(n / units[u].d);
-  if (t === '1000' && u < 2) { u += 1; t = '1.00'; }
-  return `$${t}${units[u].s}`;
+  return formatPrice(Math.max(0, n || 0));
 }
 
 /* HeroChart's own tick maths (app/preview/terminal/HeroChart.tsx: niceTicks and

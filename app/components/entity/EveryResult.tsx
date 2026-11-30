@@ -23,7 +23,7 @@ export default function EveryResult({ slug }: { slug: string }) {
         <PastResults lots={sold} savedIds={savedIds} onToggleSave={id => toggle(id, sold.find(l => l.id === id))} ownedIds={ownedIds} onToggleOwned={toggleOwned} />
       ) : mk.error ? (
         <p className="rail nsp-note">The sale history didn&rsquo;t load — try again shortly.</p>
-      ) : <RayLoading />}
+      ) : <div className="rail"><RayLoading shape="list" rows={8} /></div>}
     </div>
   );
 }

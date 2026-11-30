@@ -24,8 +24,7 @@ import Link from 'next/link';
 import { priceFigureOf, rowWhoOf } from '../row';
 import { Plate } from '../thumb';
 import { imageOf } from '../../../lib/house-images';
-import { lotFace } from '../../../lib/lot-face';
-import { signalWords } from '../../../components/LotCard';
+import { flagWords } from '../call';
 import { PickFeedback, UndoSeat, usePickFeedback, withUndoSeat } from '../../../components/PickFeedback';
 import QuickStart from '../../../components/QuickStart';
 import { usePricePref, priceText } from '../../../lib/interests';
@@ -89,6 +88,8 @@ export function RecsRoom({ book, deal, compLots, taste, ready, isSaved, onToggle
   // a phone keeps the ⋯ sheet for More like this / Not for me (44px targets)
   const { narrow } = useDesk();
   // the rows the room opens on: six (a desk whose own watches lead the page: three)
+  // (D7) a phone reads the picks as compact rows (no sideways scroll); the band's fold shows the first three and
+  // its "Show all N · For you" opens the rest in place (styles/rooms.css, round 5)
   const page = compact ? 4 : 8;
   const [shown, setShown] = useState<number | null>(null);
   const visible = shown ?? page;
@@ -161,7 +162,7 @@ export function RecsRoom({ book, deal, compLots, taste, ready, isSaved, onToggle
             <>
               {deal.recs.length > 0 ? <>{deal.recs.length} picked</> : <>nothing ties yet</>}<span className="ck-wide"> from {pool.length.toLocaleString()} live lots</span>
               {top?.length ? <> · top {top.length} <a href="#today" className="ck-away-link">in Today</a></> : null}
-              {pricePref ? <> · {priceText(pricePref)}</> : null} · <span className="ck-wide">tuning </span>from {from}
+              {pricePref ? <> · {priceText(pricePref)}</> : null}{from ? <> · <span className="ck-wide">tuning </span>from {from}</> : null}
             </>
           ) : null} />
 
@@ -199,11 +200,11 @@ export function RecsRoom({ book, deal, compLots, taste, ready, isSaved, onToggle
             {!editing && <button type="button" className="ray-toolbar-pill" style={{ marginTop: 14 }} onClick={() => setEditing(true)}>Add a follow</button>}
           </div>
         ) : (
-          // (Nov 30, the upgrade) every pick is a PHOTO CARD: the lot on a plate,
-          // the engine's call as a chip over it, the title, ONE line of why it is
-          // here (recNote's short form — the full reason rides in its title), the
-          // figure, then Watch and a quiet Not for me. A phone swipes the row; a
-          // desk reads a grid. The card keeps the row's hooks (j/k, pick_open).
+          // every pick: the lot on a plate, the engine's call as a chip in words,
+          // the title, ONE line of why it is here (recNote's short form — the full
+          // reason rides in its title), the figure, then Watch and a quiet Not for
+          // me. A phone reads compact rows (photo beside the words, no sideways
+          // scroll); a desk reads a grid of photo cards. The hooks stay (j/k, pick_open).
           <div className="dh-picks ck-picks-list" role="list">
             {seats.map((r, i) => {
               if ('undoSeat' in r) return <UndoSeat key={`undo-${r.undoSeat.id}`} undo={r.undoSeat} onUndo={fb.undoIt} row />;
@@ -211,18 +212,16 @@ export function RecsRoom({ book, deal, compLots, taste, ready, isSaved, onToggle
               const saved = isSaved(r.lot.id);
               const tone = feedTone(r.lot, below.ids, below.hasSig);
               const name = craftTitle(r.lot.title, r.lot.auctionHouse);
-              const call = lotFace(r.lot).call;
-              const chip = r.flagged || tone === 'up'
-                ? (call && call.label === 'Below Market' ? signalWords(call.text, call.label) : 'Below market')
-                : r.lane === 'discover' ? 'New to you' : null;
+              // the engine's call in the one grammar ("2.6× under comps"), else the lane
+              const chip = r.flagged || tone === 'up' ? flagWords(r.lot, true) : r.lane === 'discover' ? 'New to you' : null;
               const href = `/lot?id=${encodeURIComponent(r.lot.id)}`;
               const who = [rowWhoOf(r.lot), r.lot.auctionHouse].filter(Boolean).join(' · ');
               return (
                 <article key={r.lot.id} className="dh-pick" role="listitem" data-nav-row data-pick={r.lot.id}>
                   <Link href={href} className="dh-pick-photo" tabIndex={-1} aria-hidden>
                     <Plate src={imageOf(r.lot)} label={r.lot.title} ratio="4 / 3" />
-                    {chip && <span className={r.flagged || tone === 'up' ? 'lx-signal is-good dh-pick-chip' : 'lx-signal dh-pick-chip'}>{chip}</span>}
                   </Link>
+                  {chip && <span className={r.flagged || tone === 'up' ? 'lx-signal is-good dh-pick-chip' : 'lx-signal dh-pick-chip'}>{chip}</span>}
                   <Link href={href} className="dh-pick-t" data-nav-focus="" title={name}
                     aria-label={[chip, name, who, recNote(r), `${price.sub ?? ''} ${price.fig}`.trim()].filter(Boolean).join('. ')}>{name}</Link>
                   <span className="dh-pick-why" title={recNote(r)}>{recNote(r, { short: true })}</span>

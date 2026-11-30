@@ -360,7 +360,7 @@ html:not([data-lectr-light]) .lx-plate:not(:has(img[data-lit])) .lx-plate-mono {
 .lx-sheet-close:hover { background: var(--color-hover-item, rgba(28, 25, 23, 0.04)); color: var(--lx-ink); }
 
 /* THE SHELL'S MEASURES — for anything that sticks under the nav or sits above
-   the phone tab bar: top: var(--lx-top) (64px on a desktop; 52px on a phone,
+   the phone tab bar: top: var(--lx-top) (64px from 601px up; 52px on a phone,
    0 while the phone's bar is scrolled away) and bottom: var(--lx-tabbar-h)
    (0 on a desktop; the tab bar's height on a phone). */
 :root {
@@ -370,7 +370,7 @@ html:not([data-lectr-light]) .lx-plate:not(:has(img[data-lit])) .lx-plate-mono {
      safe area is added where things stick */
   --lx-nav-h: 64px; --lx-top: calc(var(--lx-nav-h) + var(--lx-safe-t)); --lx-tabbar-h: 0px;
 }
-@media (max-width: 768px) {
+@media (max-width: 600px) {
   :root { --lx-nav-h: 52px; --lx-tabbar-h: calc(56px + var(--lx-safe-b)); }
   /* the bar is away: what sticks under it rises to the screen's safe edge */
   html[data-lx-nav="hidden"] { --lx-top: var(--lx-safe-t); }

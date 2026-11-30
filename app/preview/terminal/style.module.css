@@ -1733,3 +1733,50 @@ a.bfFeature:hover .bfPlate img, a.bfCall:hover .bfPlate img { transform: scale(1
 :global(html:not([data-lectr-light])) .bfPlate img:not([data-lit]) { --bf-plate: transparent; }
 :global(html:not([data-lectr-light])) .bfPlate:not(:has(img[data-lit])) .bfMono { color: var(--color-text-muted); }
 :global(html:not([data-lectr-light])) .bfPlate:not(:has(img[data-lit])) .bfTag { background: var(--color-bg-elevated); color: var(--color-text-secondary); box-shadow: inset 0 0 0 1px var(--color-border-mid); }
+
+/* ══ ROUND 5 (Nov 30) — THE PHONE'S LISTS ARE LISTS ═══════════════════════════════════════════════
+   Today's calls: the first call as a full card, the next two as compact rows, then the path bar.
+   Closing soon: three compact rows and "See all closing". No sideways row carries primary content. */
+.bfFactS { color: var(--lx-ink-3); opacity: 0.86; }
+.bfFactK .bfFactS::before { content: '· '; }
+.bfMinis { display: flex; flex-direction: column; }
+.bfCalls + .bfMinis { margin-top: 4px; }
+.bfMini {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 88px; padding: 12px 0;
+  border: 0; border-bottom: 1px solid var(--lx-line); background: none; color: var(--lx-ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.bfMinis > .bfMini:last-child { border-bottom: 0; }
+.bfMini[data-skeleton='true'] { cursor: default; }
+.bfMini:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; border-radius: 12px; }
+.bfMini:active .bfMiniPlate { transform: scale(0.97); }
+.bfMiniPlate {
+  position: relative; display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 12px;
+  background: var(--bf-plate); box-shadow: inset 0 0 0 1px var(--lx-line); overflow: hidden; isolation: isolate; transition: transform 0.15s ease;
+}
+.bfMiniPlate img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 5px; object-fit: contain; mix-blend-mode: multiply; }
+.bfMiniPlate .bfMono { font-size: 15px; }
+.bfMiniBody { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.bfMiniTitle {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 14.5px; line-height: 1.32; color: var(--lx-ink); text-wrap: pretty;
+}
+.bfMiniFoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; min-height: 24px; }
+.bfMini .bfMiniSignal { flex: none; min-height: 24px; padding: 0 9px; font-size: 12.5px; white-space: nowrap; }
+.bfMiniEst { font-family: var(--font-mono), monospace; font-size: 12.5px; color: var(--lx-ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bfMiniWhen { margin-left: auto; font-size: 12.5px; line-height: 1.3; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bfMini[data-seen='true'] .bfMiniTitle { color: var(--lx-ink-2); }
+.bfMini[data-seen='true'] .bfMiniPlate img { opacity: 0.7; }
+.bfMiniMore { margin-top: 12px; }
+.bfMiniMore :global(.lx-pill) { width: 100%; min-height: 44px; justify-content: center; }
+.bfMiniMore :global(.lx-pill)::after { content: '\2192'; margin-left: 8px; }
+@media (max-width: 700px) {
+  /* the calls are a stack, never a sideways row: one card, whatever the page has mounted so far */
+  .bfCalls { display: block; margin-inline: 0; padding-inline: 0; overflow: visible; scroll-snap-type: none; }
+  .bfCalls > .bfCall { width: 100%; }
+  .bfCalls > .bfCall:nth-child(n+2) { display: none; }
+  .bfCalls + .bfMinis + .bfPath, .bfMinis + .bfPath { margin-top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .bfMiniPlate { transition: none; } .bfMini:active .bfMiniPlate { transform: none; } }
+:global(html:not([data-lectr-light])) .bfMiniPlate:not(:has(img[data-lit])) { --bf-plate: color-mix(in srgb, var(--color-fg) 5%, var(--color-bg)); }
+:global(html:not([data-lectr-light])) .bfMiniPlate:not(:has(img[data-lit])) .bfMono { color: var(--color-text-muted); }

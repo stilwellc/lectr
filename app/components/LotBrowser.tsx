@@ -23,10 +23,11 @@ import { setTrail } from '../lib/lot-trail';
 import { toast } from './Toast';
 import type { AuctionLot } from '../types';
 import { closeDayOf, formatDate, craftTitle, httpsImg, sizedImg, localToday, trueSaleDay, isClosedPending } from '../utils';
-import LotCard, { lotSignal, confidenceMeter, signalWords, SaveGlyph, LotCardSkeleton } from './LotCard';
+import LotCard, { lotSignal, confidenceMeter, SaveGlyph, LotCardSkeleton } from './LotCard';
+import { callWords } from '../lib/call-figures';
 import { feedRowPrice, estimateOnly } from '../lib/estimate-text';
-import { signalMagnitude } from '../lib/comps';
-import { lotFace, fmtFace } from '../lib/lot-face';
+import { fmtFace } from '../lib/lot-face';
+import { rememberMakerPhotos, makerPhotoOf } from './maker-photo';
 import ComparableModal from './ComparableModalLazy';
 import FeedToolbar, { FeedFilters, FEED_DEFAULTS } from './FeedToolbar';
 import { houseBaselines, type HouseBaselines } from '../lib/feed-filters';
@@ -106,7 +107,7 @@ export function feedTone(lot: AuctionLot, belowIds: Set<string>, hasSig: Set<str
  *  live-bid read. A row used to carry a coloured ring and no words. */
 export function feedCall(lot: AuctionLot, belowIds: Set<string>, hasSig: Set<string>): { good: boolean; text: string } | null {
   const sig = lotSignal(lot);
-  if (sig) return { good: sig.label === FLAG_SIGNAL, text: signalWords(lotFace(lot).call?.text ?? signalMagnitude(sig.label, sig.pct), sig.label) };
+  if (sig) return { good: sig.label === FLAG_SIGNAL, text: callWords(sig.label, sig.pct) };
   const tone = feedTone(lot, belowIds, hasSig);
   if (!tone) return null;
   // the last tier is the live bid's read against recent comps — it says so
@@ -253,19 +254,22 @@ export function FeedRow({ lot, onOpen, tone, note, onNote, feedback, decision, s
   const title = craftTitle(lot.title, lot.auctionHouse);
   const makerName = hideMaker ? '' : makerLineOf(lot).name;
   const today = localToday();
+  // the photo: the lot's own; else the maker's latest sold photo in hand, marked as a stand-in (components/
+  // maker-photo); else a SMALL quiet monogram plate (data-noimg), so a run of photo-less rows is not a wall of letters
+  const standIn = makerPhotoOf(lot);
   const thumb = (
-      <span className="ray-feedrow-thumb lx-plate" data-tone={tone} aria-hidden>
+      <span className="ray-feedrow-thumb lx-plate" data-tone={tone} data-noimg={!lot.imageUrl && !standIn ? '' : undefined} data-standin={!lot.imageUrl && standIn ? '' : undefined} aria-hidden>
         <span className="lx-plate-mono">{(lot.title || '?').charAt(0)}</span>
-        {lot.imageUrl && (
+        {(lot.imageUrl || standIn) && (
           <img
             // the resizer rung, not the 2880px master (Bonhams ships 600KB+
             // per lot; twenty of them painted white squares for seconds)
-            src={sizedImg(httpsImg(lot.imageUrl), 240)}
+            src={sizedImg(httpsImg(lot.imageUrl || standIn), 240)}
+            data-standin={lot.imageUrl && standIn ? sizedImg(httpsImg(standIn), 240) : undefined}
             alt=""
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
-            onError={e => { e.currentTarget.style.display = 'none'; }}
           />
         )}
       </span>
@@ -690,6 +694,8 @@ export default function LotBrowser({
     for (const l of arr) if (!isClosedPending(l, now)) n++;
     return n;
   }, [onBlock, upcoming]);
+  // the maker stand-in photos (components/maker-photo): read once per pool, from the lots already in hand
+  rememberMakerPhotos(compLots);
   const ownBelow = useMemo(
     () => (belowSignalProp ? null : belowSignalOf(onBlock, compLots)),
     [belowSignalProp, onBlock, compLots]
