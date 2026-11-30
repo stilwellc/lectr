@@ -23,7 +23,7 @@ const BONHAMS_PER_PAGE = 250; // Typesense's maximum
  *  reports"). It was 10 (2,500 lots; 40 under RAY_DEEP), and the loop simply ended there: Rolex, Patek, Omega and Warhol
  *  sit at 2,100–2,260 Bonhams rows in the corpus and Picasso at 4,592, so the ceiling was the real stop for the big
  *  makers, and nothing said so. Now 40 pages nightly (10,000), 400 deep; BONHAMS_MAX_PAGES overrides. */
-export function bonhamsMaxPages(env: { BONHAMS_MAX_PAGES?: string } = process.env, deep: boolean = DEEP): number {
+export function bonhamsMaxPages(env: Record<string, string | undefined> = process.env, deep: boolean = DEEP): number {
   const n = parseInt(env.BONHAMS_MAX_PAGES || '', 10);
   if (Number.isFinite(n) && n > 0) return n;
   return deep ? 400 : 40;
