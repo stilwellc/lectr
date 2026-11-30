@@ -167,7 +167,7 @@ test('W24 max bid: a bid past the walk-away keeps the engine\'s max bid (it used
 test('W24 is the served engine: support / size boundaries and the own max bid on; the measured rejects off', () => {
   // (W33) the served engine is now 2026.11.29-w33, which carries W24 whole
   // (W34) and 2026.11.30-w34 carries W33 whole
-  assert.ok(['2026.10.11-w24', '2026.11.29-w33', '2026.11.30-w34'].includes(ENGINE_FLAGS_CURRENT.version));
+  assert.ok(['2026.10.11-w24', '2026.11.29-w33', '2026.11.30-w34', '2026.11.30-w35'].includes(ENGINE_FLAGS_CURRENT.version));
   for (const k of ['uniqueSupport', 'uniqueSize', 'maxBidOwn', 'otherWorkMark', 'vbTier'] as const) assert.equal(ENGINE_FLAGS_CURRENT[k], true, k);
   for (const k of ['estScale', 'workYear', 'mixedPoolAbstain'] as const) assert.ok(!ENGINE_FLAGS_CURRENT[k], k);
 });

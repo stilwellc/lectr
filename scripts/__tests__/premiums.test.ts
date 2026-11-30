@@ -10,7 +10,9 @@ import {
   houseAllInFactor, lotAllInFactor, maxHammerFor, inferHammerUsd, isRoundIncrement, BID_LADDER_PCT,
   houseAllInFactorAt, DATED_PREMIUMS,
   DATED_TIERED_PREMIUMS, tieredScheduleAt, allInFromHammer, hammerFromAllIn, houseHammerFromAllInAt,
+  setPremiumRules, PREMIUM_MARGINAL_DEFAULT, lotHammerFromAllIn, stampIsMarginal, stampHammerFromAllIn,
 } from '../../app/lib/premiums';
+import { setEngineFlags, ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_W34 } from '../../app/lib/value';
 
 test('houseAllInFactor: flat houses, tiered houses by hammer band, 1.25 fallback', () => {
   assert.equal(houseAllInFactor('Goldin'), 1.22);
@@ -18,10 +20,13 @@ test('houseAllInFactor: flat houses, tiered houses by hammer band, 1.25 fallback
   assert.equal(houseAllInFactor('Memory Lane'), 1.20);
   assert.equal(houseAllInFactor("Sotheby's", 500_000), 1.27);
   assert.equal(houseAllInFactor("Sotheby's", 1_000_000), 1.27, 'band ceiling is inclusive');
-  assert.equal(houseAllInFactor("Sotheby's", 1_000_001), 1.21);
-  assert.equal(houseAllInFactor("Sotheby's", 10_000_000), 1.15);
-  assert.equal(houseAllInFactor("Christie's", 5_000_000), 1.21);
-  assert.equal(houseAllInFactor('Bonhams', 2_000_000), 1.20);
+  // (W35, premiumMarginal) past a threshold the factor is the BLEND of the marginal bands: 27% on the first $1M,
+  // 21% on the part to $4.5M, 15% above — never one rate on the whole hammer
+  const near = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-9, `${x} vs ${y}`);
+  near(houseAllInFactor("Sotheby's", 1_000_001) * 1_000_001, 1_270_001.21);
+  near(houseAllInFactor("Sotheby's", 10_000_000), 1.183);        // 1.27M + 3.5M × 1.21 + 5.5M × 1.15 = 11.83M
+  near(houseAllInFactor("Christie's", 5_000_000), 1.22);         // 1.26M + 4M × 1.21 = 6.1M
+  near(houseAllInFactor('Bonhams', 2_000_000), 1.24);            // 1.28M + 1M × 1.20 = 2.48M
   assert.equal(houseAllInFactor('Bonhams'), 1.28, 'no hammer → lowest band');
   assert.equal(houseAllInFactor('Some New House'), 1.25);
   assert.equal(houseAllInFactor(null), 1.25);
@@ -125,7 +130,8 @@ test('lotAllInFactor: a stamped buyerPremiumPct (0 < bp < 60) wins over the sche
   assert.equal(lotAllInFactor({ auctionHouse: 'Goldin', buyerPremiumPct: 20 }), 1.2);
   assert.equal(lotAllInFactor({ auctionHouse: 'Goldin', buyerPremiumPct: 0 }), 1.22, 'zero is not a premium');
   assert.equal(lotAllInFactor({ auctionHouse: 'Goldin', buyerPremiumPct: 75 }), 1.22, 'implausible stamp ignored');
-  assert.equal(lotAllInFactor({ auctionHouse: "Christie's", buyerPremiumPct: null }, 7_000_000), 1.15);
+  // no stamp → the schedule: undated Christie's at $7M, marginal = 1.26M + 5M × 1.21 + 1M × 1.15 = 8.46M
+  assert.ok(Math.abs(lotAllInFactor({ auctionHouse: "Christie's", buyerPremiumPct: null }, 7_000_000) - 8_460_000 / 7_000_000) < 1e-12);
 });
 
 test('maxHammerFor: walk-away hammer = floor(all-in ÷ factor)', () => {
@@ -139,8 +145,8 @@ test('inferHammerUsd: published hammer wins; else realized ÷ the lot factor; 0 
   assert.equal(inferHammerUsd({ auctionHouse: 'Goldin', realizedUsd: 1220 }), 1000);
   assert.equal(inferHammerUsd({ auctionHouse: 'Goldin', priceUsd: 1220 }), 1000, 'priceUsd is the fallback realized');
   assert.equal(inferHammerUsd({ auctionHouse: 'REA', realizedUsd: 1175, buyerPremiumPct: 17.5 }), 1000);
-  // tiered house reads the band off the realized figure
-  assert.ok(Math.abs(inferHammerUsd({ auctionHouse: "Sotheby's", realizedUsd: 2_420_000 }) - 2_000_000) < 1e-6);
+  // tiered house: the band walk inverted — $1M at 27% is $1.27M, the other $1.15M is hammer × 1.21
+  assert.ok(Math.abs(inferHammerUsd({ auctionHouse: "Sotheby's", realizedUsd: 2_420_000 }) - (1_000_000 + 1_150_000 / 1.21)) < 1e-6);
   assert.equal(inferHammerUsd({ auctionHouse: 'Goldin' }), 0);
   assert.equal(inferHammerUsd({ auctionHouse: 'Goldin', hammerUsd: 0, realizedUsd: 0 }), 0);
 });
@@ -187,4 +193,43 @@ test('isRoundIncrement with a % ladder: a rung is honest only inside a 3-rung ch
   assert.equal(isRoundIncrement(1271, 1, { pct: 0, peers: [1155, 1398] }), false);
   // peers may be any iterable (a Set from the house's repeat-price census)
   assert.equal(isRoundIncrement(1271, 1, { pct: 0.10, peers: new Set([1155, 1398]) }), true);
+});
+
+test('THE REPLAY BASELINE: with premiumMarginal off (every flag set before W35) the undated table is the whole-hammer one, to the old numbers', () => {
+  assert.equal(PREMIUM_MARGINAL_DEFAULT, true);
+  assert.equal(ENGINE_FLAGS_CURRENT.premiumMarginal, true);
+  assert.ok(!ENGINE_FLAGS_W34.premiumMarginal);
+  const old = () => {
+    assert.equal(houseAllInFactor("Sotheby's", 1_000_000), 1.27);
+    assert.equal(houseAllInFactor("Sotheby's", 1_000_001), 1.21);
+    assert.equal(houseAllInFactor("Sotheby's", 10_000_000), 1.15);
+    assert.equal(houseAllInFactor("Christie's", 5_000_000), 1.21);
+    assert.equal(houseAllInFactor('Bonhams', 2_000_000), 1.20);
+    assert.equal(lotAllInFactor({ auctionHouse: "Christie's", buyerPremiumPct: null }, 7_000_000), 1.15);
+    assert.ok(Math.abs(inferHammerUsd({ auctionHouse: "Sotheby's", realizedUsd: 2_420_000 }) - 2_000_000) < 1e-6);
+    assert.ok(Math.abs(lotHammerFromAllIn({ auctionHouse: 'Phillips', saleDate: '2026-03-01' }, 2_420_000) - 2_000_000) < 1e-6);
+  };
+  try {
+    setPremiumRules({ marginal: false }); old();
+    // the engine switch does the same: a pre-W35 flag set replays its own premium table
+    setPremiumRules(null); setEngineFlags(ENGINE_FLAGS_W34); old();
+    setEngineFlags(null);
+    assert.ok(Math.abs(houseAllInFactor("Sotheby's", 10_000_000) - 1.183) < 1e-9, 'the served set is marginal again');
+  } finally { setEngineFlags(null); setPremiumRules(null); }
+});
+
+test('a figure printed beside a stamp converts the way the stamp did: stampHammerFromAllIn by engine version', () => {
+  const lot = { auctionHouse: 'Phillips', saleDate: '2026-12-10' };
+  assert.equal(stampIsMarginal('2026.11.30-w34'), false);
+  assert.equal(stampIsMarginal('2026.11.29-w33'), false);
+  assert.equal(stampIsMarginal('2026.11.30-w35'), true);
+  assert.equal(stampIsMarginal('2026.11.30-w35+cand'), true);
+  assert.equal(stampIsMarginal('2026.12.14-w36'), true);
+  assert.equal(stampIsMarginal(undefined), true, 'no version → the rule in force');
+  assert.ok(Math.abs(stampHammerFromAllIn('2026.11.30-w34', lot, 2_420_000) - 2_000_000) < 1e-6);
+  assert.ok(Math.abs(stampHammerFromAllIn('2026.11.30-w35', lot, 2_420_000) - (1_000_000 + 1_150_000 / 1.21)) < 1e-6);
+  // the rule in force is left as it was
+  assert.ok(Math.abs(lotHammerFromAllIn(lot, 2_420_000) - (1_000_000 + 1_150_000 / 1.21)) < 1e-6);
+  // under $1M the two agree
+  assert.equal(stampHammerFromAllIn('2026.11.30-w34', lot, 127_000), stampHammerFromAllIn('2026.11.30-w35', lot, 127_000));
 });

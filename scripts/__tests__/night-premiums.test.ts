@@ -15,11 +15,10 @@
  *     $50k–$80k, and all-in → hammer reads the band off the all-in figure, so
  *     a $900k hammer comes back as $937k–$960k. The last test states the
  *     properties for that table.
- *   (Nov 30 2026) THE FIX IS A CANDIDATE ENGINE RULE, EngineFlags.premiumMarginal: the premium basis feeds served
- *     values, so the whole-hammer numbers four tests pin (premiums.test.ts, engine-premium-basis.test.ts) stay the
- *     SERVED rule until the engine-candidate workflow has measured it. With the flag on the undated table is read
+ *   (Nov 30 2026) THE FIX IS AN ENGINE RULE, EngineFlags.premiumMarginal — a candidate first, SERVED since W35
+ *     (engine-candidate run 46445597020: neutral on the holdout). With the flag on the undated table is read
  *     through allInFromHammer / hammerFromAllIn (same published rates and thresholds) and holds all three
- *     properties; with it off nothing moves. On promotion the "cliff is still there" test skips itself.
+ *     properties; with it off (every flag set before W35) the whole-hammer table replays as it was.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,7 +27,7 @@ import {
   houseAllInFactorAt, houseHammerFromAllInAt, houseAllInFactor, lotAllInFactor, lotHammerFromAllIn,
   setPremiumRules, undatedTieredSchedule, PREMIUM_MARGINAL_DEFAULT, inferHammerUsd, maxHammerFor,
 } from '../../app/lib/premiums';
-import { setEngineFlags, ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_CANDIDATE, CANDIDATE_FLAG_KEYS } from '../../app/lib/value';
+import { setEngineFlags, ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_CANDIDATE, ENGINE_FLAGS_W34, CANDIDATE_FLAG_KEYS } from '../../app/lib/value';
 
 const CENT = 0.01;
 /** hammers around a threshold: well below, a dollar below, a cent either side, on it, a dollar above, well above */
@@ -156,12 +155,19 @@ function undatedProblems(): string[] {
   return problems;
 }
 
-test('UNDATED tiered table, whole-hammer bands (the SERVED rule while premiumMarginal is a candidate): the cliff is still there', { skip: PREMIUM_MARGINAL_DEFAULT }, () => {
-  setPremiumRules(null);
-  const problems = undatedProblems();
-  assert.ok(problems.some(p => /all-in falls/.test(p)) && problems.some(p => /→ hammer/.test(p)), 'the finding stands until the flag is promoted');
-  const sothebys = (h: number) => lotAllInFactor({ auctionHouse: "Sotheby's" }, h) * h;
-  assert.ok(sothebys(1_000_000) - sothebys(1_000_001) > 59_000, 'a dollar past $1M the all-in drops ~$60k');
+test('UNDATED tiered table with premiumMarginal OFF (the replay baseline, every flag set before W35): the cliff is what those engines priced with', () => {
+  setPremiumRules({ marginal: false });
+  try {
+    const problems = undatedProblems();
+    assert.ok(problems.some(p => /all-in falls/.test(p)) && problems.some(p => /→ hammer/.test(p)));
+    const sothebys = (h: number) => lotAllInFactor({ auctionHouse: "Sotheby's" }, h) * h;
+    assert.ok(sothebys(1_000_000) - sothebys(1_000_001) > 59_000, 'a dollar past $1M the all-in drops ~$60k');
+  } finally { setPremiumRules(null); }
+});
+
+test('UNDATED tiered table AS SERVED (W35, the module default): monotonic, continuous, round-trip — no switch needed', () => {
+  setPremiumRules(null); setEngineFlags(null);
+  assert.deepEqual(undatedProblems(), []);
 });
 
 test('UNDATED tiered table under EngineFlags.premiumMarginal (Phillips, Bonhams, undated Christie\'s / Sotheby\'s): monotonic, continuous at each threshold, round-trip inverse', () => {
@@ -202,20 +208,25 @@ test('premiumMarginal changes NOTHING at or under the first threshold, for a fla
     ...lots.flatMap(l => [0, 50, 4_999.5, 250_000, 999_999, 1_000_000].flatMap(h => [lotAllInFactor(l, h), lotHammerFromAllIn(l, h), maxHammerFor(h, l), houseAllInFactor(l.auctionHouse, h)])),
     ...big.flatMap(l => [500, 1_000_001, 5_000_000, 20_000_000].flatMap(h => [lotAllInFactor(l, h), lotHammerFromAllIn(l, h), inferHammerUsd({ ...l, realizedUsd: h })])),
   ];
-  setPremiumRules(null);
-  const served = read();
+  setPremiumRules({ marginal: false });
+  const wholeHammer = read();
   setPremiumRules({ marginal: true });
-  try { assert.deepEqual(read(), served); } finally { setPremiumRules(null); }
+  try { assert.deepEqual(read(), wholeHammer); } finally { setPremiumRules(null); }
 });
 
-test('the engine flag switches the premium rule and the served set leaves it at the module default', () => {
-  assert.equal(!!ENGINE_FLAGS_CURRENT.premiumMarginal, PREMIUM_MARGINAL_DEFAULT, 'promotion = the flag in CURRENT and PREMIUM_MARGINAL_DEFAULT together (UI modules read premiums without the engine)');
+test('the engine flag switches the premium rule, and the served set and the module default agree (W35: both on)', () => {
+  assert.equal(!!ENGINE_FLAGS_CURRENT.premiumMarginal, PREMIUM_MARGINAL_DEFAULT, 'the flag in CURRENT and PREMIUM_MARGINAL_DEFAULT move together (UI modules read premiums without the engine)');
+  assert.equal(PREMIUM_MARGINAL_DEFAULT, true);
   const phillips2m = () => lotAllInFactor({ auctionHouse: 'Phillips' }, 2_000_000) * 2_000_000;
   try {
-    setEngineFlags({ ...ENGINE_FLAGS_CURRENT, premiumMarginal: true });
-    assert.equal(Math.round(phillips2m()), 1_270_000 + 1_210_000, '27% on the first $1M, 21% on the second');
+    setEngineFlags(null);
+    assert.equal(Math.round(phillips2m()), 1_270_000 + 1_210_000, 'served: 27% on the first $1M, 21% on the second');
     setEngineFlags({ ...ENGINE_FLAGS_CURRENT, premiumMarginal: false });
     assert.equal(Math.round(phillips2m()), 2_420_000, 'whole-hammer 21%');
+    setEngineFlags(ENGINE_FLAGS_W34);
+    assert.equal(Math.round(phillips2m()), 2_420_000, 'W34 replays its own table');
   } finally { setEngineFlags(null); }
-  assert.ok(CANDIDATE_FLAG_KEYS.some(k => k.key === 'premiumMarginal') && (ENGINE_FLAGS_CANDIDATE.premiumMarginal || ENGINE_FLAGS_CURRENT.premiumMarginal), 'the rule is weighed alone by validate-engine');
+  assert.equal(Math.round(phillips2m()), 1_270_000 + 1_210_000);
+  assert.ok(CANDIDATE_FLAG_KEYS.some(k => k.key === 'premiumMarginal'), 'stays listed for the harness');
+  assert.deepEqual({ ...ENGINE_FLAGS_CANDIDATE, version: '' }, { ...ENGINE_FLAGS_CURRENT, version: '' }, 'nothing pending');
 });

@@ -46,7 +46,7 @@ const TIERED: Record<string, [number, number][]> = {
   'Bonhams': [[1_000_000, 1.28], [Infinity, 1.20]], // measured p90 1.28 low bands
 };
 
-/** (candidate, Nov 30 2026 — EngineFlags.premiumMarginal) THE UNDATED TABLE READ AS MARGINAL BANDS. The table above
+/** (W35, served Nov 30 2026 — EngineFlags.premiumMarginal) THE UNDATED TABLE READ AS MARGINAL BANDS. The table above
  *  charges the WHOLE hammer at the rate of the band it lands in, so one dollar past $1M the all-in price DROPS
  *  $50k–$80k ($1,000,000 × 1.27 = $1,270,000; $1,000,001 × 1.21 = $1,210,001) and the inverse reads the band off the
  *  all-in figure, so a $900k hammer comes back as $937k–$960k. No house charges that way: the era-dated schedules
@@ -55,11 +55,11 @@ const TIERED: Record<string, [number, number][]> = {
  *  $4.5M = its Feb 2023 era; Christie's 26/21/15 to $1M / $6M = its Apr 2023 era). Same published rates and
  *  thresholds, read through allInFromHammer / hammerFromAllIn. Who reads the undated table: Phillips and Bonhams
  *  always, Christie's / Sotheby's lots with no saleDate. Nothing changes under $1M hammer.
- *  OFF by default (the served engine's numbers do not move until the rule is measured); value.setEngineFlags
- *  switches it with the flag set in force. PROMOTION = the flag in ENGINE_FLAGS_CURRENT and PREMIUM_MARGINAL_DEFAULT
- *  = true here (the UI modules that read premiums without loading the engine take the default; premiums.test.ts
- *  holds the two together). */
-export const PREMIUM_MARGINAL_DEFAULT = false;
+ *  ON by default since W35 (measured neutral on the holdout, docs/ENGINE_LANES.md section 27); value.setEngineFlags
+ *  switches it with the flag set in force, so a flag set from before W35 replays the whole-hammer table.
+ *  PREMIUM_MARGINAL_DEFAULT and ENGINE_FLAGS_CURRENT.premiumMarginal move together (the UI modules that read
+ *  premiums without loading the engine take the default; night-premiums.test.ts holds the two together). */
+export const PREMIUM_MARGINAL_DEFAULT = true;
 let MARGINAL = PREMIUM_MARGINAL_DEFAULT;
 export function setPremiumRules(r: { marginal?: boolean } | null) { MARGINAL = r?.marginal ?? PREMIUM_MARGINAL_DEFAULT; }
 const UNDATED_MARGINAL: Record<string, { rates: number[]; ceilings: number[] }> = Object.fromEntries(
@@ -86,7 +86,7 @@ export function houseAllInFactor(house: string | null | undefined, hammerUsd?: n
   const tiers = TIERED[house];
   if (tiers) {
     const h = hammerUsd && hammerUsd > 0 ? hammerUsd : 0;
-    // (candidate, premiumMarginal) the BLENDED factor of the marginal bands at this hammer
+    // (W35, premiumMarginal) the BLENDED factor of the marginal bands at this hammer
     if (MARGINAL) return h > 0 ? allInFromHammer(h, UNDATED_MARGINAL[house]) / h : tiers[0][1];
     for (const [ceil, f] of tiers) if (h <= ceil) return f;
     return tiers[tiers.length - 1][1];
@@ -427,7 +427,7 @@ export function houseHammerFromAllInAt(house: string | null | undefined, allIn: 
   if (!(allIn > 0)) return 0;
   const tiered = tieredScheduleAt(house, saleDate, currency);
   if (tiered) return hammerFromAllIn(allIn, tiered);
-  // (candidate, premiumMarginal) the undated tiered table inverts by the same band walk — not ÷ the factor of the
+  // (W35, premiumMarginal) the undated tiered table inverts by the same band walk — not ÷ the factor of the
   // band the ALL-IN figure lands in
   if (MARGINAL && house && UNDATED_MARGINAL[house] && !DATED_PREMIUMS[house]) return hammerFromAllIn(allIn, UNDATED_MARGINAL[house]);
   return allIn / houseAllInFactorAt(house, allIn, saleDate);
@@ -464,9 +464,30 @@ export function lotHammerFromAllIn(
   if (typeof bp === 'number' && bp > 0 && bp < 60) return allInUsd / (1 + bp / 100);
   const h = lot.auctionHouse;
   if (lot.saleDate && h && (DATED_TIERED_PREMIUMS[h] || DATED_PREMIUMS[h])) return houseHammerFromAllInAt(h, allInUsd, lot.saleDate);
-  // (candidate, premiumMarginal) the exact inverse — `bandUsd` (a guess at the hammer band) is not needed
+  // (W35, premiumMarginal) the exact inverse — `bandUsd` (a guess at the hammer band) is not needed
   if (MARGINAL && h && UNDATED_MARGINAL[h]) return hammerFromAllIn(allInUsd, UNDATED_MARGINAL[h]);
   return allInUsd / houseAllInFactor(h, bandUsd ?? allInUsd);
+}
+
+/** the first engine version whose stamps were made under the marginal rule (ENGINE_FLAGS_W35) */
+export const PREMIUM_MARGINAL_SINCE = '2026.11.30-w35';
+/** Whether a value stamped by `engineVersion` read the undated tiered table as marginal bands. Versions are
+ *  date-led ('2026.11.30-w35'), so they order as strings; a stamp with no version takes the rule in force. */
+export function stampIsMarginal(engineVersion: string | null | undefined): boolean {
+  return engineVersion ? engineVersion >= PREMIUM_MARGINAL_SINCE : MARGINAL;
+}
+/** lotHammerFromAllIn UNDER THE RULE A STAMP WAS MADE WITH. A figure printed beside a stamped ratio (lot-face's
+ *  "comps hammer ÷ ask" beside value.flagRatio) must be converted the way the engine converted it, or a book stamped
+ *  before W35 prints a derivation that does not reproduce its own ratio (a Phillips lot whose comps median is over
+ *  $1M: 0.216 printed against a stamped 0.226) until the next build re-stamps it. */
+export function stampHammerFromAllIn(
+  engineVersion: string | null | undefined,
+  lot: { auctionHouse?: string | null; buyerPremiumPct?: number | null; saleDate?: string | null },
+  allInUsd: number,
+): number {
+  const was = MARGINAL;
+  MARGINAL = stampIsMarginal(engineVersion);
+  try { return lotHammerFromAllIn(lot, allInUsd); } finally { MARGINAL = was; }
 }
 
 /** Max-bid guidance: the walk-away HAMMER for a target all-in value. */
