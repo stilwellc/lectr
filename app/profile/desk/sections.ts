@@ -160,7 +160,7 @@ export const SECTIONS: readonly DeskSection[] = [
   { id: 'edge', label: 'Your calls', key: 'e', group: 'desk', tab: 'record', mark: CalibrationMark, Component: EdgeSection, meta: edgeMeta, when: edgeWhen, fill: FILLS.edge },
   { id: 'collection', label: 'Collection', key: 'c', group: 'desk', tab: 'owned', mark: CollectionMark, Component: CollectionRoom, meta: collectionMeta, when: collectionWhen, fill: FILLS.collection },
   { id: 'history', label: 'History', key: 'h', group: 'desk', tab: 'owned', mark: TapeMark, Component: HistoryRoom, meta: historyMeta, when: historyWhen, fill: FILLS.history },
-  { id: 'becomes', label: 'What else this page becomes', key: '', group: 'desk', tab: 'today', Component: Becomes, meta: becomesMeta, when: becomesWhen },
+  { id: 'becomes', label: 'What else your desk becomes', key: '', group: 'desk', tab: 'today', Component: Becomes, meta: becomesMeta, when: becomesWhen },
   { id: 'account', label: 'Account', key: 'a', group: 'desk', tab: 'today', Component: AccountStrip, meta: accountMeta },
 ];
 

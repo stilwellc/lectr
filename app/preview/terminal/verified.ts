@@ -1,4 +1,4 @@
-import type { MarketData } from '../../hooks/useRayData';
+import type { MarketData, SubMarketRead } from '../../hooks/useRayData';
 import { ARTIST_LABEL, ARTIST_MARKET, type Market } from '../../constants';
 import { retiredTarget } from '../../lib/entity/retired';
 
@@ -79,3 +79,52 @@ export function verifiedMovers(market: MarketData | null, scope?: Market): Verif
 
 // a true minus (matches the CI line) and never a '−0.0'
 export const fmtPct = (n: number) => { const r = Math.round(n * 10) / 10; return `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(1)}%`; };
+
+/* ── ONE N PER ROW (Nov 30 2026) ─────────────────────────────────────────────
+   The hero's front row and "The markets" plate printed the same sub-market
+   with two different n ("174,499 lots" above, "21,330 pairs" below). Both
+   now take the volume from here, with its unit. */
+
+/** The volume an INDEX read was fitted on. A repeat-sale CI is estimated
+ *  from resale PAIRS (indexSeries.n is pairs per period); captioning it with
+ *  the row's lot count overstated the evidence by an order of magnitude.
+ *  Hedonic reads regress over lots. */
+export function indexVolume(r: SubMarketRead): string {
+  if (r.indexMethod === 'repeat-sale') {
+    const pairs = (r.indexSeries || []).reduce((s, p) => s + (p.n || 0), 0);
+    return pairs > 0 ? `${pairs.toLocaleString('en-US')} pairs` : 'repeat-sale pairs';
+  }
+  return `${(r.lots ?? 0).toLocaleString('en-US')} lots`;
+}
+
+/** a demand read in words: which side of the estimate the median sale lands */
+export function demandWord(v: number): 'at estimate' | 'over estimate' | 'under estimate' {
+  if (Math.abs(v) < 0.5) return 'at estimate';
+  return v > 0 ? 'over estimate' : 'under estimate';
+}
+
+/* Art and Design lead with their MAKERS (Picasso, Warhol / Eames, Nakashima);
+   the structural drills (kinds, families, eras) lead everywhere else. */
+const MAKER_LED: ReadonlySet<string> = new Set(['art', 'design']);
+const SUB_CAP = 6;
+
+/** THE FRONT ROW — the scoped hero's sub-market rows, in order. One function
+ *  so the plate below can leave out what the hero already shows. Ladder:
+ *  repeat-sale > hedonic > demand > descriptive; certified rows rank by the
+ *  size of the certified move, everything else by depth. */
+export function subFrontRow(market: MarketData | null, activeKey: Market): SubMarketRead[] {
+  if (activeKey === 'all') return [];
+  const makerLed = MAKER_LED.has(activeKey);
+  const pool: SubMarketRead[] = makerLed
+    ? (market?.subMarkets?.[activeKey] ?? [])
+    : (market?.drills?.[activeKey] ?? []);
+  const cap = makerLed ? 5 : SUB_CAP;
+  const rank = (r: SubMarketRead) =>
+    r.readType === 'index' ? (r.indexMethod === 'repeat-sale' ? 0 : 1)
+    : r.readType === 'demand' ? 2 : 3;
+  const strength = (r: SubMarketRead) =>
+    r.readType === 'index' ? Math.abs(r.index?.changePct ?? 0) : (r.lots ?? 0);
+  return [...pool]
+    .sort((a, b) => rank(a) - rank(b) || strength(b) - strength(a))
+    .slice(0, cap);
+}

@@ -27,10 +27,11 @@ import { fsKeyOf } from '../../lib/first-screen';
 import { loadPageStats, type PageStats } from '../../lib/page-data';
 import { signalCallOf } from '../../lib/account';
 import { useSavedLots } from '../../hooks/useSavedLots';
-import { closeDayOf, formatDate, formatPrice, getUpcomingCounts, craftTitle, fmtSignedPct, localToday, trueSaleDay, isLiveUpcoming, isClosedPending, overEstimatePct } from '../../utils';
+import { closeDayOf, formatDate, formatPrice, getUpcomingCounts, craftTitle, fmtSignedPct, localToday, trueSaleDay, isLiveUpcoming, isClosedPending, overEstimatePct, httpsImg, sizedImg } from '../../utils';
 import ArtistNav from '../../components/ArtistNav';
 import { lotSignal } from '../../components/LotCard';
 import { dealScore } from '../../lib/comps';
+import { lotFace } from '../../lib/lot-face';
 import ComparableModal from '../../components/ComparableModalLazy';
 import type { AuctionLot } from '../../types';
 import PastResults from '../../components/PastResults';
@@ -59,7 +60,6 @@ import { staleHouse } from '../../components/home/matters';
 import IndexHero from './IndexHero';
 import SubMarketBoard from './SubMarketBoard';
 import TonightsWall, { type WallItem, gapMultiple } from './TonightsWall';
-import { CellGrid, Cell, ColorCell, FigGate, FigCorpus, FigPools, FigTape } from '../../components/cells';
 import { useMediaQuery, useMounted } from './hooks';
 import FirstPaintIsland, { useFirstPaint, useFirstPaintShown } from '../../components/FirstPaint';
 import styles from './style.module.css';
@@ -142,31 +142,6 @@ function openCommandK() {
 // nav counts, /value and /[artist] all judge liveness on the same day string.
 // The feed itself (table / cards / phone rows, folds, pagination) lives in
 // components/LotBrowser — shared with the maker pages.
-
-/* THE INSTRUMENT SET's chip icons — 20px cuts of the cell system's patent
-   grammar (solid ink + dotted construction lines, currentColor). Drawn here,
-   not in cells.tsx: the figures there are 132px plates; these are chips. */
-const ICO = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.3 } as const;
-const ICO_DOT = { ...ICO, strokeDasharray: '1 2.4' } as const;
-function IcoRecord() { // the settled tape — ticks print, one result steps up
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden>
-      <line x1="2.5" y1="13.5" x2="17.5" y2="13.5" {...ICO} />
-      <line x1="5.5" y1="13.5" x2="5.5" y2="11.5" {...ICO} />
-      <line x1="14.5" y1="13.5" x2="14.5" y2="11.5" {...ICO} />
-      <path d="M8.5 13.5 L8.5 8 L11.5 8 L11.5 13.5" {...ICO} />
-      <line x1="2.5" y1="8" x2="17.5" y2="8" {...ICO_DOT} />
-    </svg>
-  );
-}
-function IcoDesk() { // the save mark — the same bookmark the feed prints
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden>
-      <path d="M5.5 3.5 H14.5 V16.5 L10 13.2 L5.5 16.5 Z" {...ICO} />
-      <line x1="5.5" y1="6.8" x2="14.5" y2="6.8" {...ICO_DOT} />
-    </svg>
-  );
-}
 
 // The instrument set's honest platform counts — static, from the same
 // constants every page already trusts ('all' is the anchor, not a vertical).
@@ -413,14 +388,45 @@ function TerminalHome() {
   );
   // the record in one line for the first screen: the hammer-basis edge (flagged less unflagged), with its n and the
   // markets it covers — the same figures /value and /about print, never a rounder one
+  // what the record covers (markets, years), counted from the record itself — the lede and the record card print the
+  // same scope beside the same figure
+  const recordCov = useMemo(() => recordCoverage(backtest as Parameters<typeof recordCoverage>[0]), [backtest]);
   const heroRecordLine = useMemo(() => {
     const F = backtest?.flagged, U = backtest?.unflagged;
     if (!F || !U || F.hammerMedianPct == null || U.hammerMedianPct == null || !(F.n >= RECORD_MIN_N)) return null;
     const edge = Math.round(F.hammerMedianPct - U.hammerMedianPct);
     if (!(edge > 0)) return null;
-    const cov = recordCoverage(backtest as Parameters<typeof recordCoverage>[0]);
+    const cov = recordCov;
     return `Its flagged lots have hammered ${edge} points above unflagged ones (${F.n.toLocaleString()} calls${cov.markets && cov.partial ? `, ${cov.markets}` : ''}${cov.years ? `, ${cov.years[0]}–${cov.years[1]}` : ''}).`;
-  }, [backtest]);
+  }, [backtest, recordCov]);
+
+  // THE CALL CARD's facts — the first screen's dominant element. One lot, one number: the magnitude, the comps median
+  // and its basis line are lib/lot-face's (the lot page's own); the ask says which ask it is.
+  const heroCall = useMemo(() => {
+    if (!todaysCall) return null;
+    const lot = todaysCall.lot;
+    const face = lotFace(lot);
+    const hasEst = !!(lot.estimateLow || lot.estimateHigh);
+    const lo = lot.estimateLow || lot.estimateHigh || 0;
+    const hi = lot.estimateHigh || lot.estimateLow || 0;
+    const ask = hasEst
+      ? (formatPrice(lo) === formatPrice(hi) ? formatPrice(lo) : `${formatPrice(lo)}–${formatPrice(hi)}`)
+      : lot.currentBid ? formatPrice(lot.currentBid) : null;
+    const mag = face.call && face.call.label === 'Below Market' ? face.call.text : gapMultiple(todaysCall.pct);
+    const day = daysWord(closeDayOf(lot));
+    return {
+      href: `/lot/${lot.id}`,
+      who: makerLineOf(lot).name || lot.auctionHouse || 'A flagged lot',
+      what: craftTitle(lot.title, lot.auctionHouse),
+      gap: mag.replace(/^[+−-]/, ''),
+      img: lot.imageUrl ? sizedImg(httpsImg(lot.imageUrl), 400) ?? null : null,
+      ask,
+      askLabel: hasEst ? 'Estimate' : 'Current bid',
+      comps: face.comps ? face.comps.text : null,
+      compsSub: face.comps ? face.comps.sub : null,
+      when: [lot.auctionHouse, /^(today|tomorrow|in )/.test(day) ? `closes ${day}` : null].filter(Boolean).join(' · ') || null,
+    };
+  }, [todaysCall]);
 
   // TONIGHT'S WALL — lots that genuinely hammer within 48 hours (the audit
   // caught a "tonight" wall hanging lots 25 days out). Flagged-with-image
@@ -487,9 +493,12 @@ function TerminalHome() {
       .filter((x): x is { lot: AuctionLot; signal: NonNullable<ReturnType<typeof lotSignal>> } =>
         !!x.signal && x.signal.label === 'Below Market')
       .sort((a, b) => dealScore(b.lot, b.signal.pct) - dealScore(a.lot, a.signal.pct));
-    const offWall = cands.find(x => !wallSet.has(x.lot.id) && CONF[x.signal.confidence || 'low'] >= 2);
-    return offWall ?? cands[0] ?? null;
-  }, [upcoming, belowIds, allLots, wallItems]);
+    // (Nov 30) never the lot the first screen already carries as today's call — the same lot twice on one page
+    const callId = todaysCall?.lot.id;
+    const rest = cands.filter(x => x.lot.id !== callId);
+    const offWall = rest.find(x => !wallSet.has(x.lot.id) && CONF[x.signal.confidence || 'low'] >= 2);
+    return offWall ?? rest[0] ?? null;
+  }, [upcoming, belowIds, allLots, wallItems, todaysCall]);
 
 
   // every reader-made change is remembered; a folded note's group search is not
@@ -683,12 +692,7 @@ function TerminalHome() {
               closingNext={partial ? undefined : closingNext}
               countsPending={partial}
               onPersonalize={tasteReady && !hasSignals ? openForYou : undefined}
-              call={todaysCall ? {
-                href: `/lot/${todaysCall.lot.id}`,
-                who: makerLineOf(todaysCall.lot).name || todaysCall.lot.auctionHouse || 'a flagged lot',
-                what: craftTitle(todaysCall.lot.title, todaysCall.lot.auctionHouse),
-                gap: gapMultiple(todaysCall.pct),
-              } : null}
+              call={heroCall}
               recordLine={heroRecordLine}
             />
 
@@ -699,19 +703,19 @@ function TerminalHome() {
             {/* a first-screen slice paints only the default view (What
                 matters) — a remembered or linked view waits for the book */}
             {partial && !viewIsDefault ? <RayLoading /> : upcoming.length > 0 && (
-              <section id="on-the-block" className={`${styles.feedSection} ns-plate`}>
-                <div className={`ns-split ${styles.feedHead}`}>
+              <section id="on-the-block" className={`${styles.sec} ${styles.feedSection} ns-plate`}>
+                <div className={`lx-sec-head ${styles.secHead}`}>
                   <div>
-                    <span className="ns-kicker">The live book</span>
-                    <h2 className={styles.feedTitle}>On the block</h2>
+                    <span className="lx-kicker">The live book</span>
+                    <h2 className="lx-h2">On the block</h2>
+                    {partial ? (
+                      <p className="lx-sec-note">Next hammer: —</p>
+                    ) : nextHammer && (
+                      <p className="lx-sec-note">
+                        Next hammer: {nextHammer.word} · {nextHammer.lot.auctionHouse}
+                      </p>
+                    )}
                   </div>
-                  {partial ? (
-                    <p>Next hammer: —</p>
-                  ) : nextHammer && (
-                    <p>
-                      Next hammer: {nextHammer.word} · {nextHammer.lot.auctionHouse}
-                    </p>
-                  )}
                 </div>
 
                 <LotBrowser
@@ -749,7 +753,7 @@ function TerminalHome() {
             {!partial && (<>
             {/* ══ TONIGHT'S WALL — the photographed front row (kept). The
                 section opens on a registration plate (north-star frame). ══ */}
-            {wallEl && <div className={`${styles.wallSeparator} ns-plate`}>{wallEl}</div>}
+            {wallEl && <div className={`${styles.sec} ${styles.wallSeparator} ns-plate`}>{wallEl}</div>}
 
             {/* ══ ROOM · THE VERIFIED BOARD — every certified read, on paper.
                 The movers ARE the board's top rows (one table, no duplicate
@@ -758,16 +762,15 @@ function TerminalHome() {
                 ground in the split grammar; the vault below stays the one
                 dark room. ══ */}
             {marketData?.subMarkets && (
-              <div className="ns-plate">
-                <div className={`ns-split ${styles.engineIntro}`}>
+              <div className={`${styles.sec} ns-plate`}>
+                <div className={`lx-sec-head ${styles.secHead}`}>
                   <div>
-                    <span className="ns-kicker">The value engine</span>
-                    <h2 className={styles.engineIntroHead}>We find what the room misprices.</h2>
+                    <span className="lx-kicker">The value engine</span>
+                    <h2 className="lx-h2">We find what the room misprices.</h2>
+                    <p className="lx-sec-note">
+                      Live lots flagged under their comparables, the market reads behind them, and the replayed record.
+                    </p>
                   </div>
-                  <p>
-                    Live lots flagged under their comparables, the market indices behind
-                    them, and the replayed record that keeps us honest.
-                  </p>
                 </div>
               <section className={styles.roomPaper}>
                 <div className={styles.roomInner}>
@@ -783,6 +786,8 @@ function TerminalHome() {
                       unflaggedHammerPct: backtest.unflagged.hammerMedianPct ?? null,
                       n: backtest.flagged.n,
                       asOf: marketData?.generatedAt?.slice(0, 10) ?? null,
+                      markets: recordCov.markets && recordCov.partial ? recordCov.markets : null,
+                      years: recordCov.years,
                     } : null}
                     hero={engineHero}
                     onOpenLot={setTableLot}
@@ -792,99 +797,62 @@ function TerminalHome() {
               </div>
             )}
 
-            {/* ══ ROOM · THE INSTRUMENT SET — the platform cells, taken
-                directly from the elevenlabs.io feature-cell grammar: four
-                quiet cream wells for the desk's four surfaces, and ONE
-                forced-color cell carrying today's call. LAMP LAW: the color
-                cell's dir is the call's real signal direction — 'up' because
-                a Below Market flag means comps sell ABOVE this ask (the same
-                tone the wall's ring wears) — or 'ink' when no call exists.
-                Its multiple prints through gapMultiple, the wall's own
-                formatter. Never invented, never decorative. ══ */}
-            <section className={`${styles.cellsSection} ns-plate`}>
-              <div className={`ns-split ${styles.cellsHead}`}>
+            {/* ══ ROOM · THE INSTRUMENT SET — the desk's four surfaces as four
+                EQUAL cards (the system's .lx-cards): a kicker, one figure
+                with what it counts, one sentence, one link. (Nov 30 2026:
+                one large colour tile over four unequal wells was a bento,
+                and the large tile printed a lot count under the label
+                "Today's call"; today's call now leads the first screen.) ══ */}
+            <section className={`${styles.sec} ns-plate`}>
+              <div className={`lx-sec-head ${styles.secHead}`}>
                 <div>
-                  <span className="ns-kicker">The instrument set</span>
-                  <h2 className={styles.engineIntroHead}>One desk, four instruments.</h2>
+                  <span className="lx-kicker">The instrument set</span>
+                  <h2 className="lx-h2">One desk, four instruments.</h2>
+                  <p className="lx-sec-note">Every number on this page is made in one of these rooms.</p>
                 </div>
-                <p>
-                  Every number on this page is made in one of these rooms — the
-                  engine that prices the book, the record that keeps it honest,
-                  the makers it tracks, and the desk you keep.
-                </p>
               </div>
-              <CellGrid min={300} className={styles.cellsGrid}>
-                {todaysCall ? (
-                  <ColorCell
-                    dir="up"
-                    span={2}
-                    stat={gapMultiple(todaysCall.pct)}
-                    label="Today's call"
-                    body={`${makerLineOf(todaysCall.lot).name} · ${craftTitle(todaysCall.lot.title, todaysCall.lot.auctionHouse)}`}
-                    href={`/lot/${todaysCall.lot.id}`}
-                  />
-                ) : (
-                  <ColorCell
-                    dir="ink"
-                    span={2}
-                    stat={belowMktCount > 0 ? belowMktCount.toLocaleString() : onBlockLots.length > 0 ? onBlockLots.length.toLocaleString() : undefined}
-                    label="Today's call"
-                    body={
-                      belowMktCount > 0
-                        ? `No single call tonight — ${belowMktCount.toLocaleString()} ${belowMktCount === 1 ? 'lot' : 'lots'} flagged under their comparables on the live book.`
-                        : onBlockLots.length > 0
-                          ? `No flags on this book tonight — ${onBlockLots.length.toLocaleString()} ${onBlockLots.length === 1 ? 'lot' : 'lots'} on the block, priced in line with their comps.`
-                          : 'The book is quiet — the crawl refreshes daily.'
-                    }
-                    href="#on-the-block"
-                  />
-                )}
-                {/* THE POP (Collin: "nothing POPs, dead space"): every cell
-                    leads with its big mono numeral — numbers are the desk's
-                    product art — and carries its patent figure as a top-right
-                    watermark. Stats are the same live values the bodies
-                    already printed; nothing invented. */}
-                <Cell
-                  stat={belowMktCount > 0 ? belowMktCount.toLocaleString() : '1.3×'}
-                  statNote={belowMktCount > 0 ? 'flagged on the book tonight' : 'where a flag becomes legal'}
-                  mark={<FigGate size={96} />}
-                  label="The value engine"
-                  body={belowMktCount > 0
-                    ? 'Live asks priced against where their comparables actually sold.'
-                    : 'Live asks priced against where their comparables actually sold — every flag on this page starts here.'}
-                  href="/value"
-                />
-                <Cell
-                  stat={backtest?.flagged?.n ? backtest.flagged.n.toLocaleString() : undefined}
-                  statNote={backtest?.flagged?.n ? 'settled calls replayed' : undefined}
-                  icon={<IcoRecord />}
-                  mark={<FigCorpus size={96} />}
-                  label="The record"
-                  body={backtest?.flagged?.n
-                    ? 'Every flagged call replayed against the hammer that followed — the desk grades its own work.'
-                    : 'Every flagged call replayed against the hammer that followed — the desk grades its own work.'}
-                  href="/analytics"
-                />
-                <Cell
-                  stat={ROSTER.makers.toLocaleString()}
-                  statNote={`makers · ${ROSTER.categories} categories across ${VERTICAL_COUNT} verticals`}
-                  mark={<FigPools size={96} />}
-                  label="The makers ledger"
-                  body="Sale history, live coverage and market reads, one dossier per name."
-                  href="/makers"
-                />
-                <Cell
-                  stat={savedIds.length > 0 ? savedIds.length.toLocaleString() : undefined}
-                  statNote={savedIds.length > 0 ? (savedIds.length === 1 ? 'lot on your desk' : 'lots on your desk') : undefined}
-                  icon={<IcoDesk />}
-                  mark={<FigTape size={96} />}
-                  label="Your desk"
-                  body={savedIds.length > 0
-                    ? 'What moved since you saved it, the next hammers, and your own record.'
-                    : 'Save any lot on the block and it reports here — what moved since you saved it, and when it hammers.'}
-                  href="/profile"
-                />
-              </CellGrid>
+              <div className={`lx-cards ${styles.instCards}`}>
+                <Link href="/value" className={`lx-card ${styles.instCard}`}>
+                  <span className="lx-kicker">The value engine</span>
+                  <span className="lx-stat-v">{belowMktCount > 0 ? belowMktCount.toLocaleString() : '1.3×'}</span>
+                  <span className="lx-stat-s">
+                    {belowMktCount > 0
+                      ? `${belowMktCount === 1 ? 'lot' : 'lots'} flagged under ${belowMktCount === 1 ? 'its' : 'their'} comparables on tonight\u2019s book`
+                      : 'comps over ask: where a lot becomes a flag. None on this book tonight'}
+                  </span>
+                  <span className={styles.instBody}>Live asks priced against where their comparables actually sold.</span>
+                  <span className={styles.instLink}>Open the value desk <Flick size={10} /></span>
+                </Link>
+                <Link href="/analytics" className={`lx-card ${styles.instCard}`}>
+                  <span className="lx-kicker">The record</span>
+                  <span className="lx-stat-v">{backtest?.flagged?.n ? backtest.flagged.n.toLocaleString() : '—'}</span>
+                  <span className="lx-stat-s">
+                    {backtest?.flagged?.n
+                      ? `flagged calls replayed${recordCov.years ? `, ${recordCov.years[0]}–${recordCov.years[1]}` : ''}`
+                      : 'the replay has not loaded'}
+                  </span>
+                  <span className={styles.instBody}>Every flagged call replayed against the hammer that followed.</span>
+                  <span className={styles.instLink}>See the record <Flick size={10} /></span>
+                </Link>
+                <Link href="/makers" className={`lx-card ${styles.instCard}`}>
+                  <span className="lx-kicker">The makers ledger</span>
+                  <span className="lx-stat-v">{ROSTER.makers.toLocaleString()}</span>
+                  <span className="lx-stat-s">makers, with {ROSTER.categories} categories across {VERTICAL_COUNT} markets</span>
+                  <span className={styles.instBody}>Sale history, live coverage and market reads, one dossier per name.</span>
+                  <span className={styles.instLink}>Browse the makers <Flick size={10} /></span>
+                </Link>
+                <Link href="/profile" className={`lx-card ${styles.instCard}`}>
+                  <span className="lx-kicker">Your desk</span>
+                  <span className="lx-stat-v">{savedIds.length.toLocaleString()}</span>
+                  <span className="lx-stat-s">{savedIds.length === 1 ? 'lot on your desk' : 'lots on your desk'}</span>
+                  <span className={styles.instBody}>
+                    {savedIds.length > 0
+                      ? 'What moved since you saved it, the next hammers, and your own record.'
+                      : 'Save any lot and it reports here: what moved, and when it hammers.'}
+                  </span>
+                  <span className={styles.instLink}>Open your desk <Flick size={10} /></span>
+                </Link>
+              </div>
             </section>
 
             {/* the watchlist strip — the reader's saved lots (small, personal) */}
@@ -897,7 +865,7 @@ function TerminalHome() {
                 surfaces this market always has. Only shows when all three
                 body sections are absent. ══ */}
             {upcoming.length === 0 && !wallEl && !marketData?.subMarkets && (
-              <section className={`${styles.feedSection} ns-plate`}>
+              <section className={`${styles.sec} ${styles.feedSection} ns-plate`}>
                 <div className="ray-enter" style={{ textAlign: 'center', padding: '40px 20px 60px' }}>
                   <p style={{ fontSize: 15.5, lineHeight: 1.6, marginBottom: 8, color: 'var(--tt-muted)' }}>
                     Nothing on the block in the {activeKey === 'all' ? 'total' : marketMeta.label} market yet — the crawl refreshes daily.
@@ -919,7 +887,7 @@ function TerminalHome() {
             {statsFallback && <Phase2Sentinel />}
 
             {/* ══ ROOM · THE SETTLEMENT — the slip is the room. ══ */}
-            <div className="ns-plate">
+            <div className={`${styles.sec} ${styles.secSlip} ns-plate`}>
             <section className={styles.roomPaper}>
             <div className={styles.roomInner}>
             <div className={styles.slipRoom}>

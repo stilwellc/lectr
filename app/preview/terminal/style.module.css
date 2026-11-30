@@ -2986,3 +2986,340 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   box-shadow: var(--ring-shadow);
 }
 :global(html[data-lectr-light]) .mRightNow .cmdPillFull:hover { background: #fdfcfc; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   THE ONE-SHOT PASS (Nov 30 2026) — home + the seven market pages on the
+   shared layer (app/lectr-system.css). Sits last; overrides by source
+   order. What it does, in the owner's terms:
+     · the first screen shows the PRODUCT: today's call is the dominant card
+       of the right column (the first thing after the buttons on a phone);
+       the index rows stay but stop shouting
+     · no tracked-uppercase labels anywhere in the template; weights ≤ 600,
+       heads 300–350; no serif
+     · gold leaves the template (the lamp is green/red, good/bad for the
+       reader; a neutral figure is ink)
+     · one section form (.lx-sec-head), one vertical rhythm (.sec), one
+       registration rule per section (.ns-plate, container width)
+     · four EQUAL instrument cards; the record as a plain card
+   Where a rule below restyles an element that also wears an lx- class, the
+   selector carries two classes so it wins whichever file loads first.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* gold leaves the template: every use of the module's accent now reads as
+   the secondary ink (flat beam diamonds, spark dots, hovers, focus rings) */
+.root { --tt-butter: var(--tt-secondary); }
+:global(html[data-lectr-light]) .root { --tt-butter: var(--tt-secondary); }
+
+/* ── ONE SECTION RHYTHM ── a section opens on its registration rule
+   (.ns-plate) with the same air above and below it, then the one head form */
+.sec { margin-top: var(--s-7, 48px); padding-top: var(--s-6, 32px); }
+.secHead { margin-bottom: var(--s-5, 24px); }
+.sec .roomPaper { margin-block: 0; }
+/* a market with nothing settled prints no empty room and no stray rule */
+.secSlip:has(.slipRoom:empty) { display: none; }
+.wall { margin-top: 0; }
+.wallStrip { margin: 0; }
+.sectionKicker, .eyebrow { font-size: var(--t-label, 13px); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.roomPaper :global(.kicker) { font-weight: 400; }
+
+/* ── THE MASTHEAD ── */
+.nsMastHead { text-wrap: balance; }
+.nsMastThesis { font-size: var(--t-body, 15px); line-height: 1.6; color: var(--tt-secondary); }
+.heroRecord { color: var(--tt-secondary); }
+
+/* ── TODAY'S CALL — the first screen's dominant element ── */
+.callCard {
+  display: flex; flex-direction: column; gap: var(--s-4, 16px);
+  text-decoration: none; color: var(--tt-fg);
+  transition: border-color 0.18s ease;
+}
+.callCard:hover { border-color: var(--color-border-mid, var(--tt-hair-2)); }
+.callCard:focus-visible { outline: 2px solid var(--tt-fg); outline-offset: 2px; }
+.callTop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.callTop > * { min-width: 0; }
+.callWhen { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.callLot { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: var(--s-4, 16px); align-items: center; }
+.callThumb {
+  position: relative; width: 88px; height: 88px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--r-ctl, 10px); background: var(--color-bg-deep, rgba(28, 25, 23, 0.04));
+}
+/* the photograph covers the monogram; a dead image hides itself and leaves it */
+.callThumb img {
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 6px;
+  object-fit: contain; background: var(--color-bg-deep, #F5F3F1);
+}
+.callMono { font-size: 28px; font-weight: 300; line-height: 1; color: var(--tt-faint); user-select: none; }
+.callName { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.callWho { font-size: var(--t-body, 15px); font-weight: 500; line-height: 1.3; color: var(--tt-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.callWhat {
+  font-size: var(--t-ui, 14px); line-height: 1.4; color: var(--tt-secondary);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* green is good for the reader: the lot is priced UNDER where its comps sold */
+.callGap { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.callGapFig {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 56px; font-weight: 320; line-height: 0.95; letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums; color: var(--color-up);
+}
+.callGapWords { font-size: var(--t-sub, 19px); font-weight: 400; letter-spacing: -0.01em; color: var(--color-up); }
+.callFacts {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4, 16px);
+  padding-top: var(--s-4, 16px); border-top: 1px solid var(--tt-hair);
+}
+.callFact { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.callFactV { font-size: var(--t-sub, 19px); font-weight: 400; line-height: 1.2; letter-spacing: -0.01em; color: var(--tt-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.callCta { align-self: flex-start; }
+.mHero .callCard { margin-top: var(--s-4, 16px); }
+@media (max-width: 700px) {
+  .callLot { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
+  .callThumb { width: 72px; height: 72px; }
+  .callGapFig { font-size: 48px; }
+  .callCta { align-self: stretch; }
+}
+
+/* ── THE BOARD (left column) — rows of claims, quieter than the call ── */
+.boardKicker { padding: 0 2px var(--s-3, 12px); border-bottom: 1px solid var(--tt-hair); }
+.mtBoardMain { display: flex; flex-direction: column; }
+.mtBoardMain .mtTape { flex: 1 1 auto; height: auto; }
+.mtLabel, .mtHero .mtLabel { font-weight: 450; }
+.mtHero .mtLabel { font-size: 16px; line-height: 22px; letter-spacing: -0.005em; }
+.mtFigure { font-weight: 500; }
+.mtHero .mtFigure { font-size: 17px; line-height: 22px; font-weight: 500; letter-spacing: -0.01em; }
+/* the method tag: one quiet sentence-case line (it was tracked microcaps) */
+.mtTag, .mtHero .mtTag { font-size: var(--t-cap, 12.5px); line-height: 1.35; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--tt-muted); }
+.mtHz { font-size: 11px; font-weight: 500; letter-spacing: 0; }
+/* a flat read says so in words at label size, never "0%" in display type */
+.mtFigure.mtFlat, .mtHero .mtFigure.mtFlat {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: var(--t-label, 13px); font-weight: 400; letter-spacing: 0; color: var(--tt-muted);
+}
+.mtSub, .mtHero .mtSub { font-size: var(--t-cap, 12.5px); }
+.mtRow:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--tt-fg); }
+/* the board's foot: the search and the next closes, on one line */
+.boardFoot {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3, 12px) var(--s-5, 24px);
+  padding: var(--s-4, 16px) 2px 0; border-top: 1px solid var(--tt-hair);
+}
+.boardFoot .boardSearch { position: relative; gap: 8px; padding-right: 54px; color: var(--tt-fg); }
+.boardFoot .boardSearch .railMark { color: var(--tt-muted); opacity: 1; }
+.boardFoot .pulseTicker { flex-direction: row; align-items: center; gap: var(--s-3, 12px); padding: 0; min-width: 0; }
+.boardFoot .pulseTicker .pulseHead { padding: 0; }
+.boardFoot .pulseTicker .pulseRule { display: none; }
+
+/* ── THE RIGHT COLUMN ── the call, the market's own read, the live counts */
+.mtSide { justify-content: flex-start; gap: var(--s-4, 16px); }
+.mtSide .heroRail { border-radius: var(--r-card, 16px); padding: var(--s-5, 24px); }
+.mtSide .heroRail[data-under-monument='true'] { margin-top: 0; }
+.pulseHead[data-live='true'] .pulseTitle::before { display: none; } /* the breathing green dot was decoration wearing the lamp's colour */
+.pulseTitle { font-weight: 400; color: var(--tt-muted); }
+.pulseBlock[data-lead='true'] { padding: 12px 2px; }
+.pulseGrid > :last-child { border-bottom: 0; }
+.pulseValLead, .pulseVal, .pulseTagVal { font-size: 22px; font-weight: 400; letter-spacing: -0.02em; }
+:global(html[data-lectr-light]) .pulseValLead { font-weight: 400; }
+/* a count is a neutral figure: ink, not green and not gold */
+.pulseTagVal { color: var(--tt-fg); }
+:global(html[data-lectr-light]) .pulseTagVal { color: var(--tt-fg); }
+.pulseAction { border-bottom: 1px dotted var(--tt-hair-2); }
+.pulseAction:hover { border-bottom-color: var(--tt-hair-2); }
+.pulseAction .pulseLabel { color: var(--tt-muted); }
+.pulseAction:focus-visible { outline-color: var(--tt-fg); }
+.pulseUnit { font-size: 12px; letter-spacing: 0; text-transform: none; }
+.pulseSub { font-size: 12px; letter-spacing: 0; }
+.pulseChip { font-size: var(--t-cap, 12.5px); }
+.pulseChip em { font-family: var(--font-inter), sans-serif; font-size: 12px; letter-spacing: 0; text-transform: none; }
+/* phone: the live counts are one list (a lone half-width cell stood beside
+   nothing whenever a market had no flags) */
+.mRightNow .pulseGrid { display: flex; flex-direction: column; gap: 0; }
+.mRightNow .pulseGrid > * { order: 0; }
+.mRightNow .pulseBlock[data-lead='true'],
+.mRightNow .pulseGrid > [data-below='true'] { padding: 12px 2px; min-height: 0; }
+.mRightNow .pulseBlock[data-lead='true'] .pulseLabel,
+.mRightNow .pulseGrid > [data-below='true'] .pulseLabel { font-size: 13px; letter-spacing: 0; white-space: nowrap; }
+.mRightNow .pulseValLead,
+.mRightNow .pulseGrid > [data-below='true'] .pulseTagVal,
+.mRightNow .pulseGrid > [data-below='true'] .pulseVal { font-size: 22px; }
+:global(html[data-lectr-light]) .mRightNow { border-radius: var(--r-card, 16px); }
+@media (max-width: 700px) {
+  .mRightNow .pulseBlock[data-lead='true'],
+  .mRightNow .pulseGrid > [data-below='true'] { min-height: 44px; }
+}
+
+/* ── THE MONUMENT (a market page's lead read) — sentence-case labels, a
+   light figure, no serif ── */
+.mtMon, .mtSide .mtMon { border-radius: var(--r-card, 16px); }
+.mtMonKicker, .mtMon .mtMonKicker { font-size: var(--t-cap, 12.5px); font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--tt-muted); }
+.mtMonHorizon { font-size: 11px; letter-spacing: 0; }
+.mtMonMarket, .mtSide .mtMonMarket { font-family: var(--font-inter), system-ui, sans-serif; font-weight: 350; letter-spacing: -0.015em; }
+.mtMonFigure, .mtSide .mtMonFigure { font-weight: 320; letter-spacing: -0.03em; }
+.mtSide .mtMonFigure { font-size: 44px; }
+.mtMonFigure.mtMonFlat, .mtSide .mtMonFigure.mtMonFlat {
+  font-size: var(--t-sub, 19px); font-weight: 400; letter-spacing: -0.01em; line-height: 1.3; color: var(--tt-secondary);
+}
+.mtMonMeta { font-size: 12px; letter-spacing: 0; text-transform: none; }
+.mtSparkTag, .mtConduitTag { letter-spacing: 0; text-transform: none; }
+
+/* ── TONIGHT'S WALL ── */
+.wallRow { gap: var(--s-5, 24px) var(--s-4, 16px); }
+.wallMat { height: 168px; border-radius: var(--r-ctl, 10px); }
+.wallMat::after { display: none; } /* the painted glare did no job */
+.wallPlate:hover .wallMat { border-color: var(--tt-hair-2); }
+.wallPlate:hover .wallMaker { color: var(--tt-fg); }
+.wallPlate:focus-visible { outline-color: var(--tt-fg); }
+/* the call is said in WORDS on the card (.lx-signal), never by a bare
+   coloured ring round the photograph */
+.wallPlate[data-tone='up'] .wallMat { border-color: var(--lw-08, rgba(255, 255, 255, 0.08)); }
+.wallPlate[data-tone='up']:hover .wallMat { border-color: var(--tt-hair-2); }
+.wall[data-anim='true'][data-seen='true'] .wallPlate[data-tone='up'] .wallMat,
+.wallStrip[data-anim='true'][data-seen='true'] .wallPlate[data-tone='up'] .wallMat { animation: none; }
+.wallMeta { gap: 4px; padding: 6px 2px 0; }
+.wallMaker { font-size: var(--t-ui, 14px); font-weight: 500; letter-spacing: 0; }
+.wallTitle {
+  font-size: var(--t-data, 13px); line-height: 1.4; color: var(--tt-secondary);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.wallEst { font-size: var(--t-cap, 12.5px); }
+.wallMeta .wallSignal {
+  align-self: flex-start; max-width: 100%; margin-top: 4px; overflow: visible;
+  font-family: var(--font-inter), system-ui, sans-serif; font-size: var(--t-cap, 12.5px); color: var(--color-up);
+}
+/* "closes today" is a fact, not a signal: ink-3 (it was gold) */
+.wallCloses { margin-top: 2px; font-size: var(--t-cap, 12.5px); letter-spacing: 0; color: var(--tt-muted); }
+/* phone: two columns inside the page's 16px gutter; nothing runs off the edge */
+.wallStrip .wallRow {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5, 24px) var(--s-4, 16px);
+  overflow: visible; scroll-snap-type: none; margin-inline: 0; padding-inline: 0; padding-bottom: 0;
+}
+.wallStrip .wallPlate { width: auto; }
+.wallStrip .wallMat { height: 150px; }
+
+/* ── THE VALUE ENGINE ROOM ── */
+.roomA { padding: var(--s-7, 48px) 0; }
+.chapter {
+  display: block; max-width: 720px; margin: var(--s-7, 48px) auto var(--s-5, 24px); padding: 0;
+  text-align: center; font-size: inherit; font-weight: 400; letter-spacing: 0; text-transform: none;
+  color: var(--paper-ink, #1C1712);
+}
+.roomA > .chapter:first-child { margin-top: 0; }
+.chapter::before, .chapter::after { display: none; }
+.chapterTitle {
+  margin: 0; font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: var(--t-head, 24px); font-weight: 350; line-height: 1.2; letter-spacing: -0.015em;
+  color: var(--paper-ink, #1C1712);
+}
+.chapterSub { max-width: 620px; margin: 8px auto 0; font-size: var(--t-ui, 14px); line-height: 1.5; text-align: center; color: var(--paper-muted, #5A5240); }
+
+/* the engine, on one lot */
+.engineHero { border-radius: var(--r-card, 16px); }
+.engineHero:hover { transform: none; }
+.ehImg { border-radius: var(--r-ctl, 10px); }
+.ehMonogram { font-family: var(--font-inter), system-ui, sans-serif; font-weight: 300; color: var(--paper-muted, #5A5240); }
+.ehMaker { font-size: var(--t-label, 13px); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.ehWhen { font-size: var(--t-cap, 12.5px); }
+.ehTitle { font-family: var(--font-inter), system-ui, sans-serif; font-size: var(--t-head, 24px); font-weight: 350; line-height: 1.2; letter-spacing: -0.015em; }
+.ehRatio { font-family: var(--font-inter), system-ui, sans-serif; font-size: 56px; font-weight: 320; letter-spacing: -0.035em; }
+.ehVerdictCap { max-width: 240px; }
+.ehVerdictCap b { display: block; margin-bottom: 2px; font-size: var(--t-sub, 19px); font-weight: 400; letter-spacing: -0.01em; line-height: 1.2; color: var(--tape-up, #1e7a4d); }
+.ehRows { border-top: 1px solid var(--pa-18, rgba(28, 23, 18, 0.18)); }
+.ehRow > span:last-child { font-weight: 500; }
+.ehDots { border-bottom: 1px dotted var(--pa-35, rgba(28, 23, 18, 0.35)); }
+.ehConfDots { color: var(--paper-muted, #5A5240); }
+.ehFine { margin-bottom: var(--s-4, 16px); font-size: var(--t-cap, 12.5px); }
+.engineHero .ehCta {
+  margin-top: auto; align-self: flex-start; padding: 0 14px;
+  font-size: var(--t-data, 13px); font-weight: 450; letter-spacing: 0; text-transform: none; text-decoration: none;
+  color: var(--lx-ink); background: var(--lx-raised);
+}
+.engineCtaRow { margin-top: var(--s-5, 24px); }
+
+/* the markets: one n and its unit per row, figures that never wrap */
+.tape { max-width: none; margin-top: var(--s-5, 24px); padding: 0; column-gap: var(--s-4, 16px); }
+.tapeCol { border-radius: var(--r-card, 16px); }
+.colHead {
+  padding: 12px 18px; font-size: var(--t-cap, 12.5px); font-weight: 400; letter-spacing: 0; text-transform: none;
+  border-bottom: 1px solid var(--pa-18, rgba(28, 23, 18, 0.18));
+}
+.tapeRow {
+  grid-template-columns: minmax(0, 1fr) 104px max-content;
+  min-height: 72px; border-bottom: 1px solid var(--pa-18, rgba(28, 23, 18, 0.18));
+}
+.tapeRow:hover .tapeLabel { transform: none; }
+.tapeLabel { font-weight: 450; }
+.tapeTag {
+  font-size: var(--t-cap, 12.5px); font-weight: 400; letter-spacing: 0; text-transform: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tapeFigure { font-size: 17px; font-weight: 500; }
+.tapeFigureDesc { font-size: var(--t-body, 15px); font-weight: 400; white-space: nowrap; }
+.tapeSub { font-size: var(--t-cap, 12.5px); white-space: nowrap; }
+.tapeHz { margin-left: 8px; font-style: normal; font-family: var(--font-mono-data), monospace; font-size: 11px; font-weight: 500; color: var(--paper-muted, #5A5240); }
+/* the open row is marked in ink (it was gold), and keeps its signal colour */
+.brassRule { width: 2px; background: var(--paper-ink, #1C1712); }
+.tapeRow[data-scoped] .tapeLabel,
+.tapeRow[data-scoped] .tapeFigure:not([data-dir]) { color: inherit; }
+.tapeRow[data-scoped] .tapeFigure[data-dir='up'] { color: var(--tape-up, #17663f); }
+.tapeRow[data-scoped] .tapeFigure[data-dir='down'] { color: var(--tape-down, #933729); }
+.tapeMore { font-size: var(--t-ui, 14px); font-weight: 450; }
+
+/* the read card a row opens */
+.readPopCard { border-radius: var(--r-card, 16px); }
+.readPopTitle { font-weight: 500; }
+.monFigure { font-family: var(--font-inter), system-ui, sans-serif; font-weight: 320; }
+.beamLabel { font-size: var(--t-cap, 12.5px); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.demandEnds { letter-spacing: 0; }
+
+/* the record — a plain system card inside the room */
+.recordWrap { display: flex; justify-content: center; }
+.recordCard .recordLead { gap: 8px; }
+.recordCard { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: var(--s-5, 24px); text-align: left; }
+.recordCard .recordStats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-top: var(--s-5, 24px); border-top: 1px solid var(--lx-line);
+}
+.recordFoot {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s-4, 16px);
+  padding-top: var(--s-4, 16px); border-top: 1px solid var(--lx-line);
+}
+.recordFoot p { margin: 0; max-width: 56ch; }
+
+/* ── THE INSTRUMENT SET — four equal cards ── */
+.sec .instCards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.instCard {
+  display: flex; flex-direction: column; gap: 6px;
+  text-decoration: none; color: var(--tt-fg); transition: border-color 0.18s ease;
+}
+.instCard:hover { border-color: var(--color-border-mid, var(--tt-hair-2)); }
+.instCard:focus-visible { outline: 2px solid var(--tt-fg); outline-offset: 2px; }
+.instCard :global(.lx-stat-v) { margin-top: var(--s-4, 16px); }
+.instBody { margin-top: var(--s-4, 16px); font-size: var(--t-ui, 14px); line-height: 1.5; color: var(--tt-secondary); }
+.instLink {
+  margin-top: auto; padding-top: var(--s-4, 16px);
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--t-ui, 14px); font-weight: 450; color: var(--tt-fg);
+}
+.instCard:hover .instLink { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── NARROWER ── */
+@media (max-width: 1000px) {
+  .sec .instCards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .roomA { padding: var(--s-6, 32px) 0; }
+  .chapter { margin-top: var(--s-6, 32px); }
+  .engineHero { margin-inline: 0; }
+  .engineCtaRow { padding: 0; }
+  /* the room already insets its content by the page gutter: no second pad */
+  .tape { grid-template-columns: 1fr; row-gap: var(--s-3, 12px); padding: 0; }
+  .tapeRow { grid-template-columns: minmax(0, 1fr) max-content; gap: 12px; min-height: 60px; padding: 10px 14px; }
+  .ehRatio { font-size: 48px; }
+  .ehTitle { font-size: 21px; }
+}
+@media (max-width: 640px) {
+  .sec { margin-top: var(--s-6, 32px); padding-top: var(--s-5, 24px); }
+  .recordCard .recordStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .recordFoot :global(.lx-pill) { width: 100%; }
+}
+@media (max-width: 560px) {
+  .sec .instCards { grid-template-columns: 1fr; }
+}

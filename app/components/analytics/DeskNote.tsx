@@ -26,8 +26,10 @@ export default function DeskNote({ market, style }: { market: Market; style?: Re
   const slug = NOTE_SLUG[market];
   if (!slug) return null;
   const label = MARKETS.find(m => m.key === market)?.label || market;
+  // the quarter is read off the note's own slug (q3-2026-art): a fixed "Q2" outlived the Q2 notes
+  const q = /^q(\d)-(\d{4})-/.exec(slug);
   return (
-    <p style={{ fontSize: 13.5, color: 'var(--color-text-muted)', margin: 0, ...style }}>
+    <p style={{ fontSize: 'var(--t-ui)', color: 'var(--color-text-muted)', margin: 0, ...style }}>
       Notes from the desk:{' '}
       <Link
         href={`/blog/${slug}`}
@@ -40,7 +42,7 @@ export default function DeskNote({ market, style }: { market: Market; style?: Re
           textDecoration: 'none',
         }}
       >
-        {label} in Q2 <Flick size={11} />
+        {label} in {q ? `Q${q[1]} ${q[2]}` : 'the latest quarter'} <Flick size={11} />
       </Link>
     </p>
   );

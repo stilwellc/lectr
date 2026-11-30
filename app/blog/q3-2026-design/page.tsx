@@ -38,16 +38,16 @@ export default function Q3Design() {
         para: <>Nakashima built his reputation on the slab — the free-edged board left as the tree gave it — but the case pieces are where the joinery shows. This one is the canonical form: a long walnut carcass under a live-edge top that overhangs the ends, three sliding doors of fine vertical slats over a woven backing, the whole thing lifted on plank feet. It is a design the New Hope workshop made repeatedly, which is exactly why the result is informative: against a $40–50K estimate it sold for <B>$96,000</B>, nearly double the high, and set the quarter&rsquo;s design ceiling. When a repeatable model clears its estimate by that much, the premium is going to the particular board on top — the figure, the edge, the width — not to rarity of the form.</>,
       }}
       topSales={[
-        { title: 'George Nakashima — Triple Sliding Door cabinet', priceUsd: 96_000, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima' },
-        { title: 'George Nakashima — Exceptional Conoid dining table', priceUsd: 76_800, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima' },
+        { title: 'George Nakashima — Triple Sliding Door cabinet', priceUsd: 96_000, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima', id: 'wright-304054~' },
+        { title: 'George Nakashima — Exceptional Conoid dining table', priceUsd: 76_800, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima', id: 'wright-308258~' },
         { title: 'George Nakashima — Exceptional Conoid desk', priceUsd: 70_400, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima' },
         { title: 'George Nakashima — Conoid chairs, set of six', priceUsd: 70_400, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima' },
-        { title: 'George Nakashima — Exceptional Conoid bench', priceUsd: 63_840, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima' },
-        { title: 'George Nakashima — Conoid Cross-Legged occasional table', priceUsd: 57_600, house: 'Wright', date: '2026-08-13', maker: 'george-nakashima' },
-        { title: 'George Nakashima — special-order cabinet', priceUsd: 44_800, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima' },
-        { title: 'George Nakashima — Exceptional special-order Minguren II dining table', priceUsd: 38_400, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima' },
-        { title: 'George Nakashima — Kornblut cabinets, pair', priceUsd: 35_840, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima' },
-        { title: 'George Nakashima — Hanging Wall cabinet', priceUsd: 33_280, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima' },
+        { title: 'George Nakashima — Exceptional Conoid bench', priceUsd: 63_840, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima', id: 'wright-299500~' },
+        { title: 'George Nakashima — Conoid Cross-Legged occasional table', priceUsd: 57_600, house: 'Wright', date: '2026-08-13', maker: 'george-nakashima', id: 'wright-295567~' },
+        { title: 'George Nakashima — special-order cabinet', priceUsd: 44_800, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima', id: 'wright-308186~' },
+        { title: 'George Nakashima — Exceptional special-order Minguren II dining table', priceUsd: 38_400, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima', id: 'wright-308191~' },
+        { title: 'George Nakashima — Kornblut cabinets, pair', priceUsd: 35_840, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima', id: 'wright-301684~' },
+        { title: 'George Nakashima — Hanging Wall cabinet', priceUsd: 33_280, house: 'Wright', date: '2026-09-16', maker: 'george-nakashima', id: 'wright-298320~' },
       ]}
       movers={[
         { label: 'George Nakashima', slug: 'george-nakashima', chgPct: 51, n: 52 },

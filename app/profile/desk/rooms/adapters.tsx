@@ -31,7 +31,7 @@ function ResultsInbox() {
   return (
     <div id="results" className="ck-results" role="group" aria-label="Results to confirm">
       <div className="ck-reads-head">
-        <span className="kicker">Did you win? · {i.unclaimedWins}</span><i className="ck-reads-rule" />
+        <span className="lx-kicker">Did you win? · {i.unclaimedWins}</span><i className="ck-reads-rule" />
         {/* (Oct 28) the pile never clears one tap at a time: one tap says none were yours */}
         <button type="button" className="ck-results-clear" onClick={i.onDismissResults}
           title="Every result waiting here leaves the inbox; they stay under History and Record">
@@ -86,21 +86,17 @@ export function Signals(_p: SectionProps) {
 /* ── the slim sign-in line (signed out only) — after value, never before it ── */
 export function signinWhen(_desk: DeskData, i: DeskInternals): boolean { return i.signedOutView; }
 export function SignIn(_p: SectionProps) {
-  const { coldOut, auth } = useDeskInternals();
+  const { auth } = useDeskInternals();
   return (
     <section id="signin" className="rail ray-enter ck-signin-section">
       <RoomHead level={3} title="Sign in" style={{ marginBottom: 2 }} />
       <div className="ck-signin">
         {/* a cold visit's one primary action is the quick start — sign-in
             rides as a text link under it, never a second black button */}
-        {coldOut ? (
-          <button type="button" className="ck-warn-btn ck-account-btn" onClick={() => auth.signInWithGoogle()}>Sign in with Google</button>
-        ) : (
-          <button className="ray-call-btn ray-call-btn-primary" style={{ border: 'none', cursor: 'pointer' }} onClick={() => auth.signInWithGoogle()}>
-            Sign in with Google
-          </button>
-        )}
-        <span>to keep this everywhere — your follows and saves carry over. Free · one tap · nothing on lectr is gated.</span>
+        {/* the page's one primary sign-in is the masthead's (page.tsx); this
+            one, after the picks, is the same action as a plain pill */}
+        <button type="button" className="lx-pill" onClick={() => auth.signInWithGoogle()}>Sign in with Google</button>
+        <span>to keep your desk everywhere and get the Daily Desk — your follows and saves carry over. Free · one tap · nothing on lectr is gated.</span>
       </div>
     </section>
   );

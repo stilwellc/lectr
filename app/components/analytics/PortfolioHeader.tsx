@@ -8,7 +8,6 @@ import { medianSorted } from '../../lib/stats';
 import { MARKETS, marketOf, MAKER_MARKETS, ARTIST_MARKET, rosterNoun, type Market } from '../../constants';
 import { useMarket } from '../../lib/market';
 import { useRayData } from '../../hooks/useRayData';
-import RecordBand from '../RecordBand';
 import meta from '../../../public/data/ray/meta.json';
 
 interface Props {
@@ -58,7 +57,7 @@ export default function PortfolioHeader({ statsByArtist, allLots }: Props) {
     const soldLots = allLots.filter(l => l.status === 'sold' && l.priceUsd);
     const estimateCoverage = soldLots.length ? lotsWithEstimate.length / soldLots.length : 0;
     const estimateCard = estimateCoverage >= 0.05 && medianOverEstimate > -999
-      ? { label: 'Median sale vs. estimate', value: fmtSignedPct(medianOverEstimate, 1), sub: `${lotsWithEstimate.length.toLocaleString()} lots · all-in price vs. estimate mid`, tone: '' }
+      ? { label: 'Median sale vs. estimate', value: fmtSignedPct(medianOverEstimate, 1), sub: `${lotsWithEstimate.length.toLocaleString()} lots · all-in price vs. estimate mid · ${contextLabel}`, tone: '' }
       : (() => {
           // STATS-FIRST: the loaded array is a slim sample on these verticals,
           // so median across the market's slug priceHistory (trailing 4 quarters'
@@ -125,28 +124,20 @@ export default function PortfolioHeader({ statsByArtist, allLots }: Props) {
     ];
   }, [statsByArtist, allLots, market, marketMeta, contextLabel, liveTotalLots]);
 
+  // Nov 30 2026: the bordered beige certificate is gone; these are the
+  // system's stat cells. (All four are kept: the hero's "on the book" is the
+  // eager count, these are the full-corpus figures the pools below are built on.)
   return (
-    <section className="ray-portfolio-header rail">
-      <style>{`
-        /* section rhythm token — 40px desktop / 32px mobile, same computed
-           values as before (full t/b rhythm would move the bottom +8px) */
-        .ray-portfolio-header { padding-block: var(--sect-t); }
-      `}</style>
-
-      {/* the book, printed — the same certificate CARD as the maker pages:
-          .ray-paper flips the tokens, the drawn border stands in for the
-          full-bleed band rule the rail can't give us here */}
-      <div
-        className="ray-paper"
-        style={{ border: '1px solid var(--paper-edge)', borderRadius: 12, padding: '18px 20px 12px' }}
-      >
-        <RecordBand
-          title="The book"
-          context={contextLabel}
-          footer="all-in price vs. estimate mid where estimates exist"
-          cells={cards.map(card => ({ k: card.label, v: card.value, sub: card.sub }))}
-        />
-      </div>
+    <section className="ray-portfolio-header rail" style={{ paddingTop: 'var(--s-5)' }}>
+      <dl className="lx-stats">
+        {cards.map(card => (
+          <div key={card.label} className="lx-stat">
+            <dt className="lx-stat-k">{card.label}</dt>
+            <dd className="lx-stat-v" style={{ margin: 0 }}>{card.value}</dd>
+            <dd className="lx-stat-s" style={{ margin: 0 }}>{card.sub}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

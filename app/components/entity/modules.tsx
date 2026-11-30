@@ -8,7 +8,8 @@
  * chips' words (taxonomy lens labels, app/lib/facets keys).
  *
  * Grammar: the north-star dossier set (app/northstar-pages.css — nsp-section,
- * ns-plate, nsp-shead, nsp-ledger / ns-ledger-row, the lectr-lot-comp rows).
+ * ns-plate, nsp-shead, nsp-ledger / ns-ledger-row, the lectr-lot-comp rows),
+ * on the shared system's type and controls (app/lectr-system.css).
  * Nothing here declares a new style.
  */
 import React, { useMemo, useState } from 'react';
@@ -19,17 +20,17 @@ import { ladderNote } from '../../lib/entity/facets';
 import type { MarketData, SubMarketRead } from '../../hooks/useRayData';
 import { useRefs, refsForMaker } from '../../hooks/useRefs';
 import { encodeRefPath } from '../../ref/ref-path';
-import { closeCut, formatDate, formatPrice, httpsImg, sizedImg, refLabel, tidyTitle } from '../../utils';
+import { closeCut, formatDate, formatPrice, httpsImg, isShouting, sizedImg, refLabel, tidyTitle, unshoutTitle } from '../../utils';
 import PlateImg from '../PlateImg';
 import { signedPct, dirOf } from '../SubMarketDirectory';
 import type { Market } from '../../constants';
 import { shortLens, drillSlugOf } from '../../lib/entity/lens';
 import { useMediaQuery } from '../../preview/terminal/hooks';
 import { useLotLinks } from '../../lib/lot-resolve';
+import { usesLogScale } from './DossierChart';
 export { shortLens, drillSlugOf };
 
-const HeroChart = dynamic(() => import('../../preview/terminal/HeroChart'), { ssr: false, loading: () => <div style={{ height: 170 }} aria-hidden /> });
-type HeroLine = import('../../preview/terminal/HeroChart').HeroLine;
+const DossierChart = dynamic(() => import('./DossierChart'), { ssr: false, loading: () => <div style={{ height: 244 }} aria-hidden /> });
 
 type Cat = EntityDetail['cats'][number];
 
@@ -179,9 +180,9 @@ export function KindModule({ id, kind, subKind, market, slug, label, detail, mar
         <p className="nsp-note">Also {folded.map(r => `${r.label} (${r.n.toLocaleString()} ${r.n === 1 ? 'sale' : 'sales'})`).join(', ')} — too few in the past 12 months to typify.</p>
       )}
       {facets.map((g, i) => (
-        <div key={g.key} style={{ marginTop: rows.length >= 2 || i > 0 ? 18 : 0 }}>
+        <div key={g.key} style={{ marginTop: rows.length >= 2 || i > 0 ? 24 : 0 }}>
           {rows.length >= 2 || i > 0 || g.label !== head.kicker ? (
-            <span className="ns-kicker" title={g.basis === 'matched' ? ladderNote(g) : undefined}>
+            <span className="nsp-sub-kicker" style={{ marginTop: 0 }} title={g.basis === 'matched' ? ladderNote(g) : undefined}>
               {g.label}{g.scope ? ` · ${shortLens(g.scope, detail.cats.find(c => c.key === g.scope)?.label || g.scope)} only` : ''}{g.basis === 'matched' ? ' · same cards at each grade' : ''}
             </span>
           ) : null}
@@ -209,26 +210,26 @@ function WatchModule({ slug, label, marketData }: { slug: string; label: string;
   const cap = useCap();
   return (
     <section className="nsp-section ns-plate" aria-label="Model families and references">
-      <SectionHead kicker="By family" title={`${label}'s model families`} ctx="typical = median of the past 12 months · read = the family's strongest measured read" />
+      <SectionHead kicker="By family" title={`${label}'s model families`} ctx="one measure per column, blank where a family has none · typical = median of the past 12 months" />
       {families.length ? (
-        <div className="nsp-ledger">
-          {capRows(families, famOpen, cap).map(r => (
-            <Link key={r.slug} href={`/sub/${r.slug.replace(':', '/')}`} className="ns-ledger-row" style={{ textDecoration: 'none', color: 'inherit' }}>
-              <span className="nsp-lk">
-                <span className="t">{r.label.replace(new RegExp(`\\s*·?\\s*${label}$`), '')}</span>
-                <span className="nsp-lsub">{r.lots.toLocaleString()} lots</span>
-              </span>
-              <span className="nsp-lval">
-                <ReadTag r={r} />
-                <span className="nsp-lv">{r.typicalUsd != null ? formatPrice(r.typicalUsd) : '—'}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
+        <>
+          <ReadColsHead first="Family" />
+          <div className="nsp-ledger">
+            {capRows(families, famOpen, cap).map(r => (
+              <Link key={r.slug} href={`/sub/${r.slug.replace(':', '/')}`} className="ns-ledger-row nsp-cols" style={{ textDecoration: 'none', color: 'inherit' }}>
+                <span className="nsp-lk">
+                  <span className="t">{r.label.replace(new RegExp(`\\s*·?\\s*${label}$`), '')}</span>
+                  <span className="nsp-lsub">{r.lots.toLocaleString()} lots</span>
+                </span>
+                <ReadCols r={r} />
+              </Link>
+            ))}
+          </div>
+        </>
       ) : <p className="nsp-note">No model family is tracked for {label} yet.</p>}
       <ShowAll total={families.length} open={famOpen} onToggle={() => setFamOpen(o => !o)} noun="families" cap={cap} />
-      <div style={{ marginTop: 22 }}>
-        <span className="ns-kicker">References</span>
+      <div>
+        <span className="nsp-sub-kicker">References</span>
         {failed ? (
           <p className="nsp-note">The reference book didn&rsquo;t load. <button type="button" className="nsp-more" onClick={retry} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>Try again</button></p>
         ) : refs === null ? (
@@ -255,28 +256,38 @@ function WatchModule({ slug, label, marketData }: { slug: string; label: string;
   );
 }
 
-/** a drill row's headline read, in /sub's words — green/red only on a CI'd
- *  index move or measured demand; a descriptive row prints nothing here */
-function ReadTag({ r }: { r: SubMarketRead }) {
-  if (r.readType === 'index' && r.index) {
-    const v = r.index.changePct;
-    return (
-      <span title={`verified index, ${r.index.horizon}, 95% interval [${r.index.ciLoPct.toFixed(0)}%, ${r.index.ciHiPct.toFixed(0)}%]`}>
-        <span className={`nsp-lv mono ${dirOf(v) ?? ''}`}>{signedPct(v)}</span>
-        <span className="nsp-lsub">{r.index.horizon} verified</span>
+/** A drill row's reads as three FIXED columns — Index · vs estimate · Typical —
+ *  one measure per column, blank where the row has none. A verified index move
+ *  and measured demand are signed and judged (green up, red down); a typical
+ *  price is a level and stays ink. On a phone each figure carries its label. */
+export function ReadCols({ r }: { r: SubMarketRead }) {
+  const idx = r.readType === 'index' && r.index ? r.index : null;
+  const dem = r.readType === 'demand' && r.demandNow != null ? r.demandNow : null;
+  return (
+    <>
+      <span className={`c pct ${idx ? dirOf(idx.changePct) ?? '' : ''}`}
+        title={idx ? `verified index, ${idx.horizon}, 95% interval [${idx.ciLoPct.toFixed(0)}%, ${idx.ciHiPct.toFixed(0)}%]` : undefined}>
+        {idx ? <>{signedPct(idx.changePct)}<small>index, {idx.horizon}</small></> : null}
       </span>
-    );
-  }
-  if (r.readType === 'demand' && r.demandNow != null) {
-    const v = r.demandNow;
-    return (
-      <span>
-        <span className={`nsp-lv mono ${dirOf(v) ?? ''}`}>{signedPct(v)}</span>
-        <span className="nsp-lsub">vs estimate</span>
+      <span className={`c pct ${dem != null ? dirOf(dem) ?? '' : ''}`}>
+        {dem != null ? <>{signedPct(dem)}<small>vs estimate</small></> : null}
       </span>
-    );
-  }
-  return null;
+      <span className="c">
+        {r.typicalUsd != null ? <>{formatPrice(r.typicalUsd)}<small>typical</small></> : null}
+      </span>
+    </>
+  );
+}
+/** the column heads those three sit under (hidden on a phone, where each figure is labelled) */
+export function ReadColsHead({ first }: { first: string }) {
+  return (
+    <div className="nsp-cols nsp-cols-head" aria-hidden>
+      <span>{first}</span>
+      <span className="c" title="A verified index move over its horizon: published only when the 95% interval clears the sign">Index</span>
+      <span className="c" title="Median realized price over the house estimate, trailing year">vs estimate</span>
+      <span className="c" title="Median sale, past 12 months">Typical</span>
+    </div>
+  );
 }
 
 /* ── §4 THE ONE YEARLY LINE ────────────────────────────────────────── */
@@ -310,7 +321,8 @@ export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail
   const gaps = axis.length - points.length;
 
   if (points.length < 3 && lenses.length === 0) return null;
-  const anchor: HeroLine = { key: 'yearly', label: `${name} · yearly median`, color: 'var(--color-fg, #f7f8f8)', unit: 'money', points };
+  const sales = points.reduce((t, p) => t + p.n, 0);
+  const log = usesLogScale(points);
   return (
     <section className="nsp-section ns-plate" aria-label="Yearly median">
       <SectionHead
@@ -319,7 +331,7 @@ export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail
         ctx={`${lensLabel} · a year needs 5+ sales · gaps left open`}
       />
       {lenses.length > 1 && (
-        <div className="nsp-pills" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }} role="group" aria-label="Which sales the line reads">
+        <div className="nsp-pills" role="group" aria-label="Which sales the line reads">
           <button type="button" className="ray-toolbar-pill" data-active={lens === 'all'} aria-pressed={lens === 'all'} onClick={() => setLens('all')}>Every sale</button>
           {lenses.map(l => (
             <button key={l.key} type="button" className="ray-toolbar-pill" data-active={lens === l.key} aria-pressed={lens === l.key} onClick={() => setLens(l.key)}>
@@ -329,31 +341,70 @@ export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail
         </div>
       )}
       {points.length >= 2 ? (
-        <div className="nsp-chart">
-          <HeroChart anchor={anchor} periods={axis} height={170} play={false} compact hideTickLabels={false} />
-        </div>
-      ) : <p className="nsp-note">Too few years with five or more sales to draw a line for this cut.</p>}
-      <p className="nsp-note">
-        The median price of what sold each year — a level that moves with the mix of what came up, not an appreciation rate.
-        {gaps > 0 ? ` ${gaps} ${gaps === 1 ? 'year' : 'years'} inside the span had fewer than five sales and ${gaps === 1 ? 'is' : 'are'} left as a gap.` : ''}
-        {partial ? ` ${partial.y} so far: ${partial.med != null ? `${formatPrice(partial.med)} over ` : ''}${partial.n.toLocaleString()} ${partial.n === 1 ? 'sale' : 'sales'} — not drawn until the year closes.` : ''}
-      </p>
+        <figure className="lx-figure nsp-figure">
+          <div className="lx-figure-head">
+            <p>
+              The median price of what sold each year{cur ? ` (${lensLabel.toLowerCase()} only)` : ''}: {sales.toLocaleString()} {sales === 1 ? 'sale' : 'sales'} over {points.length} years, one dot a year.
+              {log ? ' Log scale: each step up the axis is the same multiple, so a quiet year stays readable beside a record one.' : ''}
+            </p>
+          </div>
+          <DossierChart points={points} periods={axis} unit="money" height={220} label={`${name}, yearly median, ${lensLabel}`} />
+          <figcaption className="lx-figure-cap">
+            A level that moves with the mix of what came up, not an appreciation rate.
+            {gaps > 0 ? ` ${gaps} ${gaps === 1 ? 'year' : 'years'} inside the span had fewer than five sales and ${gaps === 1 ? 'is' : 'are'} left as a gap.` : ''}
+            {partial ? ` ${partial.y} so far: ${partial.med != null ? `${formatPrice(partial.med)} over ` : ''}${partial.n.toLocaleString()} ${partial.n === 1 ? 'sale' : 'sales'} — not drawn until the year closes.` : ''}
+          </figcaption>
+        </figure>
+      ) : (
+        <p className="nsp-note">
+          Too few years with five or more sales to draw a line for this cut.
+          {partial ? ` ${partial.y} so far: ${partial.med != null ? `${formatPrice(partial.med)} over ` : ''}${partial.n.toLocaleString()} ${partial.n === 1 ? 'sale' : 'sales'}.` : ''}
+        </p>
+      )}
     </section>
   );
 }
 
 /* ── §5 RESULTS ────────────────────────────────────────────────────── */
 
+/** a house title set in capitals reads as shouting in a list: cased like the rest */
+const rowTitle = (raw: string | null | undefined): string => {
+  const t = tidyTitle(raw);
+  return isShouting(t) ? unshoutTitle(t) : t;
+};
+const titleKey = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '');
+/** One sale, one row: two houses' feeds (or one feed twice) can file the same
+ *  hammer under a bare title and a "Maker (b. 1974) Title" one. Same price,
+ *  same house, same day and one title inside the other is the same sale; the
+ *  row with the photo (else the first) stays. */
+export function dedupeSales(rows: EntityResultRow[]): EntityResultRow[] {
+  const out: EntityResultRow[] = [];
+  for (const r of rows) {
+    const k = titleKey(tidyTitle(r.t));
+    const at = out.findIndex(o => {
+      if (o.id && o.id === r.id) return true;
+      if (o.p !== r.p || o.h !== r.h || o.d !== r.d) return false;
+      const ok = titleKey(tidyTitle(o.t));
+      return !k || !ok || k.includes(ok) || ok.includes(k);
+    });
+    if (at < 0) out.push(r);
+    else if (!out[at].img && r.img) out[at] = r;
+  }
+  return out;
+}
+
 /** `href`: the lot id to open (its alias when the table keys it so), null =
- *  no lot page answers for it (r8 lot-resolve) — the row prints unlinked */
-function ResultRow({ row, href }: { row: EntityResultRow; href: string | null }) {
-  const t = tidyTitle(row.t);
+ *  no lot page answers for it (r8 lot-resolve) — the row prints unlinked.
+ *  `initial`: the page's own name, for the well of a row with no photo (the
+ *  title's first character read as a rank: "4", "K", "R") */
+function ResultRow({ row, href, initial }: { row: EntityResultRow; href: string | null; initial: string }) {
+  const t = rowTitle(row.t);
   const title = t.length >= 119 ? closeCut(t, 119) : t;
   const img = httpsImg(row.img);
   const body = (
     <>
       <span className="lectr-lot-comp-thumb" aria-hidden>
-        <span>{(title || '?').trim().charAt(0)}</span>
+        <span>{initial}</span>
         {img && <PlateImg src={sizedImg(img, 160)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
       </span>
       <span className="lectr-lot-comp-t">
@@ -375,26 +426,31 @@ const RESULT_ROWS = 6;
 const RESULT_FIRST = 4;
 const LENS_PILL_N = 100;
 
-export function Results({ detail, sold, onEvery }: { detail: EntityDetail; sold: number | null; onEvery?: (() => void) | null }) {
+export function Results({ detail, sold, name, onEvery }: { detail: EntityDetail; sold: number | null; name: string; onEvery?: (() => void) | null }) {
   // a lens earns its own "Top" pill with real depth (≥ LENS_PILL_N sales), three at most
   const lenses = (detail.lensSplit || []).filter(l => l.top.length > 0 && l.n >= LENS_PILL_N).slice(0, 3);
   const [view, setView] = useState<string>('recent');
   const [open, setOpen] = useState(false);
   const first = useMediaQuery(PHONE_Q) ? PHONE_CAP : RESULT_FIRST;
-  const rows = (view === 'recent' ? detail.recent : view === 'top' ? detail.top : (lenses.find(l => l.key === view)?.top || [])).slice(0, RESULT_ROWS);
+  const rows = useMemo(
+    () => dedupeSales(view === 'recent' ? detail.recent : view === 'top' ? detail.top : (lenses.find(l => l.key === view)?.top || [])).slice(0, RESULT_ROWS),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [detail, view],
+  );
   const linkOf = useLotLinks(rows);
   if (!detail.recent.length && !detail.top.length) return null;
   const sorted = view === 'recent'
     ? rows.slice().sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.p - a.p))
     : rows.slice().sort((a, b) => b.p - a.p || (a.d < b.d ? 1 : -1));
+  const initial = (name || '?').trim().charAt(0).toUpperCase();
   return (
-    <section className="nsp-section ns-plate" aria-label="Results">
+    <section id="results" className="nsp-section ns-plate" aria-label="Results">
       <SectionHead
         kicker="Results"
-        title={view === 'recent' ? 'Latest sales' : view === 'top' ? 'Top results' : `Top results · ${shortLens(view, lenses.find(l => l.key === view)?.label || '')}`}
+        title={view === 'recent' ? 'Latest sales' : view === 'top' ? 'Top results' : `Top results, ${shortLens(view, lenses.find(l => l.key === view)?.label || '').toLowerCase()}`}
         ctx="realized, buyer’s premium included"
       />
-      <div className="nsp-pills" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }} role="group" aria-label="Which results">
+      <div className="nsp-pills" role="group" aria-label="Which results">
         <button type="button" className="ray-toolbar-pill" data-active={view === 'recent'} aria-pressed={view === 'recent'} onClick={() => setView('recent')}>Latest</button>
         <button type="button" className="ray-toolbar-pill" data-active={view === 'top'} aria-pressed={view === 'top'} onClick={() => setView('top')}>Top</button>
         {lenses.length > 1 && lenses.map(l => (
@@ -404,19 +460,20 @@ export function Results({ detail, sold, onEvery }: { detail: EntityDetail; sold:
         ))}
       </div>
       <div className="nsp-rows">
-        {(open ? sorted : sorted.slice(0, first)).map((r, i) => <ResultRow key={`${r.id}-${i}`} row={r} href={r.id ? linkOf(r.id) : null} />)}
+        {(open ? sorted : sorted.slice(0, first)).map((r, i) => <ResultRow key={`${r.id}-${i}`} row={r} href={r.id ? linkOf(r.id) : null} initial={initial} />)}
       </div>
-      {!open && sorted.length > first ? (
-        <button type="button" className="nsp-more" aria-expanded={false} onClick={() => setOpen(true)}
-          style={{ display: 'block', background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>
-          Show all {sorted.length} {view === 'recent' ? 'latest sales' : 'top results'}
-        </button>
-      ) : null}
-      {onEvery && sold && sold > sorted.length ? (
-        <button type="button" className="ray-show-more" style={{ marginTop: 14, padding: '7px 20px' }} onClick={onEvery}>
-          Every result, {sold.toLocaleString()}
-        </button>
-      ) : null}
+      <div className="nsp-after">
+        {!open && sorted.length > first ? (
+          <button type="button" className="lx-pill lx-pill--sm" aria-expanded={false} onClick={() => setOpen(true)}>
+            Show all {sorted.length} {view === 'recent' ? 'latest sales' : 'top results'}
+          </button>
+        ) : null}
+        {onEvery && sold && sold > sorted.length ? (
+          <button type="button" className="lx-pill lx-pill--sm" onClick={onEvery}>
+            Every result, {sold.toLocaleString()}
+          </button>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -452,19 +509,15 @@ export function Context({ name, detail, marketData, sportKey, discipline, market
   return (
     <section className="nsp-section ns-plate" aria-label="The markets it trades in">
       <SectionHead kicker="Context" title={`The markets ${name} trades in`} ctx={`sub-market reads across every lot — not ${name}'s own figures`} />
+      <ReadColsHead first="Sub-market" />
       <div className="nsp-ledger">
         {capRows(rows, open, cap).map(r => (
-          <Link key={r.slug} href={`/sub/${r.slug.replace(':', '/')}`} className="ns-ledger-row" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <Link key={r.slug} href={`/sub/${r.slug.replace(':', '/')}`} className="ns-ledger-row nsp-cols" style={{ textDecoration: 'none', color: 'inherit' }}>
             <span className="nsp-lk">
               <span className="t">{r.label}</span>
               <span className="nsp-lsub">{r.lots.toLocaleString()} lots</span>
             </span>
-            <span className="nsp-lval">
-              <ReadTag r={r} />
-              {r.typicalUsd != null
-                ? <><span className="nsp-lsub" style={{ marginLeft: 0 }}>typical</span><span className="nsp-lv">{formatPrice(r.typicalUsd)}</span></>
-                : <span className="nsp-lsub" style={{ marginLeft: 0 }}>too few sales to typify</span>}
-            </span>
+            <ReadCols r={r} />
           </Link>
         ))}
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useDialogFocus } from './useDialogFocus';
 import { sportOfLot } from '../lib/submarkets';
 import { createPortal } from 'react-dom';
@@ -146,21 +146,25 @@ export const FEEDSHEET_CSS = `
           overscroll-behavior: contain;
           padding: 4px 18px 16px;
         }
+        /* (Nov 30) section heads are sentence-case kickers (lectr-system
+           .lx-kicker), not tracked-uppercase microcaps */
         .ray-feedsheet-head {
           font-family: var(--font-sans), sans-serif;
-          font-size: 10.5px; font-weight: 700;
-          letter-spacing: 0.16em; text-transform: uppercase;
+          font-size: var(--t-label, 13px); font-weight: 400;
+          letter-spacing: 0; text-transform: none;
           color: var(--color-text-muted);
           padding: 16px 2px 10px;
         }
         .ray-feedsheet-chips { display: flex; flex-wrap: wrap; gap: 8px; }
         .ray-feedsheet-chips .ray-toolbar-pill { min-height: 44px; }
+        /* a picked category is ink like every other picked chip (gold is
+           not a control colour) */
         .ray-feedsheet-catpill[data-active=true] {
-          background: var(--color-butter);
-          border-color: var(--color-butter);
-          color: var(--color-butter-ink, #1C1712);
+          background: var(--color-fg);
+          border-color: var(--color-fg);
+          color: var(--color-bg);
         }
-        .ray-feedsheet-catpill[data-active=true] i { color: color-mix(in srgb, var(--color-butter-ink, #1C1712) 62%, transparent); }
+        .ray-feedsheet-catpill[data-active=true] i { color: color-mix(in srgb, var(--color-bg) 72%, transparent); }
         .ray-feedsheet-foot {
           flex: none; display: flex; align-items: center; gap: 12px;
           padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
@@ -169,20 +173,21 @@ export const FEEDSHEET_CSS = `
         .ray-feedsheet-clear {
           border: none; background: none; cursor: pointer;
           font-family: var(--font-sans), sans-serif;
-          font-size: 14px; font-weight: 600;
-          color: var(--color-text-muted);
+          font-size: 14px; font-weight: 450;
+          color: var(--color-text-secondary);
           padding: 12px 10px; min-height: 44px;
         }
         .ray-feedsheet-clear:hover { color: var(--color-fg); }
         .ray-feedsheet-done {
+          /* THE primary of the sheet: the ink pill (lectr-system) */
           flex: 1; border: none; cursor: pointer;
-          background: var(--color-butter);
-          color: var(--color-butter-ink, #1C1712);
+          background: var(--color-fg);
+          color: var(--color-bg);
           font-family: var(--font-sans), sans-serif;
-          font-size: 15px; font-weight: 700;
-          border-radius: 12px; padding: 13px 16px; min-height: 46px;
+          font-size: 15px; font-weight: 450;
+          border-radius: var(--r-pill, 999px); padding: 13px 16px; min-height: 46px;
         }
-        .ray-feedsheet-done:active { filter: brightness(0.96); }
+        .ray-feedsheet-done:active { transform: scale(0.98); }
 `;
 
 export default function FeedToolbar({
@@ -516,12 +521,13 @@ export default function FeedToolbar({
       onClick={e => e.stopPropagation()}
       style={{
         position: 'fixed', top: catPos.top, left: catPos.left, zIndex: 60, minWidth: 224,
-        background: 'var(--color-bg-elevated)', border: '1px solid var(--color-border)',
-        borderRadius: 10, padding: 6, boxShadow: '0 14px 34px -18px rgba(8,6,3,0.85)',
+        background: 'var(--color-bg-elevated)', border: '1px solid var(--color-border-mid)',
+        borderRadius: 'var(--r-ctl, 10px)', padding: 6, boxShadow: 'var(--ring-shadow, 0 2px 4px rgba(28, 25, 23, 0.04))',
       }}
+      className="ray-cat-menu"
     >
-      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.13em', textTransform: 'uppercase', color: 'var(--color-text-muted)', padding: '6px 10px 7px', borderBottom: '1px solid var(--hairline)', marginBottom: 4 }}>
-        The categories
+      <div className="lx-kicker" style={{ padding: '6px 10px 7px', borderBottom: '1px solid var(--hairline)', marginBottom: 4 }}>
+        Categories
       </div>
       {verticals.map(v => (
         <button
@@ -586,8 +592,13 @@ export default function FeedToolbar({
   // category chip in the lead row is its own announcement.
   const sortTouched =
     filters.sort !== FEED_DEFAULTS.sort && !(filters.belowOnly && filters.sort === 'gap-desc');
-  const sheetActiveCount =
-    (sortTouched ? 1 : 0) +
+  // (Nov 30) the ONE "Filters · n" pill: n is every lens the panel (desktop)
+  // or the sheet (phone) holds. Sort counts only on a phone — its chips live
+  // in the sheet there; on desktop they sit in the row beside the pill.
+  const lensCount =
+    (filters.belowOnly ? 1 : 0) +
+    (filters.vertical !== null ? 1 : 0) +
+    (filters.subj ? 1 : 0) +
     (filters.sport !== null ? 1 : 0) +
     (filters.maker !== null ? 1 : 0) +
     (filters.cat !== null ? 1 : 0) +
@@ -597,10 +608,36 @@ export default function FeedToolbar({
     (filters.maxUsd !== null ? 1 : 0) +
     (filters.newOnly ? 1 : 0) +
     filters.fx.length;
-  const sheetHasContent =
-    showSortChrome || houses.length > 1 ||
-    sports.length > 0 || makers.length > 0 || categories.length > 0 ||
-    (market === 'all' && verticals.length > 0);
+  const filterCount = lensCount + (isMobile && sortTouched ? 1 : 0);
+  // the desktop panel: closed until asked for — but a view that arrives with
+  // lenses on (a shared link, a restored view) opens on them
+  const [panelOpen, setPanelOpen] = useState<boolean | null>(null);
+  const panelOn = panelOpen ?? lensCount > 0;
+  const panelId = useId();
+
+  // the below-market lens (the panel's first control; the sheet's first chip)
+  const toggleBelow = () => {
+    const on = !filters.belowOnly;
+    if (on) {
+      // remember what the reader had, then rank by the gap
+      preLensSort.current = filters.sort;
+      set({ belowOnly: true, sort: 'gap-desc' });
+    } else {
+      // lens off: restore the pre-lens sort — unless the reader
+      // explicitly re-sorted while inside the lens (keep that)
+      set({ belowOnly: false, sort: filters.sort === 'gap-desc' ? preLensSort.current : filters.sort });
+    }
+  };
+  const lensPill = belowCount > 0 || pending ? (
+    <button
+      className="ray-toolbar-pill ray-toolbar-pill-signal"
+      data-active={filters.belowOnly}
+      aria-pressed={filters.belowOnly}
+      onClick={toggleBelow}
+    >
+      Below market <i>{pending ? '—' : belowCount}</i>
+    </button>
+  ) : null;
 
   // THE SHEET — everything the desktop pill rows say, said once, at thumb
   // height. Same state, same handlers: nothing here duplicates `filters`.
@@ -620,6 +657,12 @@ export default function FeedToolbar({
       >
         <div className="ray-feedsheet-grip" aria-hidden="true" />
         <div className="ray-feedsheet-body">
+          {lensPill && (
+            <>
+              <div className="ray-feedsheet-head">Signal</div>
+              <div className="ray-feedsheet-chips">{lensPill}</div>
+            </>
+          )}
           {showSortChrome && (
             <>
               <div className="ray-feedsheet-head">Sort</div>
@@ -790,8 +833,20 @@ export default function FeedToolbar({
     document.body
   ) : null;
 
+  const sortKeys = ([
+    ['priority', 'Matters most'],
+    ['soonest', 'Soonest'],
+    ['gap-desc', 'Biggest gap'],
+    ...(hasBidState ? ([['bids-desc', 'Most bids']] as [FeedSort, string][]) : []),
+    ...(hasFirstSeen ? ([['newest', 'Newest']] as [FeedSort, string][]) : []),
+  ] as [FeedSort, string][]);
+
   return (
     <>
+    {/* (Nov 30) ONE ROW, and only this row sticks: search, the sort chips, and
+        a "Filters · n" pill that opens everything else (a panel on desktop,
+        the sheet on a phone). The bar used to stack up to five rows of pills
+        — three of them ink-filled — over the first lot. Opaque ground. */}
     <div ref={barRef} className="ray-toolbar" data-stuck={stuck || undefined} role="search" aria-label="Find lots">
       {/* hydration-safe scoped styles — NEVER a raw-text style child */}
       <style dangerouslySetInnerHTML={{ __html: `
@@ -803,32 +858,25 @@ ${FEEDSHEET_CSS}
           background-position: calc(100% - 13px) 52%, calc(100% - 9px) 52%;
           background-size: 4px 4px, 4px 4px; background-repeat: no-repeat;
         }
-        @media (max-width: 767px) {
-          /* the one lead row breathes a little tighter so lens + category +
-             sort-and-filter sit on a single line at 390px */
-          .ray-toolbar-row-lead { gap: 5px !important; }
-          .ray-toolbar-row-lead > .ray-toolbar-pill { padding-left: 10px; padding-right: 10px; font-size: 12.5px; gap: 5px; min-height: 44px; }
-          .ray-toolbar-row-lead .ray-toolbar-divider { display: none; }
-        }
       ` }} />
-      <div className="ray-toolbar-row">
+      <div className="ray-toolbar-row ray-toolbar-row-main">
         <div className="ray-toolbar-search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.8-3.8" />
+            <path d="M21 21l-4.35-4.35" />
           </svg>
           <input
             type="search"
             value={filters.query}
             onChange={e => set({ query: e.target.value })}
-            placeholder="Search maker, work, reference…"
+            placeholder="Filter by maker, title, reference…"
             aria-label="Search lots"
             aria-keyshortcuts="/"
           />
           {filters.query && (
             <button className="ray-toolbar-clearq" onClick={() => set({ query: '' })} aria-label="Clear search">
               <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true" style={{ display: 'inline-block', verticalAlign: 'middle' }}>
-                <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
               </svg>
             </button>
           )}
@@ -836,29 +884,23 @@ ${FEEDSHEET_CSS}
 
         {showSortChrome && !isMobile && (
           <div className="ray-toolbar-sorts" role="radiogroup" aria-label="Sort lots">
-            {([
-              ['priority', 'Matters most'],
-              ['soonest', 'Soonest'],
-              ['gap-desc', 'Biggest gap'],
-              ...(hasBidState ? ([['bids-desc', 'Most bids']] as [FeedSort, string][]) : []),
-              ...(hasFirstSeen ? ([['newest', 'Newest']] as [FeedSort, string][]) : []),
-            ] as [FeedSort, string][]).map(([key, label]) => (
+            {sortKeys.map(([key, label]) => (
               <button
                 key={key}
                 role="radio"
                 aria-checked={filters.sort === key}
-                className="ray-toolbar-pill"
+                className="lx-chip"
                 data-active={filters.sort === key}
                 onClick={() => set({ sort: key })}
               >
                 {label}
               </button>
             ))}
-            {/* One Estimate pill: tap to sort by estimate, tap again to flip */}
+            {/* One Estimate chip: tap to sort by estimate, tap again to flip */}
             <button
               role="radio"
               aria-checked={estActive}
-              className="ray-toolbar-pill"
+              className="lx-chip"
               data-active={estActive}
               onClick={() => set({ sort: estActive ? (filters.sort === 'est-desc' ? 'est-asc' : 'est-desc') : 'est-desc' })}
               aria-label={`Sort by estimate, ${filters.sort === 'est-asc' ? 'lowest' : 'highest'} first`}
@@ -868,99 +910,91 @@ ${FEEDSHEET_CSS}
           </div>
         )}
 
+        <button
+          type="button"
+          className="lx-pill lx-pill--sm lx-pill--quiet ray-toolbar-filters"
+          aria-haspopup={isMobile ? 'dialog' : undefined}
+          aria-expanded={isMobile ? sheetOpen : panelOn}
+          aria-controls={isMobile ? undefined : panelId}
+          data-on={filterCount > 0 || undefined}
+          onClick={e => { if (isMobile) { openSheet(e); return; } setPanelOpen(!panelOn); }}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 7h16M7 12h10M10 17h4" />
+          </svg>
+          Filters{filterCount > 0 ? ` · ${filterCount}` : ''}
+        </button>
+
         {showSortChrome && showToggle && !isMobile && (
           <span className="ray-viewtoggle" role="radiogroup" aria-label="Feed layout">
-            <button role="radio" aria-checked={view === 'grid'} aria-label="Card view" data-active={view === 'grid'} onClick={() => onViewChange('grid')}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
+            <button role="radio" aria-checked={view === 'grid'} aria-label="Card view" data-lx-tip="Cards" data-active={view === 'grid'} onClick={() => onViewChange('grid')}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
             </button>
-            <button role="radio" aria-checked={view === 'table'} aria-label="Table view" data-active={view === 'table'} onClick={() => onViewChange('table')}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            <button role="radio" aria-checked={view === 'table'} aria-label="Table view" data-lx-tip="Table" data-active={view === 'table'} onClick={() => onViewChange('table')}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
           </span>
         )}
       </div>
+    </div>
 
-      {/* LEAD ROW — never scrolled, never masked: the signal lens + the
-          category control live here so they are always visible and the
-          portal menu can never be clipped (v1 rendered it inside the masked
-          scroll row — invisible; the trigger also scrolled away on mobile). */}
-      <div className="ray-toolbar-row ray-toolbar-row-lead" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        {(belowCount > 0 || pending) && (
-          <>
-            <button
-              className="ray-toolbar-pill ray-toolbar-pill-signal"
-              data-active={filters.belowOnly}
-              onClick={() => {
-                const on = !filters.belowOnly;
-                if (on) {
-                  // remember what the reader had, then rank by the gap
-                  preLensSort.current = filters.sort;
-                  set({ belowOnly: true, sort: 'gap-desc' });
-                } else {
-                  // lens off: restore the pre-lens sort — unless the reader
-                  // explicitly re-sorted while inside the lens (keep that)
-                  set({ belowOnly: false, sort: filters.sort === 'gap-desc' ? preLensSort.current : filters.sort });
-                }
-              }}
-            >
-              ● Below market <i>{pending ? '—' : belowCount}</i>
-            </button>
-            <span className="ray-toolbar-divider" aria-hidden="true" />
-          </>
-        )}
+    {/* THE TAIL — everything a reader sets once and then reads under: it
+        scrolls away with the page instead of pinning a slab over the table */}
+    <div className="ray-toolbar-tail">
+      {!isMobile && panelOn && (
+        <div id={panelId} className="ray-toolbar-panel" role="group" aria-label="Filters">
+          {/* LEAD ROW — never scrolled, never masked: the signal lens + the
+              category control live here so the portal menu can never be
+              clipped (v1 rendered it inside the masked scroll row). */}
+          <div className="ray-toolbar-row ray-toolbar-row-lead" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {lensPill && (
+              <>
+                {lensPill}
+                <span className="ray-toolbar-divider" aria-hidden="true" />
+              </>
+            )}
 
-        {market === 'all' && (verticals.length > 0 || pending) && filters.vertical == null && (
-          <button
-            ref={catTriggerRef}
-            className="ray-toolbar-pill ray-cat-pill-primary"
-            aria-haspopup={isMobile ? 'dialog' : 'menu'}
-            aria-expanded={isMobile ? sheetOpen : catOpen}
-            // ONE coherent mobile behavior: every category tap opens the
-            // SHEET (its Category section) — the little floating menu is a
-            // pointer instrument; on a phone all composing happens in one
-            // place, thumb-height.
-            onClick={e => { e.stopPropagation(); if (isMobile) { openSheet(e); return; } catOpen ? setCatOpen(false) : openCat(); }}
-          >
-            {isMobile ? 'Category' : 'Choose a category'} <Flick size={10} style={{ transform: 'rotate(90deg)' }} />
-          </button>
-        )}
-        {market === 'all' && filters.vertical != null && (() => {
-          const v = verticals.find(x => x.key === filters.vertical);
-          return (
-            <>
+            {market === 'all' && (verticals.length > 0 || pending) && filters.vertical == null && (
+              // (Nov 30) a quiet pill: the category chooser was a third
+              // ink-filled primary in the bar
               <button
-                className="ray-toolbar-pill"
-                data-active
-                // mobile: the chip opens the sheet like every other category
-                // tap (clearing lives in the sheet — All categories / Clear
-                // all); desktop keeps its one-tap clear
-                aria-haspopup={isMobile ? 'dialog' : undefined}
-                aria-expanded={isMobile ? sheetOpen : undefined}
-                title={isMobile ? 'Change category' : 'Clear category'}
-                onClick={e => { if (isMobile) { e.stopPropagation(); openSheet(e); return; } set({ vertical: null, maker: null, sport: null, category: null, cat: null, sub: null }); }}
+                ref={catTriggerRef}
+                className="ray-toolbar-pill ray-cat-pill"
+                aria-haspopup="menu"
+                aria-expanded={catOpen}
+                onClick={e => { e.stopPropagation(); catOpen ? setCatOpen(false) : openCat(); }}
               >
-                {v ? v.label : filters.vertical} {v && <i>{v.n}</i>}
+                Category <Flick size={10} style={{ transform: 'rotate(90deg)' }} />
               </button>
-              {!isMobile && (
-                <button ref={catTriggerRef} className="ray-toolbar-pill ray-cat-pill" aria-haspopup="menu" aria-expanded={catOpen} onClick={e => { e.stopPropagation(); catOpen ? setCatOpen(false) : openCat(); }}>
-                  Change category
-                </button>
-              )}
-            </>
-          );
-        })()}
-        {scopeChip && (
-          <button className="ray-toolbar-pill" data-active title="Clear" onClick={() => set(scopeChip.clear)}>
-            {scopeChip.label} {scopeChip.n > 0 && <i>{scopeChip.n}</i>}
-          </button>
-        )}
-        {market !== 'all' && onMarketReset && (
-          <button className="ray-toolbar-pill" onClick={onMarketReset}>
-            <Flick size={10} style={{ transform: 'scaleX(-1)', marginLeft: 0, marginRight: 5 }} /> Total market
-          </button>
-        )}
-        {!isMobile && (
-          <>
+            )}
+            {market === 'all' && filters.vertical != null && (() => {
+              const v = verticals.find(x => x.key === filters.vertical);
+              return (
+                <>
+                  <button
+                    className="ray-toolbar-pill"
+                    data-active
+                    title="Clear category"
+                    onClick={() => set({ vertical: null, maker: null, sport: null, category: null, cat: null, sub: null })}
+                  >
+                    {v ? v.label : filters.vertical} {v && <i>{v.n}</i>}
+                  </button>
+                  <button ref={catTriggerRef} className="ray-toolbar-pill ray-cat-pill" aria-haspopup="menu" aria-expanded={catOpen} onClick={e => { e.stopPropagation(); catOpen ? setCatOpen(false) : openCat(); }}>
+                    Change category
+                  </button>
+                </>
+              );
+            })()}
+            {scopeChip && (
+              <button className="ray-toolbar-pill" data-active title="Clear" onClick={() => set(scopeChip.clear)}>
+                {scopeChip.label} {scopeChip.n > 0 && <i>{scopeChip.n}</i>}
+              </button>
+            )}
+            {market !== 'all' && onMarketReset && (
+              <button className="ray-toolbar-pill" onClick={onMarketReset}>
+                <Flick size={10} style={{ transform: 'scaleX(-1)', marginLeft: 0, marginRight: 5 }} /> Total market
+              </button>
+            )}
             {/* a scoped book (a maker page) has no category / market pill
                 here: the lens's own divider already separates the windows */}
             {(market === 'all' || onMarketReset) && <span className="ray-toolbar-divider" aria-hidden="true" />}
@@ -991,67 +1025,71 @@ ${FEEDSHEET_CSS}
             </select>
             {filters.cat && <FollowChip follow={catFollow(filters.cat, filters.sub)} />}
             {filters.house && <FollowChip follow={houseFollow(filters.house)} />}
-          </>
-        )}
-        {isMobile && sheetHasContent && (
-          <button
-            className="ray-toolbar-pill ray-feedsheet-trigger"
-            aria-haspopup="dialog"
-            aria-expanded={sheetOpen}
-            onClick={openSheet}
-          >
-            Sort &amp; filter{sheetActiveCount > 0 && <i>{sheetActiveCount}</i>} <Flick size={10} style={{ transform: 'rotate(90deg)' }} />
-          </button>
-        )}
-        {catMenu}
-        {sheet}
-      </div>
-    </div>
+          </div>
 
-    {/* THE TAIL — the rows a reader sets once and then reads under: they
-        scroll away with the page instead of pinning a 4-row slab over the
-        table (sports' refine chips made the stuck bar ~265px at 1440) */}
-    <div className="ray-toolbar-tail">
-      {/* REFINE ROW — only once a category exists (top pills or the chooser):
-          sports / makers / mediums scroll behind the fade as before. */}
-      {!isMobile && !pending && (sports.length > 0 || makers.length > 0 || categories.length > 0) && (
-        <div className="ray-toolbar-row ray-toolbar-row-filters ray-markets-fade">
-        {sports.map(([sport, n]) => (
-          <button
-            key={sport}
-            className="ray-toolbar-pill"
-            data-active={filters.sport === sport}
-            onClick={() => set({ sport: filters.sport === sport ? null : sport })}
-          >
-            {SPORT_SHOWN[sport] ?? sport} <i>{n}</i>
-          </button>
-        ))}
+          {/* REFINE ROW — only once a category exists (top pills or the chooser):
+              sports / makers / mediums scroll behind the fade as before. */}
+          {!pending && (sports.length > 0 || makers.length > 0 || categories.length > 0) && (
+            <div className="ray-toolbar-row ray-toolbar-row-filters ray-markets-fade">
+            {sports.map(([sport, n]) => (
+              <button
+                key={sport}
+                className="ray-toolbar-pill"
+                data-active={filters.sport === sport}
+                aria-pressed={filters.sport === sport}
+                onClick={() => set({ sport: filters.sport === sport ? null : sport })}
+              >
+                {SPORT_SHOWN[sport] ?? sport} <i>{n}</i>
+              </button>
+            ))}
 
-        {sports.length > 0 && makers.length > 0 && <span className="ray-toolbar-divider" aria-hidden="true" />}
+            {sports.length > 0 && makers.length > 0 && <span className="ray-toolbar-divider" aria-hidden="true" />}
 
-        {makers.map(([slug, n]) => (
-          <button
-            key={slug}
-            className="ray-toolbar-pill"
-            data-active={filters.maker === slug}
-            disabled={n === 0 && filters.maker !== slug}
-            onClick={() => set({ maker: filters.maker === slug ? null : slug })}
-          >
-            {ARTIST_LABEL[slug] || slug} <i>{n}</i>
-          </button>
-        ))}
+            {makers.map(([slug, n]) => (
+              <button
+                key={slug}
+                className="ray-toolbar-pill"
+                data-active={filters.maker === slug}
+                aria-pressed={filters.maker === slug}
+                disabled={n === 0 && filters.maker !== slug}
+                onClick={() => set({ maker: filters.maker === slug ? null : slug })}
+              >
+                {ARTIST_LABEL[slug] || slug} <i>{n}</i>
+              </button>
+            ))}
 
-        {categories.length > 0 && (sports.length > 0 || makers.length > 0) && <span className="ray-toolbar-divider" aria-hidden="true" />}
+            {categories.length > 0 && (sports.length > 0 || makers.length > 0) && <span className="ray-toolbar-divider" aria-hidden="true" />}
 
-        {subPillsOf(true)}
+            {subPillsOf(true)}
+            </div>
+          )}
+
+          {!pending && facets.length > 0 && (
+            <div className="ray-toolbar-row ray-toolbar-row-filters ray-markets-fade" role="group" aria-label="Narrow">
+              {facetPillsOf(true)}
+            </div>
+          )}
         </div>
       )}
 
-      {!isMobile && !pending && facets.length > 0 && (
-        <div className="ray-toolbar-row ray-toolbar-row-filters ray-markets-fade" role="group" aria-label="Narrow">
-          {facetPillsOf(true)}
+      {/* a phone composes in the sheet; the two pills that are not lenses of
+          it (a scope that clears, the way back to the total market) sit here */}
+      {isMobile && (scopeChip || (market !== 'all' && onMarketReset)) && (
+        <div className="ray-toolbar-row">
+          {scopeChip && (
+            <button className="ray-toolbar-pill" data-active title="Clear" onClick={() => set(scopeChip.clear)}>
+              {scopeChip.label} {scopeChip.n > 0 && <i>{scopeChip.n}</i>}
+            </button>
+          )}
+          {market !== 'all' && onMarketReset && (
+            <button className="ray-toolbar-pill" onClick={onMarketReset}>
+              <Flick size={10} style={{ transform: 'scaleX(-1)', marginLeft: 0, marginRight: 5 }} /> Total market
+            </button>
+          )}
         </div>
       )}
+      {catMenu}
+      {sheet}
 
       {/* Count + Clear live OUTSIDE the masked scroll row — the fade mask
           must never dissolve the one control that undoes a filter. */}

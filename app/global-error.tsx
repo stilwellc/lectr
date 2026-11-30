@@ -20,30 +20,64 @@ export default function GlobalError({ error, reset }: { error: Error; reset: () 
     resetLectrStorage();
     window.location.reload();
   };
+  // (Nov 30) the same shell as every page — a bar above, a footer below, the
+  // system H1, ONE ink pill — but drawn here by hand: this boundary replaces
+  // the root layout, so the providers the real nav and colophon read (the
+  // account, the market, the search palette) are not mounted, and the
+  // stylesheet may not be either. Plain links, inline styles, nothing that
+  // can fail a second time.
+  const ink = '#1C1917', ground = '#FDFCFC', ink3 = '#6B655D', line = 'rgba(28,25,23,0.12)';
+  const pill = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: '0 18px', borderRadius: 999, fontSize: 14, fontWeight: 450, lineHeight: 1, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'none', whiteSpace: 'nowrap' } as const;
+  const quiet = { ...pill, background: 'transparent', color: ink, border: `1px solid ${line}` } as const;
+  const navLink = { display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 10px', fontSize: 14, color: ink, textDecoration: 'none' } as const;
   return (
     <html lang="en">
-      <body style={{ margin: 0, background: '#FDFCFC', color: '#1C1917', fontFamily: 'Inter, system-ui, sans-serif' }}>
-        <main style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: 24, textAlign: 'center' }}>
-          <h1 style={{ fontSize: 30, fontWeight: 340, letterSpacing: '-0.02em', margin: 0 }}>Something went sideways</h1>
-          <p style={{ fontSize: 14, color: '#6B655D', margin: '10px 0 22px', maxWidth: 400 }}>
-            The desk hit an unexpected error. Reloading usually clears it.
-          </p>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={() => reset()} style={{ background: '#1C1917', color: '#FDFCFC', border: 'none', padding: '9px 18px', borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-              Try again
-            </button>
-            <a href="/" style={{ display: 'inline-flex', alignItems: 'center', padding: '9px 18px', borderRadius: 8, fontSize: 14, border: '1px solid rgba(28,25,23,0.18)', color: '#1C1917', textDecoration: 'none' }}>
-              Back to the market
-            </a>
-          </div>
-          <p style={{ fontSize: 13, color: '#6B655D', margin: '26px 0 8px', maxWidth: 400, lineHeight: 1.5 }}>
-            Still stuck after a reload? Clear what lectr keeps in this browser — follows made while signed out, what it
-            learned here, your quick-start answers and view settings. Saved lots and your account are not touched.
-          </p>
-          <button onClick={resetDevice} disabled={resetting} style={{ background: 'transparent', color: '#1C1917', border: '1px solid rgba(28,25,23,0.18)', padding: '9px 18px', borderRadius: 8, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
-            {resetting ? 'Resetting…' : 'Reset this device’s lectr data'}
-          </button>
-        </main>
+      <body style={{ margin: 0, background: ground, color: ink, fontFamily: 'Inter, system-ui, sans-serif' }}>
+        <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+          <header style={{ borderBottom: `1px solid ${line}`, background: ground }}>
+            <nav aria-label="Sections" style={{ maxWidth: 1200, margin: '0 auto', padding: '8px 16px', minHeight: 48, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <a href="/" aria-label="lectr — home" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, marginRight: 12 }}>
+                <img src="/brand/lectr-ink-nav.png" alt="lectr" style={{ height: 26, width: 'auto', display: 'block' }} />
+              </a>
+              <a href="/" style={navLink}>Overview</a>
+              <a href="/value" style={navLink}>Value</a>
+              <a href="/makers" style={navLink}>Makers</a>
+              <a href="/analytics" style={navLink}>Analytics</a>
+              <a href="/profile" style={navLink}>My profile</a>
+            </nav>
+          </header>
+          <main style={{ flex: '1 0 auto', width: '100%', maxWidth: 1200, margin: '0 auto', boxSizing: 'border-box', padding: 'clamp(56px, 14vh, 140px) 16px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 16 }}>
+            <h1 style={{ fontSize: 'clamp(40px, 5.2vw, 64px)', fontWeight: 320, letterSpacing: '-0.03em', lineHeight: 1.04, margin: 0, maxWidth: '16ch' }}>Something went sideways.</h1>
+            <p style={{ fontSize: 17, lineHeight: 1.55, color: ink3, margin: 0, maxWidth: '60ch' }}>
+              The desk hit an unexpected error. Reloading usually clears it.
+            </p>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
+              <button onClick={() => reset()} style={{ ...pill, background: ink, color: ground, border: '1px solid transparent' }}>
+                Try again
+              </button>
+              <a href="/" style={quiet}>
+                Back to the market
+              </a>
+            </div>
+            <p style={{ fontSize: 14, color: ink3, margin: '24px 0 0', maxWidth: '60ch', lineHeight: 1.5 }}>
+              Still stuck after a reload? Clear what lectr keeps in this browser — follows made while signed out, what it
+              learned here, your quick-start answers and view settings. Saved lots and your account are not touched.
+            </p>
+            <div>
+              <button onClick={resetDevice} disabled={resetting} style={quiet}>
+                {resetting ? 'Resetting…' : 'Reset this device’s lectr data'}
+              </button>
+            </div>
+          </main>
+          <footer style={{ borderTop: `1px solid ${line}` }}>
+            <div style={{ maxWidth: 1200, margin: '0 auto', padding: '20px 16px 28px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 20px', fontSize: 13, color: ink3 }}>
+              <span suppressHydrationWarning>© {new Date().getFullYear()} lectr · auction intelligence</span>
+              <a href="/receipts" style={{ ...navLink, fontSize: 13, padding: 0, minHeight: 40 }}>The record</a>
+              <a href="/about" style={{ ...navLink, fontSize: 13, padding: 0, minHeight: 40 }}>How it works</a>
+              <a href="/blog" style={{ ...navLink, fontSize: 13, padding: 0, minHeight: 40 }}>Notes from the desk</a>
+            </div>
+          </footer>
+        </div>
       </body>
     </html>
   );

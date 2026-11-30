@@ -66,7 +66,7 @@ export function EditionButton() {
   }, [desk, i]);
   return (
     <>
-      <button type="button" className="ray-toolbar-pill ck-edition-btn" onClick={() => void build()} aria-haspopup="dialog" aria-expanded={open}>
+      <button type="button" className="lx-pill ck-edition-btn" onClick={() => void build()} aria-haspopup="dialog" aria-expanded={open}>
         Today’s edition
       </button>
       {open && <EditionSheet html={html} state={state} dateLabel={dateLabel} onClose={() => setOpen(false)} />}

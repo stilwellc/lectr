@@ -34,16 +34,16 @@ export default function Q2Sports() {
         para: <>The card that defined a generation of the hobby: LeBron&rsquo;s 2003-04 Upper Deck Exquisite Rookie Patch Autograph, the piece every modern RPA is measured against. It brought $2,928,000 at Goldin&rsquo;s June sale — the top sports result of the quarter, edging out a $2.81M Wayne Gretzky final-Oilers jersey and a $2.56M Shohei Ohtani 1/1 SuperFractor. Three of the quarter&rsquo;s four biggest lots were cards; the modern rookie market, not vintage memorabilia, set the ceiling. It is also the standing record for the entire sports-cards collection we track — the ceiling of a 290,000-lot corpus rests on a single 2003 card.</>,
       }}
       topSales={[
-        { title: 'LeBron James — 2003-04 Upper Deck Exquisite Rookie Patch Autograph #78', priceUsd: 2_928_000, house: 'Goldin', date: '2026-06-29', maker: 'sports-cards' },
-        { title: "Wayne Gretzky — final Edmonton Oilers jersey, 1988 Stanley Cup Final Game 4, photo-matched", priceUsd: 2_806_000, house: 'Goldin', date: '2026-04-26', maker: 'game-used' },
-        { title: 'Shohei Ohtani — 2018 Topps Chrome 1/1 SuperFractor rookie card', priceUsd: 2_562_229, house: 'Goldin', date: '2026-06-29', maker: 'sports-cards' },
-        { title: '1952 Topps #311 Mickey Mantle — PSA NM-MT 8', priceUsd: 1_830_000, house: 'Goldin', date: '2026-06-21', maker: 'sports-cards' },
-        { title: 'Kobe Bryant / LeBron James / Stephen Curry / Luka Dončić — game-used group', priceUsd: 1_342_000, house: 'Goldin', date: '2026-06-29', maker: 'game-used' },
-        { title: 'Shai Gilgeous-Alexander — 2026 Topps Chrome Gold Logoman autograph relic #GLM-1', priceUsd: 1_061_400, house: 'Goldin', date: '2026-06-07', maker: 'sports-cards' },
-        { title: '2016 Panini Immaculate Collection Logoman rookie patch autograph', priceUsd: 1_012_600, house: 'Goldin', date: '2026-05-10', maker: 'sports-cards' },
-        { title: '1958 Alifabolaget #635 Pelé rookie card — PSA MINT 9 (Pop 6)', priceUsd: 976_000, house: 'Goldin', date: '2026-06-14', maker: 'sports-cards' },
-        { title: '2003-04 Upper Deck SP Authentic Triple Signatures — LeBron / Jordan / Bird', priceUsd: 762_500, house: 'Goldin', date: '2026-05-10', maker: 'sports-cards' },
-        { title: '2010 Panini National Treasures rookie patch autograph #206', priceUsd: 622_200, house: 'Goldin', date: '2026-04-12', maker: 'sports-cards' },
+        { title: 'LeBron James — 2003-04 Upper Deck Exquisite Rookie Patch Autograph #78', priceUsd: 2_928_000, house: 'Goldin', date: '2026-06-29', maker: 'sports-cards', id: 'goldin-202603-2415-1559-28920969-4255-4ef8-a4c8-1338eba9fb2a' },
+        { title: "Wayne Gretzky — final Edmonton Oilers jersey, 1988 Stanley Cup Final Game 4, photo-matched", priceUsd: 2_806_000, house: 'Goldin', date: '2026-04-26', maker: 'game-used', id: 'goldin-202512-1012-5441-5163d922-5f75-485a-a40b-4308d9739fac' },
+        { title: 'Shohei Ohtani — 2018 Topps Chrome 1/1 SuperFractor rookie card', priceUsd: 2_562_229, house: 'Goldin', date: '2026-06-29', maker: 'sports-cards', id: 'goldin-202604-2020-2306-7e28f909-9a40-4061-99ca-ee2c12f27a9c' },
+        { title: '1952 Topps #311 Mickey Mantle — PSA NM-MT 8', priceUsd: 1_830_000, house: 'Goldin', date: '2026-06-21', maker: 'sports-cards', id: 'goldin-202603-1918-5453-66b3b0be-1447-40be-be86-73f122e54e51' },
+        { title: 'Kobe Bryant / LeBron James / Stephen Curry / Luka Dončić — game-used group', priceUsd: 1_342_000, house: 'Goldin', date: '2026-06-29', maker: 'game-used', id: 'goldin-202605-1915-2628-8b9d16a0-a668-42d2-b387-b0f4f5068910' },
+        { title: 'Shai Gilgeous-Alexander — 2026 Topps Chrome Gold Logoman autograph relic #GLM-1', priceUsd: 1_061_400, house: 'Goldin', date: '2026-06-07', maker: 'sports-cards', id: 'goldin-202605-1915-2629-11470ceb-02e7-4cf2-b612-2750ddd1fe37' },
+        { title: '2016 Panini Immaculate Collection Logoman rookie patch autograph', priceUsd: 1_012_600, house: 'Goldin', date: '2026-05-10', maker: 'sports-cards', id: 'goldin-202604-0715-0028-47fe3126-cf08-4fb5-918a-d9270fdcedaf' },
+        { title: '1958 Alifabolaget #635 Pelé rookie card — PSA MINT 9 (Pop 6)', priceUsd: 976_000, house: 'Goldin', date: '2026-06-14', maker: 'sports-cards', id: 'goldin-202605-0623-0844-33f9ff65-d598-4197-ab18-55e7609ac7b0' },
+        { title: '2003-04 Upper Deck SP Authentic Triple Signatures — LeBron / Jordan / Bird', priceUsd: 762_500, house: 'Goldin', date: '2026-05-10', maker: 'sports-cards', id: 'goldin-202604-0819-1552-812576b7-854e-4512-aa5d-947abf5a67c8' },
+        { title: '2010 Panini National Treasures rookie patch autograph #206', priceUsd: 622_200, house: 'Goldin', date: '2026-04-12', maker: 'sports-cards', id: 'goldin-202603-1914-5631-77eeb417-0f06-4286-b770-d4c30c701adc' },
       ]}
       footnote="Sports runs on bid auctions with no published estimates, so there is no vs-estimate read here and our engine treats the card, game-used, ticket, trophy and memorabilia buckets as descriptive — we report volume, records and top sales, not an appreciation figure. The typical (median) lot prices cited per collection are the honest read where no estimate exists to hammer against. Prices are final bid plus premium."
     >

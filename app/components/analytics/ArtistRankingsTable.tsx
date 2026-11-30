@@ -3,13 +3,12 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { MarketStats, AuctionLot } from '../../types';
-import { formatPrice, fmtSignedPct, toneOf, overEstimatePct } from '../../utils';
+import { fmtSignedPct, toneOf, overEstimatePct } from '../../utils';
 import { demandSeries, formatDemand } from '../../lib/demand';
 import { medianOr, medianSorted } from '../../lib/stats';
-import ArtistAvatar from '../ArtistAvatar';
 import Flick from '../Flick';
 import { ARTISTS, marketArtists, Market } from '../../constants';
-import { RankMark } from '../marks';
+import { SecHead, fmtMoney3 } from './parts';
 import { makerHref } from '../../lib/entity/retired';
 
 interface Props {
@@ -74,6 +73,10 @@ const SELL_THROUGH_MIN = 40;
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
 const medianOf = (xs: number[]): number => medianOr(xs, 0);
+
+function Tile({ label }: { label: string }) {
+  return <span className="ray-rank-tile" aria-hidden>{(label.trim()[0] || '·').toUpperCase()}</span>;
+}
 
 export default function ArtistRankingsTable({ statsByArtist, allLots, market }: Props & { market?: Market }) {
   const [sortKey, setSortKey] = useState<SortKey>('totalRevenue');
@@ -220,17 +223,17 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
     }
   }
 
-  // active sort wears BEIGE (neutral accent) — gold stays brand-only
+  // the active sort is INK with an ink rule (no beige, no gold)
   const thStyle = (key: SortKey, align: 'left' | 'right' = 'right'): React.CSSProperties => ({
     fontSize: 12.5,
-    letterSpacing: '-0.01em',
+    letterSpacing: 0,
     textTransform: 'none',
-    color: sortKey === key ? 'var(--color-beige-text)' : 'var(--color-text-faint)',
-    fontWeight: 500,
+    color: sortKey === key ? 'var(--color-fg)' : 'var(--color-text-muted)',
+    fontWeight: sortKey === key ? 500 : 400,
     padding: '14px 16px 10px',
     textAlign: align,
     whiteSpace: 'nowrap',
-    borderBottom: sortKey === key ? '2px solid var(--color-beige)' : '1px solid var(--color-border)',
+    borderBottom: sortKey === key ? '2px solid var(--color-fg)' : '1px solid var(--color-border)',
   });
 
   // sort-direction glyph: the Flick, not a dingbat triangle — up = asc,
@@ -278,7 +281,9 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
   return (
     <section id="artist-rankings" className="ray-rankings rail">
       <style>{`
-        .ray-rankings { padding-block: var(--sect-t) var(--sect-b); }
+        .ray-rankings { padding-block: var(--s-7) 0; }
+        /* a link is ink, hover and all (gold is for FIG. marks only) */
+        .ray-rankings .ray-maker-link:hover, .ray-rankings .ray-maker-link:focus-visible { color: var(--color-fg); text-decoration: underline; text-underline-offset: 3px; }
         .ray-rankings-row {
           transition: background var(--duration-fast) var(--ease-signature);
         }
@@ -301,33 +306,15 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
           background: var(--color-bg-elevated);
           border-right: 1px solid var(--color-border);
         }
-        /* the sports lens pills — same seg language as the Distributions tabs.
-           Quote-free selector on purpose - quotes in server-rendered style
-           text get HTML-escaped and break hydration. */
-        .ray-rankings-lens {
-          font-family: var(--font-sans), sans-serif;
-          font-size: 12.5px;
-          font-weight: 500;
-          letter-spacing: -0.01em;
-          padding: 6px 16px;
-          border-radius: 100px;
-          border: 1px solid var(--color-border);
-          background: transparent;
-          color: var(--color-text-muted);
-          cursor: pointer;
-          transition: border-color var(--duration-fast) var(--ease-signature), color var(--duration-fast) var(--ease-signature), background var(--duration-fast) var(--ease-signature);
+        /* the row tile: the same square as the roster (makers.css .mk-mono), with the initial */
+        .ray-rank-tile {
+          display: inline-flex; align-items: center; justify-content: center;
+          width: 28px; height: 28px; flex: none; border-radius: 8px;
+          background: var(--lx-raised); border: 1px solid var(--lx-line);
+          font-size: 13px; font-weight: 500; color: var(--lx-ink-2);
         }
-        .ray-rankings-lens:hover {
-          border-color: var(--color-border-mid);
-          color: var(--color-fg);
-        }
-        .ray-rankings-lens[data-active=true] {
-          background: var(--color-fg);
-          border-color: var(--color-fg);
-          color: var(--color-bg);
-        }
+        .ray-rankings-card-k { display: block; font-family: var(--font-sans), sans-serif; font-size: 11px; font-weight: 400; color: var(--lx-ink-3); margin-bottom: 2px; }
         @media (max-width: 768px) {
-          .ray-rankings { padding-block: var(--sect-t) var(--sect-b); }
           .ray-rankings-hide-mobile { display: none; }
           .ray-rankings-td { padding: 10px 12px; font-size: 12.5px; }
         }
@@ -395,64 +382,30 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
         }
       `}</style>
 
-      <div style={{ marginBottom: 20, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
-        {/* north-star head — quiet kicker over a big LIGHT headline;
-            matches TopSales/Distributions/Calibration */}
-        <div style={{ minWidth: 0 }}>
-          <span className="ns-kicker" style={{ marginBottom: 4 }}>Every roster name</span>
-          <h2 style={{
-            margin: 0,
-            fontFamily: 'var(--font-sans), sans-serif',
-            fontSize: 30,
-            fontWeight: 340,
-            letterSpacing: '-0.02em',
-            lineHeight: 1.12,
-          }}>
-            <span className="ray-sect-mark" aria-hidden><RankMark size={18} /></span>Maker <span style={{ fontStyle: 'normal', color: 'var(--color-fg)' }}>rankings</span>
-          </h2>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-          {isBid && (
-            <div style={{ display: 'flex', gap: 6 }} role="tablist" aria-label="Rankings lens">
-              {([['sport', 'By sport'], ['collection', 'By collection']] as const).map(([k, label]) => (
-                <button
-                  key={k}
-                  role="tab"
-                  aria-selected={lens === k}
-                  className="ray-rankings-lens"
-                  data-active={lens === k ? 'true' : 'false'}
-                  onClick={() => setLens(k)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-          {/* rank-and-slice is this table's job; the roster itself lives on /makers */}
-          <Link
-            href="/makers"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 7,
-              fontSize: 13.5,
-              fontWeight: 500,
-              color: 'var(--color-text-muted)',
-              textDecoration: 'none',
-              transition: 'color var(--duration-fast) var(--ease-signature)',
-            }}
-            onMouseEnter={e => (e.currentTarget.style.color = 'var(--color-fg)')}
-            onMouseLeave={e => (e.currentTarget.style.color = 'var(--color-text-muted)')}
-          >
-            The roster <Flick size={14} />
-          </Link>
-        </div>
-      </div>
+      <SecHead
+        title={rowNoun === 'sports' ? 'Sport rankings' : 'Maker rankings'}
+        note={<>{shownRows.length} {rowNoun}, ranked by any column (tap a column head). Sales value is every sold lot&rsquo;s price added up, in US dollars.</>}
+        action={(
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            {isBid && (
+              <span className="an-seg" role="tablist" aria-label="Rankings lens">
+                {([['sport', 'By sport'], ['collection', 'By collection']] as const).map(([k, label]) => (
+                  <button key={k} type="button" role="tab" aria-selected={lens === k} className="lx-chip" onClick={() => setLens(k)}>
+                    {label}
+                  </button>
+                ))}
+              </span>
+            )}
+            {/* rank-and-slice is this table's job; the roster itself lives on /makers */}
+            <Link href="/makers" className="lx-pill lx-pill--sm">The roster <Flick size={12} /></Link>
+          </div>
+        )}
+      />
 
       {/* Glass frame; the table keeps its natural min width and scrolls
           inside the inner wrapper instead of widening the page. On ≤768px
           the CSS swaps the whole scroll wrapper for the card list below. */}
-      <div className="glass glass-quiet" style={{ overflow: 'hidden' }}>
+      <div className="lx-card" style={{ overflow: 'hidden', padding: 0 }}>
         <div className="ray-rankings-scroll" style={{
           overflowX: 'auto',
           WebkitOverflowScrolling: 'touch',
@@ -486,7 +439,7 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
                         href={row.href}
                         className="ray-maker-link"
                       >
-                        <ArtistAvatar label={row.label} size={24} />
+                        <Tile label={row.label} />
                         {row.label}
                       </Link>
                     ) : (
@@ -495,13 +448,13 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
                     )}
                   </td>
                   <td className="ray-rankings-td" style={{ textAlign: 'right', color: 'var(--color-fg)' }}>
-                    {row.totalRevenue > 0 ? formatPrice(row.totalRevenue) : '—'}
+                    {row.totalRevenue > 0 ? fmtMoney3(row.totalRevenue) : '—'}
                   </td>
                   <td className="ray-rankings-td" style={{ textAlign: 'right', color: 'var(--color-fg)' }}>
-                    {row.medianSale > 0 ? formatPrice(row.medianSale) : '—'}
+                    {row.medianSale > 0 ? fmtMoney3(row.medianSale) : '—'}
                   </td>
                   <td className="ray-rankings-td ray-rankings-hide-mobile" style={{ textAlign: 'right' }}>
-                    {row.recordPrice > 0 ? formatPrice(row.recordPrice) : '—'}
+                    {row.recordPrice > 0 ? fmtMoney3(row.recordPrice) : '—'}
                   </td>
                   <td className="ray-rankings-td" style={{
                     textAlign: 'right',
@@ -538,18 +491,18 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
               <tr key={row.slug} className="ray-rankings-row">
                 <td className="ray-rankings-td ray-rankings-sticky" style={{ fontWeight: 500 }}>
                   <Link href={makerHref(row.slug)} className="ray-maker-link">
-                    <ArtistAvatar label={row.label} size={24} />
+                    <Tile label={row.label} />
                     {row.label}
                   </Link>
                 </td>
                 <td className="ray-rankings-td" style={{ textAlign: 'right', color: 'var(--color-fg)' }}>
-                  {formatPrice(row.totalRevenue)}
+                  {fmtMoney3(row.totalRevenue)}
                 </td>
                 <td className="ray-rankings-td" style={{ textAlign: 'right', color: 'var(--color-fg)' }}>
-                  {row.avgPrice > 0 ? formatPrice(row.avgPrice) : '—'}
+                  {row.avgPrice > 0 ? fmtMoney3(row.avgPrice) : '—'}
                 </td>
                 <td className="ray-rankings-td ray-rankings-hide-mobile" style={{ textAlign: 'right' }}>
-                  {row.recordPrice > 0 ? formatPrice(row.recordPrice) : '—'}
+                  {row.recordPrice > 0 ? fmtMoney3(row.recordPrice) : '—'}
                 </td>
                 <td className="ray-rankings-td" style={{
                   textAlign: 'right',
@@ -592,11 +545,12 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
                   <>
                     <span className="ray-rankings-card-rank">{row.pinLast ? '—' : String(i + 1)}</span>
                     <span className="ray-rankings-card-name" style={row.pinLast ? { color: 'var(--color-text-muted)' } : undefined}>
-                      {row.href && <ArtistAvatar label={row.label} size={24} />}
+                      {row.href && <Tile label={row.label} />}
                       {row.label}
                     </span>
                     <span className="ray-rankings-card-metric">
-                      {row.totalRevenue > 0 ? formatPrice(row.totalRevenue) : '—'}
+                      <span className="ray-rankings-card-k">Sales value</span>
+                      {row.totalRevenue > 0 ? fmtMoney3(row.totalRevenue) : '—'}
                       <span className="ray-rankings-card-trend" style={{
                         // plain ink — descriptive shift, see the column caption
                         color: 'var(--color-text-muted)',
@@ -616,11 +570,12 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
                 <Link key={row.slug} href={makerHref(row.slug)} className="ray-rankings-card">
                   <span className="ray-rankings-card-rank">{String(i + 1)}</span>
                   <span className="ray-rankings-card-name">
-                    <ArtistAvatar label={row.label} size={24} />
+                    <Tile label={row.label} />
                     {row.label}
                   </span>
                   <span className="ray-rankings-card-metric">
-                    {formatPrice(row.totalRevenue)}
+                    <span className="ray-rankings-card-k">Sales value</span>
+                    {fmtMoney3(row.totalRevenue)}
                     <span className="ray-rankings-card-trend" style={{
                       color: row.demand <= -9999 || toneOf(row.demand) === 'flat'
                         ? 'var(--color-text-muted)'
@@ -635,33 +590,17 @@ export default function ArtistRankingsTable({ statsByArtist, allLots, market }: 
       </div>
       {!expanded && shownRows.length > COLLAPSED_ROWS && (
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 20 }}>
-          <button
-            onClick={() => setExpanded(true)}
-            style={{
-              background: 'none',
-              border: '1px solid var(--color-border)',
-              borderRadius: 100,
-              padding: '10px 32px',
-              fontSize: 12.5,
-              letterSpacing: '-0.01em',
-              textTransform: 'none',
-              color: 'var(--color-text-muted)',
-              fontWeight: 500,
-              cursor: 'pointer',
-              fontFamily: 'var(--font-sans), sans-serif',
-              transition: 'border-color var(--duration-fast) var(--ease-signature)',
-            }}
-          >
+          <button type="button" className="lx-pill lx-pill--sm" onClick={() => setExpanded(true)}>
             Show all {shownRows.length} {rowNoun}
           </button>
         </div>
       )}
       {isBid ? (
-        <p style={{ marginTop: 10, fontSize: 11.5, color: 'var(--color-text-faint)' }}>
+        <p className="an-foot">
           Realized figures only — these auctions publish no estimates. 12-mo movement compares the median sale over the trailing year to the year before; Other = lots whose title names no sport.
         </p>
       ) : (
-        <p style={{ marginTop: 10, fontSize: 11.5, color: 'var(--color-text-faint)' }}>
+        <p className="an-foot">
           % over est. is the all-in price vs. estimate — the published sold price (buyer&rsquo;s premium included where the house reports it) against the estimate mid (the demand index reads hammer vs the same mid); median across each maker&rsquo;s sold lots with estimates.
         </p>
       )}

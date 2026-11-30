@@ -204,15 +204,20 @@ export function SectionBar({ items }: { items: BarItem[] }) {
   if (!items.length) return null;
   return (
     <nav ref={ref} className="dk-sbar" data-show={show || undefined} inert={!show} aria-label="Sections of your desk">
-      <div className="dk-sbar-in rail" onKeyDown={onKey}>
-        {shown.map(t => (
-          <button key={t.id} type="button" className="dk-sbar-item" data-id={t.id} tabIndex={cur === t.id ? 0 : -1}
-            aria-current={cur === t.id ? 'location' : undefined} onClick={() => jump(t.target)}>
-            {t.label}
-            {t.count != null && <><span className="sr-only">, </span><b style={{ color: cur === t.id ? undefined : toneInk(t.tone) }}>{t.count}</b></>}
-          </button>
-        ))}
-        {ink && <i className="dk-sbar-ink" aria-hidden style={{ left: ink.left, width: ink.width }} />}
+      {/* the page container holds the row (Nov 30): the row's own -12px pull
+          used to cancel the container's centring, so the bar began at the
+          viewport gutter while every room began at the container's edge */}
+      <div className="rail dk-sbar-rail">
+        <div className="dk-sbar-in" onKeyDown={onKey}>
+          {shown.map(t => (
+            <button key={t.id} type="button" className="dk-sbar-item" data-id={t.id} tabIndex={cur === t.id ? 0 : -1}
+              aria-current={cur === t.id ? 'location' : undefined} onClick={() => jump(t.target)}>
+              {t.label}
+              {t.count != null && <><span className="sr-only">, </span><b style={{ color: cur === t.id ? undefined : toneInk(t.tone) }}>{t.count}</b></>}
+            </button>
+          ))}
+          {ink && <i className="dk-sbar-ink" aria-hidden style={{ left: ink.left, width: ink.width }} />}
+        </div>
       </div>
     </nav>
   );

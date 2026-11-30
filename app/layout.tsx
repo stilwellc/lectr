@@ -2,6 +2,7 @@ import React from 'react';
 import type { Metadata, Viewport } from 'next';
 import { Inter, IBM_Plex_Mono } from 'next/font/google';
 import './globals.css';
+import './lectr-system.css';
 import ThemeProvider from './components/ThemeProvider';
 import { MarketProvider } from './lib/market';
 import { AccountProvider } from './lib/account';

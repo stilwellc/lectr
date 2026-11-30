@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { AuctionLot, MarketStats } from '../../types';
 import type { Market } from '../../constants';
 import type { MarketSeriesJson } from '../../hooks/useRayData';
-import { DistMark } from '../marks';
+import { SecHead } from './parts';
 
 // These four distribution charts are recharts-backed and BELOW the fold (this
 // whole section lives well under the analytics hero) — and only ONE renders at
@@ -24,11 +24,11 @@ const SportBreakdown = dynamic(() => import('./SportBreakdown'), { ssr: false, l
 type Tab = 'category' | 'house' | 'price' | 'sport';
 
 const TAB_META: { key: Tab; label: string; sub: string }[] = [
-  { key: 'category', label: 'Category', sub: 'Bars = total sales value · dots below = lot counts' },
-  { key: 'house', label: 'House', sub: 'Ranked by total sales value' },
-  { key: 'price', label: 'Price', sub: 'Sold lots by price bracket' },
+  { key: 'category', label: 'Category', sub: 'Total sales value by category (the bars, in US dollars); the lot counts are listed under the chart' },
+  { key: 'house', label: 'House', sub: 'Total sales value by auction house, in US dollars, largest first' },
+  { key: 'price', label: 'Price', sub: 'How many sold lots fall in each price bracket' },
   // sports market only — sold value ranked by sport (realized, no estimates)
-  { key: 'sport', label: 'Sport', sub: 'Sold value ranked by sport' },
+  { key: 'sport', label: 'Sport', sub: 'Total sold value by sport, in US dollars, largest first' },
 ];
 
 /**
@@ -66,31 +66,7 @@ export default function Distributions({ allLots, statsByArtist, market, series }
   return (
     <section className="ray-distributions rail" data-open={open}>
       <style>{`
-        .ray-distributions { padding-block: 40px 48px; }
-        .ray-dist-tab {
-          font-family: var(--font-sans), sans-serif;
-          font-size: 12px;
-          font-weight: 600;
-          letter-spacing: -0.01em;
-          padding: 6px 16px;
-          border-radius: 100px;
-          border: 1px solid var(--color-border);
-          background: transparent;
-          color: var(--color-text-muted);
-          cursor: pointer;
-          transition: border-color var(--duration-fast) var(--ease-signature), color var(--duration-fast) var(--ease-signature), background var(--duration-fast) var(--ease-signature);
-        }
-        .ray-dist-tab:hover {
-          border-color: var(--color-border-mid);
-          color: var(--color-fg);
-        }
-        /* Quote-free selector on purpose - quotes in server-rendered style
-           text get HTML-escaped and break hydration. */
-        .ray-dist-tab[data-active=true] {
-          background: var(--color-fg);
-          border-color: var(--color-fg);
-          color: var(--color-bg);
-        }
+        .ray-distributions { padding-block: var(--s-7) var(--s-7); }
         .ray-chart-skel {
           width: 100%;
           border-radius: 10px;
@@ -115,7 +91,7 @@ export default function Distributions({ allLots, statsByArtist, market, series }
           cursor: pointer;
           text-align: left;
         }
-        .ray-dist-disc-t { font-size: 15px; font-weight: 550; letter-spacing: -0.01em; }
+        .ray-dist-disc-t { font-size: var(--t-body); font-weight: 500; }
         .ray-dist-disc-stat {
           font-family: var(--font-mono), monospace;
           font-size: 11.5px; color: var(--color-text-muted);
@@ -129,7 +105,8 @@ export default function Distributions({ allLots, statsByArtist, market, series }
           .ray-dist-disc { display: flex; }
           .ray-dist-body[data-open=false] { display: none; }
           /* the disclosure header owns the title on mobile */
-          .ray-dist-body h2 { display: none; }
+          .ray-dist-body .lx-h2, .ray-dist-body .lx-kicker { display: none; }
+          .ray-dist-body .lx-sec-head { border-bottom: 0; padding-bottom: 0; }
           .ray-dist-body { margin-top: 16px; }
         }
       `}</style>
@@ -141,7 +118,7 @@ export default function Distributions({ allLots, statsByArtist, market, series }
         aria-controls="ray-dist-body"
         onClick={() => setOpen(o => !o)}
       >
-        <span className="ray-dist-disc-t">Distributions</span>
+        <span className="ray-dist-disc-t">How the market splits</span>
         <span className="ray-dist-disc-stat">{soldN.toLocaleString()} sold lots counted</span>
         <svg className="ray-dist-chev" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
           <path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
@@ -149,35 +126,19 @@ export default function Distributions({ allLots, statsByArtist, market, series }
       </button>
 
       <div className="ray-dist-body" id="ray-dist-body" data-open={open}>
-      <div style={{ marginBottom: 20, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
-        <div>
-          <h2 style={{
-            margin: 0,
-            fontFamily: 'var(--font-sans), sans-serif',
-            fontSize: 30,
-            fontWeight: 340,
-            letterSpacing: '-0.02em',
-            lineHeight: 1.12,
-          }}>
-            <span className="ray-sect-mark" aria-hidden><DistMark size={18} /></span>Distri<span style={{ fontStyle: 'normal', color: 'var(--color-fg)' }}>butions</span>
-          </h2>
-          <p style={{ fontSize: 13, color: 'var(--color-text-muted)', margin: '4px 0 0' }}>{active.sub}</p>
-        </div>
-        <div style={{ display: 'flex', gap: 6 }} role="tablist" aria-label="Distribution view">
-          {tabs.map(t => (
-            <button
-              key={t.key}
-              role="tab"
-              aria-selected={tab === t.key}
-              className="ray-dist-tab"
-              data-active={tab === t.key ? 'true' : 'false'}
-              onClick={() => setTab(t.key)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SecHead
+        title="How the market splits"
+        note={`${active.sub}, on ${soldN.toLocaleString()} sold lots.`}
+        action={(
+          <span className="an-seg" role="tablist" aria-label="Distribution view">
+            {tabs.map(t => (
+              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className="lx-chip" onClick={() => setTab(t.key)}>
+                {t.label}
+              </button>
+            ))}
+          </span>
+        )}
+      />
 
       {tab === 'category' && <CategoryBreakdown allLots={allLots} data={an?.categoryBreakdown} />}
       {tab === 'house' && <AuctionHouseDistribution statsByArtist={statsByArtist} />}

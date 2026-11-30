@@ -35,15 +35,15 @@ export default function Q2Art() {
       }}
       topSales={[
         { title: 'Henri Matisse — La Chaise lorraine', priceUsd: 48_405_000, house: "Sotheby's", date: '2026-06-01', maker: 'henri-matisse' },
-        { title: 'Pablo Picasso — Tête de femme (Fernande)', priceUsd: 48_360_000, house: "Christie's", date: '2026-05-18', maker: 'pablo-picasso' },
+        { title: 'Pablo Picasso — Tête de femme (Fernande)', priceUsd: 48_360_000, house: "Christie's", date: '2026-05-18', maker: 'pablo-picasso', id: 'christies-6585083' },
         { title: 'Pablo Picasso — Arlequin (Buste)', priceUsd: 42_640_000, house: "Sotheby's", date: '2026-06-01', maker: 'pablo-picasso' },
-        { title: 'Pablo Picasso — Homme à la guitare', priceUsd: 40_885_000, house: "Christie's", date: '2026-05-18', maker: 'pablo-picasso' },
-        { title: 'Henri Matisse — Robe noire et robe violette', priceUsd: 34_560_000, house: "Christie's", date: '2026-05-18', maker: 'henri-matisse' },
+        { title: 'Pablo Picasso — Homme à la guitare', priceUsd: 40_885_000, house: "Christie's", date: '2026-05-18', maker: 'pablo-picasso', id: 'christies-6585084' },
+        { title: 'Henri Matisse — Robe noire et robe violette', priceUsd: 34_560_000, house: "Christie's", date: '2026-05-18', maker: 'henri-matisse', id: 'christies-6585088' },
         { title: 'Pablo Picasso — Buste de femme', priceUsd: 31_011_500, house: "Sotheby's", date: '2026-06-01', maker: 'pablo-picasso' },
-        { title: 'Andy Warhol — Double Elvis [Ferus Type]', priceUsd: 27_085_000, house: "Christie's", date: '2026-05-18', maker: 'andy-warhol' },
-        { title: 'Andy Warhol — Do It Yourself (Violin)', priceUsd: 25_935_000, house: "Christie's", date: '2026-05-18', maker: 'andy-warhol' },
+        { title: 'Andy Warhol — Double Elvis [Ferus Type]', priceUsd: 27_085_000, house: "Christie's", date: '2026-05-18', maker: 'andy-warhol', id: 'christies-6585794' },
+        { title: 'Andy Warhol — Do It Yourself (Violin)', priceUsd: 25_935_000, house: "Christie's", date: '2026-05-18', maker: 'andy-warhol', id: 'christies-6585097' },
         { title: 'Andy Warhol — Brigitte Bardot', priceUsd: 24_830_000, house: "Sotheby's", date: '2026-06-01', maker: 'andy-warhol' },
-        { title: 'Pablo Picasso — La femme enceinte, 1er état', priceUsd: 22_485_000, house: "Christie's", date: '2026-05-18', maker: 'pablo-picasso' },
+        { title: 'Pablo Picasso — La femme enceinte, 1er état', priceUsd: 22_485_000, house: "Christie's", date: '2026-05-18', maker: 'pablo-picasso', id: 'christies-6585090' },
       ]}
       movers={[
         { label: 'Pablo Picasso', slug: 'pablo-picasso', chgPct: 14, n: 266 },

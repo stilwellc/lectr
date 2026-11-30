@@ -51,10 +51,10 @@ export default function AccountStrip(_p: SectionProps) {
   const identity = signedIn
     ? <>Signed in as <b>{user!.email || 'you'}</b> — your saves, follows, record and collection sync to your account.</>
     : signedOutView
-      ? <>Not signed in — follows, interests and what this device learned stay in this browser.</>
+      ? <>Not signed in. Your follows, interests and what this device learned are kept in this browser; sign in to keep your desk everywhere and get the Daily Desk.</>
       : authEnabled
-        ? <>Saved on this device — sign in to keep your saves, follows, record and collection on every device.</>
-        : <>Saved on this device.</>;
+        ? <>Kept on this device. Sign in to keep your saves, follows, record and collection on every device.</>
+        : <>Kept on this device.</>;
   return (
     <section id="account" className="rail ck-account" aria-label="Account">
       <RoomHead level={3} title="Account" sub={identity} />
@@ -67,9 +67,9 @@ export default function AccountStrip(_p: SectionProps) {
         <PushOptIn />
         <Row label={signedIn ? 'Session' : 'Sign in'}>
           {signedIn
-            ? <button type="button" className="ray-toolbar-pill ck-acct-pill" onClick={() => signOut()}>Sign out</button>
+            ? <button type="button" className="lx-pill" onClick={() => signOut()}>Sign out</button>
             : authEnabled
-              ? <button type="button" className="ray-toolbar-pill ck-acct-pill" onClick={() => signInWithGoogle()}>Sign in with Google</button>
+              ? <button type="button" className="lx-pill" onClick={() => signInWithGoogle()}>Sign in with Google</button>
               : <span className="ck-acct-muted">Accounts aren&rsquo;t on in this build.</span>}
         </Row>
       </div>
@@ -80,7 +80,7 @@ export default function AccountStrip(_p: SectionProps) {
 
 /** THE DAILY DESK — the morning paper's switch, Today's edition beside it, and
  *  one line on what the paper holds. Signed in: the switch is live; signed
- *  out: it reads what it is and that it needs an account. The row hides only
+ *  out: the row's control is the sign-in pill, never a dead switch. The row hides only
  *  while the preference is still loading or the account can't hold it yet.
  *  `?preview=daily` (never in production) shows it without an account. */
 function DailyDeskRow() {
@@ -93,9 +93,19 @@ function DailyDeskRow() {
   const live = preview || !!user;
   return (
     <Row id="daily-desk" label="Daily Desk"
-      note={<>A morning paper of your desk at 7 AM ET — what needs you, every live watch, your week, new for you, the picks, your names, the market.{!live && auth.authEnabled ? <> Needs an account.</> : null}</>}>
-      <Switch on={on} busy={busy} disabled={busy || !live} label="Email me the Daily Desk" onChange={v => set(v)} />
-      <span className="ck-acct-word">{on ? <>On{user?.email ? <> · to {user.email}</> : null}</> : live ? 'Off' : 'Sign in to turn it on'}</span>
+      note={<>A morning paper of your desk at 7 AM ET — what needs you, every live watch, your week, new for you, the picks, your names, the market.{!live && auth.authEnabled ? <> It is sent to your account&rsquo;s email, so it needs you signed in.</> : null}</>}>
+      {live ? (
+        <>
+          <Switch on={on} busy={busy} disabled={busy} label="Email me the Daily Desk" onChange={v => set(v)} />
+          <span className="ck-acct-word">{on ? <>On{user?.email ? <> · to {user.email}</> : null}</> : 'Off'}</span>
+        </>
+      ) : auth.authEnabled ? (
+        // signed out: a dead switch reading "Sign in to turn it on" looked
+        // broken — the row's control is the sign-in itself
+        <button type="button" className="lx-pill" onClick={() => auth.signInWithGoogle()}>Sign in to get the Daily Desk</button>
+      ) : (
+        <span className="ck-acct-muted">Accounts aren&rsquo;t on in this build.</span>
+      )}
       <EditionButton />
     </Row>
   );

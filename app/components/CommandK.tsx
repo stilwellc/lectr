@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDialogFocus } from './useDialogFocus';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
@@ -59,6 +59,16 @@ interface EntityHit extends PaletteEntity { market: string }
 /** Any surface can open the palette by dispatching this window event —
  *  the nav's Find-a-maker pill and the Terminal's search affordance use it. */
 export const OPEN_CK_EVENT = 'lectr:open-ck';
+
+/** A button that opens the palette from anywhere — a server-rendered page
+ *  (the 404) can place one without owning a click handler. */
+export function OpenSearchButton({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <button type="button" className={className} aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(OPEN_CK_EVENT))}>
+      {children}
+    </button>
+  );
+}
 
 /**
  * CommandK — jump anywhere. ⌘K / Ctrl-K (or the OPEN_CK_EVENT window event)
@@ -300,6 +310,24 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
     el?.scrollIntoView({ block: 'nearest' });
   }, [idx]);
 
+  // (Nov 30) THE PANEL ENDS ON A WHOLE ROW — the list's height cap cut the
+  // last visible row through its text. At rest the cap steps back to the
+  // bottom of the last row that fits whole (scrolling is untouched).
+  useEffect(() => {
+    const list = listRef.current;
+    if (!open || !list) return;
+    list.style.maxHeight = '';
+    const cap = list.clientHeight;
+    if (list.scrollHeight <= cap + 1) return;
+    const top = list.getBoundingClientRect().top - list.scrollTop;
+    let fit = 0;
+    list.querySelectorAll<HTMLElement>('[role="option"]').forEach(el => {
+      const b = el.getBoundingClientRect().bottom - top;
+      if (b <= cap - 6 && b > fit) fit = b;
+    });
+    if (fit > 120) list.style.maxHeight = `${Math.ceil(fit + 6)}px`;
+  }, [open, shown, soldPending]);
+
   function go(item: Item) {
     // the typed term only (never the pick) — on-device (app/lib/recs-signals)
     if (q.trim().length >= 3) recordSignal('search', q);
@@ -337,17 +365,28 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
         className="ray-ck"
         role="dialog"
         aria-modal="true"
-        aria-label="Jump to"
+        aria-label="Search lectr"
         style={{ fontVariantNumeric: 'tabular-nums' }}
         onClick={e => e.stopPropagation()}
       >
+        {/* the header says what can be searched; the close control is a real
+            button at every width (a phone has no esc key) */}
+        <div className="ray-ck-head">
+          <span className="lx-kicker" id="ray-ck-what">Search live lots, makers and players, references, and the sold archive</span>
+          <button type="button" className="ray-ck-close" onClick={() => setOpen(false)} aria-label="Close search">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="M2.5 2.5l9 9M11.5 2.5l-9 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
         <input
           ref={inputRef}
           className="ray-ck-input"
           value={q}
           onChange={e => setQ(e.target.value)}
-          placeholder="Search a maker, a player, a reference, a live lot, or the sold archive…"
+          placeholder="Type a name, a reference or a title…"
           aria-label="Search"
+          aria-describedby="ray-ck-what"
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="none"
@@ -380,9 +419,12 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
           ) : (
             sections.map((sec, si) => (
               <div key={sec.key} role="group" aria-labelledby={`ray-ck-sec-${sec.key}`}>
-                <div id={`ray-ck-sec-${sec.key}`} className="kicker" style={{ padding: si ? '12px 14px 4px' : '6px 14px 4px' }}>
-                  {sec.title}
-                  {sec.count != null && sec.count > sec.rows.length ? ` · ${sec.count.toLocaleString()}` : ''}
+                <div id={`ray-ck-sec-${sec.key}`} className="kicker lx-kicker ray-ck-sec" style={{ padding: si ? '12px 14px 4px' : '6px 14px 4px' }}>
+                  {/* (Nov 30) the count is the number of rows printed; when
+                      more matched than fit, it says so ("4 of 5") — the head
+                      read "References · 5" over four rows */}
+                  {sec.title} · {sec.rows.length.toLocaleString()}
+                  {sec.count != null && sec.count > sec.rows.length ? ` of ${sec.count.toLocaleString()}` : ''}
                   {sec.key === 'sold' && soldNow && Object.keys(soldNow.fixed).length
                     ? ` · read as ${Object.values(soldNow.fixed).map(w => `“${w}”`).join(' ')}`
                     : ''}
@@ -392,8 +434,14 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
             ))
           )}
           {!browsing && shown.length > 0 && soldPending && (
-            <div className="kicker" style={{ padding: '12px 14px 6px' }}>Searching the sold archive…</div>
+            <div className="kicker lx-kicker" style={{ padding: '12px 14px 6px' }}>Searching the sold archive…</div>
           )}
+        </div>
+        {/* the keys, on a device that has them (hidden under 600px in CSS) */}
+        <div className="ray-ck-foot" aria-hidden="true">
+          <span><kbd className="lx-kbd">↑</kbd><kbd className="lx-kbd">↓</kbd> move</span>
+          <span><kbd className="lx-kbd">↵</kbd> open</span>
+          <span><kbd className="lx-kbd">esc</kbd> close</span>
         </div>
       </div>
     </div>,

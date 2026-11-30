@@ -30,17 +30,19 @@ import { MARKET_COLOR } from '../../lib/heroLayers';
 import { medianUpperSorted } from '../../lib/stats';
 import FigCap from '../FigCap';
 import { calibratedBands, type BandCalibration } from '../../lib/value-band';
-import { GapMark, OddsMark, DepthMark, SalesMark } from '../marks';
+import { DepthMark } from '../marks';
+import { FigHead, marketName, marketNameLc } from './parts';
 
 const CSS = `
-.ray-lf-card { padding: var(--card-pad); min-width: 0; }
+.ray-lf-card { min-width: 0; }
+.ray-lf-field { padding: var(--card-pad); }
 .ray-lf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
 .ray-lf-title { font-size: 13.5px; font-weight: 550; color: var(--color-fg); }
 .ray-lf-title .ray-sect-mark { margin-right: 8px; }
 .ray-lf-method { font-size: 10.5px; color: var(--color-text-muted); text-align: right; }
 .ray-lf-plot { position: relative; overflow: hidden; }
-.ray-lf-lbl { position: absolute; font-family: var(--font-mono), monospace; font-size: 10px; color: var(--color-text-muted); white-space: nowrap; transform: translateX(-50%); }
-.ray-lf-vlbl { position: absolute; font-family: var(--font-mono), monospace; font-size: 10px; color: var(--color-text-muted); white-space: nowrap; }
+.ray-lf-lbl { position: absolute; font-family: var(--font-mono), monospace; font-size: 11px; color: var(--color-text-muted); white-space: nowrap; transform: translateX(-50%); }
+.ray-lf-vlbl { position: absolute; font-family: var(--font-mono), monospace; font-size: 11px; color: var(--color-text-muted); white-space: nowrap; }
 .ray-lf-note { position: absolute; font-size: 10.5px; color: var(--color-text-faint); white-space: nowrap; }
 .ray-lf-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: stretch; }
 .ray-lf-grid3 > .ray-lf-card { display: flex; flex-direction: column; }
@@ -51,14 +53,14 @@ const CSS = `
 .ray-lf-dot { position: absolute; border-radius: 50%; transform: translate(-50%, 50%); }
 .ray-lf-venue { display: flex; flex-direction: column; }
 .ray-lf-vrow { display: grid; grid-template-columns: minmax(88px, 120px) 1fr 52px; align-items: center; gap: 10px; min-height: 27px; }
-.ray-lf-vname { font-size: 12px; color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ray-lf-vname { font-size: var(--t-data); color: var(--color-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ray-lf-vtrack { position: relative; height: 100%; min-height: 22px; }
 .ray-lf-vrule { position: absolute; top: -3px; bottom: -3px; border-left: 1px dashed var(--chart-ref); }
 .ray-lf-vval { font-family: var(--font-mono), monospace; font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
 .ray-lf-axis { position: absolute; left: 0; right: 0; border-top: 1px solid var(--chart-grid); }
 .ray-lf-zero { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--chart-ref); }
 .ray-lf-comp { --lfgut: 100px; }
-.ray-lf-cend { position: absolute; font-size: 10.5px; white-space: nowrap; transform: translateY(-50%); max-width: calc(var(--lfgut) - 6px); overflow: hidden; text-overflow: ellipsis; }
+.ray-lf-cend { position: absolute; font-size: 11.5px; white-space: nowrap; transform: translateY(-50%); max-width: calc(var(--lfgut) - 6px); overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .ray-lf-comp { --lfgut: 78px; } .ray-lf-cend { font-size: 10px; } }
 `;
 
@@ -74,8 +76,8 @@ const TIER_INK: Record<string, string> = {
    market→ink map, exported from heroLayers (single source of truth) */
 const MARKET_INK = MARKET_COLOR;
 const MARKET_LABEL: Record<string, string> = {
-  watches: 'watches', art: 'art', design: 'design', sports: 'sports',
-  tcg: 'tcg', science: 'science', culture: 'pop culture',
+  watches: 'Watches', art: 'Art', design: 'Design', sports: 'Sports',
+  tcg: 'TCG', science: 'Science', culture: 'Pop culture',
 };
 
 /* ═══ 1 · THE CLOSE CURVE ═══ */
@@ -89,11 +91,10 @@ export function CloseCurveFigure({ marketData }: { marketData: MarketData | null
   const H = 150;
   const totalN = cc.n.reduce((s, v) => s + v, 0);
   return (
-    <div className="ray-lf-card glass glass-quiet">
-      <div className="ray-lf-head">
-        <span className="ray-lf-title"><span className="ray-sect-mark" aria-hidden><GapMark size={15} /></span>How bids arrive</span>
-        <span className="ray-lf-method">final ÷ current bid, by days out</span>
-      </div>
+    <figure className="ray-lf-card lx-figure lx-card">
+      <FigHead title="How bids arrive">
+        How many times its current bid a lot finally sells for, by the days left before it closes, from {totalN.toLocaleString()} bid histories.
+      </FigHead>
       <div className="ray-lf-plot" style={{ height: H + 28 }}>
         {cc.buckets.map((v, i) => {
           const h = Math.max(4, (v / max) * H);
@@ -120,7 +121,7 @@ export function CloseCurveFigure({ marketData }: { marketData: MarketData | null
         histories — a lot 8+ days out multiplies {cc.buckets[cc.buckets.length - 1].toFixed(1)}× by the close. This is the
         curve the Gap lane projects with.
       </FigCap>
-    </div>
+    </figure>
   );
 }
 
@@ -142,17 +143,18 @@ export function CoverageFunnel({ backtest }: { backtest: Backtest | null }) {
   const cov = hasOOS ? cal!.bandCoverageOOS! : cal?.bandCoverage;
   const covBasis = hasOOS ? 'out-of-sample' : 'in-sample';
   if (!band?.high) return null;
+  const calN = (backtest?.calibration as unknown as { n?: number } | undefined)?.n;
   const tiers = (['high', 'medium', 'low'] as const).filter(t => band[t]);
   // shared log-x axis over the union of bands, 1.0× marked
   const lo = Math.min(...tiers.map(t => band[t].lo)) * 0.9;
   const hi = Math.max(...tiers.map(t => band[t].hi)) * 1.1;
   const X = (v: number) => ((Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))) * 100;
   return (
-    <div className="ray-lf-card glass glass-quiet">
-      <div className="ray-lf-head">
-        <span className="ray-lf-title"><span className="ray-sect-mark" aria-hidden><OddsMark size={15} /></span>Band width</span>
-        <span className="ray-lf-method">prediction interval by confidence</span>
-      </div>
+    <figure className="ray-lf-card lx-figure lx-card">
+      <FigHead title="How wide a value range is">
+        The range a sale price is expected to land in around the engine&rsquo;s value call, as a multiple of the call, for each
+        confidence tier{calN ? <>, fitted on {calN.toLocaleString()} replayed sales</> : null}.
+      </FigHead>
       <div className="ray-lf-plot" style={{ height: 150 }}>
         <span style={{ position: 'absolute', top: 0, bottom: 26, left: `${X(1)}%`, borderLeft: '1px dashed var(--chart-ref)' }} aria-hidden />
         <span className="ray-lf-lbl" style={{ bottom: 8, left: `${X(1)}%` }}>1.0× · the call</span>
@@ -160,7 +162,7 @@ export function CoverageFunnel({ backtest }: { backtest: Backtest | null }) {
           const y = 14 + i * 38;
           return (
             <React.Fragment key={t}>
-              <span className="ray-lf-vlbl" style={{ top: y - 4, left: 0, color: TIER_INK[t], fontWeight: 500 }}>{t}</span>
+              <span className="ray-lf-vlbl" style={{ top: y - 4, left: 0, color: TIER_INK[t], fontWeight: 500 }}>{t === 'high' ? 'High' : t === 'medium' ? 'Medium' : 'Low'}</span>
               <span style={{
                 position: 'absolute', top: y + 12, left: `${X(band[t].lo)}%`, width: `${X(band[t].hi) - X(band[t].lo)}%`,
                 height: 5, borderRadius: 3, background: TIER_INK[t], opacity: t === 'high' ? 0.9 : t === 'medium' ? 0.55 : 0.3,
@@ -183,7 +185,7 @@ export function CoverageFunnel({ backtest }: { backtest: Backtest | null }) {
           ? <> — the realized price landed inside its band {cov.high}% of the time ({covBasis}{hasOOS ? ', held-out replay' : ', the fitting replay'}){tiers.every(t => cov?.[t] === cov?.high) ? ' at every tier (that symmetry is the design: the tier moves the WIDTH, never the promise)' : ''}</>
           : <> — coverage not yet measured; the tier moves the WIDTH, never the promise</>}.
       </FigCap>
-    </div>
+    </figure>
   );
 }
 
@@ -198,11 +200,10 @@ export function VenueStrip({ marketData }: { marketData: MarketData | null }) {
   const hi = Math.max(1.15, ...rows.map(r => r[1])) + 0.04;
   const X = (v: number) => ((v - lo) / (hi - lo)) * 100;
   return (
-    <div className="ray-lf-card glass glass-quiet">
-      <div className="ray-lf-head">
-        <span className="ray-lf-title"><span className="ray-sect-mark" aria-hidden><SalesMark size={15} /></span>The venue factor</span>
-        <span className="ray-lf-method">what the room does to a price</span>
-      </div>
+    <figure className="ray-lf-card lx-figure lx-card">
+      <FigHead title="The venue factor">
+        What selling in each house&rsquo;s room does to the price of the same object, as a multiple (1.00× is no effect), for {rows.length} houses.
+      </FigHead>
       {/* ROW GRAMMAR (the collision fix): every row is a grid of three
           gutters — name | track | value. Labels can never sit on names
           because they never share a column. The 1.00× rule spans the
@@ -242,7 +243,7 @@ export function VenueStrip({ marketData }: { marketData: MarketData | null }) {
         {' '}{Math.max(...rows.map(r => r[1])).toFixed(2)}× in the hottest room against {Math.min(...rows.map(r => r[1])).toFixed(2)}×
         in the coolest. Signed inks here are measured venue effects, fitted from cross-house repeat comparisons.
       </FigCap>
-    </div>
+    </figure>
   );
 }
 
@@ -373,12 +374,17 @@ export function RepeatSaleRoom({ marketData, scope }: { marketData: MarketData |
     : null;
   const HX = (v: number) => ext ? ((v - ext.lo) / (ext.hi - ext.lo || 1)) * 100 : 0;
   return (
-    <div className="ray-lf-card glass glass-quiet">
-      <div className="ray-lf-head">
-        <span className="ray-lf-title"><span className="ray-sect-mark" aria-hidden><SalesMark size={15} /></span>Same object, sold twice{key !== scope ? ` · ${key}` : ''}</span>
-        <span className="ray-lf-method">repeat-sale index · {rs.nPairs?.toLocaleString()} pairs · {rs.nObjects?.toLocaleString()} objects</span>
+    <figure className="ray-lf-card lx-figure">
+      <FigHead title={`Same object, sold twice${key && key !== scope ? ` · ${marketName(key)}` : ''}`}>
+        Price change since {built.points[0].period}, measured only on objects that sold more than once:{' '}
+        {rs.nPairs?.toLocaleString()} pairs of sales across {rs.nObjects?.toLocaleString()} objects.
+      </FigHead>
+      <div className="an-chart">
+        <HeroChart anchor={built} height={220} compact play={false} hideTickLabels={false} zeroNote="" />
       </div>
-      <HeroChart anchor={built} height={170} compact play={false} hideTickLabels={false} />
+      {horizons.length > 0 && (
+        <p className="an-foot" style={{ marginBottom: 0 }}>The change over each horizon the index publishes, with its 95% interval:</p>
+      )}
       {horizons.length > 0 && (
         <div className="ray-lf-plot" style={{ height: horizons.length * 26 + 26, marginTop: 8 }}>
           <span style={{ position: 'absolute', top: 0, bottom: 22, left: `${HX(0)}%`, borderLeft: '1px dashed var(--chart-ref)' }} aria-hidden />
@@ -412,7 +418,7 @@ export function RepeatSaleRoom({ marketData, scope }: { marketData: MarketData |
         {' '}pairs across {rs.nObjects?.toLocaleString()} objects, GLS-fit, rebased to the window start. Whiskers are the
         95% intervals of the published horizons; unpublishable horizons abstain and are absent.
       </FigCap>
-    </div>
+    </figure>
   );
 }
 
@@ -474,7 +480,7 @@ export function CompositeParts({ marketData }: { marketData: MarketData | null }
   const items = [
     ...built.comps.map(c => ({ label: c.label, ink: c.ink, v: c.pts[c.pts.length - 1].v, strong: false })),
     {
-      label: `all markets ${built.h1.changePct! >= 0 ? '+' : ''}${built.h1.changePct!.toFixed(0)}%`,
+      label: `All markets ${built.h1.changePct! >= 0 ? '+' : ''}${built.h1.changePct!.toFixed(0)}%`,
       ink: 'var(--color-fg)', v: built.cPts[built.cPts.length - 1].v, strong: true,
     },
   ].map(it => ({ ...it, y: (Y(it.v) / 100) * H })).sort((a, b) => a.y - b.y);
@@ -487,11 +493,11 @@ export function CompositeParts({ marketData }: { marketData: MarketData | null }
     ? ` [${built.h1.ciLoPct.toFixed(1)}, ${built.h1.ciHiPct.toFixed(1)}]` : '';
   const last = built.periods.length - 1;
   return (
-    <div className="ray-lf-card ray-lf-comp glass glass-quiet">
-      <div className="ray-lf-head">
-        <span className="ray-lf-title">The composite and its parts</span>
-        <span className="ray-lf-method">pooled hedonic fit vs seven vertical fits · rebased Δ% · complete quarters</span>
-      </div>
+    <figure className="ray-lf-card ray-lf-comp lx-figure">
+      <FigHead title="All markets, and each market on its own">
+        Price change since {built.periods[0].replace('-', ' ')} for every market pooled (the ink line) and for each market&rsquo;s own
+        index, over the last four complete quarters{built.nLots ? <>, on {built.nLots.toLocaleString()} lots</> : null}.
+      </FigHead>
       <div className="ray-lf-plot" style={{ height: H + 26 }}>
         {built.grid.map(g => (
           <React.Fragment key={g}>
@@ -534,7 +540,7 @@ export function CompositeParts({ marketData }: { marketData: MarketData | null }
         {built.nEndQ.toLocaleString()} in the end quarter. Component lines are context in the laboratory&rsquo;s market
         inks, not certified moves.
       </FigCap>
-    </div>
+    </figure>
   );
 }
 
@@ -570,7 +576,7 @@ export function BidVelocityFigure({ lots, scope = 'all' }: { lots: AuctionLot[];
   const basis = (
     <>counted on the {d.houses.length === 1 ? 'one house' : `${d.houses.length} houses`} whose live books print
     bids ({d.houses.join(', ')}) — ask-only rooms are absent by the printed-bid gate, not
-    zero{scope !== 'all' ? <> · {scope} lots only</> : null}.</>
+    zero{scope !== 'all' ? <> · {marketName(scope)} lots only</> : null}.</>
   );
   if (n >= 100) {
     const cnt: number[] = new Array(VEL_LABELS.length).fill(0);
@@ -578,11 +584,11 @@ export function BidVelocityFigure({ lots, scope = 'all' }: { lots: AuctionLot[];
     const maxC = Math.max(...cnt);
     const H = 150;
     return (
-      <div className="ray-lf-card glass glass-quiet">
-        <div className="ray-lf-head">
-          <span className="ray-lf-title">Bid velocity</span>
-          <span className="ray-lf-method">bids per lot · the live book</span>
-        </div>
+      <figure className="ray-lf-card lx-figure lx-card">
+        <FigHead title="Bid velocity">
+          How many bids each upcoming lot holds today: the share of {n.toLocaleString()} lots{scope !== 'all' ? ` in ${marketNameLc(scope)}` : ''} with
+          a public bid count that sit at each number of bids.
+        </FigHead>
         <div className="ray-lf-plot" style={{ height: H + 28 }}>
           {cnt.map((c, i) => {
             const h = Math.max(2, (c / maxC) * H);
@@ -612,7 +618,7 @@ export function BidVelocityFigure({ lots, scope = 'all' }: { lots: AuctionLot[];
           the {d.zero.toLocaleString()} at zero — an exposed book no one has bid into yet, not a missing read.
           Counts refresh nightly, close-day lots intraday.
         </FigCap>
-      </div>
+      </figure>
     );
   }
   // 20 ≤ n < 100 — the thin-data form: every lot drawn as its own dot on a
@@ -630,11 +636,11 @@ export function BidVelocityFigure({ lots, scope = 'all' }: { lots: AuctionLot[];
   });
   const medX = LX(Math.max(1, d.medActive));
   return (
-    <div className="ray-lf-card glass glass-quiet">
-      <div className="ray-lf-head">
-        <span className="ray-lf-title">Bid velocity</span>
-        <span className="ray-lf-method">bids per lot · the live book · thin sample, every lot drawn</span>
-      </div>
+    <figure className="ray-lf-card lx-figure lx-card">
+      <FigHead title="Bid velocity">
+        How many bids each upcoming lot holds today: one dot per lot, placed by its bid count, for the {d.active.length} of {n} lots
+        {scope !== 'all' ? ` in ${marketNameLc(scope)}` : ''} with a public bid count that have at least one bid.
+      </FigHead>
       <div className="ray-lf-plot" style={{ height: H + 26 }}>
         {[1, 3, 10, 30, 100].filter(t => t <= max).map(t => (
           <React.Fragment key={t}>
@@ -654,7 +660,7 @@ export function BidVelocityFigure({ lots, scope = 'all' }: { lots: AuctionLot[];
         least one bid out of {n} exposed books{d.zero > 0 ? <> ({d.zero} at zero sit off the log axis)</> : null},{' '}
         {basis} Too thin for a histogram, so every lot is drawn; the dashed rule is the median.
       </FigCap>
-    </div>
+    </figure>
   );
 }
 

@@ -83,7 +83,7 @@ export default function SportBreakdown({ allLots, data }: Props & { data?: { spo
   const chartHeight = sportData.length * 30 + 40;
 
   return (
-    <div className="glass glass-quiet" style={{ overflow: 'hidden' }}>
+    <div className="lx-card" style={{ overflow: 'hidden', padding: 0 }}>
       <div style={{ padding: '20px 8px 12px 0' }}>
         <div style={{ height: chartHeight }}>
           <ResponsiveContainer width="100%" height="100%">

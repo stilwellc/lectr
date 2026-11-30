@@ -2,12 +2,12 @@ import Link from 'next/link';
 import ArtistNav from '../../components/ArtistNav';
 import Flick from '../../components/Flick';
 import { Colophon } from '../../components/Terminal';
-import Masthead, { Accent } from '../../components/Masthead';
+import Masthead from '../../components/Masthead';
 
 /* NORTH STAR editorial grammar (docs/NORTHSTAR_UI.md): 17px prose on a
    ~680px measure, light display head, quiet sentence-case kickers. */
-const wrap: React.CSSProperties = { maxWidth: 728, margin: '0 auto', padding: '0 24px' };
-const p: React.CSSProperties = { fontSize: 17, lineHeight: 1.65, color: 'var(--color-text-secondary)', margin: '0 0 16px' };
+const wrap: React.CSSProperties = { maxWidth: 688, margin: '0 auto', padding: '0 clamp(16px, 4vw, 24px)' };
+const p: React.CSSProperties = { fontSize: 17, lineHeight: 1.55, color: 'var(--color-text-secondary)', margin: '0 0 16px' };
 const strong: React.CSSProperties = { color: 'var(--color-fg)', fontWeight: 600 };
 
 /* the register head goes light — the masthead's inline 640 weight needs the
@@ -28,9 +28,9 @@ function fmtLong(date: string): string {
 function Rec({ where, claim, truth }: { where: string; claim: React.ReactNode; truth: React.ReactNode }) {
   return (
     <li style={{ margin: '0 0 18px', listStyle: 'none' }}>
-      <span className="ns-kicker" style={{ margin: '0 0 6px' }}>{where}</span>
+      <span className="lx-kicker" style={{ margin: '0 0 6px' }}>{where}</span>
       <span style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--color-text-secondary)', display: 'block' }}>
-        <span style={{ color: 'var(--color-text-faint)', textDecoration: 'line-through', textDecorationColor: 'var(--hairline)' }}>{claim}</span>
+        <span style={{ color: 'var(--color-text-muted)', textDecoration: 'line-through', textDecorationColor: 'var(--color-border-mid)' }}>{claim}</span>
         <span aria-hidden style={{ fontFamily: 'var(--font-mono), monospace', color: 'var(--color-text-faint)', padding: '0 8px' }}>&rarr;</span>
         <span style={strong}>{truth}</span>
       </span>
@@ -46,15 +46,15 @@ export default function CorrectionsRegister() {
       <div style={{ paddingTop: 28, paddingBottom: 60 }}>
         <div className="ray-blog-head" style={{ ...wrap, marginBottom: 26 }}>
           <p style={{ margin: '0 0 18px' }}>
-            <Link href="/blog" style={{ fontSize: 14, color: 'var(--color-text-muted)' }}>
-              <Flick size={11} style={{ transform: 'scaleX(-1)', marginLeft: 0, marginRight: 2 }} /> All notes
+            <Link href="/blog" className="lx-pill lx-pill--sm">
+              <Flick size={11} style={{ transform: 'scaleX(-1)', marginLeft: 0 }} /> All notes
             </Link>
           </p>
           {/* the certificate masthead — dated the day of the sweep */}
           <Masthead
             kicker="Notes from the desk · Corrections register"
             serial={SWEPT}
-            title={<>We keep the <Accent>receipts</Accent>.</>}
+            title={<>We keep the receipts.</>}
             sub={<>
               A standing, dated log of when a published figure gets reconciled against the live engine.
               The engine refits nightly; editorial is periodic; when the two drift apart, the gap is
@@ -71,8 +71,8 @@ export default function CorrectionsRegister() {
 
         <article style={wrap}>
           <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 20 }}>
-            <p className="ns-kicker" style={{ margin: '0 0 10px' }}>{fmtLong(SWEPT)}</p>
-            <h2 style={{ fontFamily: 'var(--font-sans), sans-serif', fontSize: 26, fontWeight: 400, letterSpacing: '-0.02em', margin: '0 0 14px', lineHeight: 1.15 }}>
+            <p className="lx-kicker" style={{ margin: '0 0 10px' }}>{fmtLong(SWEPT)}</p>
+            <h2 style={{ fontFamily: 'var(--font-sans), sans-serif', fontSize: 'clamp(24px, 6vw, 28px)', fontWeight: 350, letterSpacing: '-0.02em', margin: '0 0 14px', lineHeight: 1.15 }}>
               Reconciled the editorial figures to the live build
             </h2>
             <p style={p}>
@@ -112,7 +112,7 @@ export default function CorrectionsRegister() {
 
           {/* the standing note — what this register is, going forward */}
           <div style={{ marginTop: 40, paddingTop: 22, borderTop: '1px solid var(--hairline)' }}>
-            <p className="ns-kicker" style={{ margin: '0 0 10px' }}>Standing note</p>
+            <p className="lx-kicker" style={{ margin: '0 0 10px' }}>Standing note</p>
             <p style={{ ...p, marginBottom: 0 }}>
               This register updates whenever a published figure is reconciled. The engine refits nightly,
               editorial is periodic, and the gap between them is logged here — dated, in full — rather than

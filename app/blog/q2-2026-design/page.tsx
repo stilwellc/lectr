@@ -34,16 +34,16 @@ export default function Q2Design() {
         para: <>Chandigarh furniture usually trades in the tens of thousands — chairs and desks made by the hundreds for Le Corbusier and Jeanneret&rsquo;s planned city. The illuminated library table is the other end of that market: a rare, architectural fixture built for the city&rsquo;s institutions, with far fewer survivors. At $355,600 it set the quarter&rsquo;s design ceiling and outran the typical Jeanneret lot by more than thirtyfold — proof that within &ldquo;production&rdquo; furniture, scarcity of the specific model is everything.</>,
       }}
       topSales={[
-        { title: 'Pierre Jeanneret — Illuminated Library Table, PJ-TAT-10-B', priceUsd: 355_600, house: "Christie's", date: '2026-06-10', maker: 'pierre-jeanneret' },
-        { title: "George Nakashima — 'Frenchman's Cove II' Dining Table, 1968", priceUsd: 330_200, house: "Christie's", date: '2026-06-10', maker: 'george-nakashima' },
-        { title: 'Jean Prouvé — sideboard', priceUsd: 294_400, house: "Sotheby's", date: '2026-06-09', maker: 'jean-prouve' },
-        { title: 'Jean Prouvé — "Visiteur" armchair', priceUsd: 230_400, house: "Sotheby's", date: '2026-06-10', maker: 'jean-prouve' },
+        { title: 'Pierre Jeanneret — Illuminated Library Table, PJ-TAT-10-B', priceUsd: 355_600, house: "Christie's", date: '2026-06-10', maker: 'pierre-jeanneret', id: 'christies-6590785' },
+        { title: "George Nakashima — 'Frenchman's Cove II' Dining Table, 1968", priceUsd: 330_200, house: "Christie's", date: '2026-06-10', maker: 'george-nakashima', id: 'christies-6590731' },
+        { title: 'Jean Prouvé — sideboard', priceUsd: 294_400, house: "Sotheby's", date: '2026-06-09', maker: 'jean-prouve', id: 'sothebys-alg-a731b9d6-c2e6-42b1-8508-0619346d6ae8' },
+        { title: 'Jean Prouvé — "Visiteur" armchair', priceUsd: 230_400, house: "Sotheby's", date: '2026-06-10', maker: 'jean-prouve', id: 'sothebys-alg-4867087d-d59b-4519-9edd-3ef6935534fa' },
         { title: 'Jean Prouvé — "Visiteur" armchair', priceUsd: 166_400, house: "Sotheby's", date: '2026-06-10', maker: 'jean-prouve' },
         { title: "Charlotte Perriand — 'Tunisie' bookcase (La Maison de la Tunisie)", priceUsd: 165_100, house: "Christie's", date: '2026-06-10', maker: 'jean-prouve' },
-        { title: 'Pierre Jeanneret — three-piece "easy" seating suite', priceUsd: 153_600, house: "Sotheby's", date: '2026-06-10', maker: 'pierre-jeanneret' },
-        { title: 'George Nakashima — special-order Conoid dining table', priceUsd: 153_600, house: 'Wright', date: '2026-05-13', maker: 'george-nakashima' },
+        { title: 'Pierre Jeanneret — three-piece "easy" seating suite', priceUsd: 153_600, house: "Sotheby's", date: '2026-06-10', maker: 'pierre-jeanneret', id: 'sothebys-alg-1d3feac2-41e4-4cd8-a147-fe33342137db' },
+        { title: 'George Nakashima — special-order Conoid dining table', priceUsd: 153_600, house: 'Wright', date: '2026-05-13', maker: 'george-nakashima', id: 'wright-286480~' },
         { title: 'Jean Prouvé — Cabinet, model no. 150', priceUsd: 142_545, house: 'Phillips', date: '2026-04-30', maker: 'jean-prouve' },
-        { title: 'George Nakashima — special-order Triple Sliding Door cabinet', priceUsd: 102_400, house: 'Wright', date: '2026-05-13', maker: 'george-nakashima' },
+        { title: 'George Nakashima — special-order Triple Sliding Door cabinet', priceUsd: 102_400, house: 'Wright', date: '2026-05-13', maker: 'george-nakashima', id: 'wright-286429~' },
       ]}
       movers={[
         { label: 'George Nakashima', slug: 'george-nakashima', chgPct: 20, n: 65 },

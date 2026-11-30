@@ -20,7 +20,7 @@ import Link from 'next/link';
 import type { Market } from '../constants';
 import type { AuctionLot } from '../types';
 import { closeDayOf, formatDate, craftTitle, httpsImg, sizedImg, localToday, trueSaleDay, isClosedPending } from '../utils';
-import LotCard, { lotSignal, confidenceMeter } from './LotCard';
+import LotCard, { lotSignal, confidenceMeter, signalWords } from './LotCard';
 import { feedRowPrice, estimateOnly } from '../lib/estimate-text';
 import { signalMagnitude } from '../lib/comps';
 import { lotFace, fmtFace } from '../lib/lot-face';
@@ -97,6 +97,22 @@ export function feedTone(lot: AuctionLot, belowIds: Set<string>, hasSig: Set<str
   return undefined;
 }
 
+/** (Nov 30) THE ROW'S CALL IN WORDS — every tier feedTone lights, said out
+ *  loud for the system chip (.lx-signal): the comp signal with the engine's
+ *  own magnitude; else the flag; else the engine's value read; else the
+ *  live-bid read. A row used to carry a coloured ring and no words. */
+export function feedCall(lot: AuctionLot, belowIds: Set<string>, hasSig: Set<string>): { good: boolean; text: string } | null {
+  const sig = lotSignal(lot);
+  if (sig) return { good: sig.label === FLAG_SIGNAL, text: signalWords(lotFace(lot).call?.text ?? signalMagnitude(sig.label, sig.pct), sig.label) };
+  const tone = feedTone(lot, belowIds, hasSig);
+  if (!tone) return null;
+  // the last tier is the live bid's read against recent comps — it says so
+  const vs = lot.value?.signal?.label;
+  const bidRead = !belowIds.has(lot.id) && !hasSig.has(lot.id) && vs !== 'below comparable market' && vs !== 'above comparable market';
+  const up = tone === 'up';
+  return { good: up, text: bidRead ? (up ? 'Bid under comps' : 'Bid over comps') : (up ? 'Under comps' : 'Over comps') };
+}
+
 // #5 · bid-velocity marker — the crawl-measured "moving now" read for live
 // Goldin lots (delta bids added over the trailing window). Descriptive count,
 // butter accent (attention, NOT up/down), never green/red.
@@ -125,6 +141,20 @@ function saleWhenTitle(lot: AuctionLot): string | undefined {
 // saleDate printed "Oct 9" beside "1d" for a 1:56 AM ET close on Oct 10.
 function hammerDay(lot: AuctionLot): string {
   return closeDayOf(lot);
+}
+// (Nov 30) "Dec 3 · 4d" — the hammer day and the count to it share ONE cell;
+// the year prints only when it is not the reader's current year
+function whenDay(lot: AuctionLot, todayDay: string): string {
+  const day = hammerDay(lot);
+  if (!day) return '—';
+  return formatDate(day, day.slice(0, 4) === todayDay.slice(0, 4)
+    ? { month: 'short', day: 'numeric' }
+    : { month: 'short', day: 'numeric', year: 'numeric' });
+}
+function whenIn(lot: AuctionLot, todayDay: string): string | null {
+  if (isClosedPending(lot)) return 'closed';
+  const dth = daysToHammer(lot, todayDay);
+  return dth == null ? null : dth <= 0 ? 'today' : `${dth}d`;
 }
 function housePublishesBids(lot: AuctionLot, houses: Set<string>): boolean {
   return houses.has(String(lot.auctionHouse || ''));
@@ -193,7 +223,7 @@ function StackRow({ lot, onOpen, tone, note, est, decision }: { lot: AuctionLot;
 // it wraps to a second line instead, never more
 const NOTE_WRAP = { whiteSpace: 'normal', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' } as const;
 
-export function FeedRow({ lot, onOpen, tone, note, onNote, feedback, decision, stack = false }: {
+export function FeedRow({ lot, onOpen, tone, note, onNote, feedback, decision, stack = false, call = null, hideMaker = false }: {
   lot: AuctionLot; onOpen: () => void; tone?: 'up' | 'down'; note?: string | null; onNote?: () => void;
   /** (N2) a pick's decision line (components/DecisionLine) — under the note,
    *  never in place of it */
@@ -206,13 +236,21 @@ export function FeedRow({ lot, onOpen, tone, note, onNote, feedback, decision, s
    *  the hammer day, so no right column eats 40% of a phone's width. A
    *  pseudo-maker gives way to the lot's subject (displayMakerOf). */
   stack?: boolean;
+  /** (Nov 30) the row's call in words (feedCall) — the chip above the price */
+  call?: { good: boolean; text: string } | null;
+  /** (Nov 30) the list is one maker's (or one subject's) book: the name is
+   *  the page's heading, not a word on every row */
+  hideMaker?: boolean;
 }) {
   const est = feedRowPrice(lot);
   if (stack) return <StackRow lot={lot} onOpen={onOpen} tone={tone} note={note} est={est} decision={decision} />;
-  // the label's lead word (its lead badge, else the sub) — the full line
-  // ellipsized the maker away at 390px
+  // (Nov 30) THE TITLE LEADS, in ink (up to two lines). Under it ONE quiet
+  // line: the maker, the label's lead word, then why the row is here. A row
+  // with no maker used to lead with its grade tag ("PSA 10") in grey.
   const label = labelTagOf(lot);
   const title = craftTitle(lot.title, lot.auctionHouse);
+  const makerName = hideMaker ? '' : makerLineOf(lot).name;
+  const today = localToday();
   const thumb = (
       <span className="ray-feedrow-thumb" data-tone={tone} aria-hidden>
         {(lot.title || '?').charAt(0)}
@@ -232,25 +270,21 @@ export function FeedRow({ lot, onOpen, tone, note, onNote, feedback, decision, s
         )}
       </span>
   );
-  const makerLine = (
-        <span className="ray-feedrow-maker">
-          {makerLineOf(lot).name}
-          {/* the label rides the maker line's spare width in the title tier's
-              ink (the words LotCard prints) — never a new line; with no
-              maker line (a pseudo-maker lot with no subject) it leads */}
-          {label && <span style={{ fontWeight: 400, fontSize: '12.5px', color: 'var(--color-text-muted)' }}>{makerLineOf(lot).name ? ' · ' : ''}{label}</span>}
-        </span>
-  );
+  const lead = <span className="ray-feedrow-maker ray-feedrow-lead">{title}</span>;
+  const who = [makerName, label].filter(Boolean).join(' · ');
   const right = (
       <span className="ray-feedrow-right">
+        {call && <span className={`lx-signal ${call.good ? 'is-good' : 'is-bad'}`}>{call.text}</span>}
         <b>{est}</b>
-        <span>{formatDate(hammerDay(lot))}</span>
+        {/* the day only: the reason line under the title already counts down
+            ("Closes in 2h"), and a phone row stays the same on every clock */}
+        <span className="ray-feedrow-when">{whenDay(lot, today)}</span>
         <BidVelChip lot={lot} />
       </span>
   );
   // a pressable folded note: the row can't be ONE button any more (a
   // control inside a button is invisible to AT and unreachable by Tab), so
-  // the row stays a pointer target and the maker/title and the note are two
+  // the row stays a pointer target and the title and the note are two
   // sibling buttons — same type, same places, no new chrome
   const row = note && onNote ? (
     <div className="ray-feedrow" onClick={onOpen} style={feedback ? { borderBottom: 'none' } : undefined}>
@@ -258,16 +292,15 @@ export function FeedRow({ lot, onOpen, tone, note, onNote, feedback, decision, s
       <span className="ray-feedrow-main">
         <button type="button" aria-haspopup="dialog" onClick={e => { e.stopPropagation(); onOpen(); }}
           style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, background: 'none', border: 0, padding: 0, margin: 0, font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
-          {makerLine}
-          <span className="ray-feedrow-title">{title}</span>
+          {lead}
         </button>
         <button
           type="button"
-          className="ray-feedrow-title"
-          style={{ color: 'var(--color-text-secondary)', fontSize: '0.86em', cursor: 'pointer', background: 'none', border: 0, padding: 0, margin: 0, fontFamily: 'inherit', textAlign: 'left', minHeight: 24, ...NOTE_WRAP }}
+          className="ray-feedrow-why"
+          style={{ cursor: 'pointer', background: 'none', border: 0, padding: 0, margin: 0, fontFamily: 'inherit', textAlign: 'left', minHeight: 24, ...NOTE_WRAP }}
           onClick={e => { e.preventDefault(); e.stopPropagation(); onNote(); }}
         >
-          {note}
+          {who ? `${who} · ` : ''}{note}
         </button>
         {decision}
       </span>
@@ -278,9 +311,8 @@ export function FeedRow({ lot, onOpen, tone, note, onNote, feedback, decision, s
       style={feedback ? { borderBottom: 'none' } : undefined}>
       {thumb}
       <span className="ray-feedrow-main">
-        {makerLine}
-        <span className="ray-feedrow-title">{title}</span>
-        {note && <span className="ray-feedrow-title" style={{ color: 'var(--color-text-secondary)', fontSize: '0.86em', ...NOTE_WRAP }}>{note}</span>}
+        {lead}
+        {(who || note) && <span className="ray-feedrow-why" style={NOTE_WRAP}>{[who, note].filter(Boolean).join(' · ')}</span>}
         {decision}
       </span>
       {right}
@@ -609,12 +641,24 @@ export default function LotBrowser({
   // then — the profile's "How your picks did" reads them back (app/lib/pick-log)
   useLogPicks(useMemo(() => (youRecs ? youRecs.slice(0, Math.min(visibleUpcoming, LOG_MAX_PER_PASS)).map(r => ({ lot: r.lot as AuctionLot, rec: r })) : null), [youRecs, visibleUpcoming]), 'h');
   const youNote = useMemo(() => new Map((youRecs ?? []).map(r => [r.lot.id, { full: recNote(r), short: recNote(r, { short: true }) }])), [youRecs]);
+  // (Nov 30) "Matters most" LEADS WITH WHAT MATTERS: under that order the
+  // flagged lots (the one published predicate, belowIds) are pinned first,
+  // each group keeping its own priority order. A flag used to sit sixth
+  // under five unflagged rows.
+  const listed = useMemo(() => {
+    const base = topTab ? (top ?? []) : fold ? fold.reps : feedAll;
+    if (feedFilters.sort !== 'priority' || !belowIds.size) return base;
+    const flagged: AuctionLot[] = [];
+    const rest: AuctionLot[] = [];
+    for (const l of base) (belowIds.has(l.id) ? flagged : rest).push(l);
+    return flagged.length && rest.length ? [...flagged, ...rest] : base;
+  }, [feedAll, topTab, top, fold, feedFilters.sort, belowIds]);
   const feed = useMemo(
-    () => (youTab
-      ? (youRecs ?? []).map(r => r.lot)
-      : topTab ? (top ?? []) : fold ? fold.reps : feedAll),
-    [feedAll, topTab, top, youTab, youRecs, fold]
+    () => (youTab ? (youRecs ?? []).map(r => r.lot) : listed),
+    [youTab, youRecs, listed]
   );
+  // one maker's (or one subject's) book: the name is the page's heading
+  const hideMaker = !!(scope?.named || scope?.subj);
   // the reason line: the shortlist's "why it's here", then the folded copies
   // at this house ("Also PSA 8, PSA 6"), then the same card live at another
   // house ("Also live at REA · $220 bid" — the live lot's own bid)
@@ -739,12 +783,14 @@ export default function LotBrowser({
     <>
       <style dangerouslySetInnerHTML={{ __html: GRID_CSS }} />
       {!bare && <>
-      <div className="ray-toolbar-row" role="tablist" aria-label="Feed view" style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+      {/* (Nov 30) text tabs (lectr-system .lx-tabs): the view switch is ink
+          and a rule, not a third ink-filled pill above the list */}
+      <div className="lx-tabs ray-feed-tabs" role="tablist" aria-label="Feed view">
         {topAvailable && (
           <button
             role="tab"
             aria-selected={topTab}
-            className="ray-toolbar-pill"
+            className="lx-tab"
             data-active={topTab}
             onClick={() => handleFilters({ ...feedFilters, sort: 'priority', tab: 'top' })}
           >
@@ -755,7 +801,7 @@ export default function LotBrowser({
           <button
             role="tab"
             aria-selected={youTab}
-            className="ray-toolbar-pill"
+            className="lx-tab"
             data-active={youTab}
             onClick={() => handleFilters({ ...feedFilters, sort: 'priority', tab: 'you' })}
             title={!youTaste ? 'Tell lectr what you collect — picks from the live book' : follows.length ? `Picked from your desk and what you follow: ${follows.map(f => f.label).join(', ')}` : 'Picked from the lots on your desk'}
@@ -766,7 +812,7 @@ export default function LotBrowser({
         <button
           role="tab"
           aria-selected={!topTab && !youTab}
-          className="ray-toolbar-pill"
+          className="lx-tab"
           data-active={!topTab && !youTab}
           onClick={() => handleFilters({ ...feedFilters, tab: 'all' })}
         >
@@ -813,21 +859,22 @@ export default function LotBrowser({
       ) : effectiveView === 'table' && feed.length > 0 ? (
         <div key={feedKey} className="ray-feed-rekey ray-feedtable-scroll" style={{ overflowX: 'auto' }}>
           {/* (Nov 30) a column with nothing in it is not shown: on most pages the Signal and Bids columns were a full
-              column of dashes. They come back the moment one visible row has a flag or a bid. */}
-          <table className="ray-feedtable"
-            data-nosig={feed.slice(0, visibleUpcoming).every(l => !l.signal) ? 'true' : undefined}
+              column of dashes. They come back the moment one visible row has a call or a bid. The table is on the
+              system grammar (lectr-system .lx-table): sentence-case heads, the title in ink over ONE quiet line,
+              figures right-aligned in mono, the hammer day and the count to it in one cell. */}
+          <table className="ray-feedtable lx-table"
+            data-nosig={feed.slice(0, visibleUpcoming).every(l => !feedCall(l, belowIds, belowSignal.hasSig)) ? 'true' : undefined}
             data-nobids={feed.slice(0, visibleUpcoming).every(l => !((l.bidCount ?? 0) > 0)) ? 'true' : undefined}>
             <thead>
               <tr>
                 <th><span className="sr-only">Image</span></th>
-                <th>Maker / work</th>
+                <th>Lot</th>
                 <th>House</th>
-                <th>Cat.</th>
+                <th>Category</th>
                 <th>Hammers</th>
-                <th className="num">In</th>
-                <th className="num">Bids</th>
+                <th className="num t-col-bids">Bids</th>
                 <th className="num">Estimate / bid</th>
-                <th>Signal</th>
+                <th className="t-col-sig">Signal</th>
                 <th><span className="sr-only">Save</span></th>
               </tr>
             </thead>
@@ -835,11 +882,15 @@ export default function LotBrowser({
               {(youTab ? withUndoSeat(feed.slice(0, visibleUpcoming).map(lot => ({ lot })), fb.undo) : feed.slice(0, visibleUpcoming).map(lot => ({ lot }))).map((it, i) => {
                 // For you: a "Not for me" pick leaves its Undo in its seat
                 if ('undoSeat' in it) {
-                  return <tr key={`undo-${it.undoSeat.id}`}><td></td><td colSpan={9}><UndoSeat undo={it.undoSeat} onUndo={fb.undoIt} /></td></tr>;
+                  return <tr key={`undo-${it.undoSeat.id}`}><td></td><td colSpan={8}><UndoSeat undo={it.undoSeat} onUndo={fb.undoIt} /></td></tr>;
                 }
                 const lot = it.lot;
                 const sig = lotSignal(lot, compLots);
-                const dth = daysToHammer(lot, localToday());
+                const call = feedCall(lot, belowIds, belowSignal.hasSig);
+                const today = localToday();
+                const inWord = whenIn(lot, today);
+                // on one maker's book the name is the page's heading, not a word on every row
+                const makerLine = hideMaker ? null : makerLineOf(lot);
                 return (
                   // the whole row stays clickable as a POINTER
                   // convenience; the accessible open-modal control is
@@ -878,79 +929,78 @@ export default function LotBrowser({
                       </span>
                     </td>
                     <td className="t-work">
-                      {makerLineOf(lot).name && (
-                        <Link
-                          href={makerLineOf(lot).href}
-                          className="t-artist"
-                          onClick={e => e.stopPropagation()}
-                        >
-                          {makerLineOf(lot).name}
-                        </Link>
-                      )}
-                      {/* a REAL button (Enter + Space for free), row
-                          semantics intact for AT */}
+                      {/* THE TITLE, in ink — a REAL button (Enter + Space
+                          for free), row semantics intact for AT */}
                       <button
                         type="button"
                         className="t-title"
                         onClick={e => { e.stopPropagation(); setTableLot(lot); }}
                         aria-label={`Comps for ${craftTitle(lot.title, lot.auctionHouse)}`}
-                        style={{ display: 'block', width: '100%', background: 'none', border: 0, padding: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+                        style={{ display: 'block', width: '100%', background: 'none', border: 0, padding: 0, fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer' }}
                       >
                         {craftTitle(lot.title, lot.auctionHouse)}
                       </button>
                       {(() => {
-                        // folded copies — the Signal column's own sub-line type;
-                        // on For you and What matters the pick's reason leads it
-                        // (the cards' and phone rows' note — the table was the
-                        // one view where a shortlisted "$350K bid · —" row never
-                        // said why it made the list)
+                        // THE ONE SECONDARY LINE: the maker (a link to its
+                        // book), then — on For you and What matters — the
+                        // pick's reason, else the folded copies
                         const n = youTab || topTab ? noteOf(lot, true) : alsoOf(lot);
-                        if (!n) return null;
+                        const mk = makerLine && makerLine.name ? makerLine : null;
+                        if (!n && !mk) return null;
                         const open = foldOpeners.get(lot.id);
-                        const st = { display: 'block', color: 'var(--color-text-faint)', fontSize: 10.5, overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' } as const;
-                        return open
-                          ? <button type="button" className="t-fold" onClick={e => { e.stopPropagation(); open(); }} style={{ ...st, background: 'none', border: 0, padding: 0, fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer' }}>{n}</button>
-                          : <span style={st}>{n}</span>;
+                        return (
+                          <span className="t-sub">
+                            {mk && (
+                              <Link href={mk.href} className="t-mk" onClick={e => e.stopPropagation()}>
+                                {mk.name}
+                              </Link>
+                            )}
+                            {mk && n ? ' · ' : null}
+                            {n && (open
+                              ? <button type="button" className="t-fold" onClick={e => { e.stopPropagation(); open(); }} style={{ background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>{n}</button>
+                              : n)}
+                          </span>
+                        );
                       })()}
-                      {youTab && <DecisionLine lot={lot} estimate={false} when={false} style={{ fontSize: 10.5, marginTop: 2 }} />}
+                      {youTab && <DecisionLine lot={lot} estimate={false} when={false} style={{ fontSize: 12, marginTop: 2 }} />}
                       {youTab && <PickFeedback lot={lot} mark={fb.marks.get(lot.id)} onMark={fb.mark} at={i} tight />}
                     </td>
-                    <td>{lot.auctionHouse}</td>
+                    <td className="t-house">{lot.auctionHouse}</td>
                     <td className="t-cat">{subColumnOf(lot)}</td>
-                    <td className="t-date" title={fp ? undefined /* a reader-zone clock: the page's own render adds it (W27) */ : saleWhenTitle(lot)}>{formatDate(hammerDay(lot))}</td>
-                    <td className="num t-days">
-                      {isClosedPending(lot) ? 'closed' : dth == null ? '—' : dth <= 0 ? 'today' : `${dth}d`}
+                    <td className="t-date" title={fp ? undefined /* a reader-zone clock: the page's own render adds it (W27) */ : saleWhenTitle(lot)}>
+                      {whenDay(lot, today)}{inWord && <span className="t-days"> · {inWord}</span>}
                     </td>
-                    <td className="num t-bids" title={bidCellTitle(lot, housesWithBids)}>
+                    <td className="num t-bids t-col-bids" title={bidCellTitle(lot, housesWithBids)}>
                       {bidCellFace(lot, housesWithBids)}
                       {bidVel(lot) && <span className="ray-bidvel-sub">+{bidVel(lot)!.delta}/{bidVel(lot)!.hours}h</span>}
                     </td>
                     <td className="num t-est">
                       {/* the lot page's money words (lot-face fmtFace — the cards
                           read them too): "$6.9K–$9.2K", never a table-only
-                          "$7K–$9K" over a lot page that says otherwise */}
+                          "$7K–$9K" over a lot page that says otherwise. The
+                          cell prints WHICH figure it is: "est." or "bid". */}
                       {lot.estimateLow && lot.estimateHigh
-                        ? estimateOnly(lot)
+                        ? <>{estimateOnly(lot)} <span className="t-unit">est.</span></>
                         // no estimate (Goldin, REA, NFL): the live bid is the only
                         // price on the lot — the same "$402 bid" face the cards print
-                        : (lot.currentBid || 0) > 0 ? `${fmtFace(lot.currentBid as number)} bid` : '—'}
+                        : (lot.currentBid || 0) > 0 ? <>{fmtFace(lot.currentBid as number)} <span className="t-unit">bid</span></> : '—'}
                     </td>
-                    <td>
-                      {sig
-                        ? <span className={sig.label === 'Below Market' ? 't-sig-up' : 't-sig-down'}>
-                            {lotFace(lot).call?.text ?? signalMagnitude(sig.label, sig.pct)}{/* the qualifier on its own line: inline it overflowed the last column and clipped ('2.4× unde') */}<span style={{ display: 'block', color: 'var(--color-text-faint)', fontSize: 10.5 }}>{sig.label === 'Below Market' ? 'under comps' : 'over comps'}</span>
-                            <span title={`${confidenceMeter(sig.confidence).word} confidence`} style={{ marginLeft: 6, fontSize: 10, letterSpacing: 1, opacity: 0.8 }}>
-                              {confidenceMeter(sig.confidence).dots}
-                            </span>
-                          </span>
-                        : <span style={{ color: 'var(--color-text-faint)' }}>—</span>}
+                    <td className="t-sig t-col-sig">
+                      {call
+                        ? <>
+                            <span className={`lx-signal ${call.good ? 'is-good' : 'is-bad'}`}>{call.text}</span>
+                            {sig && <span className="t-conf">{confidenceMeter(sig.confidence).word} confidence</span>}
+                          </>
+                        : <span className="t-none" aria-hidden="true">—</span>}
                     </td>
                     <td style={{ width: 44 }}>
                       <button
                         className="ray-save-btn ray-tbl-save"
                         onClick={e => { e.stopPropagation(); toggle(lot.id, lot); }}
                         aria-label={isSaved(lot.id) ? 'Remove from saved' : 'Save lot'}
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: isSaved(lot.id) ? 'var(--color-fg)' : 'var(--color-bg-elevated)', border: 'none', borderRadius: 100, cursor: 'pointer', padding: 0 }}
+                        data-lx-tip={isSaved(lot.id) ? 'Saved' : 'Save lot'}
+                        data-lx-tip-side="left"
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: isSaved(lot.id) ? 'var(--color-fg)' : 'var(--color-bg-elevated)', border: 'none', borderRadius: 'var(--r-pill)', cursor: 'pointer', padding: 0 }}
                       >
                         <svg width="10" height="12" viewBox="0 0 12 14" fill="none" aria-hidden="true">
                           <path d="M1 1.5C1 1.22386 1.22386 1 1.5 1H10.5C10.7761 1 11 1.22386 11 1.5V12.5C11 12.6894 10.8862 12.8625 10.7096 12.9472C10.533 13.0319 10.3239 13.0136 10.1646 12.8994L6 9.91421L1.83541 12.8994C1.67614 13.0136 1.46698 13.0319 1.29037 12.9472C1.11377 12.8625 1 12.6894 1 12.5V1.5Z" fill={isSaved(lot.id) ? 'var(--color-bg)' : 'var(--color-text-faint)'} />
@@ -1023,6 +1073,8 @@ export default function LotBrowser({
                   tone={feedTone(lot, belowIds, belowSignal.hasSig)}
                   note={noteOf(lot, true)}
                   onNote={foldOpeners.get(lot.id)}
+                  call={feedCall(lot, belowIds, belowSignal.hasSig)}
+                  hideMaker={hideMaker}
                   // the row's right column prints the hammer day
                   decision={youTab ? <DecisionLine lot={lot} estimate={false} when={false} /> : undefined}
                   feedback={youTab ? <PickFeedback lot={lot} mark={fb.marks.get(lot.id)} onMark={fb.mark} at={i} inset /> : undefined}
@@ -1038,7 +1090,7 @@ export default function LotBrowser({
               >
                 <LotCard
                   lot={lot}
-                  showArtist
+                  showArtist={!hideMaker}
                   allLots={compLots}
                   saved={isSaved(lot.id)}
                   onToggleSave={toggle}

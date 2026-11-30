@@ -73,7 +73,7 @@ export default function PriceDistribution({ allLots, buckets: preBuckets }: Prop
           .ray-price-dist-chart { height: 200px; }
         }
       `}</style>
-      <div className="glass glass-quiet" style={{
+      <div className="lx-card" style={{
         overflow: 'hidden',
         padding: '20px 8px 16px 0',
       }}>

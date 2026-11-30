@@ -3,8 +3,6 @@ import Link from 'next/link';
 import ArtistNav from '../components/ArtistNav';
 import { Colophon } from '../components/Terminal';
 import Flick from '../components/Flick';
-import Masthead, { Underscore } from '../components/Masthead';
-import meta from '../../public/data/ray/meta.json';
 import { POSTS } from './posts';
 import { seoMeta } from '../lib/seo';
 
@@ -23,59 +21,45 @@ function fmtShort(date: string): string {
   return new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric', timeZone: 'UTC' });
 }
 
-/* The research-notes shelf. One markup, two compositions:
-   ≥900px — the newest note runs as a full-width lead (Fraunces title, dek,
-   dated kicker) over a dated ledger of the remaining notes (mono date ·
-   Fraunces title · one dek line · hairline separators — the terminal's
-   shelf of research memos). ≤899px keeps the single card stack.
+/* The notes shelf — ONE design at every width (Nov 30 2026, the one-shot
+   pass; it was a ledger on a desk and twelve bordered cards on a phone):
+   the newest note as the one featured card, then every other note as a
+   ledger row — its date as a quiet prefix, its title, a two-line dek — and
+   the corrections register as the ledger's last row. Built from the shared
+   layer (app/lectr-system.css: lx-h1, lx-lede, lx-card, lx-pill, lx-kicker).
    Injected via __html — raw-text <style> children with quotes break
    hydration on prerendered pages (LotPage's convention). */
 const BLOG_CSS = `
-/* NORTH STAR (docs/NORTHSTAR_UI.md): the index head goes Waldenburg-style —
-   huge, LIGHT, tight — and every label speaks the quiet sentence-case
-   kicker voice. Ledger rows keep their grammar; the double certificate
-   rule collapses to one hairline. */
-.ray-blog-head .ray-masthead-h1{font-weight:320 !important;letter-spacing:-0.02em !important;font-size:clamp(36px,5vw,48px) !important;line-height:1.08 !important}
-@media (max-width:480px){.ray-blog-head .ray-masthead-h1{font-size:clamp(28px,8vw,34px) !important}}
-.ray-blog-shelf{display:flex;flex-direction:column;gap:14px}
-.ray-blog-lead,.ray-blog-entry{display:block;text-decoration:none;color:inherit;border:1px solid var(--hairline);border-radius:12px;padding:22px 24px;background:var(--color-bg-elevated)}
-.ray-blog-date{font-family:var(--font-mono),monospace;font-size:11.5px;color:var(--color-text-faint);margin-bottom:8px;font-variant-numeric:tabular-nums}
-.ray-blog-title{font-size:21px;font-weight:550;letter-spacing:-0.015em;margin:0 0 8px;line-height:1.3;color:var(--color-fg)}
-.ray-blog-dek{font-size:14.5px;line-height:1.55;color:var(--color-text-secondary);margin:0}
-.ray-blog-read{display:inline-flex;align-items:center;gap:7px;margin-top:14px;font-size:13px;font-weight:500;color:var(--color-text-muted)}
-.ray-blog-lead-kicker{display:none}
-.ray-blog-shelf .ray-blog-lead-ledger{display:none}
-.ray-blog-entry-flick{display:none}
-.ray-blog-ledger{display:contents}
-.ray-blog-ledger-head{display:none}
-@media (min-width:900px){
-  .ray-blog-shelf{gap:0}
-  /* the lead — the newest note, full width, light editorial voice */
-  .ray-blog-lead{border:none;border-radius:0;background:none;padding:6px 0 30px;transform:none}
-  .ray-blog-lead:hover{border:none;transform:none}
-  .ray-blog-lead .ray-blog-date{display:none}
-  .ray-blog-lead-kicker{display:flex;align-items:baseline;gap:14px;margin-bottom:14px}
-  .ray-blog-lead .ray-blog-title{font-family:var(--font-sans),sans-serif;font-size:clamp(34px,4.2vw,46px);font-weight:330;letter-spacing:-0.022em;line-height:1.08;margin:0 0 16px;max-width:24ch}
-  .ray-blog-lead:hover .ray-blog-title{color:var(--color-text-secondary)}
-  /* the featured note carries the byline-ledger provenance columns */
-  .ray-blog-lead .ray-blog-lead-ledger{display:flex;margin:0 0 16px;padding-bottom:14px}
-  .ray-blog-lead .ray-blog-dek{font-size:16px;line-height:1.6;max-width:62ch}
-  /* the ledger — the rest of the file as dated rows, one quiet top rule */
-  .ray-blog-ledger{display:block;border-top:1px solid var(--hairline);position:relative}
-  .ray-blog-ledger-head{display:grid;grid-template-columns:118px 1fr;gap:0 22px;padding:7px 0 8px}
-  .ray-blog-entry{display:grid;grid-template-columns:118px 1fr auto;gap:1px 22px;align-items:baseline;border:none;border-radius:0;background:none;padding:13px 2px;border-top:1px solid var(--hairline);transition:background var(--duration-fast) var(--ease-signature)}
-  .ray-blog-entry:hover{border-color:var(--hairline);transform:none;background:var(--color-hover-item)}
-  .ray-blog-entry .ray-blog-date{grid-row:1 / span 2;margin:0;align-self:baseline}
-  .ray-blog-entry .ray-blog-title{font-family:var(--font-sans),sans-serif;font-size:19px;font-weight:500;letter-spacing:-0.015em;line-height:1.25;margin:0}
-  .ray-blog-entry:hover .ray-blog-title{color:var(--color-fg)}
-  .ray-blog-entry .ray-blog-dek{grid-column:2;font-size:12.5px;line-height:1.5;color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ray-blog-entry .ray-blog-read{display:none}
-  .ray-blog-entry-flick{display:block;grid-column:3;grid-row:1;color:var(--color-text-faint)}
+.bx-wrap{max-width:860px;margin:0 auto;padding:0 var(--gutter)}
+.bx-head{padding-bottom:var(--s-5);margin-bottom:var(--s-6);border-bottom:1px solid var(--lx-line)}
+.bx-head .lx-lede{margin-top:var(--s-4)}
+.bx-lead{display:block;text-decoration:none;color:inherit;transition:border-color .18s ease}
+.bx-lead:hover{border-color:var(--color-border-mid)}
+.bx-lead .lx-h2{margin:var(--s-2) 0 var(--s-3);max-width:24ch}
+.bx-lead-dek{margin:0;font-size:var(--t-prose);line-height:1.55;color:var(--lx-ink-2);max-width:62ch}
+.bx-lead-go{margin-top:var(--s-5)}
+.bx-list{margin-top:var(--s-7)}
+.bx-list .lx-sec-head{margin-bottom:0;border-bottom:0}
+.bx-row{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:2px var(--s-5);align-items:baseline;min-height:56px;padding:var(--s-4) 0;border-top:1px solid var(--lx-line);text-decoration:none;color:inherit}
+.bx-row:last-child{border-bottom:1px solid var(--lx-line)}
+.bx-row-date{font-size:var(--t-cap);line-height:1.4;color:var(--lx-ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bx-row-t{grid-column:2;margin:0;font-family:var(--font-sans),sans-serif;font-size:var(--t-sub);font-weight:400;letter-spacing:-0.012em;line-height:1.25;color:var(--lx-ink)}
+.bx-row:hover .bx-row-t{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--color-border-mid)}
+.bx-row:focus-visible,.bx-lead:focus-visible{outline:2px solid var(--lx-ink);outline-offset:4px;border-radius:4px}
+.bx-row-dek{grid-column:2;margin:4px 0 0;font-size:var(--t-ui);line-height:1.5;color:var(--lx-ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bx-row-go{grid-column:3;grid-row:1;color:var(--lx-ink-3)}
+@media (max-width:640px){
+  .bx-head{margin-bottom:var(--s-5)}
+  .bx-list{margin-top:var(--s-6)}
+  .bx-row{grid-template-columns:minmax(0,1fr);gap:2px}
+  .bx-row-t,.bx-row-dek{grid-column:1}
+  .bx-row-t{font-size:17px}
+  .bx-row-go{display:none}
 }
 `;
 
 export default function BlogIndex() {
-  // newest first — the lead is the freshest note on the desk
+  // newest first — the featured card is the freshest note on the desk
   const posts = [...POSTS].sort((a, b) => b.date.localeCompare(a.date));
   const [lead, ...rest] = posts;
   return (
@@ -83,70 +67,47 @@ export default function BlogIndex() {
       <style dangerouslySetInnerHTML={{ __html: BLOG_CSS }} />
       <ArtistNav activeSlug="blog" />
       <div style={{ paddingTop: 28, paddingBottom: 60 }}>
-        <div className="ray-blog-head" style={{ maxWidth: 860, margin: '0 auto', padding: '0 var(--gutter)', marginBottom: 34 }}>
-          {/* the certificate masthead — dated from the crawl the notes read */}
-          <Masthead
-            kicker="Notes from the desk"
-            serial={meta.lastCrawl}
-            title={<>What the data <Underscore>taught us</Underscore>.</>}
-            sub={<>
+        <header className="bx-wrap">
+          <div className="bx-head">
+            <h1 className="lx-h1">What the data taught us.</h1>
+            <p className="lx-lede">
               {POSTS.length} notes on file · occasional writing on how lectr reads the auction market —
               the methods, the measurements, and the wrong turns we kept the receipts for.
-            </>}
-          />
-        </div>
+            </p>
+          </div>
+        </header>
 
-        <section className="ray-blog-shelf" style={{ maxWidth: 860, margin: '0 auto', padding: '0 var(--gutter)' }}>
-          {/* the lead — desktop features it full width; mobile renders it as
-              the first card of the stack */}
-          <Link href={lead.href ?? `/blog/${lead.slug}`} className="ray-blog-card ray-blog-lead">
-            <div className="ray-blog-lead-kicker">
-              <span className="ns-kicker" style={{ marginBottom: 0 }}>Latest from the desk</span>
-            </div>
-            <div className="ray-blog-date">{fmtShort(lead.date)}</div>
-            <h2 className="ray-blog-title">{lead.title}</h2>
-            {/* the provenance ledger — gray label over ink value, dotted close (desktop) */}
-            <div className="ns-byline ray-blog-lead-ledger">
-              <div>
-                <span className="k" style={{ display: 'block' }}>Published</span>
-                <span className="v" style={{ display: 'block' }}>{fmtLong(lead.date)}</span>
-              </div>
-              <div>
-                <span className="k" style={{ display: 'block' }}>Notes on file</span>
-                <span className="v" style={{ display: 'block' }}>{POSTS.length}</span>
-              </div>
-            </div>
-            <p className="ray-blog-dek">{lead.dek}</p>
-            <span className="ray-blog-read">Read the note <Flick size={12} /></span>
+        <section className="bx-wrap" aria-label="Notes">
+          {/* the one card on the page: the newest note */}
+          <Link href={lead.href ?? `/blog/${lead.slug}`} className="lx-card bx-lead">
+            <span className="lx-kicker">Latest · {fmtLong(lead.date)}</span>
+            <h2 className="lx-h2">{lead.title}</h2>
+            <p className="bx-lead-dek">{lead.dek}</p>
+            <span className="lx-pill lx-pill--ink bx-lead-go">Read the note <Flick size={12} style={{ marginLeft: 0 }} /></span>
           </Link>
 
-          {/* the rest of the file — cards on mobile, a dated ledger ≥900px */}
-          <div className="ray-blog-ledger">
-            <div className="ray-blog-ledger-head" aria-hidden>
-              <span className="ns-kicker" style={{ marginBottom: 0 }}>Dated</span>
-              <span className="ns-kicker" style={{ marginBottom: 0 }}>Note</span>
+          {/* every other note — one ledger at every width */}
+          <div className="bx-list">
+            <div className="lx-sec-head">
+              <div><h2 className="lx-h3">More notes</h2></div>
             </div>
             {rest.map(p => (
-              <Link key={p.slug} href={p.href ?? `/blog/${p.slug}`} className="ray-blog-card ray-blog-entry">
-                <div className="ray-blog-date">{fmtShort(p.date)}</div>
-                <h2 className="ray-blog-title">{p.title}</h2>
-                <p className="ray-blog-dek">{p.dek}</p>
-                <span className="ray-blog-read">Read the note <Flick size={12} /></span>
-                <span className="ray-blog-entry-flick" aria-hidden><Flick size={13} /></span>
+              <Link key={p.slug} href={p.href ?? `/blog/${p.slug}`} className="bx-row">
+                <span className="bx-row-date">{fmtShort(p.date)}</span>
+                <h3 className="bx-row-t">{p.title}</h3>
+                <p className="bx-row-dek">{p.dek}</p>
+                <span className="bx-row-go" aria-hidden><Flick size={13} /></span>
               </Link>
             ))}
-          </div>
-        </section>
-
-        {/* the integrity shelf — a quiet standing link to the corrections register */}
-        <div style={{ maxWidth: 860, margin: '38px auto 0', padding: '0 var(--gutter)' }}>
-          <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 16 }}>
-            <Link href="/blog/corrections" style={{ display: 'inline-flex', flexWrap: 'wrap', rowGap: 2, alignItems: 'baseline', gap: 8, textDecoration: 'none', color: 'var(--color-text-muted)', fontSize: 13.5, lineHeight: 1.5 }}>
-              <span className="ns-kicker" style={{ marginBottom: 0, whiteSpace: 'nowrap' }}>Corrections register</span>
-              <span style={{ flex: '1 1 240px' }}>We keep the receipts — a dated log of when a published figure was reconciled to the live build. <Flick size={11} /></span>
+            {/* the integrity shelf — the corrections register, the ledger's standing last row */}
+            <Link href="/blog/corrections" className="bx-row">
+              <span className="bx-row-date">Standing</span>
+              <h3 className="bx-row-t">Corrections register</h3>
+              <p className="bx-row-dek">We keep the receipts — a dated log of when a published figure was reconciled to the live build.</p>
+              <span className="bx-row-go" aria-hidden><Flick size={13} /></span>
             </Link>
           </div>
-        </div>
+        </section>
       </div>
       <Colophon record={null} />
     </div>

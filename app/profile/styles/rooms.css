@@ -188,3 +188,94 @@
 @media (prefers-reduced-motion: reduce) {
   .dk-link, .dk-empty-tap, .dk-dossier-close, .dk-expand, .dk-fact, .dk-act .ck-week-act, .dk-act .ray-toolbar-pill { transition: none; }
 }
+
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   THE ONE-SHOT PASS (Nov 30 2026) — the desk as a DAILY page, on the shared
+   layer (app/lectr-system.css; its tokens and lx-* classes are used here,
+   never redefined). Everything below is this page's own seat for them:
+
+     1 · the masthead's sign-in line (signed out)
+     2 · the cockpit's LEAD cell — what needs me today, first and largest
+     3 · a phone's one line of the lead's facts; tap cells that wrap, never clip
+     4 · the Tonight strip: a caption per lot, shared facts said once
+     5 · "What else your desk becomes": one row per action, system text colours
+     6 · the foot band's text on putty reads at AA
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* 1 · signed out: what signing in adds, and the page's one primary pill */
+.ck-page .dkx-signin { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3) var(--s-5); margin-top: var(--s-4); }
+.ck-page .dkx-signin p { margin: 0; font-size: var(--t-body); line-height: 1.5; color: var(--lx-ink-2); max-width: 54ch; }
+
+/* 2 · the lead cell. The row keeps its hairlines and registration marks; the
+   lead is wider and its figure is the system's lead figure (44px, light) */
+@media (min-width: 900px) {
+  .ck-page .ck-ccells[data-lead][data-n='4'] { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); }
+  .ck-page .ck-ccells[data-lead][data-n='3'] { grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 640px) {
+  .ck-page .ck-ccell-k { font-size: var(--t-label); font-weight: var(--w-reg); }
+  .ck-page .ck-ccell[data-lead] > .ck-ccell-v { font-size: 44px; font-weight: var(--w-display); letter-spacing: -0.03em; line-height: 1.04; }
+  /* a clock or a day word leads at a size its cell can hold on one line */
+  .ck-page .ck-ccells[data-lead='next'] .ck-ccell[data-lead] > .ck-ccell-v { font-size: 34px; }
+  .ck-page .ck-ccell[data-lead] > .ck-ccell-v small { font-size: var(--t-label); }
+  .ck-page .ck-ccell[data-lead] > .ck-ccell-b { font-size: var(--t-ui); line-height: 1.45; }
+}
+/* a cold cell's tap is a control: medium weight, never bold */
+.ck-page .ck-ccell-tap, .ck-page .ck-cockpit[data-cold] .ck-ccell-tap { font-weight: var(--w-med); }
+
+/* 3 · a phone folds the cell bodies away, so the lead's facts ride as one
+   line under the cells; and a tap cell's words take two lines, never "…" */
+.dkx-needsline { display: none; }
+@media (max-width: 639.98px) {
+  .ck-page .dkx-needsline {
+    display: block; min-height: 40px; padding: 10px 2px; border-bottom: 1px solid var(--hairline);
+    font-size: var(--t-ui); line-height: 1.4; color: var(--lx-ink); text-decoration: none;
+  }
+  .ck-page .ck-ccells .ck-ccell-v.ck-ccell-tap { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
+  .ck-page .ck-cockpit[data-cold] .ck-ccells .ck-ccell { overflow: visible; min-height: 64px; justify-content: flex-start; }
+}
+
+/* 4 · the Tonight strip: one quiet head for what the lots share, then each
+   photo with its own short title (two lines) */
+.ck-page .dkx-tonight-k { margin: 10px 2px 0; }
+.ck-page .ck-story { width: 104px; align-content: start; }
+.ck-page .ck-story-t.dkx-story-cap {
+  font: 400 12.5px/1.3 var(--font-sans), sans-serif; text-align: center; color: var(--lx-ink); max-width: 104px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.ck-page .ck-story .ck-story-m { max-width: 104px; margin-top: 0; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* 5 · the room index: rooms that fill from the same tap share one row and one
+   pill; the description is ink, the "how it fills" line ink-2 (the old 13px
+   muted on the putty band failed contrast) */
+.dkx-idx { margin-top: var(--s-3); border-top: 1px solid var(--hairline); }
+.dkx-idx-group {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-3) var(--s-6); align-items: center;
+  padding: var(--s-4) 2px; border-bottom: 1px solid var(--hairline);
+}
+.dkx-idx-rooms { display: grid; gap: 10px; min-width: 0; }
+.dkx-idx-room {
+  margin: 0; display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 2px 18px; align-items: baseline;
+  font-size: var(--t-ui); line-height: 1.5; scroll-margin-top: calc(var(--dt-stick, 120px) + 12px);
+}
+.dkx-idx-k { display: inline-flex; align-items: center; gap: 8px; font-weight: var(--w-med); color: var(--lx-ink); }
+.dkx-idx-what { color: var(--lx-ink); }
+.dkx-idx-how { color: var(--lx-ink-2); }
+@media (max-width: 760px) {
+  .dkx-idx-group { grid-template-columns: minmax(0, 1fr); }
+  .dkx-idx-room { grid-template-columns: minmax(0, 1fr); }
+  .dkx-idx-tap { justify-self: start; }
+}
+
+/* 6 · the foot band (the index, Account) sits on putty: its small text takes
+   ink-2, not the muted ink that fell under 4.5:1 there */
+.ck-page .dt-band-foot :is(.ck-head-sub, .ck-acct-k, .ck-acct-note, .ck-acct-muted, .ck-signin) { color: var(--lx-ink-2); }
+.ck-page .dt-band-foot .ck-acct-note { font-size: var(--t-ui); }
+.ck-page .ck-acct-line { gap: 10px 14px; }
+
+/* 7 · a judged call wears the owner's rule: a call that landed is green, a
+   miss is red. (The miss PERCENT beside it stays ink — it is a distance from
+   your call, not a gain or a loss.) */
+.ck-page .pe-landed { color: var(--lx-good); }
+.ck-page .pe-missed { color: var(--lx-bad); }

@@ -124,6 +124,8 @@ export default function Q2Watches() {
     <QuarterInsight
       market="watch"
       date="July 16, 2026"
+      asOf={asOf}
+      asOfNote="the index reads, refit nightly; the quarter’s totals are fixed"
       title="Watches in Q2: the deepest tape we track"
       dek={dek}
       stats={[
@@ -141,15 +143,15 @@ export default function Q2Watches() {
         para: <>The quarter&rsquo;s top watch, and one of the largest of the year: an historically important pink gold perpetual calendar chronograph with French calendar and moon phases, its case made by Vichet — the only known pink gold first-series example carrying British hallmarks. It brought $10,287,360 at Phillips&rsquo; May sale against a $3.1–6.1M estimate. Phillips owned the top of the quarter: it took <B>43% of all watch value</B> and every one of the five biggest results, all of them Patek. That&rsquo;s the pattern beneath a reference market that mostly refuses to resolve at all — the trophy tier keeps setting records even where the index underneath it declines to call a direction.</>,
       }}
       topSales={[
-        { title: 'Patek Philippe — pink gold perpetual calendar chronograph, French calendar & moon phases (Vichet case)', priceUsd: 10_287_360, house: 'Phillips', date: '2026-05-30', maker: 'patek-philippe' },
+        { title: 'Patek Philippe — pink gold perpetual calendar chronograph, French calendar & moon phases (Vichet case)', priceUsd: 10_287_360, house: 'Phillips', date: '2026-05-30', maker: 'patek-philippe', id: 'phillips-HK080226-941' },
         { title: 'Patek Philippe — yellow gold two-crown world-time with cloisonné enamel dial', priceUsd: 9_155_150, house: 'Phillips', date: '2026-05-09', maker: 'patek-philippe' },
-        { title: 'Patek Philippe — a most probably unique white gold perpetual calendar split-seconds chronograph', priceUsd: 5_202_000, house: 'Phillips', date: '2026-06-13', maker: 'patek-philippe' },
-        { title: 'Patek Philippe — an incredible, extremely well-preserved pink gold perpetual calendar', priceUsd: 3_992_000, house: 'Phillips', date: '2026-06-13', maker: 'patek-philippe' },
+        { title: 'Patek Philippe — a most probably unique white gold perpetual calendar split-seconds chronograph', priceUsd: 5_202_000, house: 'Phillips', date: '2026-06-13', maker: 'patek-philippe', id: 'phillips-NY080126-88' },
+        { title: 'Patek Philippe — an incredible, extremely well-preserved pink gold perpetual calendar', priceUsd: 3_992_000, house: 'Phillips', date: '2026-06-13', maker: 'patek-philippe', id: 'phillips-NY080126-101' },
         { title: 'Patek Philippe — a rare, freshly unsealed white gold double-dial wristwatch', priceUsd: 3_728_300, house: 'Phillips', date: '2026-05-09', maker: 'patek-philippe' },
-        { title: 'Patek Philippe — 18K white gold automatic perpetual calendar (ref. 3450)', priceUsd: 2_759_000, house: "Christie's", date: '2026-06-12', maker: 'patek-philippe' },
+        { title: 'Patek Philippe — 18K white gold automatic perpetual calendar (ref. 3450)', priceUsd: 2_759_000, house: "Christie's", date: '2026-06-12', maker: 'patek-philippe', id: 'christies-auc-6590179' },
         { title: 'Audemars Piguet — unique platinum custom-order minute-repeating perpetual calendar', priceUsd: 2_454_100, house: "Christie's", date: '2026-05-11', maker: 'audemars-piguet' },
-        { title: 'Cartier — Crash, yellow gold distorted oval wristwatch', priceUsd: 1_998_848, house: "Sotheby's", date: '2026-04-24', maker: 'cartier' },
-        { title: 'Patek Philippe — unique yellow gold single-button chronograph', priceUsd: 1_966_080, house: "Sotheby's", date: '2026-04-24', maker: 'patek-philippe' },
+        { title: 'Cartier — Crash, yellow gold distorted oval wristwatch', priceUsd: 1_998_848, house: "Sotheby's", date: '2026-04-24', maker: 'cartier', id: 'sothebys-alg-501b4063-ddc4-4b91-a62d-5de585434b65' },
+        { title: 'Patek Philippe — unique yellow gold single-button chronograph', priceUsd: 1_966_080, house: "Sotheby's", date: '2026-04-24', maker: 'patek-philippe', id: 'sothebys-alg-5c0f78ed-029c-4769-871c-173f7d6f7876' },
         { title: 'Cartier — 18K gold asymmetric wristwatch', priceUsd: 1_822_750, house: "Christie's", date: '2026-05-11', maker: 'cartier' },
       ]}
       footnote={footnote}

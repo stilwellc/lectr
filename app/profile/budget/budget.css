@@ -16,7 +16,7 @@
 .ck-budget-night:first-child { margin-top: 0; }
 .ck-budget-night-figs { font-size: var(--text-caption, 12.5px); color: var(--color-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ck-budget-night-figs b { font-family: var(--font-mono), monospace; font-weight: 600; color: var(--color-fg); }
-.ck-budget-night-figs[data-over] b { font-weight: 700; text-decoration: underline; text-decoration-color: var(--color-fg); text-underline-offset: 3px; }
+.ck-budget-night-figs[data-over] b { font-weight: 600; text-decoration: underline; text-decoration-color: var(--color-fg); text-underline-offset: 3px; }
 .ck-budget-night[data-folded] .ck-reads-head { padding-bottom: 0; }
 .ck-budget-night .kicker { flex: none; white-space: nowrap; }
 @media (max-width: 899.98px) {
@@ -32,7 +32,7 @@
 }
 .ck-budget-over p { margin: 0; }
 .ck-budget-over-how { margin-top: 6px !important; }
-.ck-budget-over b { color: var(--color-fg); font-weight: 700; }
+.ck-budget-over b { color: var(--color-fg); font-weight: 600; }
 .ck-budget-over em { font-style: normal; color: var(--color-fg); }
 .ck-budget-link {
   font: inherit; font-size: inherit; font-weight: 600; color: var(--color-fg);

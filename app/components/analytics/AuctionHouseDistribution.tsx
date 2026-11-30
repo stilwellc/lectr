@@ -72,9 +72,7 @@ export default function AuctionHouseDistribution({ statsByArtist }: Props) {
           .ray-house-chart { height: 290px; }
         }
       `}</style>
-      <div className="glass glass-quiet" style={{
-        overflow: 'hidden',
-      }}>
+      <div className="lx-card" style={{ overflow: 'hidden', padding: 0 }}>
         <div style={{ padding: '20px 8px 0 0' }}>
           <div className="ray-house-chart">
             <ResponsiveContainer width="100%" height="100%">
