@@ -100,7 +100,8 @@ export default function CompareTray({ picked, search, onRemove, onClear, onSeeLo
         </span>
       </div>
       {open && (
-        <div className="rail mkc-body">
+        <div className="mkc-body">
+          <div className="rail">
           <table className="mkc-table" style={{ '--n': picked.length } as React.CSSProperties}>
             <caption className="sr-only">The picked names, side by side</caption>
             <thead>
@@ -180,6 +181,7 @@ export default function CompareTray({ picked, search, onRemove, onClear, onSeeLo
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

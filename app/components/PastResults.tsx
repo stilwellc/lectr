@@ -536,7 +536,7 @@ export default function PastResults({ lots, showArtist = false, categoryFilter: 
                     position: 'relative',
                     zIndex: 2,
                   }}
-                  aria-label={savedIds.includes(lot.id) ? 'Remove from saved' : 'Save lot'}
+                  aria-label={savedIds.includes(lot.id) ? 'Watching — stop watching this lot' : 'Watch this lot'}
                 >
                   <svg width="10" height="12" viewBox="0 0 12 14" fill="none" aria-hidden="true">
                     <path

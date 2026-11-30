@@ -99,7 +99,7 @@ export default function RecordRoom(_p: SectionProps) {
               dir={record.med > 0 ? 'up' : record.med < 0 ? 'down' : 'ink'}
               stat={fmtSignedPct(Math.round(record.med))}
               label="Your record"
-              body={`${record.n} judged · median vs estimate${record.oneSidedN ? ` · ${record.oneSidedN} vs a one-bound estimate` : ''}${record.afterHammerN ? ` · ${record.afterHammerN} saved after the hammer` : ''}`}
+              body={`${record.n} judged · median vs estimate${record.oneSidedN ? ` · ${record.oneSidedN} vs a one-bound estimate` : ''}${record.afterHammerN ? ` · ${record.afterHammerN} watched after the hammer` : ''}`}
               href="#settled"
             />
           ) : (
@@ -129,7 +129,7 @@ export default function RecordRoom(_p: SectionProps) {
                 </span>
               )}
               <span className="ck-record-s">
-                {record.n} {record.n === 1 ? 'watch' : 'watches'} <Term k="judged">judged</Term> <Term k="vs estimate">vs estimate</Term> · median, all-in{record.oneSidedN > 0 && <> · {record.oneSidedN} vs a one-bound estimate</>}{record.afterHammerN > 0 && <> · {record.afterHammerN} saved after the hammer</>} · {fmtFace(record.realized)} realized ·{' '}
+                {record.n} {record.n === 1 ? 'watch' : 'watches'} <Term k="judged">judged</Term> <Term k="vs estimate">vs estimate</Term> · median, all-in{record.oneSidedN > 0 && <> · {record.oneSidedN} vs a one-bound estimate</>}{record.afterHammerN > 0 && <> · {record.afterHammerN} watched after the hammer</>} · {fmtFace(record.realized)} realized ·{' '}
                 <a href="#settled" className="ck-away-link">receipts below</a>
               </span>
             </div>
@@ -137,9 +137,9 @@ export default function RecordRoom(_p: SectionProps) {
               <div className="ck-record-split">
                 <span className="kicker">Flagged vs the rest</span>
                 <span className="ck-record-splitline">
-                  saved while flagged below market{' '}
+                  watched while flagged below market{' '}
                   <b style={{ color: (record.split.flagged ?? 0) > 0 ? 'var(--color-up)' : (record.split.flagged ?? 0) < 0 ? 'var(--color-down-text)' : 'var(--color-fg)' }}>{fmtSignedPct(Math.round(record.split.flagged ?? 0))}</b>{' '}
-                  ({record.split.flaggedN}) · saved while showing above market{' '}
+                  ({record.split.flaggedN}) · watched while showing above market{' '}
                   <b style={{ color: (record.split.rest ?? 0) > 0 ? 'var(--color-up)' : (record.split.rest ?? 0) < 0 ? 'var(--color-down-text)' : 'var(--color-fg)' }}>{fmtSignedPct(Math.round(record.split.rest ?? 0))}</b>{' '}
                   ({record.split.restN}) — vs estimate, all-in
                 </span>
@@ -148,8 +148,8 @@ export default function RecordRoom(_p: SectionProps) {
               <div className="ck-record-split">
                 <span className="kicker">Flagged vs the rest</span>
                 <span className="ck-record-splitline" style={{ color: 'var(--color-text-muted)' }}
-                  title="Saves with no live signal at save time count toward neither side; direction recorded since Aug 2026.">
-                  publishes once 3 flagged-below and 3 above-market saves settle
+                  title="Watches with no live signal when you started watching count toward neither side; direction recorded since Aug 2026.">
+                  publishes once 3 flagged-below and 3 above-market watches settle
                 </span>
               </div>
             )}

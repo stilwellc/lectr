@@ -118,7 +118,7 @@ export default function ForYourCollection({ book, pool, compLots, ready, lastCra
       <div>
         <RoomHead level={3} mark={<CollectionMark size={15} />} title="For your collection" style={{ marginBottom: picks.length ? 14 : 0 }}
           help={{ name: 'For your collection', body: <>            Live lots read against what you <b>own</b> (lots you marked &ldquo;I won it&rdquo;) and, as weaker evidence,
-            what you <b>save</b>. <b>Upgrade</b>: the same card — same year, set, number and parallel — live in a higher
+            what you <b>watch</b>. <b>Upgrade</b>: the same card — same year, set, number and parallel — live in a higher
             grade, or a watch with the same reference number; a raw card is never &ldquo;upgraded&rdquo; by a slab, and a
             qualified grade (OC, MK) or an Authentic slab never counts. The same-card median is that grade&rsquo;s own
             record, all-in (buyer&rsquo;s premium included): its sales in the last year when it sold then — the

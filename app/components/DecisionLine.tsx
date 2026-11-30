@@ -72,7 +72,7 @@ export default function DecisionLine({ lot, when = true, estimate = true, abstai
   const parts: React.ReactNode[] = [];
   if (d.close && showClose) parts.push(<Part key="c" text={d.close.text} title={d.close.title} />);
   if (d.worth) parts.push(<Part key="w" text={d.worth.text} title={d.worth.title} />);
-  else if (sayAbstain) parts.push(<Part key="w" text="no engine read" title="The engine abstained on this lot — no max bid" />);
+  else if (sayAbstain) parts.push(<Part key="w" text="no engine read" title="The engine abstained on this lot — no walk-away" />);
   if (d.gap) parts.push(<Part key="g" text={d.gap.text} tone={d.gap.dir === 'room' ? 'up' : 'down'} />);
   if (d.when && when) parts.push(<Part key="t" text={d.when.text} />);
   return (

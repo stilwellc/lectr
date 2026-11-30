@@ -2261,7 +2261,7 @@ function explain(l: RecLot, f: Feat, best: { seed: Seed; parts?: SimParts; ladde
     // softening, PLAYER_ERA_SPAN); a save with no year reads no era — a
     // lot's SALE year is not the player's era (a 1973 jersey sells in 2026),
     // so nothing stands in, and the pick says so instead of gating silently
-    if (f.ek?.startsWith('pl:') && f.year != null && s.f?.year == null) why.push('era not read · your save carries no year');
+    if (f.ek?.startsWith('pl:') && f.year != null && s.f?.year == null) why.push('era not read · your watched lot carries no year');
   }
   else if (p.franchise) why.push(`also ${franchiseName(f) ?? 'the same franchise'}`);
   else if (p.drill) why.push('same model line');
@@ -2318,7 +2318,7 @@ function explain(l: RecLot, f: Feat, best: { seed: Seed; parts?: SimParts; ladde
     const cut = cutReason(f, p, lotSeeds);
     if (cut) return { reason: cut, why };
   }
-  const verb = s.kind === 'owned' ? 'own' : s.live ? 'saved' : 'watched';
+  const verb = s.kind === 'owned' ? 'own' : s.live ? 'watch' : 'watched';
   // an art / design / watch title rarely names its maker ("Untitled (L. p.
   // 112)", "A fine and attractive stainless steel…") — say whose it was
   const named = s.f?.ek?.startsWith('mk:') && s.who && !s.label.toLowerCase().includes(s.who.toLowerCase());
@@ -2349,7 +2349,7 @@ function discoverReason(f: Feat, cut: TasteCut, bands: ReadonlyMap<CatKey, Price
     : subLabel(f.cat, f.sub).toLowerCase();
   const what = `${eraW ? `${eraW} ` : ''}${noun}`;
   const band = inBand ? bandOfCat(bands, f.cat) : null;
-  const whose = cut.seed.follow ? `${cut.seed.label}’s` : cut.n === 1 ? 'your save’s' : 'your saves’';
+  const whose = cut.seed.follow ? `${cut.seed.label}’s` : cut.n === 1 ? 'your watched lot’s' : 'your watched lots’';
   const price = band ? `in your ${band} range` : inStated && stated ? stated.say : `near ${whose} prices`;
   const reason = `New to you · ${what} ${price}`;
   return { reason, why: ['new to you', what, price], short: reason };
@@ -2384,8 +2384,8 @@ function ladderReason(l: RecLot, f: Feat, hit: LadderHit, s: Seed): { reason: st
   // an on-device signal anchors as what the reader did, never as a follow or a save
   // an art / design / watch save's title rarely names its maker — say whose it was
   const what = s.f?.ek?.startsWith('mk:') && s.who && !s.label.toLowerCase().includes(s.who.toLowerCase()) ? `${s.who} · ${s.label}` : s.label;
-  const src = s.kind === 'signal' ? `you ${s.verb} ${what}` : s.follow ? `you follow ${s.label}` : `you ${s.kind === 'owned' ? 'own' : s.live ? 'saved' : 'watched'} ${what}`;
-  const whose = s.follow || s.kind === 'signal' ? s.label : 'your save';
+  const src = s.kind === 'signal' ? `you ${s.verb} ${what}` : s.follow ? `you follow ${s.label}` : `you ${s.kind === 'owned' ? 'own' : s.live ? 'watch' : 'watched'} ${what}`;
+  const whose = s.follow || s.kind === 'signal' ? s.label : 'your watched lot';
   const sport = f.sport ? SPORT_WORD[f.sport] : null;
   const noun = f.cat === 'sports-cards' ? `${sport && sport !== 'other sports' ? `${sport} ` : ''}cards`
     : f.cat === 'tcg' ? 'Pokémon cards'
@@ -2402,7 +2402,7 @@ function ladderReason(l: RecLot, f: Feat, hit: LadderHit, s: Seed): { reason: st
     // vintage baseball cards at…", "More Apollo pieces at…")
     const anchorW = via?.kind === 'era' && !/^the /.test(via.word) ? `${via.word} ` : via?.kind === 'domain' ? `${via.word} ` : '';
     const eraTail = via?.kind === 'era' && /^the /.test(via.word) ? ` of ${via.word}` : '';
-    lead = `More ${anchorW}${noun}${eraTail} at ${whose === 'your save' ? 'your save’s' : `${whose}’s`} prices${p ? ` · ~${bandText(p, p)}` : ''}`;
+    lead = `More ${anchorW}${noun}${eraTail} at ${whose === 'your watched lot' ? 'your watched lot’s' : `${whose}’s`} prices${p ? ` · ~${bandText(p, p)}` : ''}`;
   }
   const why = [hit.tier === 2 ? `another ${familyWord(a, via)}` : hit.tier === 3 ? 'same cut' : 'same price level'];
   if (via) why.push(via.kind === 'franchise' ? `also ${via.word}` : via.kind === 'domain' ? `same domain · ${via.word}` : via.kind === 'era' ? `same era · ${via.word}` : `same form · ${via.word}`);
@@ -2432,7 +2432,7 @@ function cutReason(f: Feat, p: SimParts, lotSeeds: Seed[]): string | null {
   // one priced save is a price, not a range; "in your range" only when the
   // band prints (inside or near it) — a $4K print for a $7K–40K desk is near
   // one save, not in the range (pass 6)
-  if (p.weak) return prices.length >= 2 ? (band ? `More ${noun} in your range${band}` : `More ${noun} near your saves’ prices`) : `More ${noun} near your save’s price`;
+  if (p.weak) return prices.length >= 2 ? (band ? `More ${noun} in your range${band}` : `More ${noun} near your watched lots’ prices`) : `More ${noun} near your watched lot’s price`;
   if (!words.length) return null;
   return `More ${words.join(' ')} ${noun} like yours${band}`;
 }

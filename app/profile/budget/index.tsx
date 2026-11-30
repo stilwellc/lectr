@@ -289,9 +289,9 @@ export default function BudgetDesk(props: SectionProps) {
           help={{ name: 'Budget desk', body: <>
             <b>Your band</b> is the price range you stated in the quick start — hammer basis, before the buyer&rsquo;s premium; lectr never
             infers one. <b>Bid plan</b> lists every live lot you watch by the night it closes, each at one hammer figure with its all-in
-            beside it (that house&rsquo;s own premium schedule on the sale date): the engine&rsquo;s <b>max bid</b> (its walk-away) where it has
+            beside it (that house&rsquo;s own premium schedule on the sale date): the engine&rsquo;s <b>walk-away</b> where it has
             one; otherwise a bid room&rsquo;s <b>projected close</b>, the <b>lectr value</b> or the bare <b>live bid</b> — the tag says which.
-            A night&rsquo;s sum carries those rows only. A lot at the house <b>estimate midpoint</b> is listed as &ldquo;no max bid yet&rdquo; and
+            A night&rsquo;s sum carries those rows only. A lot at the house <b>estimate midpoint</b> is listed as &ldquo;no max yet&rdquo; and
             joins the sum only when you switch <b>Show estimate midpoints in the plan</b> on; a one-sided estimate prints <b>from $X</b> and
             never sums. Over your ceiling, the desk suggests what to drop first (least edge, then the lots the engine did not price, biggest
             first) and moves nothing. <b>What your budget buys</b> is the engine&rsquo;s Below Market flags in your markets, inside your band,
@@ -340,7 +340,7 @@ export default function BudgetDesk(props: SectionProps) {
             {/* (pass 5) nothing on the block: the plan is one quiet line and its tap, no head */}
             {plan.rows.length === 0 && plan.unpriced.length === 0 ? (
               <p className="dk-empty" style={{ margin: 0 }}>
-                Bid plan — nothing you watch is on the block{desk.fullError ? ' (the archive did not arrive, so settled saves are unresolved)' : ''}; a lot saved anywhere on lectr lands here under its close night.{' '}
+                Bid plan — nothing you watch is on the block{desk.fullError ? ' (the archive did not arrive, so settled watches are unresolved)' : ''}; a lot you watch anywhere on lectr lands here under its close night.{' '}
                 <a href="#for-you" className="dk-empty-tap">Watch a lot</a>
               </p>
             ) : (
@@ -351,7 +351,7 @@ export default function BudgetDesk(props: SectionProps) {
                     {plan.ceiling != null ? <> · ceiling {fmtFace(plan.ceiling)} a night</> : <> · no ceiling stated</>}
                     {plan.nEst > 0 && <> · {plan.estInPlan ? 'estimate midpoints counted at your ask' : 'estimate midpoints listed in grey, not summed'}</>}
                   </>
-                : <>Nothing you watch is on the block{desk.fullError ? ' — the archive did not arrive, so settled saves are unresolved' : ''}. Save a lot anywhere on lectr and it lands here under its close night.</>}
+                : <>Nothing you watch is on the block{desk.fullError ? ' — the archive did not arrive, so settled watches are unresolved' : ''}. Watch a lot anywhere on lectr and it lands here under its close night.</>}
               actions={plan.nEst > 0
                 ? <button type="button" className="ray-toolbar-pill ck-tune" data-active={estInPlan} aria-pressed={estInPlan} onClick={() => setEstInPlan(!estInPlan)}>
                     Show estimate midpoints in the plan

@@ -94,12 +94,12 @@ export type PlanBasis = 'mine' | 'max' | AnchorSrc;
 
 /** the one word a row's figure wears (the row tag) */
 export const BASIS_TAG: Record<PlanBasis, string> = {
-  mine: 'My max', max: 'Max bid', est: 'Est mid', proj: 'Proj close', engine: 'Value', bid: 'Live bid',
+  mine: 'My max', max: 'Walk-away', est: 'Est mid', proj: 'Proj close', engine: 'Value', bid: 'Live bid',
 };
 /** the figure, in full (the row's title / the help strip) */
 export const BASIS_TEXT: Record<PlanBasis, string> = {
   mine: 'your own max — the most you said you would pay (hammer, before premium)',
-  max: 'the engine’s max bid — its walk-away hammer',
+  max: 'the engine’s walk-away — the hammer it would stop at',
   est: 'the house estimate midpoint — hammer, before premium; not a bid you chose, so it is listed and not summed unless you ask',
   proj: 'the live bid projected to its close by this room’s measured multiple — hammer',
   engine: 'the lectr value — the engine’s expected hammer (no estimate on the lot)',
@@ -372,7 +372,7 @@ export function basisMix(rows: readonly PlanRow[]): string {
   const n = new Map<PlanBasis, number>();
   for (const r of rows) n.set(r.basis, (n.get(r.basis) ?? 0) + 1);
   const order: PlanBasis[] = ['mine', 'max', 'est', 'proj', 'engine', 'bid'];
-  const word: Record<PlanBasis, string> = { mine: 'at your max', max: 'at max bid', est: 'at estimate midpoint', proj: 'at projected close', engine: 'at lectr value', bid: 'at the live bid' };
+  const word: Record<PlanBasis, string> = { mine: 'at your max', max: 'at walk-away', est: 'at estimate midpoint', proj: 'at projected close', engine: 'at lectr value', bid: 'at the live bid' };
   return order.filter(b => n.get(b)).map(b => `${n.get(b)} ${word[b]}`).join(' · ');
 }
 

@@ -421,7 +421,7 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
           that close before tonight ends. {picks.length > 0 && <><b>Top {picks.length} for you</b>: the strongest of your
           picks — the full list follows under Lots you may like, starting after these. </>}<b>New since your last
           visit</b>: picks first seen after you were last here. <b>Today&rsquo;s reads</b>: what the desk&rsquo;s evidence
-          says about your lots today. Under a row, <b>worth up to</b> is the engine&rsquo;s max bid and the gap to the
+          says about your lots today. Under a row, <b>worth up to</b> is the engine&rsquo;s walk-away and the gap to the
           projected close beside it; a row with no such line is one the engine abstained on (too little like it has
           sold) or could not price — no value is implied, high or low. A lot prints in one group only.
         </> }}

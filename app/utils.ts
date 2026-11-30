@@ -64,7 +64,11 @@ const DUO_PREFIX = /^[A-ZÀ-Ý][\wÀ-ÿ.'-]+(?:\s+[A-ZÀ-Ý][\wÀ-ÿ.'-]+){0,3}(
 const DUO_NOT_A_NAME = /(?:^|[\s,])(?:ref|reference|no|model|lot|circa|cal|calibre|caliber)\.?\s*:/i;
 // (W21) a SHOUTED maker with life dates leading the title ("JEAN PROUVÉ
 // (1901-1984) Pair of 'Métropole' Chairs") — the maker line names them
-const DATED_MAKER_PREFIX = /^[A-ZÀ-Ý][A-ZÀ-Ý'’.\- ]{2,40}\s*\((?:b\.\s*\d{4}|\d{4}\s*[-–]\s*\d{4})\)\s*[.,:;]?\s*(?=\S.{7})/;
+const DATED_MAKER_PREFIX = /^(?:(?:&|and|AND)\s+)?(?:[A-ZÀ-Ý][A-ZÀ-Ý'’.\- ]{2,40}|[A-ZÀ-Ý][\wÀ-ÿ'’.-]*(?:\s+[A-ZÀ-Ý][\wÀ-ÿ'’.-]*){0,3}(?=\s*\((?:[bB]\.|[bB]orn|BORN)))\s*\((?:(?:[bB]\.|[bB]orn|BORN)\s*\d{4}|\d{4}\s*[-–]\s*\d{4})\)\s*[.,:;]?\s*(?=\S.{2}|(?:&|and|AND)\s)/;
+// (Nov 30) what a stripped prefix leaves at the head of a title: ", signée",
+// ". Robert Crumb and …", "& Untitled", "-- Spies". An ellipsis the artist
+// wrote ("...Huh?") and a calibre (".357 Magnum") are the title and stay.
+const LEAD_DANGLE = /^(?:[\s,;:|&)\]]+|-{2,}\s*|[–—]\s*|\.(?!\.|\d)\s*)+/;
 // (W21) a house's boilerplate riding the title (NFL Auction appends its
 // site tagline to every lot)
 const HOUSE_TAGLINE = /\s*\|\s*the official auction site of the national football league\s*$/i;
@@ -192,9 +196,19 @@ export function craftTitle(raw: string, house?: string | null): string {
   const duo = t.match(DUO_PREFIX);
   if (duo && !DUO_NOT_A_NAME.test(duo[0])) t = t.slice(duo[0].length);
   t = t.replace(DESIGN_MAKER_PREFIX, '');              // "George Nakashima: Conoid" → "Conoid"
-  t = t.replace(DATED_MAKER_PREFIX, '');               // "JEAN PROUVÉ (1901-1984) Pair of …" → "Pair of …"
-  if (isShouting(t)) t = unshout(t);
-  t = deglue(t.replace(/\s*[.,;|]+\s*$/, ''));
+  // "JEAN PROUVÉ (1901-1984) Pair of …" → "Pair of …"; a co-credit repeats
+  // ("KEITH HARING (1958-1990) & ANDY WARHOL (1928-1987) Untitled")
+  const shoutedWhole = isShouting(t);
+  for (let i = 0; i < 4; i++) {
+    const cut = t.replace(DATED_MAKER_PREFIX, '');
+    if (cut === t || !/[A-Za-zÀ-ÿ0-9]/.test(cut)) break;
+    t = cut;
+  }
+  const led = t.replace(LEAD_DANGLE, '');
+  if (/[A-Za-zÀ-ÿ0-9]/.test(led)) t = led;
+  // a short title left by a shouted heading ("KAWS (B.1974) LOST TIME") is still shouting
+  if (isShouting(t) || (shoutedWhole && !/[a-z]/.test(t) && /[A-Z]{2}/.test(t))) t = unshout(t);
+  t = deglue(t.replace(/\s*(?:[.,;|]|:(?!\S))+\s*$/, ''));
   t = expandLeadYear(t, house);
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }

@@ -65,9 +65,9 @@ export const GLOSSARY: GlossaryEntry[] = [
   },
   {
     id: 'max-bid',
-    term: 'max bid',
+    term: 'walk-away',
     short: 'A walk-away hammer: the value floor with the buyer’s premium taken off. Bid above it and you pay more than the floor all-in.',
-    long: 'Max bid converts the value floor into the number you would actually bid in the room, by removing the house’s buyer’s premium. It is a discipline line, not a prediction: it says where the comps stop supporting the price, not where the lot will hammer. No gated floor, no max bid.',
+    long: 'The walk-away converts the value floor into the number you would actually bid in the room, by removing the house’s buyer’s premium. It is a discipline line, not a prediction: it says where the comps stop supporting the price, not where the lot will hammer. No gated floor, no walk-away.',
   },
   {
     id: 'comps-median',
@@ -79,7 +79,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     id: 'value-floor',
     term: 'value floor',
     short: 'The engine’s conservative lower bound — the appraisal’s low end at medium-or-better confidence, else 0.85× the exact-card median at 3+ sales.',
-    long: 'One rule, used everywhere a floor appears: the low end of the engine’s appraisal band, but only when the appraisal is medium or high confidence; otherwise 85% of the median of exact-card comps when there are at least three; otherwise no floor at all. The Gap and max bid both lean on it, so neither exists when the floor does not.',
+    long: 'One rule, used everywhere a floor appears: the low end of the engine’s appraisal band, but only when the appraisal is medium or high confidence; otherwise 85% of the median of exact-card comps when there are at least three; otherwise no floor at all. The Gap and the walk-away both lean on it, so neither exists when the floor does not.',
   },
   {
     id: 'record',

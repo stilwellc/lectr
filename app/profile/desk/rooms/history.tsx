@@ -51,7 +51,7 @@ const SettledRowView = React.memo(function SettledRowView({ row, meta, owned, sa
   const call = signalCallOf(meta);
   const callFact = call ? (
     <span className="dk-meta-fact" style={{ color: callInk(call) }}
-      title={call.dir === 'unknown' ? 'Saved before signals recorded their direction — magnitude only.' : 'The engine’s signal as it stood when you saved the lot'}>
+      title={call.dir === 'unknown' ? 'Watched before signals recorded their direction — magnitude only.' : 'The engine’s signal as it stood when you started watching the lot'}>
       called {callText(call)}
     </span>
   ) : null;
@@ -74,15 +74,15 @@ const SettledRowView = React.memo(function SettledRowView({ row, meta, owned, sa
     return (
       // an archived save carries no photo: its maker's initial keeps the row's edge
       <DeskRow lot={{ id: o.id, title: name }} title={name} who={maker || name}
-        sub={[maker || 'archive', meta?.estMid != null ? `est. ${fmtFace(meta.estMid)} at save` : null].filter(Boolean).join(' · ')}
+        sub={[maker || 'archive', meta?.estMid != null ? `est. ${fmtFace(meta.estMid)} when watched` : null].filter(Boolean).join(' · ')}
         meta={callFact ?? undefined}
         figureKind="hammer" figureText={o.provisional ? 'price settling' : fmtFace(o.priceUsd)}
         figure={o.provisional
           ? <span data-quiet title="Sold — final price settling; the house posts results shortly after the close.">settling…</span>
           : fmtFace(o.priceUsd)}
-        figureSubText={vsSaveEst != null ? `${fmtSignedPct(vsSaveEst)} vs estimate at save` : 'no estimate on file'}
+        figureSubText={vsSaveEst != null ? `${fmtSignedPct(vsSaveEst)} vs estimate when watched` : 'no estimate on file'}
         figureSub={vsSaveEst != null
-          ? <><SigPill dir={vsSaveEst > 0 ? 'up' : vsSaveEst < 0 ? 'down' : 'flat'} label={`${fmtSignedPct(vsSaveEst)} vs estimate at save`}>{fmtSignedPct(vsSaveEst)}</SigPill> <span title={GLOSSARY['vs estimate']}>vs est at save</span></>
+          ? <><SigPill dir={vsSaveEst > 0 ? 'up' : vsSaveEst < 0 ? 'down' : 'flat'} label={`${fmtSignedPct(vsSaveEst)} vs estimate when watched`}>{fmtSignedPct(vsSaveEst)}</SigPill> <span title={GLOSSARY['vs estimate']}>vs est when watched</span></>
           : <span title="No estimate on file — outside the vs-est median">archive</span>}
         action={actions(name, !o.provisional, 'price settling')} />
     );
@@ -195,7 +195,7 @@ export default function HistoryRoom(_p: SectionProps) {
     {orphanIds.length > 0 && ledgerState.error && !ledgerState.loaded && (
       <section className="rail ray-enter" style={{ paddingBlock: '30px 40px' }}>
         <div className="ck-warn" role="status">
-          Couldn&apos;t check outcomes for {orphanIds.length} saved {orphanIds.length === 1 ? 'lot' : 'lots'} — the results ledger didn&apos;t load.{' '}
+          Couldn&apos;t check outcomes for {orphanIds.length} watched {orphanIds.length === 1 ? 'lot' : 'lots'} — the results ledger didn&apos;t load.{' '}
           <button className="ck-warn-btn" onClick={() => retrySoldLedger()}>Try again</button>
         </div>
       </section>
@@ -224,7 +224,7 @@ export default function HistoryRoom(_p: SectionProps) {
                       </span>
                       <span style={{ color: 'var(--color-text-faint)' }}>
                         {m.estMid != null && <> · est. {fmtFace(m.estMid)}</>}
-                        {' '}· saved {dayText(m.savedAt)}
+                        {' '}· watched since {dayText(m.savedAt)}
                       </span>
                     </>
                   ) : (
@@ -232,7 +232,7 @@ export default function HistoryRoom(_p: SectionProps) {
                       No longer listed — removed from the block
                       {m && (
                         <span style={{ color: 'var(--color-text-faint)' }}>
-                          {' '}· saved {dayText(m.savedAt)}
+                          {' '}· watched since {dayText(m.savedAt)}
                           {m.estMid != null && <> · was est. {fmtFace(m.estMid)}</>}
                         </span>
                       )}

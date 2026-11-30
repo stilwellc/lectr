@@ -258,8 +258,8 @@ function renderHtml(e: DeskEmail, o: RenderOpts, trimmed: boolean): string {
   const deskBody = (e.desk.length
     ? e.desk.map(r => deskRow(origin, r)).join('') + (e.deskMore ? more(origin, `and ${n2(e.deskMore)} more on your desk`, '/profile#tab-watching') : '') + above
     : e.deskAbove ? empty(`All ${n2(e.deskAbove)} of your live ${e.deskAbove === 1 ? 'watch is' : 'watches are'} under Needs you.`)
-      : empty(e.watched ? 'Nothing of yours is live right now.' : 'You’re not watching anything yet. Save a lot on lectr and it reports here every morning.')) + settled;
-  const deskSection = section('Your desk today', deskBody, e.desk.length ? `${n2(e.glance.watching)} live ${e.glance.watching === 1 ? 'watch' : 'watches'}, soonest close first · bid, bids added since you saved it, the engine’s read, the room to your max` : null);
+      : empty(e.watched ? 'Nothing of yours is live right now.' : 'You’re not watching anything yet. Watch a lot on lectr and it reports here every morning.')) + settled;
+  const deskSection = section('Your desk today', deskBody, e.desk.length ? `${n2(e.glance.watching)} live ${e.glance.watching === 1 ? 'watch' : 'watches'}, soonest close first · bid, bids added since you started watching, the engine’s read, the room to your max` : null);
 
   // NEW FOR YOU
   // YOUR COLLECTION — the owned pieces, each with its maker's latest settled hammer (never an appraisal)
@@ -286,7 +286,7 @@ function renderHtml(e: DeskEmail, o: RenderOpts, trimmed: boolean): string {
     return head + row(origin, p, { note: p.note });
   }).join('');
   const picksSection = e.picks.length
-    ? section('The picks', pickRows + more(origin, 'All your picks', '/profile#tab-for-you'), `${n2(e.picks.length)} from the recommender, by what you follow and save — none already on your desk`)
+    ? section('The picks', pickRows + more(origin, 'All your picks', '/profile#tab-for-you'), `${n2(e.picks.length)} from the recommender, by what you follow and watch — none already on your desk`)
     : '';
 
   const body = [
@@ -382,7 +382,7 @@ function renderText(e: DeskEmail, o: RenderOpts): string {
     if (e.deskMore) t.push(`  and ${e.deskMore} more: ${origin}/profile#tab-watching`);
     if (e.deskAbove) t.push(`  + the ${e.deskAbove} above under needs you`);
   } else if (e.deskAbove) t.push(`All ${e.deskAbove} of your live ${e.deskAbove === 1 ? 'watch is' : 'watches are'} under needs you.`);
-  else t.push(e.watched ? 'Nothing of yours is live right now.' : 'You’re not watching anything yet. Save a lot on lectr and it reports here every morning.');
+  else t.push(e.watched ? 'Nothing of yours is live right now.' : 'You’re not watching anything yet. Watch a lot on lectr and it reports here every morning.');
   if (e.deskSettled) t.push(`${e.deskSettled} ${e.desk.length || e.deskAbove ? 'more ' : ''}of your watches ${e.deskSettled === 1 ? 'has' : 'have'} settled — under Record: ${origin}/profile#record`);
   t.push('');
   if (e.collection.length) {
@@ -405,7 +405,7 @@ function renderText(e: DeskEmail, o: RenderOpts): string {
     t.push('');
   }
   if (e.picks.length) {
-    head('The picks', `${e.picks.length} from the recommender, by what you follow and save`);
+    head('The picks', `${e.picks.length} from the recommender, by what you follow and watch`);
     let lane = '\u0000';
     for (const p of e.picks) {
       const l = p.lane?.label ?? 'For you';

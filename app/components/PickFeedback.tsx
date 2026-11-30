@@ -113,7 +113,7 @@ export function LearnedOnDevice({ learned, style }: { learned: boolean; style?: 
   return (
     <p style={{ fontSize: 13, color: 'var(--color-text-muted)', margin: '24px 0 0', maxWidth: 640, lineHeight: 1.55, ...style }}>
       {cleared && !learned
-        ? <>Cleared. Picks now read only what you save, own, follow and search.</>
+        ? <>Cleared. Picks now read only what you watch, own, follow and search.</>
         : <>
             The lots and pages you open here, what you search, and your More like this / Not for me marks shape
             these picks. That record is kept in this browser and never uploaded — opening a page or running a search

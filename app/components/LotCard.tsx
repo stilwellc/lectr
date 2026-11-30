@@ -250,12 +250,12 @@ function LotCard({
     if (t && t.ids.length) setTrail(t.ids, t.label, t.href);
   };
   const primaryAction = openHref ? (
-    <Link className="lx-lotcard-open" href={openHref} prefetch={false} onClick={leaveTrail} aria-label={`Open ${lot.title}`} />
+    <Link className="lx-lotcard-open" href={openHref} prefetch={false} onClick={leaveTrail} aria-label={`Open ${titleText}`} />
   ) : isUpcoming ? (
     <button
       className="lx-lotcard-open"
       onClick={() => { leaveTrail(); setModalOpen(true); }}
-      aria-label={`View comparable sales for ${lot.title}`}
+      aria-label={`View comparable sales for ${titleText}`}
     />
   ) : safeHref(lot.url) ? (
     <a
@@ -263,7 +263,7 @@ function LotCard({
       href={safeHref(lot.url)}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`View ${lot.title} at ${lot.auctionHouse}`}
+      aria-label={`View ${titleText} at ${lot.auctionHouse}`}
     />
   ) : null; // faulted URL: the card still reads, it just isn't a dead link
 
@@ -288,7 +288,7 @@ function LotCard({
             <img
               // a square plate in a 170–330px column: 640 is 2x the widest
               src={sizedImg(httpsImg(lot.imageUrl), 640)}
-              alt={lot.title}
+              alt={titleText}
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"

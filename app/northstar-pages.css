@@ -589,3 +589,10 @@ html .nsp-doss[data-stuck] .ray-toolbar { top: calc(var(--lx-top, 64px) + 48px);
 .dz-empty .nsp-stat-act { color: var(--lx-ink); padding: 8px 4px; margin: -8px 0; }
 /* a pressed chip stays readable under the pointer (the shared hover rule sets ink on ink) */
 .dz-pills .lx-chip[aria-pressed="true"]:hover { color: var(--lx-ground); border-color: transparent; }
+
+/* ════ ROUND FOUR (Nov 30 2026) ════ */
+/* the compact name bar is a solid plate: nothing under it reads through (the
+   blurred, 94% ground let a row's photo and title ghost into the bar) */
+.dz-stick { background: var(--lx-ground); -webkit-backdrop-filter: none; backdrop-filter: none; z-index: 36; }
+/* the live book's toolbar sits flush under it: same ground, one hairline between them */
+.nsp-doss[data-stuck] .ray-toolbar { background: var(--lx-ground); }

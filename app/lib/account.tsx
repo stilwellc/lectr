@@ -149,6 +149,19 @@ export function toggleEntries<E extends { id: string }>(list: readonly E[], lotI
   return list.some(e => e.id === lotId) ? list.filter(e => e.id !== lotId) : [...list, make()];
 }
 
+/** UNDO of "Stop watching": the watch comes back exactly as it was — its
+ *  original date, My max, the call it was saved against, owned / paid / note.
+ *  A fresh `toggle` would stamp today and a blank entry, and the desk would
+ *  then count the lot as watched from now. Put back at its old place in the
+ *  list when `at` is given; a lot that is already back is left alone. Pure. */
+export function restoreEntries<E extends { id: string }>(list: readonly E[], entry: E, at?: number): E[] {
+  if (list.some(e => e.id === entry.id)) return list.slice();
+  const next = list.slice();
+  const i = at == null || at < 0 || at > next.length ? next.length : at;
+  next.splice(i, 0, entry);
+  return next;
+}
+
 /** The carry-over's second pass: device saves that carry a SIGNED call whose
  *  cloud copy is legacy (no call, or saved before the signed convention) —
  *  ignoreDuplicates would keep the legacy row and downgrade the watch to
@@ -217,6 +230,8 @@ interface AccountValue {
   savedMeta: Record<string, SavedMeta>;
   isSaved: (id: string) => boolean;
   toggle: (id: string, lot?: AuctionLot) => void;
+  /** undo of "Stop watching": the entry returns intact (date, My max, call snapshot) */
+  restore: (id: string, meta: SavedMeta) => void;
   /** ids of saved lots the user marked as OWNED (their collection) */
   ownedIds: string[];
   setSavedFields: (lotId: string, patch: { paidUsd?: number | null; note?: string | null; maxUsd?: number | null }) => void;
@@ -472,10 +487,14 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
+  // where a watch sat when it was removed, so Undo puts it back in its place
+  const lastRemoved = useRef<Map<string, number>>(new Map());
   // the one-time "kept on this device" note (per page-session)
   const toldDevice = useRef(false);
   const toggle = useCallback((lotId: string, lot?: AuctionLot) => {
-    const exists = entriesRef.current.some(e => e.id === lotId);
+    const at = entriesRef.current.findIndex(e => e.id === lotId);
+    const exists = at >= 0;
+    if (exists) lastRemoved.current.set(lotId, at);
     track(exists ? 'unsave_lot' : 'save_lot');
     // no auth configured, or signed out → this device's list. Signed out,
     // the save is real (it tracks on My profile) and rides into the account
@@ -517,7 +536,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
             console.error('[account] unsave failed:', error.message);
             if (mutationLog.current.get(lotId) === 'DELETED') mutationLog.current.delete(lotId);
             if (removed) setEntries(prev => (prev.some(p => p.id === lotId) ? prev : [...prev, removed]));
-            flash("Couldn't update your watchlist — try again.");
+            flash("Couldn't update your desk — try again.");
           }
         });
     } else {
@@ -534,7 +553,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
             console.error('[account] save failed:', error.message);
             if (mutationLog.current.get(lotId) === e) mutationLog.current.delete(lotId);
             setEntries(prev => prev.filter(p => p.id !== lotId));
-            flash("Couldn't save the lot — try again.");
+            flash("Couldn't watch the lot — try again.");
           }
         });
       if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8);
@@ -549,6 +568,40 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   }, [entries]);
   const isSaved = useCallback((id: string) => entries.some(e => e.id === id), [entries]);
   const ownedIds = useMemo(() => entries.filter(e => e.owned).map(e => e.id), [entries]);
+
+  // UNDO of "Stop watching" (Nov 30): the entry that left comes back as it
+  // was. `toggle(id, lot)` re-created it with today's date and no max.
+  const restore = useCallback((lotId: string, meta: SavedMeta) => {
+    if (entriesRef.current.some(e => e.id === lotId)) return;
+    const entry: SavedEntry = { ...meta, id: lotId };
+    const next = restoreEntries(entriesRef.current, entry, lastRemoved.current.get(lotId));
+    lastRemoved.current.delete(lotId);
+    entriesRef.current = next;
+    track('save_lot');
+    if (!supabase || !user) { setEntries(next); writeStored(next); return; }
+    if (fetchInFlight.current) mutationLog.current.set(lotId, entry);
+    setEntries(next);
+    const uid = user.id, sb = supabase;
+    upsertSaved(uid, [entry], { onConflict: 'user_id,lot_id', ignoreDuplicates: true })
+      .then(({ error }) => {
+        if (error) {
+          console.error('[account] restore failed:', error.message);
+          if (mutationLog.current.get(lotId) === entry) mutationLog.current.delete(lotId);
+          setEntries(prev => prev.filter(p => p.id !== lotId));
+          flash("Couldn't bring the lot back. Try again.");
+          return;
+        }
+        // the base row carries date, call snapshot, owned, paid and note; the max and a cleared result are
+        // columns of later migrations and go up on their own (a missing column is not an error worth showing)
+        const extra: Record<string, unknown> = {};
+        if (entry.maxUsd != null) extra.max_usd = entry.maxUsd;
+        if (entry.dismissed) extra.result_dismissed = true;
+        if (Object.keys(extra).length) {
+          sb.from('saved_lots').update(extra).eq('user_id', uid).eq('lot_id', lotId)
+            .then(({ error: e2 }) => { if (e2 && !NEW_COLS.test(e2.message)) console.error('[account] restore extras failed:', e2.message); });
+        }
+      });
+  }, [user, flash]);
 
   // Mark/unmark a saved past lot as OWNED — optimistic, rolled back on a
   // failed write, mirrored to localStorage in no-auth mode.
@@ -666,10 +719,10 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AccountValue>(() => ({
     authEnabled, user, authReady, savedReady,
     signInWithEmail, signInWithGoogle, signOut,
-    savedIds, savedMeta, isSaved, toggle, ownedIds, toggleOwned, setSavedFields, dismissResults,
+    savedIds, savedMeta, isSaved, toggle, restore, ownedIds, toggleOwned, setSavedFields, dismissResults,
     loginOpen, openLogin, closeLogin, loginPurpose,
   }), [user, authReady, savedReady, signInWithEmail, signInWithGoogle, signOut,
-    savedIds, savedMeta, isSaved, toggle, ownedIds, toggleOwned, setSavedFields, dismissResults, loginOpen, openLogin, closeLogin, loginPurpose]);
+    savedIds, savedMeta, isSaved, toggle, restore, ownedIds, toggleOwned, setSavedFields, dismissResults, loginOpen, openLogin, closeLogin, loginPurpose]);
 
   return (
     <Ctx.Provider value={value}>
@@ -680,11 +733,13 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
           role="status"
           aria-live="polite"
           style={{
-            position: 'fixed', left: '50%', bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))',
-            transform: 'translateX(-50%)', zIndex: 300, maxWidth: 'min(92vw, 360px)',
-            background: 'var(--toast-bg, rgba(28,26,20,0.96))', color: 'var(--color-fg)', border: '1px solid var(--hairline)',
-            borderRadius: 10, padding: '11px 16px', fontSize: 13.5, lineHeight: 1.35, textAlign: 'center',
-            boxShadow: '0 8px 30px rgba(12,10,6,0.5)', backdropFilter: 'blur(6px)',
+            // (r4) the site toast's own look (ink on the ground, never the old tan-black card), sat above the
+            // phone's tab bar; it wraps, because these notes are sentences the one-line toast would cut
+            position: 'fixed', left: '50%', bottom: 'calc(var(--lx-tabbar-h, 0px) + 16px)',
+            transform: 'translateX(-50%)', zIndex: 300, width: 'max-content', maxWidth: 'min(calc(100vw - 32px), 420px)',
+            background: 'var(--color-fg)', color: 'var(--color-bg)',
+            borderRadius: 16, padding: '12px 18px', fontSize: 14, lineHeight: 1.4, textAlign: 'center',
+            boxShadow: '0 10px 30px rgba(0, 0, 0, 0.18)',
           }}
         >
           {notice}
@@ -745,7 +800,7 @@ function LoginModal() {
           </button>
         </div>
         <p className="ray-auth-lede" style={{ marginBottom: 8 }}>
-          Nothing on lectr needs an account — saves, follows and your picks already work on this device. Signing in adds:
+          Nothing on lectr needs an account — watches, follows and your picks already work on this device. Signing in adds:
         </p>
         <ul className="ray-auth-list">
           {ACCOUNT_ADDS.map(x => <li key={x}>{x}</li>)}
@@ -766,9 +821,9 @@ function LoginModal() {
 /** what an account adds — each line true today (the push line only once
  *  the build carries the VAPID key — app/lib/push) */
 const ACCOUNT_ADDS: string[] = [
-  'Your saves, follows, record and collection on every device — kept in your account, not just this browser.',
-  'Nightly matches: each night lectr checks new lots against what you follow and your saved searches, and flags them on My profile.',
-  ...(VAPID_IN_BUILD ? ['Closing alerts on this device — before a watched lot closes and when it sells, plus a note when new lots match your follows (turn on in My profile).'] : []),
+  'Your watches, follows, record and collection on every device — kept in your account, not just this browser.',
+  'Nightly matches: each night lectr checks new lots against what you follow and your saved searches, and flags them on your desk.',
+  ...(VAPID_IN_BUILD ? ['Closing alerts on this device — before a watched lot closes and when it sells, plus a note when new lots match your follows (turn on in your desk).'] : []),
 ];
 
 const AUTH_CSS = `

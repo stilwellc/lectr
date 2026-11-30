@@ -100,7 +100,7 @@ function roomOfHref(href: string): Room {
   if (p === '/value' || p.startsWith('/value/')) return 'value';
   if (p === '/profile' || p.startsWith('/profile/')) return 'desk';
   if (/^\/(makers|player|p|e|entity|ref)(\/|$)/.test(p)) return 'makers';
-  if (/^\/(analytics|receipts|blog|about)(\/|$)/.test(p)) return 'more';
+  if (/^\/(analytics|sub|receipts|blog|about)(\/|$)/.test(p)) return 'more';
   return 'home';
 }
 const pagePart = (href: string) => href.split('#')[0].replace(/\/$/, '') || '/';
@@ -278,13 +278,16 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
       : { label: 'Home', href: homePath };
   } else if (onName) parent = { label: 'Makers', href: makersPath };
   else if (/^\/ref\/[^/]+/.test(pathname)) parent = makerSlug ? { label: ARTIST_LABEL[makerSlug], href: makerHref(makerSlug) } : { label: 'Makers', href: makersPath };
-  else if (/^\/sub\/[^/]+/.test(pathname)) parent = { label: 'Home', href: homePath };
+  // a sub-market sits under the sub-market directory (its own breadcrumb says so), not under Home
+  else if (/^\/sub\/[^/]+/.test(pathname)) parent = { label: 'Sub-markets', href: '/sub' };
   else if (/^\/blog\/[^/]+/.test(pathname)) parent = { label: 'Blog', href: '/blog' };
   const room: Room = activeSlug === null ? 'home'
     : activeSlug === 'value' ? 'value'
     : activeSlug === 'artists' ? 'makers'
     : activeSlug === 'saved' ? 'desk'
     : parent ? roomOfHref(parent.href)
+    // an index with no parent (/ref, /player) still belongs to its room; anything else (404) to none
+    : /^\/(makers|player|p|e|entity|ref)(\/|$)/.test(pathname) ? 'makers'
     : null;
   const isHome = room === 'home';
   const isValue = room === 'value';

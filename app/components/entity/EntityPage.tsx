@@ -417,7 +417,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
             </div>
             {following && name ? (
               <p className="dz-following">
-                <span>Following · new {name} lots land on your desk</span>
+                <span>New {name} lots land on your desk</span>
                 <Link href="/profile">See your desk</Link>
               </p>
             ) : null}

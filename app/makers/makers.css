@@ -715,3 +715,57 @@ a.mkc-col-name:hover { text-decoration: underline; text-decoration-thickness: 1p
   .mkc-sub { white-space: normal; }
 }
 @media (max-width: 640px) { .mkc-col-name { font-size: 12px; letter-spacing: -0.015em; } }
+
+/* ════ ROUND FOUR (Nov 30 2026) — nothing moves when the roster lands. The
+   page keeps one geometry from its first frame: the title, the bar, ONE row of
+   lenses on a wide screen (the category rows wait behind "Categories"), the
+   legend, the rows. A tablet folds like a phone. ════ */
+.mk-page { min-height: 100vh; min-height: 100dvh; }
+.mk-catbtn { display: none; }
+.mk-catbtn i { font-style: normal; }
+.mk-catbtn-caret { margin-left: 6px; opacity: 0.7; transition: transform 200ms var(--ease-signature); }
+.mk-catbtn[aria-expanded="true"] .mk-catbtn-caret { transform: rotate(180deg); }
+.mk-filters-skel { display: none; }
+@media (min-width: 940px) {
+  .mk-catbtn { display: inline-flex; align-items: center; }
+  .mk-foldbtn { display: none !important; }
+  .mk-filters:not([data-fold]):not([data-deep]) :is(.ray-triagebar-subs, .mk-sports) { display: none; }
+  .mk-filters-skel { display: flex; align-items: center; gap: 8px; padding-top: 12px; padding-bottom: 8px; }
+  .mk-skel-lens { height: 34px; border-radius: 999px; flex: none; }
+}
+@media (max-width: 939px) {
+  .mk-foldbtn { display: inline-flex; }
+  .mk-bar-wrap:not([data-fold]) :is(.mk-by, .mk-display, .mk-cmpchip) { display: none; }
+  .mk-filters:not([data-fold]) { display: none; }
+}
+/* the loading rows: the same head, column ruler and "Show all" row as the real card */
+.mk-skel-more { cursor: default; }
+.mk-skel-more .lx-skel { width: 120px; height: 12px; }
+.mk-skel-more:hover { background: none; }
+@media (min-width: 940px) {
+  .mk-skel-lens { height: 29px; }
+  .mk-skel-legend { margin: 8px 0 calc(var(--s-5) - 2px); }
+  .mk-skel-head { padding-bottom: 52px; }
+}
+.mk-skel-head[data-solo] > * { display: none; }
+@media (min-width: 940px) { .mk-skel-head[data-solo] { padding: 0; height: 43px; } }
+@media (max-width: 939px) { .mk-skel-head[data-solo] { display: none; } }
+@media (max-width: 939px) { .mk-skel-legend { margin-top: 0; } }
+/* a tablet: the title over its read (one line each), and the bar on one row —
+   the same in the loading frame, so the rows never drop when the counts land */
+@media (min-width: 701px) and (max-width: 939px) {
+  .mk-head { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: 4px; }
+  .mk-read { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+}
+@media (min-width: 701px) {
+  .mk-skel-search { flex: 1 1 190px; max-width: 300px; min-width: 160px; }
+}
+@media (min-width: 701px) and (max-width: 939px) {
+  .mk-skel-search { height: 44px; }
+  .mk-skel-seg, .mk-skel-pill, .mk-skel-sort { height: 44px; }
+}
+.mk-movers-note { margin: 0 2px var(--s-3); max-width: 72ch; line-height: 1.5; text-wrap: pretty; }
+@media (min-width: 701px) and (max-width: 939px) {
+  .mk-bar-wrap[data-fold] .mk-bar-rule { display: none; }
+  .mk-foldbtn[aria-expanded="true"] { background: var(--lx-ink); color: var(--lx-ground); border-color: var(--lx-ink); }
+}

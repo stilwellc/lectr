@@ -187,7 +187,7 @@ export default function AlertsInbox({ embedded = false }: {
             <div className="lectr-inbox-search">
               <span>{s.name}</span>
               {auto ? (
-                <span className="lectr-inbox-auto" title="A standing feed the engine maintains from your watchlist">auto</span>
+                <span className="lectr-inbox-auto" title="A standing feed the engine maintains from the lots you watch">auto</span>
               ) : (
                 <button className="lectr-inbox-del" title="Delete this saved search" aria-label={`Delete saved search: ${s.name}`} onClick={() => remove(s.id)}>×</button>
               )}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { toggleEntries, signedUpgrades, SIGNED_SIGNAL_SINCE } from '../account';
+import { toggleEntries, restoreEntries, signedUpgrades, SIGNED_SIGNAL_SINCE } from '../account';
 import { localSearchPlan, toggleLocalSearch, parseLocalSearches } from '../local-searches';
 
 type E = { id: string; savedAt: string; signalPct: number | null };
@@ -17,6 +17,34 @@ test('toggleEntries: append when absent, remove when present, never duplicates',
   const before = [e('x')];
   toggleEntries(before, 'y', () => e('y'));
   assert.equal(before.length, 1, 'pure: the input list is untouched');
+});
+
+test('restoreEntries: undo of Stop watching returns the SAME entry, in its old place', () => {
+  type W = E & { maxUsd?: number | null; estMid?: number | null };
+  const a: W = { id: 'a', savedAt: '2026-09-02T10:00:00Z', signalPct: 31, maxUsd: 4200, estMid: 5000 };
+  const list: W[] = [e('x'), a, e('y')];
+  const without = toggleEntries(list, 'a', () => e('a', '2026-11-30T00:00:00Z', null));
+  assert.deepEqual(without.map(x => x.id), ['x', 'y']);
+  const back = restoreEntries(without, a, 1);
+  assert.deepEqual(back.map(x => x.id), ['x', 'a', 'y'], 'back where it sat');
+  assert.equal(back[1], a, 'the original entry, not a fresh one');
+  assert.equal(back[1].savedAt, '2026-09-02T10:00:00Z', 'the watch keeps its date');
+  assert.equal(back[1].maxUsd, 4200, 'My max comes back');
+  assert.equal(back[1].signalPct, 31, 'and the call it was saved against');
+  // no remembered place, or one past the end: appended; already back: untouched
+  assert.deepEqual(restoreEntries(without, a).map(x => x.id), ['x', 'y', 'a']);
+  assert.deepEqual(restoreEntries(without, a, 9).map(x => x.id), ['x', 'y', 'a']);
+  assert.deepEqual(restoreEntries(back, { ...a, savedAt: 'later' }, 0), back, 'a lot already watched is left alone');
+  assert.equal(without.length, 2, 'pure: the input list is untouched');
+});
+
+test('the desk undoes Stop watching with restore, not a fresh toggle', () => {
+  const src = fs.readFileSync(new URL('../account.tsx', import.meta.url), 'utf8');
+  const restore = src.slice(src.indexOf('const restore = useCallback'), src.indexOf('// Mark/unmark a saved past lot as OWNED'));
+  assert.match(restore, /restoreEntries\(entriesRef\.current, entry, lastRemoved\.current\.get\(lotId\)\)/);
+  assert.doesNotMatch(restore, /entryFromLot|new Date\(/, 'no new save date on the way back');
+  const room = fs.readFileSync(new URL('../../profile/desk/rooms/watching.tsx', import.meta.url), 'utf8');
+  assert.match(room, /if \(m\) restore\(id, m\);/);
 });
 
 test('signedUpgrades: only signed device saves whose cloud copy is legacy overwrite', () => {

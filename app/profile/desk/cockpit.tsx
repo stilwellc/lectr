@@ -162,6 +162,76 @@ const dayParts = (day: string) => {
   return { dow: d.toLocaleDateString('en-US', { weekday: 'short' }), num: d.getDate() };
 };
 
+/** THE COCKPIT, HOLDING ITS PLACE: the same containers (the agenda card, the
+ *  two tiles, the 14-day ribbon and its first rows) with quiet bars where the
+ *  words will be. The desk's whole-page loader draws it (profile/page
+ *  DeskSkeleton), and so does the cockpit itself while the book is still
+ *  being read: a signed-out desk used to open on the hello alone and then
+ *  push everything under it down a screen when the picks landed. */
+export function CockpitSkeleton({ rows = 3, cold = false }: { rows?: number; cold?: boolean }) {
+  const bar = (w: number | string, h: number, mt = 0) => <i className="ray-sk dkp-sk" style={{ width: w, height: h, marginTop: mt }} />;
+  // a desk with nothing on it yet opens on the flagged-lots row: hold THAT row's place (its head, its cards)
+  if (cold) {
+    return (
+      <div className="ck-cockpit dh" data-cold aria-hidden="true">
+        <div className="dh-showcase">
+          <div className="dh-row-head">{bar(170, 15)}{bar(110, 12)}</div>
+          <div className="dh-scroller">
+            {[0, 1, 2, 3].map(k => (
+              <span key={k} className="dh-show">
+                <i className="ray-sk dkp-sk" style={{ width: '100%', height: 'auto', aspectRatio: '4 / 3', borderRadius: 12 }} />
+                {bar(118, 26, 2)}
+                {bar('86%', 14, 4)}{bar('58%', 14, 1)}
+                {bar('44%', 12, 2)}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+  // a desk of picks and no watches leads with the next hammer's card (its photo, three lines, the foot)
+  const picks = rows <= 1;
+  return (
+    <div className="ck-cockpit dh" aria-hidden="true">
+      <div className="dh-today" data-lead={picks ? 'next' : 'agenda'} data-n={picks ? '3' : '4'}>
+        {picks ? (
+          <div className="dh-card dh-next" style={{ minHeight: 190 }}>
+            <i className="ray-sk dkp-sk dh-next-photo" style={{ height: 'auto', aspectRatio: '1 / 1', borderRadius: 12 }} />
+            <span className="dh-next-main">{bar(130, 13, 2)}{bar(110, 26, 3)}{bar('88%', 15, 4)}{bar('52%', 13, 4)}</span>
+            <span className="dh-next-foot">{bar(120, 16, 2)}</span>
+          </div>
+        ) : (
+        <div className="ag">
+          <div className="ag-top">{bar(64, 15)}{bar(120, 12)}</div>
+          <div className="ag-group">
+            <div className="ag-head">{bar(110, 13)}</div>
+            <div className="ag-list">
+              {Array.from({ length: rows }, (_, k) => (
+                <div key={k} className="ag-row">
+                  <span className="ag-photo"><i className="ray-sk dkp-sk" style={{ width: 52, height: 52, borderRadius: 10 }} /></span>
+                  <div className="ag-main">{bar(k === 1 ? '64%' : '82%', 15)}{bar('48%', 12, 4)}</div>
+                  <div className="ag-right">{bar(54, 14)}{bar(34, 12, 4)}</div>
+                  <div className="ag-acts">{bar(104, 36)}{bar(88, 36)}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        )}
+        <div className="dh-tiles">
+          {[0, 1].map(k => <div key={k} className="dh-card dh-tile" style={{ minHeight: 124 }}>{bar(70, 13)}{bar(56, 28, 6)}{bar('80%', 13, 8)}</div>)}
+        </div>
+      </div>
+      <div className="dh-week">
+        <div className="dh-row-head" style={{ minHeight: 32 }}>{bar(110, 15)}{bar(76, 12)}</div>
+        <div className="dh-days">{Array.from({ length: 14 }, (_, k) => <i key={k} className="ray-sk dkp-sk dkp-sk-day" />)}</div>
+        <div className="dh-daylist">{[0, 1, 2, 3].map(k => <div key={k} className="dh-cell"><i className="ray-sk dkp-sk" style={{ width: 48, height: 48, borderRadius: 10 }} /><span className="dh-cell-main">{bar('70%', 14)}{bar('46%', 12, 4)}</span>{bar(48, 12)}</div>)}<div style={{ gridColumn: '1 / -1', minHeight: 60, display: 'flex', alignItems: 'center' }}>{bar(190, 13)}</div></div>
+      </div>
+    </div>
+  );
+}
+
 export default function Cockpit() {
   const { desk } = useDesk();
   const i = useDeskInternals();
@@ -169,6 +239,7 @@ export default function Cockpit() {
   const todayKey = localToday();
   // the ribbon's selected day (null: the first day with a close)
   const [picked, setPicked] = useState<string | null>(null);
+  const [seeded, setSeeded] = useState(false);
   // THE WEEK's rows — the one source the strip, Your week and (via X2) the
   // Today band count; the return loop's closing picks join the picks
   const plan = useMemo(() => {
@@ -337,6 +408,14 @@ export default function Cockpit() {
   const selRows = selAll.slice(0, DAY_OPEN);
   const selLabel = selDay?.today ? 'Today' : dayLabel(sel);
 
+  // (r4) nothing to show yet AND the book or the picks are still being read: hold the cockpit's place.
+  // Which place: a desk with watches or signals becomes the cards; one with neither becomes the flagged row.
+  // Once it has looked like the cards it stays the cards until the desk lands (the signals re-read as the
+  // book arrives, and a loader that changed its mind mid-load moved the page twice).
+  const seedNow = i.savedIds.length > 0 || i.recTaste.seeds.length > 0;
+  if (seedNow && !seeded) setSeeded(true);
+  // (the flagged row is not shown in that gap either: for a desk with signals it stood for a frame between the book and the picks)
+  if (cold && (i.loading || !i.recsReady)) return <CockpitSkeleton rows={i.savedIds.length > 0 ? 3 : 1} cold={!seeded && !seedNow} />;
   return (
     <div className="ck-cockpit dh" data-cold={cold || undefined} data-live={picksOnly ? 'picks' : undefined} aria-label="Your desk at a glance">
       {cold ? (
@@ -392,7 +471,8 @@ export default function Cockpit() {
           {/* 3 · WATCHING and 4 · YOUR CALLS — two compact tiles */}
           <div className="dh-tiles">
             <Card className="dh-card dh-tile" href={upcoming.length > 0 ? '#watching' : picksOnly ? '#for-you' : undefined}>
-              <span className="dh-k">Watching</span>
+              {/* a desk of picks and no watches: the figure is the picks', so the tile says whose it is */}
+              <span className="dh-k">{upcoming.length === 0 && picksOnly ? 'For you' : 'Watching'}</span>
               {watchingFig
                 ? <span className="dh-fig">{watchingFig}<small>{watchingUnit}</small></span>
                 : <span className="dh-fig dh-fig-word">None live</span>}

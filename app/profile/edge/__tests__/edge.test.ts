@@ -256,7 +256,7 @@ test('a call on a ONE-SIDED estimate is graded against the published bound and s
   assert.equal(by.high.estSide, 'high'); assert.equal(by.high.estMid, 5000);
   assert.equal(by.both.estSide, 'mid'); assert.equal(by.both.estMid, 10000);
   assert.equal(r.all.oneSided, 2);
-  assert.equal(estSideWord('low'), 'est. low'); assert.equal(estSideWord('mid'), 'est.'); assert.equal(estSideWord('saved'), 'est. at save');
+  assert.equal(estSideWord('low'), 'est. low'); assert.equal(estSideWord('mid'), 'est.'); assert.equal(estSideWord('saved'), 'est. when watched');
   // the row that lost its estimate grades on the save-time midpoint and says that too
   const lost = lot({ id: 'lost', estimateLow: null, estimateHigh: null, priceUsd: 9000 });
   const r2 = gradeDesk({ now: NOW, saved: [lost], metaFor: metas({ lost: meta({ signalPct: 10, estMid: 8000 }) }), ledger: noLedger });

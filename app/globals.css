@@ -6618,3 +6618,77 @@ html:not([data-lectr-light]) :is(.lx-lotcard[data-noimg], .lx-plate[data-noimg])
 .ray-ck-head, .ray-ck-recent, .ray-ck-foot { flex: none; }
 /* "See all N" starts on the rows' own left edge (it sat 6px in on a phone, 8px on a desktop) */
 .ray-ck-all { padding-inline: 10px; border-radius: 12px; }
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   R4 (Nov 30) · THE SHARED LEFTOVERS
+   ═════════════════════════════════════════════════════════════════════════════ */
+/* DARK, A PHOTO THAT HAS NOT LANDED (see lectr-system .lx-plate): every plate
+   that shows a lot photo waits as the quiet dark well and turns light only
+   once its photo has pixels (img[data-lit], components/ThemeProvider). */
+html:not([data-lectr-light]) :is(.vd-call-img, .ray-value-row-thumb, .ray-ck-lead, .ab-plate-img, .ab-proof-shot, .ab-art, .nt-plate-frame, .thumb-plate, .ray-feedrow-thumb, .ray-lot-img):not(:has(img[data-lit])) {
+  --lx-plate: color-mix(in srgb, var(--color-fg) 4%, var(--color-bg));
+}
+html:not([data-lectr-light]) img:not([data-lit]) { --lx-plate: transparent; }
+html:not([data-lectr-light]) :is(.lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-block), .lp-rel-img, .dh-plate):not(:has(img[data-lit])) {
+  background: color-mix(in srgb, var(--color-fg) 4%, var(--color-bg)); filter: none;
+}
+html:not([data-lectr-light]) .dh-plate > img:not([data-lit]) { background: transparent; }
+
+/* THE PHONE'S TOP BAR: the mark and Sign in keep their look and get a 44px
+   target (the mark is 24px tall, the pill 34px). */
+@media (max-width: 768px) {
+  html .ray-artist-nav .ray-wordmark { min-height: 44px; min-width: 44px; }
+  .ray-nav-signin, .ray-nav-avatar { position: relative; }
+  .ray-nav-signin::after, .ray-nav-avatar::after { content: ''; position: absolute; inset: -5px 0; }
+}
+
+/* THE SHARED LOADING FACE (components/RayEntrance RayLoading): the system's
+   skeleton, three shapes. The old face was a brand animation over elevated-
+   white blocks that vanished on the eggshell ground. */
+.ray-loading.lx-load { padding-block: 28px 96px; }
+.ray-loading.lx-load:not([data-shape="page"]) { min-height: 0; padding-block: 8px 24px; }
+.lx-load-title { display: block; width: min(300px, 62%); height: 34px; border-radius: 8px; }
+.lx-load-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin-top: 30px; }
+.lx-load-stats > span { display: flex; flex-direction: column; min-width: 0; }
+.lx-load-list { margin-top: 28px; border-top: 1px solid var(--hairline); }
+.ray-loading[data-shape="list"] .lx-load-list { margin-top: 0; }
+.lx-load-row { display: flex; align-items: center; gap: 16px; min-height: 76px; border-bottom: 1px solid var(--hairline); }
+.lx-load-plate { flex: none; width: 56px; height: 56px; border-radius: 10px; }
+.lx-load-lines { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.lx-load-fig { flex: none; width: 84px; height: 12px; margin: 0; }
+@media (max-width: 640px) {
+  .ray-loading.lx-load { padding-block: 20px 64px; }
+  .lx-load-title { height: 28px; }
+  .lx-load-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; margin-top: 22px; }
+  .lx-load-list { margin-top: 22px; }
+  .lx-load-row { gap: 12px; min-height: 92px; }
+  .lx-load-plate { width: 72px; height: 72px; border-radius: 12px; }
+  .lx-load-fig { width: 56px; }
+}
+/* the older block skeleton (.ray-sk) takes the system's tint: it was an
+   elevated-white block, invisible on the light ground */
+.ray-sk { background: color-mix(in srgb, var(--color-fg) 5%, transparent); }
+.ray-sk::after { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-fg) 5%, transparent), transparent); }
+
+/* THE FILTERS PANEL (components/TriageBar, on /value and /makers): its pills
+   and selects were still the old elevated blobs (no line, muted text) — in
+   dark, grey lumps on a raised card. They are the same lens chips as the home
+   feed's: quiet line, secondary ink, ink fill when picked. */
+.ray-triagebar .ray-toolbar-pill {
+  align-items: center; min-height: 34px; padding: 0 13px;
+  background: transparent; box-shadow: inset 0 0 0 1px var(--color-border-mid, var(--hairline));
+  font-size: var(--t-data); font-weight: 400; letter-spacing: 0; color: var(--color-text-secondary);
+}
+.ray-triagebar .ray-toolbar-pill:hover { background: var(--color-hover-item); color: var(--color-fg); }
+.ray-triagebar .ray-toolbar-pill[data-active=true] { background: var(--color-fg); color: var(--color-bg); box-shadow: none; font-weight: 450; }
+.ray-triagebar .ray-toolbar-pill[data-active=true]:hover { background: color-mix(in srgb, var(--color-fg) 86%, var(--color-bg)); color: var(--color-bg); }
+.ray-triagebar .ray-toolbar-pill i { font-family: var(--font-mono), monospace; font-size: 11.5px; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
+.ray-triagebar .ray-toolbar-pill[data-active=true] i { color: color-mix(in srgb, var(--color-bg) 72%, transparent); }
+.ray-triagebar select.ray-toolbar-pill { color: var(--color-fg); }
+.ray-triagebar select.ray-toolbar-pill[data-active=true] { color: var(--color-bg); }
+.ray-triagebar select.ray-toolbar-pill option { color: #1c1917; background: #fff; }
+.ray-triagebar .ray-toolbar-divider { background: var(--hairline); }
+.ray-triagebar-row[aria-hidden] .ray-toolbar-pill { color: var(--color-text-muted); }
+
+/* the More sheet's rows answer a pointer (they only answered a press) */
+@media (hover: hover) { .lx-moresheet-row:hover { background: color-mix(in srgb, var(--color-fg) 3%, transparent); } }

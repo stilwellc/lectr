@@ -397,7 +397,7 @@ export default function WeekSection({ desk }: SectionProps) {
             piece by says <b>you own N</b>). A lot prints once, under its strongest claim. The columns show your watches and your
             names&rsquo; sales; <b>Show picks</b> adds your picks and is remembered on this device (a week with no watch shows its picks).
             The time is the house&rsquo;s published close on <b>your</b> clock; a sale the house dates without an hour says
-            <b> time TBC</b> and sits on its sale day where it is held. Under a row, <b>worth up to</b> is the engine&rsquo;s max bid and
+            <b> time TBC</b> and sits on its sale day where it is held. Under a row, <b>worth up to</b> is the engine&rsquo;s walk-away and
             the gap to the projected close; a row with no such line is one the engine abstained on — no value implied. <b>↑N bids · 24h</b> is
             bids added in the trailing window where the engine measured it (Goldin live lots). <b>Overlaps</b>: two of your watches
             close within 30 minutes in different sales. Totals sum the estimate midpoints of your watches and picks that carry both

@@ -193,7 +193,7 @@ export function OnDevice() {
         </>
       ) : (
         <p className="ck-sig-note">
-          {cleared ? 'Cleared. Picks now read only what you save, own, follow and search.' : 'Nothing learned here yet — what you open, search and mark in this browser leans your picks; that record stays in this browser.'}
+          {cleared ? 'Cleared. Picks now read only what you watch, own, follow and search.' : 'Nothing learned here yet — what you open, search and mark in this browser leans your picks; that record stays in this browser.'}
         </p>
       )}
     </div>
@@ -220,7 +220,7 @@ export default function YourSignals({ book, signedOut }: { book: readonly Auctio
     <section id="signals" className="ray-saved-section rail" aria-label="Your signals">
       <div className="ns-plate" style={{ paddingTop: 18 }}>
         <RoomHead className="ray-enter" mark={<SignalMark size={17} />} title="Your signals" style={{ marginBottom: 6 }}
-          help={{ name: 'Your signals', body: <>            Your picks read, in order of weight: what you <b>own</b>, <b>save</b>, <b>follow</b> and <b>search</b>, then what
+          help={{ name: 'Your signals', body: <>            Your picks read, in order of weight: what you <b>own</b>, <b>watch</b>, <b>follow</b> and <b>search</b>, then what
             you open in this browser. Follows and saved searches live {signedOut ? 'on this device until you sign in, then in your account' : 'in your account'};
             what this device learned is kept in this browser and never uploaded (the pages themselves load from lectr,
             like any site). Remove anything here and the picks re-read at once.

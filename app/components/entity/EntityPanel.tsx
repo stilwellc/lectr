@@ -10,7 +10,7 @@ import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { ARTIST_LABEL } from '../../constants';
 import type { AuctionLot } from '../../types';
-import { closeDayOf, formatDate, formatPrice, craftTitle, httpsImg, sizedImg, tidyTitle, trueSaleDay, refLabel } from '../../utils';
+import { closeDayOf, formatDate, localToday, formatPrice, craftTitle, httpsImg, sizedImg, tidyTitle, trueSaleDay, refLabel } from '../../utils';
 import { formatEstimate } from '../LotCard';
 import CloseClock from '../CloseClock';
 import Flick from '../Flick';
@@ -141,6 +141,15 @@ function lotSubLine(l: AuctionLot, kind: RowKind): string {
 }
 
 /** one live lot, as the panel and the compare tray print it */
+/** "closes Dec 9" in the year, "closes Jan 4, 2027" otherwise; a day already
+ *  past never reads as still to come */
+function closeSay(day: string): string {
+  if (!day) return 'date to come';
+  const today = localToday();
+  const when = formatDate(day, day.slice(0, 4) === today.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+  return day < today ? `closed ${when}` : `closes ${when}`;
+}
+
 export function LiveLotRow({ l, letter, kind, note, onOpen }: { l: AuctionLot; letter: string; kind: RowKind; note?: string | null;
   /** the list this row sits in records itself as the lot page's trail (app/lib/lot-trail) */
   onOpen?: () => void }) {
@@ -172,7 +181,7 @@ export function LiveLotRow({ l, letter, kind, note, onOpen }: { l: AuctionLot; l
         <span className="mkx-lot-close">
           {closeSoon
             ? <span className="mkx-lot-soon"><CloseClock iso={l.saleDateTime!} windowHours={24} /></span>
-            : <>closes {formatDate(closeDayOf(l))}</>}
+            : <>{closeSay(closeDayOf(l))}</>}
         </span>
       </span>
     </Link>

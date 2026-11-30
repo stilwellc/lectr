@@ -144,7 +144,7 @@ export function summaryLine(s: OutcomeSummary): string | null {
     bits.push('none had a lectr value when shown');
   }
   if (s.medVsEst != null) bits.push(`median ${fmtSignedPct(Math.round(s.medVsEst))} vs estimate (${s.nEst})`);
-  bits.push(`you saved ${s.saved}${s.won ? `, won ${s.won}` : ''}`);
+  bits.push(`you watched ${s.saved}${s.won ? `, won ${s.won}` : ''}`);
   return bits.join(' · ');
 }
 
@@ -201,7 +201,7 @@ export default function PickOutcomes({ book }: { book: readonly AuctionLot[] }) 
             the house estimate and the live bid, as last shown before the close. When the lot closes, its result is read
             from lectr&rsquo;s sold record. <b>vs lectr</b> is the sold price against that lectr value, both all-in;
             <b> vs est</b> is the sold price against the estimate midpoint (the site&rsquo;s one &ldquo;vs est&rdquo;).
-            <b> In range</b> means the sold price, read as a hammer, landed inside the likely range. Picks you saved are
+            <b> In range</b> means the sold price, read as a hammer, landed inside the likely range. Picks you watched are
             listed apart from the ones you passed on. A median prints only once {OUTCOME_MIN_N} settled picks carry a
             lectr value; a price still settling, a lot bought in and a lot with no result yet never enter it. Outcomes do
             not steer your picks — a pick you won already counts as owned. Kept in this browser, never uploaded;
@@ -216,7 +216,7 @@ export default function PickOutcomes({ book }: { book: readonly AuctionLot[] }) 
         </p>
         {ledger.error && <p className="ck-sig-note">Couldn&apos;t load lectr&rsquo;s sold record — some results may be missing.</p>}
         {ledgerSlow && <p className="ck-sig-note">lectr&rsquo;s sold record is slow to arrive — results for the picks that closed land here when it answers.</p>}
-        <OutcomeGroup label="You saved" rows={saved} />
+        <OutcomeGroup label="You watched" rows={saved} />
         <OutcomeGroup label="You passed" rows={passed} />
         {pending.length > 0 && (
           <p className="ck-sig-note" style={{ marginTop: 16 }}>
