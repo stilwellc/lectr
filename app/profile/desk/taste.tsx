@@ -19,7 +19,7 @@ import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AuctionLot } from '../../types';
 import type { Market } from '../../constants';
-import { isOnBlock, localToday } from '../../utils';
+import { isBeforeClose, localToday } from '../../utils';
 import { useFollows, followsDiff, sameFollow, type Follow } from '../../lib/follows';
 import { useInterests, writeInterests } from '../../lib/interests';
 import { QS_MARKETS, QS_STEPS, initQs, qsReduce, marketLots, topNames, topCats, searchNames, type QsOption } from '../../lib/quickstart';
@@ -74,7 +74,7 @@ function Flow({ book, onClose }: { book: readonly AuctionLot[]; onClose: () => v
     dispatch({ t: 'reset', s: { ...st, step: 'markets' } });
   }, [ready, follows, stored]);
 
-  const pool = useMemo(() => { const today = localToday(), now = Date.now(); return book.filter(l => l.status === 'upcoming' && isOnBlock(l, today, now)); }, [book]);
+  const pool = useMemo(() => { const today = localToday(), now = Date.now(); return book.filter(l => l.status === 'upcoming' && isBeforeClose(l, today, now)); }, [book]);
   const liveByMarket = useMemo(() => { const m = new Map<Market, AuctionLot[]>(); for (const q of QS_MARKETS) m.set(q.key, marketLots(pool, q.key)); return m; }, [pool]);
   const files = useEntityFiles(s.markets);
   const summaries = useMemo(() => {

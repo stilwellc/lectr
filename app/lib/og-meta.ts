@@ -1,3 +1,4 @@
+import { fmtUsd } from './fmt-usd';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MARKETS, marketArtists, type Market } from '../constants';
@@ -75,10 +76,7 @@ export const n = (x: number) => x.toLocaleString('en-US');
 
 /** the engine's expected hammer, printed to the precision it has */
 export function fmtExpected(v: number): string {
-  if (v < 1000) return `$${Math.round(v).toLocaleString('en-US')}`;
-  if (v < 100_000) return `$${(Math.round(v / 100) * 100).toLocaleString('en-US')}`;
-  if (v < 1_000_000) return `$${Math.round(v / 1000)}K`;
-  return `$${(v / 1e6).toFixed(2)}M`;
+  return fmtUsd(v);   // the one money rule (lib/fmt-usd)
 }
 
 /** One route's share block: the <title>/description plus matching Open Graph

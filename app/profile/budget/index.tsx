@@ -140,11 +140,11 @@ function PlanRowView({ r, now, estInPlan }: { r: PlanRow; now: number; estInPlan
       tag={{ text: tag, tone: r.belowPct != null ? 'up' : r.basis === 'max' || r.basis === 'mine' ? 'hot' : undefined }}
       sub={<>
         {who ? <>{who} · </> : null}{r.lot.auctionHouse}
-        {r.belowPct != null && <> · {r.face.call!.text} below market</>}
+        {r.belowPct != null && <> · {callWords('Below Market', r.belowPct)}</>}
         {f.fact && <> · {f.fact}</>}
         {when && <> · {when.text}</>}
       </>}
-      subText={[who, r.lot.auctionHouse, r.belowPct != null ? `${r.face.call!.text} below market` : null, f.fact, when?.text].filter(Boolean).join(' · ')}
+      subText={[who, r.lot.auctionHouse, r.belowPct != null ? callWords('Below Market', r.belowPct) : null, f.fact, when?.text].filter(Boolean).join(' · ')}
       figure={<span data-quiet={f.summed ? undefined : ''}>{f.fig}</span>} figureKind="plan" figureText={f.fig} figureSub={f.sub} />
   );
 }

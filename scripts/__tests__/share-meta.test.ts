@@ -37,7 +37,7 @@ test('unfurlers are recognised, people are not', () => {
 });
 
 test('money keeps the sale currency', () => {
-  assert.equal(money(1197, 'GBP'), '£1,197');
+  assert.equal(money(1197, 'GBP'), '£1.2K');
   assert.equal(money(30000, 'USD'), '$30K');
   assert.equal(money(1_250_000, 'EUR'), '€1.25M');
   assert.equal(money(500, 'XYZ'), 'XYZ 500');
@@ -46,7 +46,7 @@ test('money keeps the sale currency', () => {
 test('a lot reads as itself', () => {
   const m = lotShareMeta(LOT);
   assert.equal(m.title, 'Oyster Date Precision, Ref: 6066, Circa 1952 — Rolex — lectr');
-  assert.match(m.description, /est\. £931–£1,197 · Bonhams · lot 572 · Oct 29, 2026\./);
+  assert.match(m.description, /est\. £931–£1\.2K · Bonhams · lot 572 · Oct 29, 2026\./);
   assert.match(m.description, /Comparable sales: at comparable market \(6 sales\)\./);
   assert.equal(m.image, `${LOT.imageUrl}&width=1200`);
   assert.equal(m.url, 'https://lectr.bid/lot?id=bonhams-31994-572');
@@ -54,7 +54,7 @@ test('a lot reads as itself', () => {
 
 test('a sold lot leads with what it sold for; no photo keeps the site card', () => {
   const m = lotShareMeta({ ...LOT, status: 'sold', realizedNative: 2400, imageUrl: null });
-  assert.match(m.description, /^Sold for £2,400 · Bonhams/);
+  assert.match(m.description, /^Sold for £2\.4K · Bonhams/);
   assert.equal(m.image, undefined);
   const html = rewriteHead(SHELL, m);
   assert.match(html, /og:image" content="https:\/\/lectr\.bid\/opengraph-image\?v=1"/);   // untouched

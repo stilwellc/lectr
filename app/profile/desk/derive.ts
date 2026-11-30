@@ -154,17 +154,28 @@ export function splitOrphans(orphanIds: readonly string[], ledger: ReadonlyMap<s
  *  recent first — a past-pending row counts as left the block), everything
  *  else (withdrawn / passed, most recent first). Reads the reader's calendar
  *  through isPastPending. */
-export function partitionSaved(savedLots: readonly AuctionLot[]): { upcoming: AuctionLot[]; sold: AuctionLot[]; other: AuctionLot[] } {
+export function partitionSaved(savedLots: readonly AuctionLot[], nowMs: number = Date.now()): { upcoming: AuctionLot[]; sold: AuctionLot[]; other: AuctionLot[] } {
+  // (Nov 30) a watch that closed earlier TODAY has left the block too: it waits on the house, so it sits with the
+  // results ("awaiting the result"), never among the live watches
+  const left = (l: AuctionLot) => isPastPending(l) || awaitingResult(l, nowMs);
   const upcoming = savedLots
-    .filter(l => l.status === 'upcoming' && !isPastPending(l))
+    .filter(l => l.status === 'upcoming' && !left(l))
     .sort((a, b) => saleTime(a) - saleTime(b));
   const sold = savedLots
-    .filter(l => l.status === 'sold' || isPastPending(l))
+    .filter(l => l.status === 'sold' || (l.status === 'upcoming' && left(l)))
     .sort((a, b) => saleTime(b, 0) - saleTime(a, 0));
   const other = savedLots
     .filter(l => l.status !== 'upcoming' && l.status !== 'sold')
     .sort((a, b) => saleTime(b, 0) - saleTime(a, 0));
   return { upcoming, sold, other };
+}
+
+/** closed, no result yet: an un-resulted lot whose published close instant is behind the clock. A live room's stamp
+ *  is its session START (those lots run on through the day), so a 'session' close is never read as passed here. */
+export function awaitingResult(l: AuctionLot, nowMs: number = Date.now()): boolean {
+  if (l.status !== 'upcoming' || l.closeKind === 'session') return false;
+  const ms = closeMsOf(l);
+  return ms != null && ms <= nowMs;
 }
 
 /** the live signal a row carries, as the summary reads it (label + pct) */

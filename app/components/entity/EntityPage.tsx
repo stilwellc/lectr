@@ -408,7 +408,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
           </div>
         ) : null}
 
-        {headerHeld ? <RayLoading /> : (
+        {headerHeld ? <RayLoading shape="page" /> : (
           <>
             {/* §1 THE HEADER */}
             <nav className="dz-crumb" aria-label="Where this page sits">

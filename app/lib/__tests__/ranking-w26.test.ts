@@ -90,7 +90,7 @@ test('4 · the projection knee: k ≤ 3 stands, past it bid·√(3k); the refit 
 
 test('5 · the reason line names what drives the rank', () => {
   // the certified flag: its magnitude, pool and confidence
-  assert.equal(reasonOf(ROWS.hibou, NOW), 'Below market 1.4× · 14 comps, high confidence · Sells in 2 days');
+  assert.equal(reasonOf(ROWS.hibou, NOW), '1.4× under comps · 14 comps, high confidence · Sells in 2 days');
   // an estimate lot names its standing on the board that seated it — in a real field only
   const bacon = clone(ROWS.baconFigure, {});
   const field = Array.from({ length: 12 }, (_, i) => clone(ROWS.baconFigure, { id: `fa-${i}`, title: `Work ${i}`, artist: `maker-${i}`, estimateLow: 200_000 + i * 10_000, estimateHigh: 300_000 + i * 10_000 }));

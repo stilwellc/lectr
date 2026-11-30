@@ -236,7 +236,7 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
         {built.sub.map(x => key(x.line.label, x.line.color, x.last, x.kind, x.line.key))}
         {built.mixed.map(x => {
           const href = hrefOf(x.line.key);
-          const body = <><i className="is-off" aria-hidden /><em>{x.line.label}</em><span className="v" title="This index moves more than fourfold inside the window: the mix of what sold changing, not prices. It is not drawn.">mix change, not drawn</span></>;
+          const body = <><i className="is-off" aria-hidden /><em>{x.line.label}</em><span className="v" title="This index moves more than fourfold inside the window: the mix of what sold changing, not prices. It is not drawn.">mix change</span></>;
           return href ? <Link key={x.line.label} href={href} className="an-key-a">{body}</Link> : <span key={x.line.label}>{body}</span>;
         })}
       </div>

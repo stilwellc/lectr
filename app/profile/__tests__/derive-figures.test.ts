@@ -246,6 +246,21 @@ test('partitionSaved: live soonest-first; sold and past-pending rows settle most
   assert.deepEqual(p.other.map(l => l.id), ['withdrawn']);
 });
 
+test('partitionSaved: a watch that closed earlier today leaves Watching for the results shelf (awaiting the result); a live room\'s session stamp does not', () => {
+  const now = Date.parse('2026-10-29T22:30:00-04:00');
+  const rows = [
+    lot({ id: 'closed', saleDate: '2026-10-29', saleDateTime: '2026-10-29T19:00:00-04:00', closeKind: 'online' }),   // closed 3.5h ago
+    lot({ id: 'ahead', saleDate: '2026-10-29', saleDateTime: '2026-10-29T23:00:00-04:00', closeKind: 'online' }),    // 30 minutes left
+    lot({ id: 'room', saleDate: '2026-10-29', saleDateTime: '2026-10-29T18:00:00-04:00', closeKind: 'session' }),    // the session STARTED at 6
+  ];
+  const p = D.partitionSaved(rows, now);
+  assert.deepEqual(p.upcoming.map(l => l.id).sort(), ['ahead', 'room']);
+  assert.deepEqual(p.sold.map(l => l.id), ['closed']);
+  assert.equal(D.awaitingResult(rows[0], now), true);
+  assert.equal(D.awaitingResult(rows[1], now), false);
+  assert.equal(D.pendingResultsOf(p.sold), 1, 'counted as awaiting results, never as settled');
+});
+
 test('resolveSaved: saves resolve through the alias map before an orphan is declared; duplicates collapse; orphans only once the archive answered', () => {
   const book = [lot({ id: 'a' }), lot({ id: 'wright-9' })];
   const r = D.resolveSaved(['a~', 'a', 'rago-9', 'missing'], book, true);

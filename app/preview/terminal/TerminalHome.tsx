@@ -30,7 +30,7 @@ import { fsKeyOf } from '../../lib/first-screen';
 import { loadPageStats, type PageStats } from '../../lib/page-data';
 import { signalCallOf } from '../../lib/account';
 import { useSavedLots } from '../../hooks/useSavedLots';
-import { closeDayOf, formatDate, formatPrice, getUpcomingCounts, fmtSignedPct, localToday, trueSaleDay, isLiveUpcoming, isClosedPending, overEstimatePct } from '../../utils';
+import { closeDayOf, formatDate, formatPrice, getUpcomingCounts, fmtSignedPct, localToday, trueSaleDay, isLiveUpcoming, isBeforeClose, isClosedPending, overEstimatePct } from '../../utils';
 import ArtistNav from '../../components/ArtistNav';
 import { lotSignal } from '../../components/LotCard';
 import { dealScore, callDupKey } from '../../lib/comps';
@@ -59,7 +59,6 @@ import { staleHouse } from '../../components/home/matters';
 import IndexHero, { MARKET_NOUN } from './IndexHero';
 import SubMarketBoard from './SubMarketBoard';
 import { callWords, signalMagnitude } from '../../lib/call-figures';
-import { stillOpen } from '../../value/still-open';
 import TonightsWall, { type WallItem } from './TonightsWall';
 import { useMediaQuery, useMounted } from './hooks';
 import FirstPaintIsland, { useFirstPaint, useFirstPaintShown } from '../../components/FirstPaint';
@@ -388,8 +387,8 @@ function TerminalHome() {
 
   // One shared below-market pass.
   // (D8) a lot past its close is never a flag: the count, the calls and the closing strip all read lots still open
-  // (the value desk's own rule, app/value/still-open — "See all N" lands on a desk that lists the same N)
-  const belowSignal = useMemo(() => { const now = Date.now(); return belowSignalOf(onBlockLots.filter(l => stillOpen(l, now)), marketLots); }, [onBlockLots, marketLots]);
+  // (the one predicate, utils isBeforeClose — "See all N" lands on a desk that lists the same N)
+  const belowSignal = useMemo(() => { const now = Date.now(), today = localToday(); return belowSignalOf(onBlockLots.filter(l => isBeforeClose(l, today, now)), marketLots); }, [onBlockLots, marketLots]);
   const belowIds = belowSignal.ids;
 
   // WHAT CHANGED SINCE THE LAST VISIT — counted from the book already in
@@ -491,8 +490,7 @@ function TerminalHome() {
     if (partial) return out;
     const cands = upcoming
       .filter(l => l.imageUrl && belowIds.has(l.id) && !seen.has(l.id)
-        && isLiveUpcoming(l) && !l.resultsPending
-        && (!l.saleDateTime || Date.parse(l.saleDateTime) > Date.now()))
+        && isBeforeClose(l))
       .map(l => ({ lot: l, signal: lotSignal(l, allLots) }))
       .filter((x): x is { lot: AuctionLot; signal: NonNullable<ReturnType<typeof lotSignal>> } =>
         !!x.signal && x.signal.label === 'Below Market')
@@ -533,8 +531,7 @@ function TerminalHome() {
     const pct = belowSignal.pct;
     const next = upcoming
       // (D8) never a lot past its close: the call picker's check — not results-pending, and a known close time still ahead
-      .filter(l => l.imageUrl && !l.resultsPending && !inCalls.has(l.id)
-        && stillOpen(l))
+      .filter(l => l.imageUrl && !inCalls.has(l.id) && isBeforeClose(l))
       .slice(0, 14)
       .map<WallItem>(l => ({ lot: l, flagged: belowIds.has(l.id), pct: pct.get(l.id) }));
     return { items: next, title: 'Closing next', note: null as string | null };

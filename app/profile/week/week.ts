@@ -57,7 +57,7 @@ import { marketNamesOf } from '../../lib/your-market';
 import { entityIdOf } from '../../lib/entity/live';
 import { closeMsOf, priorityOf, saleKeyOf } from '../../lib/priority';
 import { closeIsTimed, houseCloseDayOf, houseTzOf, localDayIn } from '../../lib/house-tz';
-import { isOnBlock } from '../../utils';
+import { isBeforeClose } from '../../utils';
 
 export const WEEK_DAYS = 14;
 export const CONFLICT_MS = 30 * 60_000;
@@ -181,7 +181,7 @@ export function rowOf(lot: AuctionLot, kind: WeekKind, now: number, today: strin
   if (lot.status !== 'upcoming') return null;
   const closeMs = closeMsOf(lot);
   if (closeMs == null || closeMs <= now) return null;
-  if (!isOnBlock(lot, today, now)) return null;
+  if (!isBeforeClose(lot, today, now)) return null;
   const timed = closeIsTimed(lot);
   const day = weekDayOf(lot, closeMs, timed);
   // (Nov 30) a date-only sale dated before the reader's today is not a close AHEAD: its day ends later where it is

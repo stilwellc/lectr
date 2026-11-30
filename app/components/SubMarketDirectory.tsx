@@ -12,6 +12,7 @@
  * inverted hierarchy (gray group title, ink rows), dotted ledger rows. The
  * well + grouping are exported so the /sub index speaks the same voice.
  */
+import { fmtUsd } from '../lib/fmt-usd';
 import React from 'react';
 import Link from 'next/link';
 import { ARTISTS, MARKETS } from '../constants';
@@ -44,8 +45,7 @@ const rowLabel = (r: DrillRow): string => {
 /** SIGNED-SIGNAL LAW (app/lib/signed): a rounded 0 is flat ink */
 export { signedPct, dirOf };
 
-const fmtUsd = (n: number) =>
-  n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `$${Math.round(n / 1000)}K` : `$${n.toLocaleString()}`;
+// money: the one rule (lib/fmt-usd)
 
 /** One vertical's drills, grouped by taxonomy parent and ranked by depth. */
 export function groupDrillsByParent(rows: DrillRow[]): { title: string; rows: DrillRow[] }[] {

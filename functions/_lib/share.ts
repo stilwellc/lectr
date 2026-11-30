@@ -13,6 +13,7 @@
  */
 import { ARTIST_LABEL } from '../../app/constants';
 import { httpsImg, sizedImg } from '../../app/utils';
+import { fmtUsd } from '../../app/lib/fmt-usd';
 
 /** link-preview fetchers and search crawlers. iMessage presents as
  *  "… facebookexternalhit/1.1 Facebot Twitterbot/1.0" — caught here. */
@@ -44,13 +45,10 @@ export interface ShareMeta {
 
 const SYMBOL: Record<string, string> = { USD: '$', GBP: '£', EUR: '€', HKD: 'HK$', CHF: 'CHF ', JPY: '¥', CNY: 'CN¥', AUD: 'A$', CAD: 'C$', SGD: 'S$' };
 
-/** a native-currency figure, compact like formatPrice ($30K, £1.20M) */
+/** a native-currency figure by the one money rule (app/lib/fmt-usd: £1.2K, $30K, €1.25M), in the sale's own currency */
 export function money(n: number, cur = 'USD'): string {
   const s = SYMBOL[cur] ?? `${cur} `;
-  if (n >= 1e9) return `${s}${(n / 1e9).toFixed(2)}B`;
-  if (n >= 1e6) return `${s}${(n / 1e6).toFixed(2)}M`;
-  if (n >= 1e4) return `${s}${Math.round(n / 1e3)}K`;
-  return `${s}${Math.round(n).toLocaleString('en-US')}`;
+  return `${s}${fmtUsd(n).slice(1)}`;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

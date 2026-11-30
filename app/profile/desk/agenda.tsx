@@ -45,6 +45,7 @@ import { Plate } from './thumb';
 import { closeFigureOf, countdownOf, lotHref, priceFigureOf, useRowNow } from './row';
 import { say, sayUndo } from './undo';
 import { flagWords, openAt } from './call';
+import { awaitingResult, isPastPending } from './derive';
 import { picksLiveOf } from './cockpit-logic';
 
 /** rows a group opens on (the rest are one tap, in place) */
@@ -85,7 +86,11 @@ export function useAgenda(): AgendaRead {
     const picksFresh = fresh.length > 0;
     // a pick is a lot that can still be bid on (call.openAt): one past its close is never "new for you" or a top pick
     const picks = (picksFresh ? fresh : i.todayTop).filter(r => !desk.savedIds.has(r.lot.id) && openAt(r.lot, desk.now));
-    const results = i.sold.filter(l => l.status === 'sold' && !desk.ownedIds.has(i.savedIdOf(l.id)) && !desk.ownedIds.has(l.id) && !i.metaFor(l.id)?.dismissed);
+    const mine = (l: AuctionLot) => desk.ownedIds.has(i.savedIdOf(l.id)) || desk.ownedIds.has(l.id);
+    // the results first, then the watches that closed and wait on the house ("awaiting the result": derive.awaitingResult —
+    // the day's closes only; an older un-resulted row lives under History)
+    const results = i.sold.filter(l => l.status === 'sold' && !mine(l) && !i.metaFor(l.id)?.dismissed)
+      .concat(i.sold.filter(l => awaitingResult(l, desk.now) && !isPastPending(l) && !mine(l)));
     // picks (not watches) that close before today ends — the Today band lists them; the head counts them
     const picksClosingToday = (i.deal.loop?.closing ?? []).filter(r => !desk.savedIds.has(r.lot.id) && openAt(r.lot, desk.now)).length;
     return { closing, closingLabel, closingSoonN: cn.rows.length, picksClosingToday, picks, picksLabel: picksFresh ? 'New for you' : 'Top picks today', picksFresh, results };
@@ -192,12 +197,12 @@ function ResultRow({ lot, edge, onOwn }: { lot: AuctionLot; edge: EdgeReport | n
       <span className="ag-photo" aria-hidden><Plate src={imageOf(lot)} label={lot.title} px={200} /></span>
       <div className="ag-main">
         <Link href={lotHref(lot)} className="ag-t" title={title}
-          aria-label={[title, lot.auctionHouse, price != null ? `sold ${fmtFace(price)}` : 'result pending', price != null ? vsMaxText(price, max) : null].filter(Boolean).join('. ')}>{title}</Link>
-        <span className="ag-meta">{[lot.auctionHouse, day ? `sold ${dayText(day)}` : null].filter(Boolean).join(' · ')}</span>
+          aria-label={[title, lot.auctionHouse, price != null ? `sold ${fmtFace(price)}` : 'closed, awaiting the result', price != null ? vsMaxText(price, max) : null].filter(Boolean).join('. ')}>{title}</Link>
+        <span className="ag-meta">{[lot.auctionHouse, day ? `${price != null ? 'sold' : 'closed'} ${dayText(day)}` : null].filter(Boolean).join(' · ')}</span>
       </div>
       <div className="ag-right">
-        <span className="ag-fig" data-quiet={price == null || undefined}>{price != null ? fmtFace(price) : 'pending'}</span>
-        <span className="ag-figsub">{price != null ? 'sold' : 'result'}</span>
+        <span className="ag-fig" data-quiet={price == null || undefined}>{price != null ? fmtFace(price) : 'Awaiting'}</span>
+        <span className="ag-figsub">{price != null ? 'sold' : 'the result'}</span>
       </div>
       <div className="ag-acts">
         {/* against My max: under it is good for the reader (it was in reach), over it is not */}
@@ -212,7 +217,8 @@ function ResultRow({ lot, edge, onOwn }: { lot: AuctionLot; edge: EdgeReport | n
             {call.hit ? 'Call hit' : 'Call missed'} · {fmtSignedPct(Math.round(call.missPct))}
           </span>
         )}
-        <button type="button" className="lx-pill lx-pill--sm ag-own" onClick={onOwn}>I won it</button>
+        {/* a win is booked against its hammer: the button waits for the result */}
+        {price != null && <button type="button" className="lx-pill lx-pill--sm ag-own" onClick={onOwn}>I won it</button>}
       </div>
     </article>
   );
@@ -318,8 +324,8 @@ export default function Agenda({ edge, needs, facts }: {
       )}
 
       {a.results.length > 0 && (
-        <Group id="results" label="Results in" n={i.unclaimedWins} trail="Your desk · results"
-          right={(
+        <Group id="results" label="Results in" n={a.results.length} trail="Your desk · results"
+          right={i.unclaimedWins > 0 && (
             <button type="button" className="ag-more" onClick={() => {
                 // one tap clears every result here: say so, and where they went
                 const n = i.unclaimedWins;
@@ -337,9 +343,11 @@ export default function Agenda({ edge, needs, facts }: {
             </button>
           )}
           {/* the loop closes: every result here is already graded into the record */}
-          <a href="#edge" className="ag-record">
+{i.unclaimedWins > 0 && (
+                    <a href="#edge" className="ag-record">
             <span>Added to your record{tally ? ` · ${tally}` : ''}</span><span aria-hidden>→</span>
           </a>
+          )}
         </Group>
       )}
 

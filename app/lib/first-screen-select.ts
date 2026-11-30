@@ -27,7 +27,7 @@
  */
 import type { AuctionLot } from '../types';
 import { ARTISTS, ARTIST_MARKET, marketArtists, type Market } from '../constants';
-import { isLiveUpcoming, isOnBlock, trueSaleDay } from '../utils';
+import { isBeforeClose, isLiveUpcoming, isOnBlock, trueSaleDay } from '../utils';
 import { feedPass } from './lot-browser';
 import { shortlist } from './priority';
 import { foldKeyOf } from './fold';
@@ -113,14 +113,12 @@ export function valueRead(allLots: readonly AuctionLot[], market: Market, nowMs:
   const set = marketArtists(market);
   const marketLots = allLots.filter(l => set.has(l.artist));
   const deals = marketLots
-    .filter(l => isOnBlock(l, today, nowMs) && l.signal && l.signal.label === 'Below Market')
+    .filter(l => isBeforeClose(l, today, nowMs) && l.signal && l.signal.label === 'Below Market')
     .sort((a, b) => dealScore(b, b.signal!.pct) - dealScore(a, a.signal!.pct));
-  const call = deals.filter(l => isLiveUpcoming(l, today, 1, nowMs) && !l.resultsPending
-    && (!l.saleDateTime || Date.parse(l.saleDateTime) > nowMs)
-    && (market === 'all' || lotFitsMarket(l, market))
+  const call = deals.filter(l => (market === 'all' || lotFitsMarket(l, market))
     && ['very-high', 'high', 'medium'].includes(l.signal!.confidence || 'low'));
   const callLot = call.slice(0, 8).find(l => l.imageUrl) || call[0] || null;
-  const sleepers = marketLots.filter(l => isOnBlock(l, today, nowMs) && sleeperRead(l, nowMs)).map(l => l.id);
+  const sleepers = marketLots.filter(l => isBeforeClose(l, today, nowMs) && sleeperRead(l, nowMs)).map(l => l.id);
   return { deals: deals.map(l => l.id), call: callLot?.id ?? null, sleepers };
 }
 

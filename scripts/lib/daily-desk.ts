@@ -41,7 +41,7 @@ import type { AuctionLot } from '../../app/types';
 import { closeMsOf } from '../../app/lib/priority';
 import { formatEstimate } from '../../app/lib/estimate-text';
 import { liveSignalOf, fmtFace } from '../../app/lib/lot-face';
-import { signalMagnitude } from '../../app/lib/comps';
+import { callWords } from '../../app/lib/comps';
 import { craftTitle, httpsImg, sizedImg, isOnBlock } from '../../app/utils';
 import { closeIsTimed, houseCloseDayOf, dayEndMs } from '../../app/lib/house-tz';
 import { makerLineOf } from '../../app/lib/lot-labels';
@@ -264,8 +264,8 @@ function itemOf(l: AuctionLot, w: WatchRow | undefined, now: number, tz: string)
   return {
     id: l.id, title: cut(craftTitle(l.title, l.auctionHouse), TITLE_CAP), maker: makerLineOf(l).name || null, house: l.auctionHouse,
     img: sizedImg(httpsImg(imageOf(l)), 240) ?? null, est: formatEstimate(l), when: whenText(closeMsOf(l), now, tz, closeIsTimed(l), untimedDayOf(l)),
-    // the one magnitude every surface prints (comps.signalMagnitude: "+38%", "3.2×", "−12%"), then the call's side
-    sig: sig ? { dir: sig.label === 'Below Market' ? 'up' : 'down', text: `${signalMagnitude(sig.label, sig.pct)} vs comps · ${sig.label.toLowerCase()}` } : null,
+    // the call in the one grammar every surface prints (comps.callWords: "3.2× under comps" / "12% over comps")
+    sig: sig ? { dir: sig.label === 'Below Market' ? 'up' : 'down', text: callWords(sig.label, sig.pct) } : null,
     max: max != null ? fmtFace(max) : null, bid: bid > 0 ? fmtFace(bid) : null, over: max != null && bid > max,
     bids: l.bidCount && l.bidCount > 0 ? plural(l.bidCount, 'bid') : null,
   };

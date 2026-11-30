@@ -19,6 +19,7 @@ import { callWords, compsAtHammerUsd } from '../../lib/call-figures';
 import { fmtFace, liveSignalOf } from '../../lib/lot-face';
 import { closeMsOf } from '../../lib/priority';
 import { closeDays } from './derive';
+import { isBeforeClose } from '../../utils';
 
 export interface DeskCall {
   /** "2.6× under comps" / "42% over comps" */
@@ -44,8 +45,12 @@ export const sigWords = (sig: { label: string; pct: number }): string => callWor
  *  Coast sale dated yesterday is still inside that day at 2 AM in New York, and its row would print "result
  *  pending": never a pick). A lot with no usable date stays. */
 export function openAt(lot: AuctionLot, now: number): boolean {
+  // the one predicate (utils isBeforeClose) on the desk's clock, then the desk's own two checks on top
+  const d = new Date(now);
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (lot.status === 'upcoming' && !isBeforeClose(lot, today, now)) return false;
   const ms = closeMsOf(lot);
-  if (ms != null && ms <= now) return false;
+  if (ms != null && ms <= now && lot.closeKind !== 'session') return false;
   return !(closeDays(lot) < 0);
 }
 

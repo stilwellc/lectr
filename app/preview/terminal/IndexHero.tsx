@@ -154,7 +154,7 @@ export default function IndexHero({
       ) : (
         <span className={styles.bfStat}>
           {countsPending ? hold : <span className={styles.bfStatV} data-words="true">None</span>}
-          <span className={styles.bfStatK}>{countsPending ? 'next close' : 'closing soon'}</span>
+          <span className={styles.bfStatK}>{countsPending ? 'hammer today' : 'closing soon'}</span>
         </span>
       )}
       {fresh ? (

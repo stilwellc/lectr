@@ -172,7 +172,7 @@ export function LiveLotRow({ l, letter, kind, note, onOpen }: { l: AuctionLot; l
           {isFlagged(l) && <span className="mkx-lot-flag"> · {l.signal && typeof l.signal.pct === 'number' ? callWords(l.signal.label, l.signal.pct) : 'flagged under comps'}</span>}
           {(() => {
             // the flag already says "below market" — the reason never repeats it
-            const why = note && isFlagged(l) ? note.split(' · ').filter(p => p !== 'Below market').join(' · ') : note;
+            const why = note && isFlagged(l) ? note.split(' · ').filter(p => p !== 'Below market' && !/ under comps$/.test(p)).join(' · ') : note;
             return why ? <span className="mkx-lot-why"> · {why}</span> : null;
           })()}
         </span>

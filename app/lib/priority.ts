@@ -48,7 +48,7 @@ import { closeMs, closeIsTimed } from './house-tz';
 import { closeKOf, closeKRoomOf } from './close-k';
 import { lotAllInFactor } from './premiums';
 import { fmtUsd } from './fmt-usd';
-import { signalMagnitude } from './comps';
+import { callWords } from './comps';
 
 /** per-market Size scale, hammer USD: [Size 0, Size 1] on a log axis */
 const SCALE: Record<CatKey, [number, number]> = {
@@ -563,13 +563,13 @@ export function reasonOf(l: ScoreLot, nowMs: number = Date.now()): string | null
   // estimate — only name the value when it came from somewhere else (engine
   // comps, a projection, the live bid); an estimate lot names its standing.
   if (p.edge > 0) {
-    // the certified flag (THE FLAGS — the chip's own label and magnitude,
-    // comps/signalMagnitude) with its pool and the engine's confidence
+    // the certified flag in the one call grammar (comps/callWords: "1.7× under comps"), with its pool and the
+    // engine's confidence; no magnitude stamped → the bare side
     const sig = l.signal;
-    const mag = sig?.pct != null && sig.pct > 0 ? ` ${signalMagnitude('Below Market', sig.pct)}` : '';
+    const call = sig?.pct != null && sig.pct > 0 ? callWords('Below Market', sig.pct) : 'Below market';
     const n = sig?.basis && sig.basis > 0 ? `${sig.basis} comps` : null;
     const conf = sig?.confidence ?? l.value?.confidence;
-    parts.push([`Below market${mag}`, n && conf ? `${n}, ${conf} confidence` : n ?? (conf ? `${conf} confidence` : null)].filter(Boolean).join(' · '));
+    parts.push([call, n && conf ? `${n}, ${conf} confidence` : n ?? (conf ? `${conf} confidence` : null)].filter(Boolean).join(' · '));
   }
   if (p.over) {
     parts.push(p.src === 'est' ? 'Bid past the estimate' : 'Bid past its value');
