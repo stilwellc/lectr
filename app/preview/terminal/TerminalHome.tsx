@@ -41,6 +41,7 @@ import { FeedFilters, FEED_DEFAULTS, FEED_PARAM_KEYS, feedFromParams, feedToPara
 import { useUrlState, useLastVisit, memoryOf, restoreParams, readFeedMemory, writeFeedMemory } from '../../lib/feed-filters';
 import { closeIsTimed } from '../../lib/house-tz';
 import { makerLineOf } from '../../lib/lot-labels';
+import { recordCoverage, RECORD_MIN_N } from '../../lib/record-lead';
 import { usePlayerDossiers } from '../../lib/use-player-dossiers';
 import { useFollows } from '../../lib/follows';
 import QuickStart from '../../components/QuickStart';
@@ -410,6 +411,16 @@ function TerminalHome() {
     () => (call && call.signal ? { lot: call.lot, pct: call.signal.pct } : null),
     [call],
   );
+  // the record in one line for the first screen: the hammer-basis edge (flagged less unflagged), with its n and the
+  // markets it covers — the same figures /value and /about print, never a rounder one
+  const heroRecordLine = useMemo(() => {
+    const F = backtest?.flagged, U = backtest?.unflagged;
+    if (!F || !U || F.hammerMedianPct == null || U.hammerMedianPct == null || !(F.n >= RECORD_MIN_N)) return null;
+    const edge = Math.round(F.hammerMedianPct - U.hammerMedianPct);
+    if (!(edge > 0)) return null;
+    const cov = recordCoverage(backtest as Parameters<typeof recordCoverage>[0]);
+    return `Its flagged lots have hammered ${edge} points above unflagged ones (${F.n.toLocaleString()} calls${cov.markets && cov.partial ? `, ${cov.markets}` : ''}${cov.years ? `, ${cov.years[0]}–${cov.years[1]}` : ''}).`;
+  }, [backtest]);
 
   // TONIGHT'S WALL — lots that genuinely hammer within 48 hours (the audit
   // caught a "tonight" wall hanging lots 25 days out). Flagged-with-image
@@ -672,6 +683,13 @@ function TerminalHome() {
               closingNext={partial ? undefined : closingNext}
               countsPending={partial}
               onPersonalize={tasteReady && !hasSignals ? openForYou : undefined}
+              call={todaysCall ? {
+                href: `/lot/${todaysCall.lot.id}`,
+                who: makerLineOf(todaysCall.lot).name || todaysCall.lot.auctionHouse || 'a flagged lot',
+                what: craftTitle(todaysCall.lot.title, todaysCall.lot.auctionHouse),
+                gap: gapMultiple(todaysCall.pct),
+              } : null}
+              recordLine={heroRecordLine}
             />
 
             {/* Oct 8: the feed opens right under the hero — the shortlist
