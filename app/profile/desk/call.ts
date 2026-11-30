@@ -3,7 +3,7 @@
  * desk list shares, so no room words a call or judges "still open" its own way.
  *
  *   callOf(lot)       the engine's call in the ONE grammar (lib/call-figures
- *                     callWords: "2.6× under comps" / "42% over comps"), with
+ *                     callWords: "2.6× under comps" / "64% over comps"), with
  *                     the comps figure it was measured on (at the hammer).
  *   openAt(lot, now)  the lot's published close is still ahead of the clock (and of the reader's day).
  *                     The live pool keeps a lot for a few hours past its close
@@ -22,7 +22,7 @@ import { closeDays } from './derive';
 import { isBeforeClose } from '../../utils';
 
 export interface DeskCall {
-  /** "2.6× under comps" / "42% over comps" */
+  /** "2.6× under comps" / "64% over comps" */
   words: string;
   /** under its comps: good for the reader (green); over: bad (red) */
   good: boolean;

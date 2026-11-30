@@ -40,8 +40,9 @@
 import type { AuctionLot } from '../../app/types';
 import { closeMsOf } from '../../app/lib/priority';
 import { formatEstimate } from '../../app/lib/estimate-text';
-import { liveSignalOf, fmtFace } from '../../app/lib/lot-face';
+import { liveSignalOf, fmtFace, lotFace, callStory } from '../../app/lib/lot-face';
 import { callWords } from '../../app/lib/comps';
+import { compsAtHammerUsd } from '../../app/lib/call-figures';
 import { craftTitle, httpsImg, sizedImg, isOnBlock } from '../../app/utils';
 import { closeIsTimed, houseCloseDayOf, dayEndMs } from '../../app/lib/house-tz';
 import { makerLineOf } from '../../app/lib/lot-labels';
@@ -147,6 +148,10 @@ export interface DeskItem {
   max: string | null; bid: string | null; over: boolean;
   /** "12 bids" (bid auctions) */
   bids: string | null;
+  /** (E1) the one sentence that reconciles a call with lectr's walk-away, in the lot page's own words (lot-face
+   *  callStory): "Comparable lots sold around $28K. lectr expects this one to hammer near $8.7K and would stop at
+   *  $7.8K." — only on a lot that carries a call */
+  story?: string | null;
 }
 export interface DeskRow extends DeskItem {
   /** bids added since the save ("+4 bids since you saved it"); null without a baseline */
@@ -264,8 +269,9 @@ function itemOf(l: AuctionLot, w: WatchRow | undefined, now: number, tz: string)
   return {
     id: l.id, title: cut(craftTitle(l.title, l.auctionHouse), TITLE_CAP), maker: makerLineOf(l).name || null, house: l.auctionHouse,
     img: sizedImg(httpsImg(imageOf(l)), 240) ?? null, est: formatEstimate(l), when: whenText(closeMsOf(l), now, tz, closeIsTimed(l), untimedDayOf(l)),
-    // the call in the one grammar every surface prints (comps.callWords: "3.2× under comps" / "12% over comps")
+    // the call in the one grammar every surface prints (comps.callWords: "3.2× under comps" / "64% over comps")
     sig: sig ? { dir: sig.label === 'Below Market' ? 'up' : 'down', text: callWords(sig.label, sig.pct) } : null,
+    story: sig ? (() => { const f = lotFace(l); return callStory(f, compsAtHammerUsd(l) ?? f.call?.compsHammer ?? null); })() : null,
     max: max != null ? fmtFace(max) : null, bid: bid > 0 ? fmtFace(bid) : null, over: max != null && bid > max,
     bids: l.bidCount && l.bidCount > 0 ? plural(l.bidCount, 'bid') : null,
   };

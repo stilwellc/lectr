@@ -240,7 +240,9 @@ export function deglue(raw: string): string {
     .replace(/\b((?:1[5-9]|20)\d{2})(for|by|in)\b/g, '$1 $2')
     .replace(/([a-z]{3,})(designed|produced|executed|manufactured)(?= (?:\d|circa|c\.))/g, '$1 $2')
     .replace(/([a-z]{3,})(circa)(?= \d)/g, '$1 $2')
-    .replace(/([a-z]{3,})(height|width|depth|diameter|length)(?= (?:of [a-z ]+)?\d)/g, '$1 $2');
+    .replace(/([a-z]{3,})(height|width|depth|diameter|length)(?= (?:of [a-z ]+)?\d)/g, '$1 $2')
+    // (Nov 30) the dimensions fused to a date's year ("dated May 7, 1966height 28 3/8in")
+    .replace(/(\d)(height|width|depth|diameter|length)(?= (?:of [a-z ]+)?\d)/g, '$1 $2');
 }
 
 /** a word that ends in "." without ending a sentence: a catalogue's labels

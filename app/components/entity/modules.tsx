@@ -121,20 +121,21 @@ export function HeroStrip({ tiles, ready, show, settled = ready }: { tiles: Hero
   const kept = order.filter(alive);
   orderRef.current = kept;
   const live = [...(lead ? [lead] : []), ...kept.map(k => rest.find(t => t.key === k)!)].slice(0, 5);
-  // a host that neither answers nor refuses: a photo still not there twelve seconds after the last one landed gives
-  // its slot up (long enough for a slow phone connection; a refusal proper is caught at once by onError)
+  // a host that neither answers nor refuses: a photo still not there five seconds after the last one landed gives
+  // its slot up (a refusal proper is caught at once by onError). It was twelve: a blank tile stood in the strip
+  // for the whole first look at the page (critic 5).
   const pendingKeys = live.filter(t => !fate[t.key]).map(t => t.key).join('|');
   useEffect(() => {
     if (!pendingKeys) return;
     const keys = pendingKeys.split('|');
-    const t = setTimeout(() => setFate(m => { const o = { ...m }; let ch = false; for (const k of keys) if (!o[k]) { o[k] = 'dead'; ch = true; } return ch ? o : m; }), 12000);
+    const t = setTimeout(() => setFate(m => { const o = { ...m }; let ch = false; for (const k of keys) if (!o[k]) { o[k] = 'dead'; ch = true; } return ch ? o : m; }), 5000);
     return () => clearTimeout(t);
   }, [pendingKeys]);
   // while the book loads quiet plates hold the slots still to fill
   const wait = !ready ? Math.max(0, 4 - live.length) : 0;
   if (!live.length && !wait) return null;
   return (
-    <div className="dz-hero" data-n={ready ? live.length : undefined}>
+    <div className="dz-hero" data-n={ready ? live.length : undefined} data-lit={live.some(t => fate[t.key] === 'ok') || undefined}>
       {live.map((t, i) => {
         const ok = fate[t.key] === 'ok';
         const body = (
@@ -281,10 +282,13 @@ export function DrillTile({ r, label }: { r: SubMarketRead; label?: string }) {
       <span className="dz-t-top"><span className="dz-t-name">{label ?? r.label}</span></span>
       <span className="dz-t-figs">
         {r.typicalUsd != null ? <span className="dz-t-fig" title="Median sale, past 12 months">{formatPrice(r.typicalUsd)}</span> : null}
+        {/* the chips say what they are in their own words ("+9% in 5 yrs", "3% over estimate"): no legend */}
         {idx ? (
-          <span className={`dz-chip ${dirOf(idx.changePct) ?? ''}`} title={`verified index, ${idx.horizon}, 95% interval [${idx.ciLoPct.toFixed(0)}%, ${idx.ciHiPct.toFixed(0)}%]`}>{signedPct(idx.changePct)}<i>{idx.horizon} index</i></span>
+          <span className={`dz-chip ${dirOf(idx.changePct) ?? ''}`} title={`The same items sold twice: verified index over ${idx.horizon}, 95% interval [${idx.ciLoPct.toFixed(0)}%, ${idx.ciHiPct.toFixed(0)}%]`}>{signedPct(idx.changePct)}<i>{horizonWords(idx.horizon)}</i></span>
         ) : dem != null ? (
-          <span className={`dz-chip ${dirOf(dem) ?? ''}`} title="Median realized price over the house estimate, trailing year">{signedPct(dem)}<i>vs est.</i></span>
+          <span className={`dz-chip ${dirOf(dem) ?? ''}`} title="Median realized price against the house estimate, trailing year">
+            {Math.abs(dem) < 0.5 ? <i>at estimate</i> : <>{`${Math.abs(dem) >= 10 ? Math.round(Math.abs(dem)) : Math.abs(dem).toFixed(1).replace(/\.0$/, '')}%`}<i>{dem > 0 ? 'over estimate' : 'under estimate'}</i></>}
+          </span>
         ) : null}
         {r.typicalUsd == null && !idx && dem == null ? <span className="dz-t-fig is-none">No verified read</span> : null}
       </span>
@@ -292,13 +296,11 @@ export function DrillTile({ r, label }: { r: SubMarketRead; label?: string }) {
     </Link>
   );
 }
-/** what a drill tile's figures are, once, under the tiles */
-function DrillHow() {
-  return (
-    <How bare label="What the chips mean">
-      <p>The figure is the typical sale: the median of the past 12 months. A green or red chip is a verified move — an index over its horizon, published only when its 95% interval clears the sign, or &ldquo;vs est.&rdquo;, the median realized price over the house estimate in the trailing year. A tile with no chip has no move the evidence can verify.</p>
-    </How>
-  );
+/** an index horizon in words: "5Y" -> "in 5 yrs", "MAX" -> "all-time" */
+function horizonWords(h: string | null | undefined): string {
+  const m = /^(\d+)Y$/i.exec(h || '');
+  if (m) return `in ${m[1]} ${m[1] === '1' ? 'yr' : 'yrs'}`;
+  return /^(max|all)$/i.test(h || '') ? 'all-time' : (h || 'index');
 }
 
 const MODULE_HEAD: Record<string, { kicker: string; title: string; noun: string }> = {
@@ -388,7 +390,6 @@ function WatchModule({ slug, label, marketData }: { slug: string; label: string;
               {capRows(families, famOpen).map(r => <DrillTile key={r.slug} r={r} label={famName(r)} />)}
             </div>
             <ShowAll total={families.length} open={famOpen} onToggle={() => setFamOpen(!famOpen)} noun="families" />
-            <DrillHow />
           </>
         ) : <p className="dz-empty">No model family is tracked for {label} yet.</p>}
       </section>
@@ -693,11 +694,10 @@ export function Context({ name, detail, marketData, sportKey, discipline, market
   if (!rows.length) return null;
   return (
     <section className="dz-sec" aria-label="The markets it trades in">
-      <SectionHead title="The markets it trades in" ctx={`every lot in the sub-market, not just ${name && name.length <= 28 ? name : 'this name'}`} />
+      <SectionHead title="The markets it trades in" ctx={`typical sale, past 12 months · every lot in the sub-market, not just ${name && name.length <= 28 ? name : 'this name'}`} />
       <div className="dz-tiles" data-n={rows.length}>
         {rows.map(r => <DrillTile key={r.slug} r={r} />)}
       </div>
-      <DrillHow />
     </section>
   );
 }

@@ -205,7 +205,7 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
       // the identity entry sits last among the rooms — same order as the nav bar
       { label: `Desk${savedCount > 0 ? ` · ${savedCount}` : ''}`, hint: 'Watching · For you · My max', path: '/profile', kind: 'section' as const },
       {
-        label: onBlockCount > 0 ? `On the block · ${onBlockCount}` : 'On the block',
+        label: onBlockCount > 0 ? `On the block · ${onBlockCount.toLocaleString('en-US')}` : 'On the block',
         hint: 'The live feed',
         path: homePath === '/' ? '/#on-the-block' : `${homePath}#on-the-block`,
         kind: 'section' as const,

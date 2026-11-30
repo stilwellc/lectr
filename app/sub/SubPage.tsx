@@ -350,10 +350,6 @@ export default function SubPage({ slug }: { slug: string }) {
     const tail = parentLabel ? ` · ${parentLabel}`.toLowerCase() : '';
     return tail && sibs.same && r.label.toLowerCase().endsWith(tail) ? r.label.slice(0, r.label.length - tail.length).trim() : r.label;
   };
-  const sibRead = (r: DrillRow): { v: string; dir: string | undefined } | null =>
-    r.readType === 'index' && r.index ? { v: signedPct(r.index.changePct), dir: dirOf(r.index.changePct) }
-      : r.readType === 'demand' && r.demandNow != null ? { v: signedPct(r.demandNow), dir: dirOf(r.demandNow) }
-        : r.typicalUsd != null ? { v: formatPrice(r.typicalUsd), dir: undefined } : null;
   const makerSlug = parentIsMaker && MAKER_MARKETS.has(ARTIST_MARKET[row.parent]) ? row.parent : null;
 
   return (
@@ -560,14 +556,13 @@ export default function SubPage({ slug }: { slug: string }) {
           <section id="across" className="dz-sec" aria-label="Neighbouring sub-markets">
             <SectionHead title={sibs.same && parentLabel ? `More ${parentLabel}` : `More in ${verticalLabel}`} count={sibs.rows.length} ctx="by lots tracked" />
             <div className="sbp-chips">
-              {shownSibs.map(r => {
-                const read = sibRead(r);
-                return (
-                  <Link key={r.slug} href={`/sub/${r.slug.replace(':', '/')}`} className="sbp-chip">
-                    <span>{sibName(r)}</span>{read ? <i data-dir={read.dir}>{read.v}</i> : null}
-                  </Link>
-                );
-              })}
+              {/* ONE MEASURE PER ROW OF CHIPS (Nov 30): each chip's number is its lots tracked, the measure the head
+                  names once. (It was an index move on one chip, demand on the next, a price on a third.) */}
+              {shownSibs.map(r => (
+                <Link key={r.slug} href={`/sub/${r.slug.replace(':', '/')}`} className="sbp-chip" title={`${r.label} · ${r.lots.toLocaleString('en-US')} lots tracked`}>
+                  <span>{sibName(r)}</span>{r.lots > 0 ? <i>{r.lots.toLocaleString('en-US')}</i> : null}
+                </Link>
+              ))}
             </div>
             <div className="dz-after">
               {sibs.rows.length > CHIPS_FIRST + 1 ? (

@@ -120,8 +120,8 @@ test('the signal: the desk pill, the lot page\'s read cell and the paper print t
     assert.equal(paper.sig!.dir, sig.label === 'Below Market' ? 'up' : 'down');
   }
   assert.equal(D.sigText({ label: 'Below Market', pct: 38 } as Parameters<typeof D.sigText>[0]), '1.4×');
-  assert.equal(D.sigText({ label: 'Above Market', pct: 12 } as Parameters<typeof D.sigText>[0]), '12%');
-  assert.equal(paperRow(eur)!.sig!.text, '12% over comps');
+  assert.equal(D.sigText({ label: 'Above Market', pct: 12 } as Parameters<typeof D.sigText>[0]), '14%');
+  assert.equal(paperRow(eur)!.sig!.text, '14% over comps');
 });
 
 test('the close: every surface lands the lot on the same reader-day and prints the same clock — the row\'s figure, the cockpit\'s word, the paper\'s when, the lot page\'s daysWord', () => {

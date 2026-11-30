@@ -9,7 +9,7 @@ import { callWords } from '../../../lib/call-figures';
 import { sigWords } from '../call';
 
 /** the at-save CALL in the one grammar (lib/call-figures callWords — "2.6× under
- *  comps" / "42% over comps"), by the direction recorded at save time (the
+ *  comps" / "64% over comps"), by the direction recorded at save time (the
  *  signed-signal law); a legacy save with no direction has only its size and
  *  says so: "38% off comps, side not recorded" */
 export function callText(call: { dir: 'below' | 'above' | 'unknown'; pct: number }): string {

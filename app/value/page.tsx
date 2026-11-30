@@ -39,6 +39,7 @@ import { recordLead, recordScope, recordCoverage } from '../lib/record-lead';
 import { medianOr } from '../lib/stats';
 import { gapRead, sleeperRead, valueFloor, GAP_CELL_GATE, type GapRead, type SleeperRead } from '../lib/lanes';
 import TriageBar from '../components/TriageBar';
+import SectionBoundary from '../components/SectionBoundary';
 import { useUrlState, useLastVisit, passesTriage, isTriageActive, TRIAGE_DEFAULTS, triageFromParams, triageToParams, WINDOWS, fmtCeiling, relaxTriage, type TriageFilters, type RelaxKey } from '../lib/feed-filters';
 import { CAT_LABEL, SUBS, MARKET_CATS } from '../lib/taxonomy';
 import { byPriority, spread, projectedCloseOf } from '../lib/priority';
@@ -1318,6 +1319,30 @@ function ValueDesk() {
     () => liveLots.filter(l => (l as { value?: unknown }).value || (l.signal !== undefined && l.signal !== null)).length,
     [liveLots]
   );
+  // THE MARKET'S OWN BEST READS (Nov 30, critic 7). A market with no flag today used to say "none" and then list
+  // other markets' flags. It still has reads: its live lots the engine valued, ordered by the SAME statistic a flag
+  // is called on (value.flagRatio: comps against the house-adjusted ask; the flag bar is 1.3x), highest first. No new
+  // measure and no new call: these are printed as reads ("comps 1.1x the ask"), in ink, never as flags.
+  const nearRows = useMemo(() => {
+    if (activeKey === 'all') return [];
+    const now = Date.now(), today = localToday();
+    const out: { lot: AuctionLot; r: number }[] = [];
+    for (const lot of liveLots) {
+      const v = lot.value;
+      const r = v ? (v.flagRatio ?? v.compRatio) : null;
+      if (typeof r !== 'number' || !isFinite(r) || r <= 0 || !isBeforeClose(lot, today, now)) continue;
+      out.push({ lot, r });
+    }
+    // one row per thing: an object sold as several lots with one title (and one read) is listed once
+    const seenKey = new Set<string>();
+    return out.sort((a, b) => b.r - a.r).filter(({ lot }) => {
+      const k = `${lot.auctionHouse}|${(lot.title || '').toLowerCase()}`;
+      if (seenKey.has(k)) return false;
+      seenKey.add(k);
+      return true;
+    }).slice(0, 6);
+  }, [liveLots, activeKey]);
+
   // SETTLED CALLS — the honesty-critical tape. A lot only carries a
   // below-market `signal` if it was in the eager upcoming set while LIVE (the
   // build stamps it; the corpus shards never do — useRayData re-attaches by id).
@@ -1399,9 +1424,8 @@ function ValueDesk() {
     flipPath0.current = path;
     if (flipKey0.current === activeKey) return;
     flipKey0.current = activeKey;
-    // the bare /value path resolves to the reader's stored market a beat after
-    // mount: that is the page arriving, not a switch (a switch always moves the
-    // path) — the order, the filters and the place of a returned or shared
+    // a market that changes while the path stays put is the page arriving, not
+    // a switch (a switch always moves the path) — the order, the filters and the place of a returned or shared
     // board must survive it
     if (samePath) return;
     setShown(ROWS_PAGE);
@@ -1938,6 +1962,43 @@ function ValueDesk() {
     );
   };
 
+  const nearIds = nearRows.map(x => x.lot.id);
+  const nearBlock = !hasFlags && !partial && nearRows.length > 0 ? (
+    <section className="vd-near ray-enter" aria-labelledby="vd-near-h">
+      <div className="vd-near-head">
+        <h2 id="vd-near-h" className="lx-h2 vd-other-h">Closest to a flag</h2>
+        <p>The {MARKET_NOUN[activeKey] ?? activeLabel} lots whose comps sit highest against the ask. A flag needs 1.3× and solid evidence; these are reads, not calls.</p>
+      </div>
+      <ol className="vd-near-list">
+        {nearRows.map(({ lot, r }) => {
+          const maker = makerLineOf(lot).name || '';
+          const title = craftTitle(lot.title, lot.auctionHouse);
+          const comps = compsText(lot);
+          const est = (lot.estimateLow || lot.estimateHigh) ? `est. ${estimateOnly(lot)}` : formatEstimate(lot);
+          const day = closeDayOf(lot);
+          return (
+            <li key={lot.id}>
+              <Link href={lotHref(lot.id)} className="vd-near-row" data-nav-row onClick={() => leaveFor(lot.id, nearIds)}>
+                {lot.imageUrl ? (
+                  <span className="vd-near-thumb" aria-hidden="true">
+                    <PlateImg src={sizedImg(httpsImg(lot.imageUrl), 240)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async" width={112} height={112} />
+                  </span>
+                ) : null}
+                <span className="vd-near-main">
+                  <span className="vd-near-title" title={title}>{maker && !title.toLowerCase().includes(maker.toLowerCase()) ? `${maker} · ` : ''}{title}</span>
+                  <span className="vd-near-meta">{est}{comps ? <> · comps {comps}</> : null}{day ? <> · closes {shortDate(day)}</> : null}</span>
+                </span>
+                <span className="vd-near-read">
+                  <span className="lx-chip">comps {r >= 10 ? Math.round(r) : r.toFixed(1)}× the ask</span>
+                  {r >= 1.3 ? <span className="vd-near-why">held back: evidence too thin</span> : null}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  ) : null;
   const orderWords = crossMode || sortMode === 'priority'
     ? 'what matters most: size, measured edge, evidence, closing time'
     : sortMode === 'odds' ? 'calibrated odds; the deepest gap breaks ties' : 'the soonest hammer';
@@ -2064,9 +2125,11 @@ function ValueDesk() {
                         </select>
                       </label>
                     )}
-                    <button type="button" className="vd-filt" aria-expanded={filtersOpen} aria-controls="vd-filters" data-on={moreFilters > 0 || undefined}
+                    {/* (Nov 30, critic 21) on a phone the closing window lives INSIDE Filters and the pill says which
+                        one is on ("Filters · This week"): lanes, then this one row, then the flags */}
+                    <button type="button" className="vd-filt" aria-expanded={filtersOpen} aria-controls="vd-filters" data-on={moreFilters > 0 || undefined} data-win={triage.win || undefined}
                       onClick={toggleFilters}>
-                      Filters{moreFilters > 0 ? <i>{moreFilters}</i> : null}
+                      Filters{triage.win ? <span className="vd-filt-win"> · {WINDOWS.find(w => w.key === triage.win)?.label}</span> : null}{moreFilters > 0 ? <i>{moreFilters}</i> : null}
                     </button>
                   </div>
                 </div>
@@ -2078,6 +2141,11 @@ function ValueDesk() {
               <TriageBar
                 lots={flagLots}
                 cats={activeKey === 'all' ? undefined : MARKET_CATS[activeKey]}
+                // ONE TAXONOMY (critic 21): on the total market the market switch above IS the category control, so
+                // the panel offers no second set of category names ("Entertainment & Music" under "Culture"). Inside
+                // a market the chips are its own sub-categories, and say so.
+                showSubs={activeKey !== 'all' || !!triage.cat}
+                subsLabel={activeKey === 'all' ? 'Category' : `Category within ${MARKETS.find(m => m.key === activeKey)?.label ?? activeLabel}`}
                 filters={triage}
                 onChange={changeTriage}
                 prevVisitDay={prevVisitDay}
@@ -2119,16 +2187,17 @@ function ValueDesk() {
                     {partial
                       ? <>The live {MARKET_NOUN[activeKey] ?? activeLabel} lots are still being read.</>
                       : appraisedCount > 0
-                        ? <>{appraisedCount.toLocaleString()} live {MARKET_NOUN[activeKey] ?? activeLabel} {appraisedCount === 1 ? 'lot' : 'lots'} read; none is priced under its comps by 1.3× or more.</>
-                        : <>None of the {liveLots.length.toLocaleString()} live {MARKET_NOUN[activeKey] ?? activeLabel} lots carries a comps read yet.</>}
+                        ? <>lectr could read {appraisedCount.toLocaleString()} of {liveLots.length.toLocaleString()} live {MARKET_NOUN[activeKey] ?? activeLabel} lots{'\u00a0'}· none clears the bar today. The rest have too few comparable sales to price.</>
+                        : <>lectr could not read any of the {liveLots.length.toLocaleString()} live {MARKET_NOUN[activeKey] ?? activeLabel} lots yet: too few comparable sales to price them.</>}
                   </p>
                   <div className="vd-empty-links">
-                    <button type="button" className="lx-pill lx-pill--sm lx-pill--ink" onClick={() => setMarket('all')}>
+                    <Link href={`/${activeKey}#on-the-block`} className="lx-pill lx-pill--sm lx-pill--ink">Browse live {MARKET_NOUN[activeKey] ?? activeLabel} lots</Link>
+                    <button type="button" className="lx-pill lx-pill--sm" onClick={() => setMarket('all')}>
                       See all {allDeals.length.toLocaleString()} {allDeals.length === 1 ? 'flag' : 'flags'}
                     </button>
-                    <Link href={`/${activeKey}#on-the-block`} className="lx-pill lx-pill--sm">Browse live {MARKET_NOUN[activeKey] ?? activeLabel} lots</Link>
                   </div>
                 </div>
+                {nearBlock}
                 <h2 className="lx-h2 vd-other-h">Flags in other markets</h2>
               </>
             )}
@@ -2188,9 +2257,9 @@ function ValueDesk() {
                    stated, the doors stay open */
                 <div className="vd-empty ray-enter">
                   <p>
-                    The engine abstains in the {activeLabel} market today: {partial ? <>its live lots are still being read</> : appraisedCount > 0
-                      ? <>{appraisedCount.toLocaleString()} live lots read, none clears the 1.3× flag bar</>
-                      : <>none of its {liveLots.length.toLocaleString()} live lots carries a comps read yet</>}. A blank beats a wrong number.
+                    {partial ? <>The live lots are still being read.</> : appraisedCount > 0
+                      ? <>lectr could read {appraisedCount.toLocaleString()} of {liveLots.length.toLocaleString()} live {activeKey === 'all' ? '' : `${MARKET_NOUN[activeKey] ?? activeLabel} `}lots{'\u00a0'}· none clears the bar today. A blank beats a wrong number.</>
+                      : <>lectr could not read any of the {liveLots.length.toLocaleString()} live {activeKey === 'all' ? '' : `${MARKET_NOUN[activeKey] ?? activeLabel} `}lots yet: too few comparable sales to price them.</>}
                   </p>
                   <div className="vd-empty-links">
                     {activeKey !== 'all' && (
@@ -2200,6 +2269,7 @@ function ValueDesk() {
                       {activeKey === 'all' ? 'Browse everything live' : `The ${activeLabel} research desk`}
                     </Link>
                   </div>
+                  {nearBlock}
                 </div>
               ) : boardDeals.length === 0 ? (
                 /* flags exist, the triage row cut them all: say which filters,
@@ -2266,10 +2336,10 @@ function ValueDesk() {
 
           {/* ── THE GAP ── (its measurable inventory counts the whole live
               book: the lane waits for it) */}
-          {laneShown === 'gap' && <GapAnnex rows={gapRowsView} total={gapRows.length} measured={gapMeasured} validated={gapValidated} receipts={receipts} activeKey={activeKey} play={!ray.fromCache} isSaved={isSaved} onToggleSave={watchToggle} onOpen={leaveFor} onClear={() => changeTriage(TRIAGE_DEFAULTS)} onFlags={() => changeLane('flags')} flagsN={crossMode ? allDeals.length : dealsView.length} />}
+          {laneShown === 'gap' && <SectionBoundary label="The Gap"><GapAnnex rows={gapRowsView} total={gapRows.length} measured={gapMeasured} validated={gapValidated} receipts={receipts} activeKey={activeKey} play={!ray.fromCache} isSaved={isSaved} onToggleSave={watchToggle} onOpen={leaveFor} onClear={() => changeTriage(TRIAGE_DEFAULTS)} onFlags={() => changeLane('flags')} flagsN={crossMode ? allDeals.length : dealsView.length} /></SectionBoundary>}
 
           {/* ── THE SLEEPERS ── */}
-          {laneShown === 'sleepers' && <SleepersAnnex rows={sleeperRowsView} total={sleeperRows.length} queued={sleeperQueue} receipts={receipts} activeLabel={activeLabel} play={!fromCache} isSaved={isSaved} onToggleSave={watchToggle} onOpen={leaveFor} onClear={() => changeTriage(TRIAGE_DEFAULTS)} onFlags={() => changeLane('flags')} flagsN={crossMode ? allDeals.length : dealsView.length} />}
+          {laneShown === 'sleepers' && <SectionBoundary label="The Sleepers"><SleepersAnnex rows={sleeperRowsView} total={sleeperRows.length} queued={sleeperQueue} receipts={receipts} activeLabel={activeLabel} play={!fromCache} isSaved={isSaved} onToggleSave={watchToggle} onOpen={leaveFor} onClear={() => changeTriage(TRIAGE_DEFAULTS)} onFlags={() => changeLane('flags')} flagsN={crossMode ? allDeals.length : dealsView.length} /></SectionBoundary>}
 
           </div>
 
@@ -2645,8 +2715,18 @@ function ValueDesk() {
         .vd-ctl2 > .vd-filt:only-child { flex: 1 1 0; }
         .vd-filters { padding-top: 4px; }
         .vd-filters .ray-triagebar { margin: 0 0 6px; padding: 12px 14px; border: 1px solid var(--lx-line); border-radius: var(--r-card); background: var(--lx-raised); }
-        /* the closing-window pills live in the segments above: not twice */
-        .vd-filters .ray-triagebar-row:first-of-type > button.ray-toolbar-pill:not(:has(i)) { display: none; }
+        /* PHONE (critic 21): lanes, then ONE row (the order + Filters). The closing window moves inside the Filters
+           panel (TriageBar's own window pills) and the pill names the one in force. */
+        .vd-filt-win { font-weight: 400; color: var(--lx-ink-2); white-space: nowrap; }
+        @media (max-width: 899px) {
+          .vd-seg { display: none; }
+          .vd-filt[data-win] { border-color: var(--lx-ink); }
+        }
+        /* desktop: the closing-window pills live in the segments above: not twice */
+        @media (min-width: 900px) {
+          .vd-filters .ray-triagebar-win { display: none; }
+          .vd-filt-win { display: none; }
+        }
         /* desktop: one row. The window on the left, the order and Filters on the right */
         @media (min-width: 900px) {
           .vd-bar-in { padding-block: 10px; }
@@ -2712,6 +2792,9 @@ function ValueDesk() {
           .vd-call-ctas .lx-pill { flex: 1 1 0; padding: 0 10px; min-height: 44px; }
           .vd-call-ctas .lx-pill--ink { flex: 1.5 1 0; }
           .vd-call-ctas .vd-call-save { flex: 0 0 auto; padding: 0 16px; }
+          /* a 360px phone: the three actions share the row whole (Watch poked past the card's edge) */
+          .vd-call-ctas .lx-pill { min-width: 0; white-space: nowrap; }
+          @media (max-width: 380px) { .vd-call-ctas { gap: 6px; } .vd-call-ctas .lx-pill { padding: 0 8px; font-size: 14px; } .vd-call-ctas .vd-call-save { padding: 0 12px; } }
         }
 
         /* ── the lane head inside a tab: its name is the tab; the line and "How to read" stay ── */
@@ -3250,6 +3333,31 @@ function ValueDesk() {
         .vd-none p { margin: 0 0 var(--s-4); max-width: 60ch; font-size: var(--t-body); line-height: 1.5; color: var(--lx-ink-2); }
         .vd-none .vd-empty-links { justify-content: flex-start; }
         .vd-other-h { margin: 0 0 var(--s-2); font-size: 24px; letter-spacing: -0.02em; }
+        /* the market's own best reads (no flag today): compact rows, the read as a neutral chip — never green */
+        .vd-near { margin: 0 0 var(--s-7); text-align: left; }
+        .vd-empty > .vd-near { margin: var(--s-6) 0 0; }
+        .vd-near-head p { margin: 0 0 var(--s-3); max-width: 62ch; font-size: var(--t-data); line-height: 1.5; color: var(--lx-ink-3); }
+        .vd-near-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--lx-line); }
+        .vd-near-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 12px 0; min-height: 56px; border-bottom: 1px solid var(--lx-line); color: inherit; text-decoration: none; }
+        .vd-near-row:not(:has(.vd-near-thumb)) { grid-template-columns: minmax(0, 1fr) auto; }
+        .vd-near-thumb { position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: var(--lx-plate, #fff); border: 1px solid var(--lx-line); }
+        .vd-near-thumb:empty { display: none; }
+        .vd-near-row:has(.vd-near-thumb:empty) { grid-template-columns: minmax(0, 1fr) auto; }
+        .vd-near-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 4px; box-sizing: border-box; }
+        .vd-near-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .vd-near-title { font-size: var(--t-body); line-height: 1.3; color: var(--lx-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .vd-near-meta { font-size: var(--t-data); color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vd-near-read { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+        .vd-near-read .lx-chip { white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .vd-near-why { font-size: 12.5px; color: var(--lx-ink-3); white-space: nowrap; }
+        @media (hover: hover) { .vd-near-row:hover .vd-near-title { text-decoration: underline; text-underline-offset: 3px; } }
+        .vd-near-row:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; border-radius: 8px; }
+        @media (max-width: 700px) {
+          .vd-near-row { grid-template-columns: auto minmax(0, 1fr); }
+          .vd-near-row:not(:has(.vd-near-thumb)), .vd-near-row:has(.vd-near-thumb:empty) { grid-template-columns: minmax(0, 1fr); }
+          .vd-near-read { grid-column: -2 / -1; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+          .vd-near-meta { white-space: normal; }
+        }
         @media (max-width: 640px) {
           .vd-switch { padding-top: 10px !important; }
           .vd-top { padding-top: 12px; }

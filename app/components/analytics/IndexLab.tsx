@@ -17,7 +17,7 @@ import HeroChart, { type HeroLine } from '../../preview/terminal/HeroChart';
 import { resolveHeroLayers, type HeroLayer } from '../../lib/heroLayers';
 import type { MarketData } from '../../hooks/useRayData';
 import Link from 'next/link';
-import { ChartCard, ChartText, marketName, marketNameLc, usePhone } from './parts';
+import { ChartCard, ChartText, marketName, marketNameLc, usePhone, STRAIGHT, StraightLines } from './parts';
 import { usePersisted } from './return-state';
 
 const WINDOWS = [
@@ -121,8 +121,34 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
   if (!built) {
     return (
       <ChartCard title="Price index">
-        <p className="lx-note">
-          Not enough settled history to chart an index for this market yet — it lights up as quarters accrue.
+        <p className="an-card-abstain">Not enough settled history to chart a price index for this market yet.</p>
+      </ChartCard>
+    );
+  }
+
+  const segs = (
+    <span className="an-seg" role="group" aria-label="Time window">
+      {WINDOWS.map(w => (
+        <button key={w.key} type="button" className="lx-chip"
+          aria-pressed={tf === w.key} onClick={() => setTf(w.key)}>{w.key === 'MAX' ? 'Max' : w.key}</button>
+      ))}
+    </span>
+  );
+  // A CHART THAT ABSTAINS IS ONE SENTENCE (Nov 30). The TCG card drew its line to "+1000%" under a caption saying the
+  // line was not prices. Where the index is its book's mix changing, nothing is plotted: the card says so once, and
+  // keeps the window switch (a shorter window may publish).
+  if (built.suspect) {
+    const since = built.anchor.points[0].period;
+    return (
+      <ChartCard
+        className="an-card--lead"
+        title="Price index"
+        action={segs}
+        go={{ href: scope === 'all' ? '/sub' : `/sub?m=${scope}`, label: scope === 'all' ? 'Every sub-market' : `${marketName(scope)} sub-markets` }}
+      >
+        <p className="an-card-abstain">
+          No price index is drawn for {scope === 'all' ? 'the total market' : marketNameLc(scope)} {tf === 'MAX' || built.short ? `since ${since}` : `over ${tf}`}: what
+          sold changed too much over the window for its prices to be compared like for like.
         </p>
       </ChartCard>
     );
@@ -166,20 +192,11 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
       className="an-card--lead"
       title="Price index"
       go={{ href: scope === 'all' ? '/sub' : `/sub?m=${scope}`, label: scope === 'all' ? 'Every sub-market' : `${marketName(scope)} sub-markets` }}
-      says={built.suspect
-        ? <>The {scope === 'all' ? 'total' : marketNameLc(scope)} index since {first.period}. It moves more than fourfold here, which is the mix of what sold changing, not prices: no headline move is printed.</>
-        : <>Like-for-like prices in {scope === 'all' ? 'every market' : marketNameLc(scope)} since {first.period}{hasLayers ? <>; coloured lines are its sub-markets</> : null}.</>}
-      value={built.suspect ? undefined : fmtLast(built.anchorLast, 'anchor')}
+      says={<>Like-for-like prices in {scope === 'all' ? 'every market' : marketNameLc(scope)} since {first.period}{hasLayers ? <>; coloured lines are {scope === 'all' ? 'the markets' : 'its sub-markets'}</> : null}.</>}
+      value={fmtLast(built.anchorLast, 'anchor')}
       tone={flat ? null : built.anchorLast > 0 ? 'good' : 'bad'}
       valueNote={<>{indexName.toLowerCase()} · {tf === 'MAX' || built.short ? `since ${first.period}` : tf}</>}
-      action={(
-        <span className="an-seg" role="group" aria-label="Time window">
-          {WINDOWS.map(w => (
-            <button key={w.key} type="button" className="lx-chip"
-              aria-pressed={tf === w.key} onClick={() => setTf(w.key)}>{w.key === 'MAX' ? 'Max' : w.key}</button>
-          ))}
-        </span>
-      )}
+      action={segs}
       how={(
         <>
           {hedonicAbstain && (
@@ -209,6 +226,7 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
       )}
     >
       <div className="an-chart">
+        <StraightLines>
         <HeroChart
           anchor={built.anchor}
           layers={built.main.map(x => x.line)}
@@ -219,9 +237,11 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
           compact
           play={false}
           band={hasHedonic}
+          {...STRAIGHT}
           hideLineLabels
           zeroNote=""
         />
+        </StraightLines>
         <ChartText
           lines={[built.anchor, ...built.main.map(x => x.line), ...built.sub.map(x => x.line)]
             .filter(l => l.unit !== 'count').map(l => ({ label: l.key === '_idx' ? `${indexName}, change since ${first.period}` : l.label, points: l.points }))}
@@ -229,9 +249,7 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
         />
       </div>
       <div className={`an-key an-key--cols${[...built.main, ...built.sub].some(x => x.kind === 'volume') ? ' an-key--one' : ''}`}>
-        {built.suspect
-          ? <span key="_idx"><i aria-hidden /><em>{indexName}</em><span className="v">mix change</span></span>
-          : key(indexName, '', built.anchorLast, 'anchor')}
+        {key(indexName, '', built.anchorLast, 'anchor')}
         {built.main.map(x => key(x.line.label, x.line.color, x.last, x.kind, x.line.key))}
         {built.sub.map(x => key(x.line.label, x.line.color, x.last, x.kind, x.line.key))}
         {built.mixed.map(x => {

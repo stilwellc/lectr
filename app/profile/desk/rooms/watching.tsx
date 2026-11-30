@@ -46,7 +46,7 @@ import { GLOSSARY, SavedDelta, callText } from './shared';
 import { ClosingNow } from '../../week';
 import { closingNowOf, offsetWord, dayOffsetOf, dayWords, localClock } from '../../week/week';
 import { useDesk } from '../provider';
-import { dayText } from '../words';
+import { dayText, estimateSumText } from '../words';
 
 type SavedView = 'ledger' | 'cards';
 /** rows a phone shows of a long room before "Show all" */
@@ -288,7 +288,7 @@ export default function WatchingRoom(_p: SectionProps) {
           {upcoming.length} live {upcoming.length === 1 ? 'lot' : 'lots'}
           {summary.closesToday > 0 && <> · {summary.closesToday} {summary.closesToday === 1 ? 'closes' : 'close'} today</>}
           {summary.flagged > 0 && <> · {summary.flagged} under comps</>}
-          {summary.totalEst > 0 && <><span className="ck-wide"> · {fmtFace(summary.totalEst)} at estimate midpoint{summary.priced < upcoming.length && <> · {summary.priced} of {upcoming.length} priced</>}</span></>}
+          {summary.totalEst > 0 && <><span className="ck-wide"> · {estimateSumText(fmtFace(summary.totalEst), summary.priced, upcoming.length)}</span></>}
           {closingNow.live > 0 && closingNow.rows.length === 0 && (
             <> · none close in the next 24h{cnNext ? <> · next: <Link href={`/lot?id=${encodeURIComponent(cnNext.lot.id)}`} className="ck-away-link">{craftTitle(cnNext.lot.title, cnNext.lot.auctionHouse)}</Link>, {offsetWord(dayOffsetOf(cnNext.day, desk.now)) ?? `${dayWords(cnNext.day).wd}, ${dayWords(cnNext.day).md}`}{cnNext.timed ? ` at ${localClock(cnNext.closeMs)}` : ''}</> : null}</>
           )}
@@ -364,8 +364,9 @@ export default function WatchingRoom(_p: SectionProps) {
                   // with a live bid as the figure the sub-line keeps a two-sided estimate
                   // (a one-sided one is the decision line's "estimate from $X"); without
                   // a bid the estimate IS the figure — the sub-line never repeats the figure
-                  sub={[displayMakerOf(lot)?.name, lot.auctionHouse, bid && twoSided ? `${est} est.` : null].filter(Boolean).join(' · ')}
-                  tag={reason ? { text: reason.tag, tone: reason.tag === 'Below market' ? 'up' : reason.tag === 'Lands soon' ? 'hot' : undefined } : null}
+                  sub={[displayMakerOf(lot)?.name, lot.auctionHouse, bid && twoSided ? `${est.replace(/–/g, '\u2060–\u2060')}\u00a0est.` : null].filter(Boolean).join(' · ')}
+                  // ONE CHIP: a lot under its comps wears the call ("3.9× under comps") — never "Below market" beside it
+                  tag={reason && !(reason.tag === 'Below market' && sig) ? { text: reason.tag, tone: reason.tag === 'Below market' ? 'up' : reason.tag === 'Lands soon' ? 'hot' : undefined } : null}
                   meta={<>
                     <span className="dk-meta-fact" style={days >= 0 && days <= 1 ? { color: 'var(--color-fg)' } : undefined}>{hammer}</span>
                     {sig && (

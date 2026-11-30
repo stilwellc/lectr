@@ -58,3 +58,17 @@ export function readText(stamp: string | null | undefined, nowMs: number = Date.
   const diff = Math.round((day(new Date(nowMs)) - day(d)) / 864e5);
   return diff <= 0 ? 'today' : diff === 1 ? 'yesterday' : dayText(stamp, nowMs);
 }
+
+
+/* ── THE ESTIMATE SUM, in plain words (Nov 30 2026) ────────────────────────
+   "$8K at its estimate (1 of 2 has one)" read as jargon. When every watched
+   lot carries an estimate: "$24K at their estimates". When some do not, the
+   count leads and the sum follows: "1 of 2 has an estimate: $8K" /
+   "3 of 5 have estimates: $24K in all". */
+export function estimateLead(priced: number, n: number): string {
+  return `${priced} of ${n} ${priced === 1 ? 'has an estimate' : 'have estimates'}: `;
+}
+export function estimateSumText(total: string, priced: number, n: number): string {
+  if (priced < n) return `${estimateLead(priced, n)}${total}${priced === 1 ? '' : ' in all'}`;
+  return `${total} at ${priced === 1 ? 'its estimate' : 'their estimates'}`;
+}

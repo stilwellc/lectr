@@ -72,24 +72,14 @@ interface Props {
 
 /* ── scales & paths ────────────────────────────────────────── */
 
-/** monotone cubic (Fritsch–Carlson) — smooth, never overshoots the data */
-function monotonePath(xs: number[], ys: number[]): string {
+/** STRAIGHT SEGMENTS (Nov 30, critic 20): the readings joined by straight lines. The monotone cubic that drew
+ *  here turned a quarterly series that alternates up and down (the Watches index) into a row of humps: a wave
+ *  between readings that no sale ever traced. A straight segment claims nothing between two readings. */
+function linePath(xs: number[], ys: number[]): string {
   const n = xs.length;
   if (n === 0) return '';
-  if (n === 1) return `M${xs[0]},${ys[0]}`;
-  const dx: number[] = [], dy: number[] = [], m: number[] = [];
-  for (let i = 0; i < n - 1; i++) { dx.push(xs[i + 1] - xs[i]); dy.push(ys[i + 1] - ys[i]); m.push(dy[i] / (dx[i] || 1)); }
-  const t: number[] = [m[0]];
-  for (let i = 1; i < n - 1; i++) {
-    if (m[i - 1] * m[i] <= 0) t.push(0);
-    else { const w = dx[i - 1] + dx[i]; t.push(3 * w / ((w + dx[i]) / m[i - 1] + (w + dx[i - 1]) / m[i])); }
-  }
-  t.push(m[n - 2]);
   let d = `M${xs[0].toFixed(2)},${ys[0].toFixed(2)}`;
-  for (let i = 0; i < n - 1; i++) {
-    const h = dx[i] / 3;
-    d += `C${(xs[i] + h).toFixed(2)},${(ys[i] + h * t[i]).toFixed(2)} ${(xs[i + 1] - h).toFixed(2)},${(ys[i + 1] - h * t[i + 1]).toFixed(2)} ${xs[i + 1].toFixed(2)},${ys[i + 1].toFixed(2)}`;
-  }
+  for (let i = 1; i < n; i++) d += `L${xs[i].toFixed(2)},${ys[i].toFixed(2)}`;
   return d;
 }
 
@@ -157,7 +147,7 @@ function usePane(lines: HeroLine[], periods: string[], w: number, h: number, pad
     periods.forEach((p, i) => idx.set(p, i));
     const paths = lines.map(l => {
       const pts = l.points.filter(p => xOf.has(p.period));
-      if (!breakGaps) return { line: l, pts, d: monotonePath(pts.map(p => xOf.get(p.period)!), pts.map(p => yOf(p.value))), dots: [] as HeroPoint[] };
+      if (!breakGaps) return { line: l, pts, d: linePath(pts.map(p => xOf.get(p.period)!), pts.map(p => yOf(p.value))), dots: [] as HeroPoint[] };
       // one subpath per run of adjacent periods; a lone point is a dot
       const runs: HeroPoint[][] = [];
       for (const p of pts) {
@@ -165,7 +155,7 @@ function usePane(lines: HeroLine[], periods: string[], w: number, h: number, pad
         if (last && idx.get(p.period)! - idx.get(last[last.length - 1].period)! === 1) last.push(p);
         else runs.push([p]);
       }
-      const d = runs.filter(r => r.length > 1).map(r => monotonePath(r.map(p => xOf.get(p.period)!), r.map(p => yOf(p.value)))).join('');
+      const d = runs.filter(r => r.length > 1).map(r => linePath(r.map(p => xOf.get(p.period)!), r.map(p => yOf(p.value)))).join('');
       return { line: l, pts, d, dots: runs.filter(r => r.length === 1).map(r => r[0]) };
     });
     return { xOf, yOf, min, max, paths };

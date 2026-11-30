@@ -9,11 +9,11 @@ import { Market, MARKETS } from '../constants';
  * (/, /art, /design, /watches, /science, /sports); the lander at that path
  * IS that market. The analysis surfaces (/analytics, /value, /makers) carry
  * the market as a path segment too — /analytics/watches, /value/art,
- * /makers/m/design — while the bare /analytics and /value fall back to the
- * last choice, persisted so Ray opens where you left it (bare /makers is the
- * all-market roster: its links get shared). On everything else (a maker
- * page, a lot) the stored choice governs. The watchlist deliberately
- * ignores it: your lots are your lots.
+ * /makers/m/design — and the bare /analytics, /value and /makers are the
+ * total market, always (E3, Nov 30: nothing is remembered between visits).
+ * A page whose URL names no market (a maker page, a lot) reads 'all' unless
+ * it lights its own. The watchlist deliberately ignores it: your lots are
+ * your lots.
  */
 const KEY = 'ray-market';
 
@@ -41,7 +41,7 @@ const PATH_MARKET: Record<string, Market> = {
 };
 
 // The analysis surfaces whose market rides a path segment (audit-urls §3):
-// the bare route is the stored-choice view ('all' by default), the pathed
+// the bare route is the total market, the pathed
 // sibling pins the market. /makers takes an extra /m/ level so the six market
 // keys never collide with the maker-slug namespace (/makers/<slug>). `noun`
 // keeps document.title honest across pushState switches — it must mirror the
@@ -107,35 +107,24 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
   // defined wherever the URL governs the market: a lander or a market segment.
   // Bare /makers is the all-market roster IN THE URL (a market switch to
   // 'all' writes exactly that path), so a shared /makers?q=Prouve renders
-  // what was shared, never the visitor's last market (QA D1, Oct 10). The
-  // nav carries the stored market to /makers/m/<m> instead (ArtistNav).
+  // what was shared (QA D1, Oct 10).
   const urlMarket = onLander ? PATH_MARKET[normPath] : segMarket ?? (normPath === '/makers' ? 'all' : undefined);
 
-  const [stored, setStored] = useState<Market>('all');
-
-  // hydrate the last choice for the non-lander pages
+  // A BARE URL MEANS TOTAL (decision E3, Nov 30). The market lives in the URL and nowhere else: /value,
+  // /analytics, /makers and / are the total market for everyone, every time. lectr used to keep the last
+  // choice in this browser ('ray-market') and reopen the bare pages on it, so /value came up as Sports with
+  // nothing in the address saying why. That memory is gone (the old key is deleted). A page whose URL names
+  // no market (a maker, a lot) may still light one for itself while it is open (EntityPage does): held in
+  // memory for that path only, never stored.
+  const [picked, setPicked] = useState<{ path: string; market: Market } | null>(null);
   useEffect(() => {
-    try {
-      const s = localStorage.getItem(KEY) as Market | null;
-      if (s && MARKETS.some(m => m.key === s)) setStored(s);
-    } catch { /* first visit */ }
+    try { localStorage.removeItem(KEY); } catch { /* blocked storage: nothing was kept */ }
   }, []);
 
-  // landing on /watches etc. remembers that as the choice. Landing on /
-  // still DISPLAYS the total market (URL is truth for display) but no
-  // longer stomps the stored vertical choice.
-  useEffect(() => {
-    if (urlMarket && urlMarket !== 'all') {
-      setStored(urlMarket);
-      try { localStorage.setItem(KEY, urlMarket); } catch { /* private mode */ }
-    }
-  }, [urlMarket]);
-
-  // URL is truth wherever it names a market (lander path or market segment);
-  // storage governs the rest. popstate re-derives this — Next 14.1 syncs the
-  // router on back/forward, usePathname updates, and the market follows the
-  // URL the entry recorded (audit-navbugs defect 3: no more context bleed).
-  const market = urlMarket !== undefined ? urlMarket : stored;
+  const market: Market = urlMarket !== undefined
+    ? urlMarket
+    : segPage ? 'all'
+    : picked && picked.path === normPath ? picked.market : 'all';
 
   // THE TAPE PRINTS — a pushState'd market switch leaves the title behind, so
   // keep it read true (covers back/forward too; harmlessly re-asserts the
@@ -184,8 +173,7 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setMarket = (m: Market) => {
-    setStored(m);
-    try { localStorage.setItem(KEY, m); } catch { /* private mode */ }
+    setPicked({ path: normPath, market: m });
     // On a lander, the market is the URL — but every market route re-exports
     // the same page component, so a router.push would remount the whole board
     // for nothing (needle re-parks at −80°, numerals restart from 0, the call
@@ -196,7 +184,7 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
     if (onLander && m !== market) window.history.pushState({ __lectrScroll: window.scrollY }, '', MARKET_PATH[m] || '/');
     // Same doctrine on the analysis surfaces: /analytics, /value and /makers
     // each have pathed siblings carrying the market as a segment ('all' is
-    // the bare route). A switch — even from the bare, stored-choice route —
+    // the bare route). A switch from the bare route
     // pushStates the sibling, so the URL shares true from then on and Back
     // walks the market history instead of exiting the page.
     else if (segPage) {

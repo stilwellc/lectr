@@ -26,7 +26,9 @@ export function Thumb({ src, label, size = 56, round = false, wide = false, tone
   tone?: 'up' | 'down' | 'ink';
 }) {
   const letter = ((label || '').match(/[A-Za-zÀ-ÿ]/)?.[0] ?? '·').toUpperCase();   // a year or lot number never stands for the lot
-  const u = src ? sizedImg(httpsImg(src), wide ? 400 : Math.max(160, size * 3)) : undefined;
+  // ONE SOURCE for a row's photo: the same 200px rendition the agenda's plate asks for (a row and the card above it
+  // used to fetch two sizes of one photo — one could land while the other stood as a letter)
+  const u = src ? sizedImg(httpsImg(src), wide ? 400 : size <= 68 ? 200 : size * 3) : undefined;
   // (pass 6) a photo is decorative — the row's text says what it is; the
   // initial that stands in for a missing photo is labelled as that
   const a11y = u ? { 'aria-hidden': 'true' as const } : { role: 'img', 'aria-label': `${letter} — no photo${label ? ` of ${label}` : ''}` };

@@ -5,7 +5,7 @@
  * the hammer, neither saying which), and one gap written five ways. Every surface that prints a call now takes its
  * words and its comps figure from here, so a card and its page cannot disagree:
  *
- *   callWords(label, pct)   "2.6× under comps" / "42% over comps"        (app/lib/comps.ts — re-exported)
+ *   callWords(label, pct)   "2.6× under comps" / "64% over comps"        (app/lib/comps.ts — re-exported)
  *   compsAtHammerUsd(lot)   the comps figure the call was computed on: compMedianUsd ÷ premiumFactor (at the hammer)
  *   compsAllInUsd(lot)      the same pool's median as buyers paid it — for "The numbers" card and the comps sheet only
  *

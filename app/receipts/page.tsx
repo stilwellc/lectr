@@ -20,7 +20,7 @@ import { setTrail } from '../lib/lot-trail';
    the page's open state and scroll are kept for this tab. */
 const lotHref = (id: string): string => `/lot?id=${encodeURIComponent(id)}`;
 const RETURN_KEY = 'lectr:rx-return:v1';
-interface ReturnState { y: number; all: boolean; settled: boolean }
+interface ReturnState { y: number; all: boolean; settled: boolean; lanes?: string[] }
 
 /* ============================================================
    /receipts — THE RECORD. Two populations, never blended:
@@ -66,6 +66,16 @@ const HIT_BAND = 0.3;
 /** the tape opens on this many lots; the rest wait behind "Show all" */
 const TAPE_CAP = 12;
 const KIND: Record<ReceiptRow['k'], string> = { card: 'comps call', vsbid: 'bid projection', gap: 'gap call', quiet: 'sleeper appraisal' };
+/* THE LANES (Nov 30). The tape holds different kinds of call, and they are not one record: a comps call is the
+   engine's read of what a lot is worth; a bid projection only scales the live bid. Each lane is its own section with
+   its own tally, the comps calls first; a projection's "off by 316%" can no longer read as the engine's main record. */
+interface Lane { key: string; kinds: ReceiptRow['k'][]; title: string; many: string; note: string }
+const LANES: Lane[] = [
+  { key: 'comps', kinds: ['card'], title: 'Comps calls', many: 'comps calls', note: 'What comparable lots sold for, logged before the sale and graded once the lot sold.' },
+  { key: 'bids', kinds: ['vsbid', 'gap'], title: 'Bid projections', many: 'bid projections', note: 'A separate lane, not the comps record: the live bid scaled by how that room usually closes.' },
+  { key: 'sleepers', kinds: ['quiet'], title: 'Sleeper appraisals', many: 'sleeper appraisals', note: 'A separate lane: lots the engine called fairly priced while they had no bids.' },
+];
+const isHit = (r: { p: number; r: number }): boolean => Math.abs(r.r / r.p - 1) <= HIT_BAND;
 const ptsText = (d: number): string => `${d >= 0 ? '+' : '−'}${Math.abs(Math.round(d * 10) / 10)} pts`;
 /** how far a call landed from the price paid, in words: "within 5%" (a hit) / "off by 316%" (a miss). The colour and
  *  the words say the same thing; no tick, no cross, no sign to fight them. */
@@ -154,18 +164,29 @@ export default function ReceiptsPage() {
   // landed within 30% of the price the lot sold for (the tape's own rule).
   const tape60 = useMemo(() => {
     const listed = rows.slice(0, 60);
-    const lots: { id: string; sd: string; calls: ReceiptRow[] }[] = [];
-    const at = new Map<string, number>();
-    for (const r of listed) {
-      const i = at.get(r.id);
-      if (i != null) lots[i].calls.push(r);
-      else { at.set(r.id, lots.length); lots.push({ id: r.id, sd: r.sd || '', calls: [r] }); }
-    }
-    const hits = listed.filter(r => Math.abs(r.r / r.p - 1) <= HIT_BAND).length;
-    return { lots, n: listed.length, hits };
+    // the tape's own day order (newest sale first); inside a day the hits come first
+    const dayAt = new Map<string, number>();
+    for (const r of listed) { const d = r.sd || ''; if (!dayAt.has(d)) dayAt.set(d, dayAt.size); }
+    const lanes = LANES.map(L => {
+      const calls = listed.filter(r => L.kinds.includes(r.k));
+      const lots: { id: string; sd: string; calls: ReceiptRow[]; hit: boolean; at: number }[] = [];
+      const at = new Map<string, number>();
+      for (const r of calls) {
+        const i = at.get(r.id);
+        if (i != null) { lots[i].calls.push(r); lots[i].hit = lots[i].hit || isHit(r); }
+        else { at.set(r.id, lots.length); lots.push({ id: r.id, sd: r.sd || '', calls: [r], hit: isHit(r), at: lots.length }); }
+      }
+      lots.sort((a, b) => (dayAt.get(a.sd)! - dayAt.get(b.sd)!) || (Number(b.hit) - Number(a.hit)) || (a.at - b.at));
+      return { ...L, lots, n: calls.length, hits: calls.filter(isHit).length };
+    }).filter(l => l.n > 0);
+    return { lanes, n: listed.length, nLots: new Set(listed.map(r => r.id)).size };
   }, [rows]);
+  /** the lane the page leads with (the comps calls, where the tape holds any) and the lanes under it */
+  const lead = tape60.lanes[0] ?? null;
+  const others = tape60.lanes.slice(1);
+  const [openLanes, setOpenLanes] = useState<string[]>([]);
   const [showAll, setShowAll] = useState(false);
-  const shownLots = showAll ? tape60.lots : tape60.lots.slice(0, TAPE_CAP);
+  const shownLots = lead ? (showAll ? lead.lots : lead.lots.slice(0, TAPE_CAP)) : [];
   const [measOpen, setMeasOpen] = useState(false);
   const tapeTop = useRef<HTMLDivElement | null>(null);
   /** folding the tape back must not strand the reader far below it */
@@ -186,8 +207,8 @@ export default function ReceiptsPage() {
   const [canBack, setCanBack] = useState(false);
   const returning = useRef<boolean | null>(null);
   const canSave = useRef(false);
-  const live = useRef({ all: false, settled: false });
-  useEffect(() => { live.current = { all: showAll, settled: fullRequested }; }, [showAll, fullRequested]);
+  const live = useRef<{ all: boolean; settled: boolean; lanes: string[] }>({ all: false, settled: false, lanes: [] });
+  useEffect(() => { live.current = { all: showAll, settled: fullRequested, lanes: openLanes }; }, [showAll, fullRequested, openLanes]);
   const pendingY = useRef(0);
   useEffect(() => {
     if (returning.current != null) return;
@@ -202,6 +223,7 @@ export default function ReceiptsPage() {
       const saved = JSON.parse(window.sessionStorage.getItem(RETURN_KEY) || 'null') as Partial<ReturnState> | null;
       if (!saved) return;
       if (saved.all) setShowAll(true);
+      if (Array.isArray(saved.lanes) && saved.lanes.length) setOpenLanes(saved.lanes.filter(x => typeof x === 'string'));
       if (saved.settled) requestFullLots();
       pendingY.current = typeof saved.y === 'number' ? saved.y : 0;
     } catch { /* nothing kept */ }
@@ -244,6 +266,42 @@ export default function ReceiptsPage() {
     setTrail(ids, 'The record', `${window.location.pathname}${window.location.search}`);
   };
 
+  /** a lane's rows: a date header per sale day, one cell per lot, its calls as lines */
+  const tapeRows = (list: { id: string; sd: string; calls: ReceiptRow[] }[]) => list.map((g, i) => {
+    const r0 = g.calls.find(c => c.t) || g.calls[0];
+    const newDay = i === 0 || list[i - 1].sd !== g.sd;
+    return (
+      <React.Fragment key={g.id}>
+        {newDay && <h3 className="rx-day">{g.sd ? <>Sold {dayText(g.sd)}</> : <>Sale date not on file</>}</h3>}
+        <Link href={lotHref(g.id)} className="rx-lot" onClick={() => openFrom(list.map(x => x.id))}>
+          <span className="rx-lot-t">
+            <span title={r0.t ? craftTitle(r0.t) : undefined}>{r0.t ? craftTitle(r0.t) : r0.h ? `${r0.h} lot (title not on file)` : 'Untitled lot'}</span>
+            {(r0.a || r0.h) ? <b>{[r0.a ? (ARTIST_LABEL[r0.a] || r0.a) : null, r0.h].filter(Boolean).join(' · ')}</b> : null}
+          </span>
+          <span className="rx-calls">
+            {g.calls.map(r => {
+              const delta = Math.round((r.r / r.p - 1) * 100);
+              const hit = isHit(r);
+              return (
+                <span key={r.k} className="rx-call" title={
+                  r.k === 'card' ? `Comps read, logged ${dayText(r.d)}`
+                  : r.k === 'gap' ? `Gap shelf call, logged ${dayText(r.d)}${r.f ? ` · floor ${formatPrice(r.f)}` : ''}`
+                  : r.k === 'quiet' ? `Sleeper appraisal, logged ${dayText(r.d)}${r.f ? ` · opened ${formatPrice(r.f)}` : ''}`
+                  : `Bid projection, logged ${dayText(r.d)}${r.f ? ` · floor ${formatPrice(r.f)}` : ''}`}>
+                  <span className="rx-call-w">{KIND[r.k] || r.k} <b>{formatPrice(r.p)}</b> → sold <b>{formatPrice(r.r)}</b></span>
+                  {/* green is good and red is bad (the owner's rule): within 30% is a hit */}
+                  <span className={`lx-signal rx-call-d ${hit ? 'is-good' : 'is-bad'}`}>
+                    {landedText(hit, delta)}<span className="sr-only"> {delta === 0 ? 'of' : delta > 0 ? 'under' : 'over'} the price paid, {hit ? 'a hit' : 'a miss'}</span>
+                  </span>
+                </span>
+              );
+            })}
+          </span>
+        </Link>
+      </React.Fragment>
+    );
+  });
+
   const pending = record && record.card.graded + record.vsbid.graded + (record.gap?.graded || 0) + (record.quiet?.graded || 0) === 0;
 
   return (
@@ -271,6 +329,11 @@ export default function ReceiptsPage() {
                 Two populations, each under its own label, never summed. ── */}
             {loading && !(F && U) && (
               <div className="lx-card rx-score rx-score-sk" aria-busy="true" aria-label="Loading the record">
+                <div className="rx-tally" aria-hidden="true">
+                  <span className="lx-skel lx-skel-line" style={{ width: 240, marginTop: 0 }} />
+                  <span className="lx-skel rx-sk-bar" />
+                  <span className="lx-skel lx-skel-line" style={{ width: 160 }} />
+                </div>
                 <div className="rx-score-lead" aria-hidden="true">
                   <span className="lx-skel lx-skel-line" style={{ width: 130, marginTop: 0 }} />
                   <span className="lx-skel rx-sk-fig" />
@@ -285,11 +348,6 @@ export default function ReceiptsPage() {
                     </div>
                   ))}
                 </div>
-                <div className="rx-tally" aria-hidden="true">
-                  <span className="lx-skel lx-skel-line" style={{ width: 240, marginTop: 0 }} />
-                  <span className="lx-skel rx-sk-bar" />
-                  <span className="lx-skel lx-skel-line" style={{ width: 160 }} />
-                </div>
                 <div className="rx-score-ctas" aria-hidden="true"><span className="lx-skel rx-sk-pill" /><span className="lx-skel rx-sk-pill" /></div>
               </div>
             )}
@@ -303,6 +361,27 @@ export default function ReceiptsPage() {
             )}
             {F && U && (
               <div className="lx-card rx-score ray-enter">
+                {/* THE LEAD (Nov 30, critic 24): how the comps calls landed, hits first. The replayed edge follows it. */}
+                {lead && (
+                  <div className="rx-tally">
+                    <div className="rx-tally-head">
+                      <span>The forward tape · {lead.many}</span>
+                      {record && <i>as of {dayText(record.asOf)}</i>}
+                    </div>
+                    <p className="rx-tally-lead"><b>{lead.hits} of {lead.n}</b> landed within 30% of the price paid</p>
+                    <div className="rx-bar" role="img" aria-label={`${lead.hits} of ${lead.n} ${lead.many} landed within 30% of the price paid; ${lead.n - lead.hits} missed by more`}>
+                      {lead.hits > 0 && <span className="rx-bar-hit" style={{ flexGrow: lead.hits }} />}
+                      {lead.n - lead.hits > 0 && <span className="rx-bar-miss" style={{ flexGrow: lead.n - lead.hits }} />}
+                    </div>
+                    <div className="rx-tally-foot">
+                      <span className="is-good"><b>{lead.hits}</b> landed</span>
+                      {lead.n - lead.hits > 0 && <span className="is-bad"><b>{lead.n - lead.hits}</b> missed by more</span>}
+                    </div>
+                    <p className="rx-tally-scope">
+                      From the newest {tape60.n} graded calls{others.length ? <>; the {others.map(o => `${o.n} ${o.many}`).join(' and ')} are tallied on their own below</> : null}.
+                    </p>
+                  </div>
+                )}
                 <div className="rx-score-lead">
                   <h2 className="rx-score-k">The replayed record</h2>
                   <span className={`rx-score-v${fH - uH > 0 ? ' is-good' : fH - uH < 0 ? ' is-bad' : ''}`}>{ptsText(fH - uH)}</span>
@@ -335,22 +414,6 @@ export default function ReceiptsPage() {
                     </div>
                   )}
                 </div>
-                {tape60.n > 0 && (
-                  <div className="rx-tally">
-                    <div className="rx-tally-head">
-                      <span>The forward tape · newest {tape60.n} graded calls</span>
-                      {record && <i>as of {dayText(record.asOf)}</i>}
-                    </div>
-                    <div className="rx-bar" role="img" aria-label={`${tape60.hits} of ${tape60.n} calls landed within 30% of the price paid; ${tape60.n - tape60.hits} missed by more`}>
-                      {tape60.hits > 0 && <span className="rx-bar-hit" style={{ flexGrow: tape60.hits }} />}
-                      {tape60.n - tape60.hits > 0 && <span className="rx-bar-miss" style={{ flexGrow: tape60.n - tape60.hits }} />}
-                    </div>
-                    <div className="rx-tally-foot">
-                      <span className="is-good"><b>{tape60.hits}</b> landed within 30%</span>
-                      <span className="is-bad"><b>{tape60.n - tape60.hits}</b> missed by more</span>
-                    </div>
-                  </div>
-                )}
                 <div className="rx-score-ctas">
                   <Link href="/value" className="lx-pill lx-pill--ink">See today&rsquo;s flags</Link>
                   <Link href="/value#record" className="lx-pill">The record by year</Link>
@@ -362,10 +425,10 @@ export default function ReceiptsPage() {
             <div className="lx-sec ray-enter rx-tapesec" ref={tapeTop}>
               <div className="lx-sec-head rx-sec-head">
                 <div>
-                  <h2 className="lx-h2">The forward tape</h2>
-                  <p className="lx-sec-note">Calls logged live, before the sale, graded once the lot sold.</p>
+                  <h2 className="lx-h2">{lead ? lead.title : 'The forward tape'}</h2>
+                  <p className="lx-sec-note">{lead ? lead.note : 'Calls logged live, before the sale, graded once the lot sold.'}</p>
                 </div>
-                {record && !(F && U && tape60.n > 0) && <span className="lx-kicker" style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>as of {dayText(record.asOf)}</span>}
+                {record && !(F && U && lead) && <span className="lx-kicker" style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>as of {dayText(record.asOf)}</span>}
               </div>
 
               {/* the tape is still arriving: its own rows, held at their own height */}
@@ -410,51 +473,38 @@ export default function ReceiptsPage() {
                 </p>
               )}
 
-              {tape60.n > 0 && (
+              {lead && (
                 <div className="rx-tape">
-                  {shownLots.map((g, i) => {
-                    const r0 = g.calls.find(c => c.t) || g.calls[0];
-                    const newDay = i === 0 || shownLots[i - 1].sd !== g.sd;
-                    return (
-                      <React.Fragment key={g.id}>
-                        {newDay && <h3 className="rx-day">{g.sd ? <>Sold {dayText(g.sd)}</> : <>Sale date not on file</>}</h3>}
-                        <Link href={lotHref(g.id)} className="rx-lot" onClick={() => openFrom(shownLots.map(x => x.id))}>
-                          <span className="rx-lot-t">
-                            <span title={r0.t ? craftTitle(r0.t) : undefined}>{r0.t ? craftTitle(r0.t) : r0.h ? `${r0.h} lot (title not on file)` : 'Untitled lot'}</span>
-                            {(r0.a || r0.h) ? <b>{[r0.a ? (ARTIST_LABEL[r0.a] || r0.a) : null, r0.h].filter(Boolean).join(' · ')}</b> : null}
-                          </span>
-                          <span className="rx-calls">
-                            {g.calls.map(r => {
-                              const delta = Math.round((r.r / r.p - 1) * 100);
-                              const hit = Math.abs(r.r / r.p - 1) <= HIT_BAND;
-                              return (
-                                <span key={r.k} className="rx-call" title={
-                                  r.k === 'card' ? `Comps read, logged ${dayText(r.d)}`
-                                  : r.k === 'gap' ? `Gap shelf call, logged ${dayText(r.d)}${r.f ? ` · floor ${formatPrice(r.f)}` : ''}`
-                                  : r.k === 'quiet' ? `Sleeper appraisal, logged ${dayText(r.d)}${r.f ? ` · opened ${formatPrice(r.f)}` : ''}`
-                                  : `Bid projection, logged ${dayText(r.d)}${r.f ? ` · floor ${formatPrice(r.f)}` : ''}`}>
-                                  <span className="rx-call-w">{KIND[r.k] || r.k} <b>{formatPrice(r.p)}</b> → sold <b>{formatPrice(r.r)}</b></span>
-                                  {/* green is good and red is bad (the owner's rule): within 30% is a hit */}
-                                  <span className={`lx-signal rx-call-d ${hit ? 'is-good' : 'is-bad'}`}>
-                                    {landedText(hit, delta)}<span className="sr-only"> {delta === 0 ? 'of' : delta > 0 ? 'under' : 'over'} the price paid, {hit ? 'a hit' : 'a miss'}</span>
-                                  </span>
-                                </span>
-                              );
-                            })}
-                          </span>
-                        </Link>
-                      </React.Fragment>
-                    );
-                  })}
-                  {tape60.lots.length > TAPE_CAP && (
+                  {tapeRows(shownLots)}
+                  {lead.lots.length > TAPE_CAP && (
                     <div className="rx-more">
                       <button type="button" className="lx-pill" aria-expanded={showAll} onClick={toggleAll}>
-                        {showAll ? `Show the first ${TAPE_CAP}` : `Show all ${tape60.lots.length} lots`}
+                        {showAll ? `Show the first ${TAPE_CAP}` : `Show all ${lead.lots.length} lots`}
                       </button>
                     </div>
                   )}
                 </div>
               )}
+
+              {/* the other lanes: each its own labelled block with its own tally, closed until asked for */}
+              {others.map(L => {
+                const open = openLanes.includes(L.key);
+                return (
+                  <section key={L.key} className="rx-lane" aria-label={L.title}>
+                    <div className="rx-lane-head">
+                      <div>
+                        <h2 className="lx-h3 rx-lane-h">{L.title}</h2>
+                        <p className="lx-sec-note">{L.note} {L.hits} of {L.n} landed within 30%.</p>
+                      </div>
+                      <button type="button" className="lx-pill lx-pill--sm" aria-expanded={open} aria-controls={`rx-lane-${L.key}`}
+                        onClick={() => setOpenLanes(v => (v.includes(L.key) ? v.filter(x => x !== L.key) : [...v, L.key]))}>
+                        {open ? 'Hide' : `Show the ${L.n}`}
+                      </button>
+                    </div>
+                    {open && <div className="rx-tape" id={`rx-lane-${L.key}`}>{tapeRows(L.lots)}</div>}
+                  </section>
+                );
+              })}
 
               {/* the definitions, the sleepers' figure and what is left off: one disclosure */}
               <details className="rx-disc">
@@ -463,9 +513,9 @@ export default function ReceiptsPage() {
                   <dl className="rx-defs">
                     <div><dt>A call</dt><dd>A price the engine put on a lot before it sold, logged that night and never edited. When the lot sells, the call is judged against what was paid.</dd></div>
                     <div><dt>Hammer and all-in</dt><dd>The hammer is the winning bid; all-in is the hammer plus the buyer&rsquo;s premium. Each figure names which it uses. Tape calls are all-in.</dd></div>
-                    <div><dt>Comps call</dt><dd>The median of comparable sales (comps) for the lot.</dd></div>
-                    <div><dt>Bid projection</dt><dd>The live bid scaled by how that room usually closes.</dd></div>
-                    <div><dt>Green and red</dt><dd>A call that landed within 30% of the price the lot sold for is a hit (green); outside it, a miss (red).{tape60.lots.length < tape60.n ? <> The newest {tape60.n} calls cover {tape60.lots.length} lots; some were called twice.</> : null}</dd></div>
+                    <div><dt>Comps call</dt><dd>The median of comparable sales (comps) for the lot. This is the engine&rsquo;s read of the lot, and the tally the page leads with.</dd></div>
+                    <div><dt>Bid projection</dt><dd>The live bid scaled by how that room usually closes. It follows the bidding, not the lot, so it is tallied on its own.</dd></div>
+                    <div><dt>Green and red</dt><dd>A call that landed within 30% of the price the lot sold for is a hit (green); outside it, a miss (red).{tape60.nLots < tape60.n ? <> The newest {tape60.n} calls cover {tape60.nLots} lots; some were called twice.</> : null}</dd></div>
                     <div><dt>The replayed record</dt><dd>Every flag the engine would have raised, replayed over history and scored on what the lot did next: flagged lots against unflagged lots, median {ham ? 'hammer' : 'all-in price'} vs estimate{F && U ? <> · n&nbsp;=&nbsp;{F.n.toLocaleString()} flagged, {U.n.toLocaleString()} unflagged</> : null}{recScope ? <> · {recScope}</> : null}.</dd></div>
                     {record?.quiet && (
                       <div>
@@ -642,13 +692,23 @@ const RECEIPTS_CSS = `
   .rx-score-pair .lx-stat { gap: 5px; padding-left: var(--s-4); border-left: 1px solid var(--lx-line); }
   .rx-score-pair .lx-stat-v { font-size: 28px; }
   .rx-score-pair .lx-stat-k { font-size: 12.5px; line-height: 1.4; }
-  .rx-tally { grid-column: 1 / -1; padding-top: var(--s-5); border-top: 1px solid var(--lx-line); }
+  .rx-tally { grid-column: 1 / -1; padding-bottom: var(--s-5); border-bottom: 1px solid var(--lx-line); }
   .rx-tally-head { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 12px; flex-wrap: wrap; font-size: 14px; color: var(--lx-ink); }
   .rx-tally-head i { font-style: normal; font-size: 12.5px; color: var(--lx-ink-3); font-variant-numeric: tabular-nums; }
   .rx-bar { display: flex; gap: 3px; height: 10px; margin-top: 12px; }
   .rx-bar span { flex: 1 1 0; min-width: 4px; border-radius: 3px; }
   .rx-bar-hit { background: var(--lx-good); }
   .rx-bar-miss { background: var(--lx-bad); opacity: 0.85; }
+  .rx-tally-lead { margin: 10px 0 0; font-size: 26px; font-weight: 400; line-height: 1.3; letter-spacing: -0.01em; color: var(--lx-ink); text-wrap: balance; }
+  .rx-tally-lead b { font-weight: 500; color: var(--lx-good); font-variant-numeric: tabular-nums; }
+  .rx-tally-scope { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--lx-ink-3); font-variant-numeric: tabular-nums; text-wrap: pretty; }
+  /* a lane of its own under the comps calls: labelled, tallied, closed until asked for */
+  .rx-lane { margin-top: var(--s-6); padding-top: var(--s-5); border-top: 1px solid var(--lx-line); }
+  .rx-lane-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3) var(--s-5); flex-wrap: wrap; }
+  .rx-lane-head > div { flex: 1 1 320px; min-width: 0; }
+  .rx-lane-h { margin: 0; }
+  .rx-lane-head .lx-sec-note { margin-top: 4px; max-width: 64ch; }
+  .rx-lane-head .lx-pill { flex: none; }
   .rx-tally-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
   .rx-tally-foot b { font-weight: 600; }
   .rx-tally-foot .is-good { color: var(--lx-good); }
@@ -733,7 +793,7 @@ const RECEIPTS_CSS = `
     .rx-score-pair .lx-stat:first-child { padding-left: 0; border-left: 0; }
     .rx-score-pair .lx-stat-v { font-size: 20px; }
     .rx-score-pair .lx-stat-k { font-size: 12px; }
-    .rx-tally { padding-top: 16px; }
+    .rx-tally { padding-bottom: 16px; }
     .rx-tally-head { font-size: 13.5px; }
     .rx-score-ctas { flex-wrap: nowrap; }
     .rx-score-ctas .lx-pill { flex: 1 1 0; padding: 0 10px; min-height: 44px; }
@@ -742,5 +802,7 @@ const RECEIPTS_CSS = `
     .rx-call { font-size: 13px; }
     .rx-more .lx-pill { width: 100%; min-height: 48px; }
     .rx-last .lx-sec-head .lx-pill { width: 100%; }
+    .rx-lane-head .lx-pill { width: 100%; min-height: 44px; }
+    .rx-tally-lead { font-size: 21px; }
   }
 `;

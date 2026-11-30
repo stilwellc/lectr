@@ -5,8 +5,8 @@
  *     comps.engineFlagOf — the same read lot-face makes — never a client
  *     recompute over the pool the page happens to hold (flags.ts law).
  *  2. ONE MAGNITUDE FORMATTER: every surface prints a signal through
- *     comps.signalMagnitude ("1.4×", "3.2×", "5×+", "50%" — Nov 30: one grammar,
- *     a below-market call is always the multiple, an above-market call an unsigned percent) — the desk's
+ *     comps.signalMagnitude ("1.4×", "3.2×", "5×+", "45%" — Nov 30: one grammar,
+ *     a below-market call is always the multiple, an above-market call how far the ask stands over its comps) — the desk's
  *     sigText and lot-face call.text are the same string.
  *  3. THE COMPS RULE on the decision line (lot-face decisionOf): a Below
  *     Market call of ≥ 2× whose max bid sits under half the comps median
@@ -114,7 +114,7 @@ test('lots NOT meeting the rule print exactly what they printed before', () => {
   // Above Market
   l = row('bonhams-31799-31');
   f = lotFace(l);
-  assert.equal(f.call?.text, '50%');
+  assert.equal(f.call?.text, '2.0×');
   assert.equal(compsRuleFires(f), false);
   assert.match(decisionOf(l, NOW, f).worth!.text, /^worth up to \$/);
 });
@@ -184,7 +184,7 @@ test('one magnitude formatter: the desk\'s sigText IS lot-face call.text IS sign
   assert.equal(sigText({ label: 'Below Market', pct: 224 }), '3.2×', 'never "+224%" beside a "3.2×"');
   assert.equal(sigText({ label: 'Below Market', pct: 97 }), '2.0×', 'never "+97%" on one page and "2.0×" on another');
   assert.equal(sigText({ label: 'Below Market', pct: 480 }), '5×+');
-  assert.equal(sigText({ label: 'Above Market', pct: 31 }), '31%', 'unsigned: the words carry the direction');
+  assert.equal(sigText({ label: 'Above Market', pct: 31 }), '45%', 'unsigned: the words carry the direction; comps 31% under the ask = the ask 45% over them');
 });
 
 test('one signal source: liveSignalOf reads the stamp, else engineFlagOf — never a client recompute', () => {

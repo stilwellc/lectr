@@ -1258,10 +1258,19 @@ export function signalMagnitude(label: string, pct: number): string {
     if (pct > 400) return '5×+';
     return `${(pct / 100 + 1).toFixed(1)}×`;
   }
-  return `${Math.min(pct, 99)}%`;
+  // (Nov 30, E2) TRUE ARITHMETIC. The engine's above-market pct is how far the comps sit UNDER the ask (1 − comps/ask);
+  // printed as "39% over comps" it was wrong (ask $17K on comps $10K is ~65% over). Convert to how far the ask stands
+  // OVER the comps: over = pct / (100 − pct). Under 100% it prints as the percent ("64%"); at or past it, as the multiple
+  // of the comps the ask is ("2.4×" = ask ÷ comps), capped like the below-market side.
+  const p = Math.max(0, Math.min(pct, 99));
+  const over = p / (100 - p);
+  const overPct = Math.round(over * 100);
+  if (overPct < 100) return `${overPct}%`;
+  if (over + 1 > 5) return '5×+';
+  return `${(over + 1).toFixed(1)}×`;
 }
 
-/** The call in words, the one way every surface prints it: "2.6× under comps" / "42% over comps". */
+/** The call in words, the one way every surface prints it: "2.6× under comps" / "64% over comps" / "2.4× over comps". */
 export function callWords(label: string, pct: number): string {
   return `${signalMagnitude(label, pct)} ${label === 'Below Market' ? 'under' : 'over'} comps`;
 }

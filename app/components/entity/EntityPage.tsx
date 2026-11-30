@@ -40,6 +40,7 @@ import type { EntitySeed } from './seed-server';
 import { useSavedLots } from '../../hooks/useSavedLots';
 import { useEntity } from '../../hooks/useEntities';
 import { useMarket } from '../../lib/market';
+import SectionBoundary from '../SectionBoundary';
 import { useLearnVisit } from '../../lib/recs-signals';
 import { useUrlState, useLastVisit } from '../../lib/feed-filters';
 import { useBackScroll } from '../../lib/use-back-scroll';
@@ -568,12 +569,14 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
         {detail && !booting && !partial && (
           <>
             {/* §3 THE LINE */}
-            <YearlyLine detail={detail} name={name} defaultLens={defaultLens} />
+            <SectionBoundary label="The price line"><YearlyLine detail={detail} name={name} defaultLens={defaultLens} /></SectionBoundary>
             {/* §4 THE KIND MODULE */}
+            <SectionBoundary label="This section">
             <KindModule
               id={id} kind={ref.kind} subKind={ref.subKind} market={market} slug={ref.slug} label={name}
               detail={detail} marketData={marketData} liveByLens={liveByLens} onLive={onLive} sportKey={sportKey}
             />
+            </SectionBoundary>
             {/* §5 RESULTS */}
             <Results detail={detail} sold={summary?.sold ?? null} name={name} onEvery={ref.kind === 'maker' && !every ? () => setEvery(true) : null} />
           </>

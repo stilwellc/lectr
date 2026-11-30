@@ -45,7 +45,7 @@ export function MyMax({ lot, compact = false }: { lot: AuctionLot; compact?: boo
   return <MyMaxEditor lot={lot} max={max} compact={compact} onSave={n => act.setSavedFields(lot.id, { maxUsd: n })} onClear={() => act.setSavedFields(lot.id, { maxUsd: null })} />;
 }
 
-/** "Set my max" → an inline field (accepts 18000, 18k, $1.2m); Enter saves,
+/** "+ My max" → an inline field (accepts 18000, 18k, $1.2m); Enter saves,
  *  Esc cancels. Props-driven so the lot page (no DeskProvider) mounts the
  *  SAME editor on the same persistence path (account setSavedFields). */
 export function MyMaxEditor({ lot, max, compact = false, onSave, onClear }: {
@@ -66,6 +66,8 @@ export function MyMaxEditor({ lot, max, compact = false, onSave, onClear }: {
   const words = myMaxText(lot, max);
   // the engine's walk-away (its max bid at hammer, verdict.lotVerdict) is the suggestion: one tap fills the field
   const walk = editing ? (lotVerdict(lot)?.maxBid ?? null) : null;
+  // the walk-away AS PRINTED ("$7.8K" offers 7,800 — never 7801, a figure the desk prints nowhere)
+  const walkPrinted = (() => { if (walk == null || !(walk > 0)) return null; const n = parse(fmtFace(walk)); return n != null && Number.isFinite(n) && n > 0 ? n : Math.round(walk); })();
   if (editing) {
     return (
       <span className="ck-mymax-edit" onClick={e => e.stopPropagation()}>
@@ -73,23 +75,23 @@ export function MyMaxEditor({ lot, max, compact = false, onSave, onClear }: {
         <input id={`mymax-${lot.id}`} ref={input} inputMode="decimal" placeholder={walk ? `walk-away ${fmtFace(walk)}` : 'e.g. 18k'} value={val} data-bad={bad || undefined}
           onChange={e => { setVal(e.target.value); setBad(false); }}
           onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }} />
-        {walk != null && walk > 0 && String(Math.round(walk)) !== val.trim() && (
-          <button type="button" className="ck-mymax-btn ck-mymax-walk" onClick={() => { setVal(String(Math.round(walk))); setBad(false); input.current?.focus(); }}
+        {walk != null && walk > 0 && walkPrinted != null && parse(val) !== walkPrinted && (
+          <button type="button" className="ck-mymax-btn ck-mymax-walk" onClick={() => { setVal(walkPrinted.toLocaleString('en-US')); setBad(false); input.current?.focus(); }}
             title="The engine's walk-away: the most it reads the lot as worth at hammer">Use walk-away {fmtFace(walk)}</button>
         )}
-        <button type="button" className="ck-mymax-btn" data-solid onClick={save}>Set</button>
+        <button type="button" className="ck-mymax-btn" data-solid onClick={save}>Save</button>
         {max != null && <button type="button" className="ck-mymax-btn" onClick={() => { onClear(); setEditing(false); }}>Clear</button>}
       </span>
     );
   }
   return (
     <button type="button" className="ck-mymax" data-set={max != null || undefined} data-over={over || undefined} data-compact={compact || undefined}
-      onClick={e => { e.stopPropagation(); setVal(max != null ? String(max) : ''); setEditing(true); }}
-      title={max != null ? `Your max: ${fmtFace(max)}${over ? ' — the live bid has passed it' : ''}. Tap to change.` : 'Set the most you would pay (hammer, before premium) — Record grades it against the hammer'}
-      aria-label={words ? `${words.replace(' · ', ', ')}; change` : 'Set my max'}>
+      onClick={e => { e.stopPropagation(); setVal(max != null ? max.toLocaleString('en-US') : ''); setEditing(true); }}
+      title={max != null ? `My max: ${fmtFace(max)}${over ? ' — the live bid has passed it' : ''}. Tap to change.` : 'Set the most you would pay (hammer, before premium) — Record grades it against the hammer'}
+      aria-label={words ? `${words.replace(' · ', ', ')}; change` : 'Add My max'}>
       {max != null && words
         ? <>My max <b>{fmtFace(max)}</b>{over ? <span className="ck-mymax-over"> · bid passed it</span> : words.includes(' · ') ? <span className="ck-mymax-room">{words.slice(words.indexOf(' · '))}</span> : null}</>
-        : 'Set my max'}
+        : <><span aria-hidden>+ </span>My max</>}
     </button>
   );
 }

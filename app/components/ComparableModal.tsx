@@ -10,7 +10,7 @@ import { makerLineOf, labelLineOf, drillLabelOf } from '../lib/lot-labels';
 import { closeDayOf, houseColors, categoryColors, formatDate, craftTitle, httpsImg, sizedImg, cleanText } from '../utils';
 import { contextComps, isSportsScienceObject, FORM_LABEL, signalMagnitude, type Form } from '../lib/comps';
 import { enginePoolOf } from '../lib/engine-pool';
-import { lotFace, fmtFace, liveBidUsd, medianRowId, valueSentence, FACE_LABEL, splitOtherWorks, otherWorksLabel, otherWorksCount, formNoun } from '../lib/lot-face';
+import { callStory, lotFace, fmtFace, liveBidUsd, medianRowId, valueSentence, FACE_LABEL, splitOtherWorks, otherWorksLabel, otherWorksCount, formNoun } from '../lib/lot-face';
 import { callWords, compsAtHammerUsd, compsAllInUsd } from '../lib/call-figures';
 import { FIGURES_CSS } from './lotpage-css';
 import { rungView, valueRowFlags, yearsText } from '../lib/card-record';
@@ -629,6 +629,7 @@ export default function ComparableModal({
         walk: walkUsd, bid: null, bidCap: '', comps: engineRead ? compsAtHammerUsd(lot) : null,
       })
     : [];
+  const story = engineRead && live ? callStory(face, compsAtHammerUsd(lot) ?? face.call?.compsHammer ?? null) : null;
   type Lead = { tone: 'good' | 'bad' | 'ink'; big: string; sub: string };
   const lead: Lead | null = called && !band
     ? ((): Lead => {
@@ -770,7 +771,7 @@ export default function ComparableModal({
                   ? (askAdj ? <>at <span className="comp-modal-long">the </span>ask</> : 'at est.')
                   : ratio >= 1
                     ? <>{signalMagnitude('Below Market', Math.round((ratio - 1) * 100))} {askAdj ? <><span className="comp-modal-long">the </span>ask</> : 'est.'}</>
-                    : <>{signalMagnitude('Above Market', Math.round((1 - ratio) * 100))} under {askAdj ? <><span className="comp-modal-long">the </span>ask</> : 'est.'}</>}
+                    : <>{Math.min(99, Math.round((1 - ratio) * 100))}% under {askAdj ? <><span className="comp-modal-long">the </span>ask</> : 'est.'}</>}
               </div>
             )}
             {/* the weighted median IS one of these sales: the row is washed and tagged (the lot page's tag) */}
@@ -958,6 +959,31 @@ export default function ComparableModal({
           /* a phone prints "2.3× vs ask" (the strip above names the ask) so a row's house and date stay on one line */
           .comp-modal-long { display: none; }
           .lx-toast-host { bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important; }
+        }
+        /* (Nov 30, item 22) THE SHEET OPENS ON THE CALL. The photograph is a thumbnail beside the title (one compact
+           row that names the lot), then the call, the three figures and the sales; the ways on and Copy link follow
+           the evidence. */
+        .comp-modal-header { align-items: center; padding: 18px 124px 16px 28px; gap: 14px; }
+        .comp-modal-img { width: 64px !important; height: 64px !important; min-height: 0 !important; border: 1px solid var(--color-border) !important; border-radius: 12px; }
+        .comp-modal-img img { padding: 5px !important; }
+        .comp-modal-img > div { font-size: 22px !important; }
+        .comp-modal-header-info { padding: 0 !important; min-width: 0; }
+        .comp-modal-header-info > div:first-child { margin-bottom: 2px !important; min-width: 0; }
+        .comp-modal-header-info .nsp-modal-title { margin: 0 0 3px; font-size: 17px; font-weight: 450; letter-spacing: -0.01em; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .comp-modal-header-info .comp-modal-maker, .comp-modal-header-info .cm-head-year { display: none; }
+        .comp-modal-header-info .cm-head-est { font-size: 13px !important; font-weight: 400 !important; color: var(--lx-ink-2) !important; margin: 0 !important; }
+        .comp-modal-header-info .cm-head-when { display: none; }
+        .cm-story { margin: -6px 0 16px; font-size: 14.5px; line-height: 1.45; color: var(--lx-ink); max-width: 62ch; text-wrap: pretty; }
+        .comp-modal-foot { padding: 4px 28px 26px; }
+        .comp-modal-foot .comp-modal-ctas { margin-top: 0; }
+        @media (max-width: 900px) {
+          .comp-modal-header { flex-direction: row !important; padding: 6px 112px 14px 16px; gap: 12px; }
+          .comp-modal-img { width: 56px !important; height: 56px !important; border-bottom: 1px solid var(--color-border) !important; }
+          .comp-modal-header-info { padding: 0 !important; }
+          .comp-modal-header-info .nsp-modal-title { font-size: 15.5px; }
+          .cm-story { font-size: 14px; margin: -4px 0 14px; }
+          .comp-modal-foot { padding: 0 16px 20px; }
+          .comp-modal-comps { min-height: 0; }
         }
       ` }} />
       {/* Mounted only for sports/science objects — its mount triggers the
@@ -1157,39 +1183,20 @@ export default function ComparableModal({
             )}
 
             {lot.year && (
-              <div style={{ fontSize: 12.5, color: 'var(--color-text-faint)', marginBottom: 10 }}>
+              <div className="cm-head-year" style={{ fontSize: 12.5, color: 'var(--color-text-faint)', marginBottom: 10 }}>
                 {lot.year}{lot.medium ? ` · ${cleanText(lot.medium)}` : ''}
               </div>
             )}
 
-            <div style={{ fontSize: 16, color: 'var(--color-fg)', fontWeight: 450, fontVariantNumeric: 'tabular-nums', marginBottom: 3 }}>
-              {formatEstimate(lot)}
+            <div className="cm-head-est" style={{ fontSize: 16, color: 'var(--color-fg)', fontWeight: 450, fontVariantNumeric: 'tabular-nums', marginBottom: 3 }}>
+              {formatEstimate(lot)} · {lot.status === 'sold' ? 'sold' : lot.status === 'upcoming' ? 'closes' : 'closed'} {dayText(closeDayOf(lot))}
             </div>
             {/* the day, said with what it is (it stood alone: "Nov 30") */}
-            <div style={{ fontSize: 12.5, color: 'var(--color-text-faint)' }}>
+            <div className="cm-head-when" style={{ fontSize: 12.5, color: 'var(--color-text-faint)' }}>
               {lot.status === 'sold' ? 'Sold' : lot.status === 'upcoming' ? 'Closes' : 'Closed'} {dayText(closeDayOf(lot))}
               {saleNameWhole(lot.saleName) && saleNameWhole(lot.saleName).toLowerCase() !== lot.auctionHouse.toLowerCase() ? ` · ${saleNameWhole(lot.saleName)}` : ''}
             </div>
 
-            <div className="comp-modal-ctas">
-              {/* scheme-allowlisted (safe-href): a crawler-faulted URL means
-                  no house CTA at all — the in-app certificate still stands.
-                  THE primary (the one ink pill); on a phone it rides the bar
-                  at the foot of the sheet. */}
-              {safeHref(lot.url) && (
-                <a href={safeHref(lot.url)} target="_blank" rel="noopener noreferrer" className="lx-pill lx-pill--ink comp-modal-cta-main">
-                  View at {lot.auctionHouse} <Flick size={10} style={{ marginLeft: 0 }} />
-                </a>
-              )}
-              {/* the in-app certificate — no journey should HAVE to exit
-                  to the house before the lot's own dossier (wayfinding: both
-                  page audits ranked this the top gap) */}
-              <Link href={`/lot?id=${encodeURIComponent(lot.id)}`} className="lx-pill comp-modal-cta-main">
-                Open the lot page <Flick size={10} />
-              </Link>
-              {/* the share point — every card's modal can mint the permalink */}
-              <CopyLinkButton id={lot.id} />
-            </div>
           </div>
         </div>
 
@@ -1205,6 +1212,8 @@ export default function ComparableModal({
               <span>{lead.sub}</span>
             </p>
           )}
+          {/* (E1) the one sentence that reconciles the call with the walk-away — the lot page's own */}
+          {story && <p className="cm-story">{story}</p>}
           {marks.length > 0 && (
             <dl className="lp-v-nums cm-nums" data-n={marks.length} style={{ '--lp-n': marks.length } as React.CSSProperties}>
               {marks.map(m => (
@@ -1356,6 +1365,29 @@ export default function ComparableModal({
           )}
         </div>
         )}
+        {/* SECONDARY (item 22): the ways on and the share point sit after the evidence — the sheet opens on the
+            call, the three figures and the sales, not on a photograph and "Copy link" */}
+        <div className="comp-modal-foot">
+            <div className="comp-modal-ctas">
+            {/* scheme-allowlisted (safe-href): a crawler-faulted URL means
+                no house CTA at all — the in-app certificate still stands.
+                THE primary (the one ink pill); on a phone it rides the bar
+                at the foot of the sheet. */}
+            {safeHref(lot.url) && (
+              <a href={safeHref(lot.url)} target="_blank" rel="noopener noreferrer" className="lx-pill lx-pill--ink comp-modal-cta-main">
+                View at {lot.auctionHouse} <Flick size={10} style={{ marginLeft: 0 }} />
+              </a>
+            )}
+            {/* the in-app certificate — no journey should HAVE to exit
+                to the house before the lot's own dossier (wayfinding: both
+                page audits ranked this the top gap) */}
+            <Link href={`/lot?id=${encodeURIComponent(lot.id)}`} className="lx-pill comp-modal-cta-main">
+              Open the lot page <Flick size={10} />
+            </Link>
+            {/* the share point — every card's modal can mint the permalink */}
+            <CopyLinkButton id={lot.id} />
+          </div>
+        </div>
         {/* PHONE: the two ways on, pinned to the foot of the sheet */}
         <div className="comp-modal-bar">
           {safeHref(lot.url) && (

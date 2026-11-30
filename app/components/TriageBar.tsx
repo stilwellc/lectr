@@ -22,7 +22,7 @@ const fmtFloor = (n: number) => (n >= 1000 ? `$${n / 1000}K+` : `$${n}+`);
 
 export default function TriageBar({
   lots, filters, countFilters, onChange, prevVisitDay = null, baselines = null, shown, total, showSubs = true, label = 'Narrow the board', cats: onlyCats,
-  lead, omit, pending = false,
+  lead, omit, pending = false, subsLabel,
 }: {
   lots: TriageLot[];
   filters: TriageFilters;
@@ -53,6 +53,9 @@ export default function TriageBar({
    *  windows and value stand (no counts), the counted chips wait — their row
    *  holds its place with one '—' pill */
   pending?: boolean;
+  /** one short caption over the category chips, naming what they cut ("Category within Watches"): the chips are a
+   *  level BELOW the market switch, never a second set of markets */
+  subsLabel?: string;
 }) {
   const set = (patch: Partial<TriageFilters>) => onChange(patchTriage(filters, patch));
   const cf = countFilters ?? filters;
@@ -148,6 +151,7 @@ export default function TriageBar({
           background-position: calc(100% - 13px) 52%, calc(100% - 9px) 52%;
           background-size: 4px 4px, 4px 4px; background-repeat: no-repeat;
         }
+        .ray-triagebar-cap { margin: 10px 0 6px; font-size: 12.5px; line-height: 1.3; color: var(--color-text-muted); }
         .ray-triagebar-count { margin-left: auto; font-size: 12.5px; color: var(--color-text-muted); white-space: nowrap; }
         @media (max-width: 767px) {
           .ray-triagebar .ray-toolbar-pill, .ray-triagebar .ray-toolbar-select { min-height: 44px; flex: none; }
@@ -160,7 +164,7 @@ export default function TriageBar({
       <div className="ray-triagebar-row">
         {lead}
         {WINDOWS.filter(w => !(w.key === 'today' && omit?.includes('today'))).map(w => (
-          <button key={w.key} type="button" className="ray-toolbar-pill" data-active={filters.win === w.key} aria-pressed={filters.win === w.key}
+          <button key={w.key} type="button" className="ray-toolbar-pill ray-triagebar-win" data-active={filters.win === w.key} aria-pressed={filters.win === w.key}
             onClick={() => set({ win: filters.win === w.key ? null : w.key })}>
             {w.label}
           </button>
@@ -199,6 +203,9 @@ export default function TriageBar({
         <div className="ray-triagebar-row ray-triagebar-subs ray-markets-fade" aria-hidden>
           <span className="ray-toolbar-pill">—</span>
         </div>
+      )}
+      {subsLabel && showSubs && !pending && chips.items.length > (chips.level === 'cat' ? 1 : 0) && (
+        <p className="ray-triagebar-cap">{subsLabel}</p>
       )}
       {showSubs && !pending && chips.items.length > (chips.level === 'cat' ? 1 : 0) && (
         <div className="ray-triagebar-row ray-triagebar-subs ray-markets-fade">

@@ -54,6 +54,15 @@ export function FigHead({ title, children, action }: {
   );
 }
 
+/** STRAIGHT SEGMENTS (Nov 30): every line chart on the desk joins its readings with straight segments, so a quarter
+    that jumps reads as a jump and never as a wave between readings (the Watches index drew as a row of humps).
+    HeroChart draws them itself (preview/terminal/HeroChart linePath); these two remain as plain pass-throughs for
+    the charts that were wrapped while it still drew curves. */
+export const STRAIGHT: object = {};
+export function StraightLines({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
+}
+
 /** true on a phone-width screen (after mount; the first paint is the desktop
     value, and every chart here mounts after its data lands) */
 export function usePhone(): boolean {

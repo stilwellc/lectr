@@ -12,14 +12,17 @@ import { fmtUsd } from '../fmt-usd';
 import { formatPrice, isBeforeClose, isOnBlock, isLiveUpcoming } from '../../utils';
 import type { AuctionLot } from '../../types';
 
-test('D1 one grammar: under comps is always the multiple, over comps an unsigned percent', () => {
+test('D1 one grammar: under comps is always the multiple, over comps is how far the ask stands over them (true arithmetic)', () => {
   assert.equal(callWords('Below Market', 160), '2.6× under comps');
   assert.equal(callWords('Below Market', 30), '1.3× under comps', 'below 2× is still the multiple, never "+30%"');
   assert.equal(callWords('Below Market', 97), '2.0× under comps');
   assert.equal(callWords('Below Market', 400), '5.0× under comps');
   assert.equal(callWords('Below Market', 401), '5×+ under comps');
-  assert.equal(callWords('Above Market', 42), '42% over comps');
-  assert.equal(callWords('Above Market', 250), '99% over comps');
+  assert.equal(callWords('Above Market', 42), '72% over comps', 'comps 42% under the ask = the ask 72% over the comps');
+  assert.equal(callWords('Above Market', 39), '64% over comps');
+  assert.equal(callWords('Above Market', 50), '2.0× over comps');
+  assert.equal(callWords('Above Market', 58), '2.4× over comps');
+  assert.equal(callWords('Above Market', 250), '5×+ over comps');
   for (const [label, pct] of [['Below Market', 38], ['Below Market', 224], ['Above Market', 12]] as const) {
     const m = signalMagnitude(label, pct);
     assert.doesNotMatch(m, /[+\u2212-]/, `${m}: no sign — the words carry the direction`);
@@ -101,4 +104,60 @@ test('D8 before its close: visibility keeps its slack, a list of calls does not'
   // results pending: only while the close is ahead; sold never
   assert.equal(isBeforeClose({ ...goldin, resultsPending: true }, today, Date.parse('2026-11-30T14:00:00Z')), false);
   assert.equal(isBeforeClose({ ...dated, status: 'sold' }, today, now), false);
+});
+
+// ── ROUND 7 (Nov 30): E2 true arithmetic on the live book, E1 the one story, the loose ends ──
+import { lotFace, callStory, fmtFace } from '../lot-face';
+import { deglue, splitTitle } from '../../utils';
+import { subjectKey, onePerSubject } from '../../profile/desk/title';
+
+test('E2 on the live book: an above-market call\'s printed percent IS ask ÷ comps − 1 on the two printed figures\' own dollars', () => {
+  const p = path.join(process.cwd(), 'public/data/ray/upcoming.json');
+  if (!existsSync(p)) return;
+  const lots = (JSON.parse(readFileSync(p, 'utf8')) as { lots: AuctionLot[] }).lots;
+  let n = 0;
+  for (const l of lots) {
+    if (l.status !== 'upcoming' || l.signal?.label !== 'Above Market') continue;
+    const f = lotFace(l);
+    const comps = compsAtHammerUsd(l), ask = f.call?.askAdj;
+    if (!comps || !ask || !f.call) continue;
+    const over = ask / comps - 1;
+    const printed = f.call.text;
+    // the stamp's pct is rounded to a whole point of (1 − comps/ask): allow that rounding carried through the conversion
+    const lo = (f.call.pct - 1) / (101 - f.call.pct), hi = (f.call.pct + 1) / (99 - f.call.pct);
+    assert.ok(over > lo - 0.02 && over < hi + 0.02, `${l.id}: ask ${ask} over comps ${comps} = ${(over * 100).toFixed(0)}% but the call prints ${printed}`);
+    if (printed.endsWith('%')) assert.ok(Math.abs(parseInt(printed, 10) - over * 100) <= 6, `${l.id}: ${printed} vs ${(over * 100).toFixed(1)}%`);
+    n++;
+  }
+  const b = lots.find(l => l.id === 'bonhams-31985-36');
+  if (b && b.signal?.label === 'Above Market' && b.signal.pct === 39) assert.equal(callWords(b.signal.label, b.signal.pct), '64% over comps', 'ask $17K on comps $10K is not "39% over"');
+  assert.ok(n >= 0);
+});
+
+test('E1 the one story: comps sold, the expected hammer and the walk-away in one sentence, from the face\'s own figures', () => {
+  const face = (v: number | null, w: number | null) => ({
+    value: v ? { hammer: v, lo: v, hi: v, allIn: v, confidence: 'medium' as const, text: fmtFace(v), range: '' } : null,
+    comps: null, call: null, card: null,
+    maxBid: w ? { hammer: w, allIn: w, text: '', sub: '' } : null,
+  });
+  assert.equal(callStory(face(8700, 7800), 28000), 'Comparable lots sold around $28K. lectr expects this one to hammer near $8.7K and would stop at $7.8K.');
+  assert.equal(callStory(face(1100, null), 4300), 'Comparable lots sold around $4.3K. lectr expects this one to hammer near $1.1K.');
+  assert.equal(callStory(face(null, 7800), 28000), 'Comparable lots sold around $28K. lectr would stop at $7.8K.');
+  assert.equal(callStory(face(8700, 7800), null), 'lectr expects this one to hammer near $8.7K and would stop at $7.8K.');
+  assert.equal(callStory(face(1100, 1100), 4300), 'Comparable lots sold around $4.3K. lectr expects this one to hammer near $1.1K and would stop there.');
+  assert.equal(callStory(face(null, null), 28000), null, 'one figure is not a story');
+});
+
+test('loose ends: dimensions fused to a date\'s year are re-spaced ("1966height"); picks are one per subject', () => {
+  assert.equal(deglue('dated May 7, 1966height 28 3/8in (72cm); width 89 1/2in'), 'dated May 7, 1966 height 28 3/8in (72cm); width 89 1/2in');
+  const t = splitTitle("Conoid Desk1966American black walnut, hickory, together with a digital copy of the order card dated May 7, 1966height 28 3/8in (72cm); width 89 1/2in (226cm)", 'Bonhams');
+  assert.doesNotMatch(`${t.short} ${t.rest ?? ''}`, /1966height/);
+  assert.equal(deglue('Ref. 126720vtnr'), 'Ref. 126720vtnr', 'a reference is never re-spaced');
+  const k = (s: string) => subjectKey(s, 'RR Auction', 'donald-trump');
+  assert.equal(k('Donald Trump Signed $2 Dollar Bill'), k('Donald Trump Signed $1 Dollar Bill'));
+  assert.equal(k('Donald Trump Signed $2 Dollar Bill'), k('Donald Trump Signed $50 Dollar Bill - PSA GEM MINT 10'));
+  assert.notEqual(k('Donald Trump Signed $2 Dollar Bill'), k('Donald Trump Signed Photograph'));
+  const rows = ['Donald Trump Signed $1 Dollar Bill', 'Donald Trump Signed $5 Dollar Bill', 'Donald Trump Signed Photograph', 'Deux Personnages'];
+  assert.deepEqual(onePerSubject(rows, k, [k('Donald Trump Signed $2 Dollar Bill')]), ['Donald Trump Signed Photograph', 'Deux Personnages']);
+  assert.deepEqual(onePerSubject(rows, k), ['Donald Trump Signed $1 Dollar Bill', 'Donald Trump Signed Photograph', 'Deux Personnages']);
 });

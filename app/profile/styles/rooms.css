@@ -1075,3 +1075,29 @@ html:not([data-lectr-light]) .dh-plate:not(:has(> img)) { background: color-mix(
   .ck-page .dh-scroller > .dh-show:nth-child(n + 5) { display: flex; }
   .ck-page .dh-scroller > .dh-show:nth-child(n + 7) { display: none; }
 }
+
+/* ══ ROUND 7 (Nov 30) — ONE COMPOSED DESK ═════════════════════════════════════
+   10 · NO DEAD COLUMN. From a tablet up the cockpit is two columns that end on
+   one line: the agenda with the two figures under it on the left, the 14-day
+   ribbon the full height on the right. (The figures sat over the ribbon and the
+   ribbon ran on past the agenda, leaving the left column empty under it.) */
+@media (min-width: 760px) {
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) { grid-template-rows: auto 1fr; align-items: stretch; }
+  .ck-page .ck-cockpit.dh > .dh-today[data-lead='agenda'] > .ag { grid-column: 1; grid-row: 1; align-self: start; }
+  .ck-page .ck-cockpit.dh > .dh-today[data-lead='agenda'] > .dh-tiles { grid-column: 1; grid-row: 2; align-self: stretch; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ck-page .ck-cockpit.dh > .dh-today[data-lead='agenda'] > .dh-tiles > .dh-card { height: 100%; box-sizing: border-box; }
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) > .dh-week { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; align-content: start; }
+}
+
+/* 11 · MY MAX IS ONE PILL: the same solid pill set or unset ("+ My max" / "My max $7K") — never a dashed one beside
+   a filled one. Green with room under it and red once the bid has passed it, as before. */
+.ck-page .ck-mymax { border-style: solid; border-color: var(--lx-line); color: var(--lx-ink); background: color-mix(in srgb, var(--lx-ink) 4%, transparent); white-space: nowrap; }
+.ck-page .ck-mymax:hover { border-color: var(--lx-ink); }
+
+/* 12 · A PICK'S TITLE ON TWO LINES in the agenda: "Donald Trump Signed $1…" and "…$5…" were cut at the one word
+   that told them apart. The estimate and the call keep their line. */
+.ck-page .ag-row[data-pick] .ag-t { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-wrap: pretty; }
+.ck-page .ag-row[data-pick] { align-items: start; }
+.ck-page .ag-row[data-pick] .ag-photo { align-self: start; }
+/* the watch row's sub-line never leaves "est." alone on a line */
+.ck-page .dk-sub { text-wrap: pretty; }

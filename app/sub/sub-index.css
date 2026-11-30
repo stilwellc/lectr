@@ -225,3 +225,12 @@ a.sbx-tile:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px
 .sbx-lede { min-height: 1.5em; }
 .sbx-links[hidden] { display: none; }
 @media (max-width: 640px) { .sbx-lede { min-height: 3em; } }
+
+/* (Nov 30) ONE METRIC PER TILE: the figure is the typical sale (named once, in the page's lede); a trend chip carries
+   its own words, so no tile needs a label beside it and no key explains the chips */
+.sbx-chip { max-width: 100%; min-width: 0; height: 22px; gap: 5px; }
+.sbx-chip em { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-sans), sans-serif; font-style: normal; font-size: 11.5px; font-weight: 450; letter-spacing: 0; }
+.sbx-chip[data-dir]::before { flex: none; }
+.sbx-read { min-height: 22px; }
+/* a neighbour chip's count is one measure for every chip in the row (the head names it) */
+.sbp-chip i { color: var(--lx-ink-3); }

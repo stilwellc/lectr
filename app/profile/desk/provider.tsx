@@ -415,7 +415,7 @@ export function useDeskState(): DeskState {
       : f.kind === 'quiet' ? <>no bids yet · hammers {hammersIn(f.days)}{f.entry != null ? <> · opens at {fmtFace(f.entry)}</> : null} · appraised {fmtFace(f.cvu)}{f.atEstimate ? ', at estimate' : ''}</>
       : f.kind === 'soon' ? <>hammers {hammersIn(f.days)}{f.estText ? <> · {f.estText}</> : null}{f.bids != null ? <> · {f.bids} {f.bids === 1 ? 'bid' : 'bids'}</> : null}</>
       : f.kind === 'comps' ? <>{f.n} {f.n === 1 ? 'sale' : 'sales'}, same card &amp; grade · {fmtFace(f.med)} median</>
-      : <><SigPill dir="up">{sigWords(f.sig)}</SigPill>{f.estText ? <> · {f.estText}</> : null}{f.bid != null ? <> · {fmtFace(f.bid)} bid</> : null}</>;
+      : <><SigPill dir="up">{sigWords(f.sig)}</SigPill>{f.estText ? <> · <span style={{ whiteSpace: 'nowrap' }}>{f.estText}</span></> : null}{f.bid != null ? <> · {fmtFace(f.bid)} bid</> : null}</>;
     return { key: r.key, tag: r.tag, lot: r.lot, tone: r.tone, fact };
   }), [upcoming, fullLoaded, signalById, now, lastCrawl]);
 
