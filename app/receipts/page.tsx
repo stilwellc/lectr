@@ -185,6 +185,17 @@ export default function ReceiptsPage() {
               )}
               {rows.length > 0 && (
                 <div className="rcp-tape">
+                  {(() => {
+                    const shown = rows.slice(0, 60);
+                    const hits = shown.filter(r => Math.abs(r.r / r.p - 1) <= 0.3).length;
+                    return (
+                      <p className="rcp-tally">
+                        <b>{hits} of {shown.length}</b> calls below landed within 30% of the hammer
+                        {' '}<span style={{ color: 'var(--color-up)' }}>(green)</span>; the rest missed by more
+                        {' '}<span style={{ color: 'var(--color-down-text, var(--color-down))' }}>(red)</span>.
+                      </p>
+                    );
+                  })()}
                   <div className="rcp-cols kicker" aria-hidden>
                     <span>Hammered</span>
                     <span>Work</span>
@@ -208,9 +219,10 @@ export default function ReceiptsPage() {
                           {formatPrice(r.p)}<span className="rcp-kind">{({ card: 'comps', vsbid: 'proj', gap: 'gap', quiet: 'quiet' } as const)[r.k] || r.k}</span>
                         </span>
                         <span className="rcp-num" style={{ fontWeight: 600 }}>{formatPrice(r.r)}</span>
-                        {/* prediction error, not a market move — green/red
-                            mean market up/down, so a miss prints in muted ink */}
-                        <span className="rcp-num" style={{ color: 'var(--color-text-muted)', fontWeight: 600 }}>
+                        {/* green is good and red is bad (the owner's rule, Nov 30): a call that landed within 30% of the
+                            hammer is a hit, one outside it a miss — the reader sees which at a glance */}
+                        <span className="rcp-num" title={Math.abs(delta) <= 30 ? 'within 30% of the hammer' : 'more than 30% from the hammer'}
+                          style={{ color: Math.abs(delta) <= 30 ? 'var(--color-up)' : 'var(--color-down-text, var(--color-down))', fontWeight: 600 }}>
                           {fmtSignedPct(delta)}
                         </span>
                       </Link>

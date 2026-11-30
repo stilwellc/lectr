@@ -5917,3 +5917,10 @@ html:not([data-lectr-light]) .ck-switch[aria-checked='true'] i { background: #13
   .ck-acct-k { padding-top: 0; }
   .ck-acct-line { min-height: 0; }
 }
+
+/* the feed table drops a column that is empty on every visible row (LotBrowser sets the flags) */
+.ray-feedtable[data-nosig="true"] thead th:nth-child(9), .ray-feedtable[data-nosig="true"] tbody td:nth-child(9) { display: none; }
+.ray-feedtable[data-nobids="true"] thead th:nth-child(7), .ray-feedtable[data-nobids="true"] tbody td:nth-child(7) { display: none; }
+.rcp-tally { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--color-text-secondary); }
+.rcp-tally b { color: var(--color-fg); font-weight: 500; }
+
