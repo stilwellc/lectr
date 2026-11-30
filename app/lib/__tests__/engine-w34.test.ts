@@ -1,10 +1,10 @@
 /**
- * W34 (served Nov 30 2026, version 2026.11.30-w34) — four rules, each its own EngineFlags switch:
+ * W34 (2026.11.30-w34) — four rules, each its own EngineFlags switch (served with W35's two since 2026.11.30-w35):
  *   lowConfGap    a 'below' read at low confidence needs the comps ≥ 2× the house-adjusted ask
  *   watchRefConf  a watch with no reference never claims 'high' confidence
  *   formClasses2  the object-class boundary reads artwork / cel / currency / more record formats
  *   bidPassed     a live bid at or over the engine's own max bid withdraws the 'below' read
- * and one measured beside them and NOT served — the next candidate:
+ * and one measured beside them, left out of W34 and promoted in W35 (with premiumMarginal — night-premiums.test.ts):
  *   flagMinEst    an estimate under $200 carries no 'below' read
  *
  * For each: W33 still replays as it was with the flag off (same bytes), the flag on does what it says, and — for the
@@ -18,7 +18,7 @@ import { readFileSync } from 'fs';
 import path from 'path';
 import {
   setEngineFlags, setCalibration, setTimeIndex, estimateValueEx, floorAtBid, bidPassedOf,
-  ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_CANDIDATE, ENGINE_FLAGS_W33, ENGINE_FLAGS_W34, ENGINE_VERSION, CANDIDATE_FLAG_KEYS, LOW_CONF_GAP, FLAG_MIN_EST,
+  ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_CANDIDATE, ENGINE_FLAGS_W33, ENGINE_FLAGS_W34, ENGINE_FLAGS_W35, ENGINE_VERSION, CANDIDATE_FLAG_KEYS, LOW_CONF_GAP, FLAG_MIN_EST,
   type Comp, type EngineCalibration, type EngineFlags, type ValueResult, type TimeIndex,
 } from '../value';
 import { objectClassesOf, compBoundaryFault, FORM_RULES_2 } from '../comp-purity';
@@ -32,7 +32,7 @@ import { buildIdf, type Match } from '../similarity';
 import type { AuctionLot } from '../../types';
 
 const W34 = ['lowConfGap', 'flagMinEst', 'watchRefConf', 'formClasses2', 'bidPassed'] as const;
-/** the four that were promoted; flagMinEst is the next candidate (two holdout readings that disagree, n 90) */
+/** the four promoted as W34; flagMinEst followed in W35 */
 const SERVED = ['lowConfGap', 'watchRefConf', 'formClasses2', 'bidPassed'] as const;
 type W34Key = typeof W34[number];
 /** the engine before W34 — every "off" below is this replay, every "on" is it plus one rule */
@@ -61,25 +61,31 @@ const rr = (id: string, title: string, extra: object = {}) => ({ id, artist: 'en
 const FROST = rr('rrauction-755-351997307550530', 'Robert Frost Signature', { estLowUsd: 400 });
 const frostComps = (usd: number[], n = usd.length) => usd.slice(0, n).map((p, i) => C(rr(`rr-frost-${i}`, 'Robert Frost Signature'), p, `202${3 + (i % 3)}-0${1 + i}-15`));
 
-test('W34 is the served engine: the four promoted rules on; flagMinEst is the candidate, measured alone; W33 still replays', () => {
-  assert.equal(ENGINE_VERSION, '2026.11.30-w34');
-  assert.equal(ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_W34);
+test('W35 is the served engine: W34\'s four rules plus flagMinEst and premiumMarginal; nothing is pending; W34 and W33 still replay', () => {
+  assert.equal(ENGINE_VERSION, '2026.11.30-w35');
+  assert.equal(ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_W35);
+  assert.equal(ENGINE_FLAGS_W34.version, '2026.11.30-w34');
   assert.equal(ENGINE_FLAGS_W33.version, '2026.11.29-w33');
   for (const k of W34) {
     assert.ok(!ENGINE_FLAGS_W33[k], `${k} was not in W33`);
     assert.ok(CANDIDATE_FLAG_KEYS.some(v => v.key === k), `${k} stays listed for the harness`);
   }
-  for (const k of SERVED) assert.equal(ENGINE_FLAGS_CURRENT[k], true, `${k} is served`);
-  assert.ok(!ENGINE_FLAGS_CURRENT.flagMinEst, 'flagMinEst is not served');
+  for (const k of SERVED) { assert.equal(ENGINE_FLAGS_W34[k], true, `${k} is in W34`); assert.equal(ENGINE_FLAGS_CURRENT[k], true, `${k} is served`); }
+  assert.ok(!ENGINE_FLAGS_W34.flagMinEst && !ENGINE_FLAGS_W34.premiumMarginal, 'W34 replays without the two W35 rules');
+  // W35 is W34 plus exactly the two (engine-candidate run 46445597020)
+  const { version: _v5, ...w35 } = ENGINE_FLAGS_W35; const { version: _v4, ...w34b } = ENGINE_FLAGS_W34;
+  assert.deepEqual(Object.keys(w35).filter(k => !(k in w34b)).sort(), ['flagMinEst', 'premiumMarginal']);
+  assert.equal(ENGINE_FLAGS_W35.flagMinEst, true); assert.equal(ENGINE_FLAGS_W35.premiumMarginal, true); assert.equal(FLAG_MIN_EST.usd, 200);
+  for (const k of Object.keys(w34b) as (keyof typeof w34b)[]) assert.deepEqual(w35[k], w34b[k], `W35 changed a W34 flag: ${k}`);
   // W34 is W33 plus exactly the four
   const { version: _w, ...w34 } = ENGINE_FLAGS_W34; const { version: _x, ...w33 } = ENGINE_FLAGS_W33;
   assert.deepEqual(Object.keys(w34).filter(k => !(k in w33)).sort(), [...SERVED].sort());
   for (const k of Object.keys(w33) as (keyof typeof w33)[]) assert.deepEqual(w34[k], w33[k], `W34 changed a W33 flag: ${k}`);
-  // the candidate is the served engine plus the rules under measurement (each also weighed alone)
-  assert.equal(ENGINE_FLAGS_CANDIDATE.version, '2026.11.30-w34+cand');
+  // nothing is pending: the candidate is the served engine under its own version
+  assert.equal(ENGINE_FLAGS_CANDIDATE.version, '2026.11.30-w35+cand');
   const { version: _a, ...cand } = ENGINE_FLAGS_CANDIDATE; const { version: _b, ...cur } = ENGINE_FLAGS_CURRENT;
-  assert.deepEqual(Object.keys(cand).filter(k => !(k in cur)), ['flagMinEst', 'premiumMarginal']);
-  assert.equal(ENGINE_FLAGS_CANDIDATE.flagMinEst, true);
+  assert.deepEqual(Object.keys(cand).filter(k => !(k in cur)), []);
+  assert.ok(CANDIDATE_FLAG_KEYS.some(v => v.key === 'premiumMarginal'));
   for (const k of Object.keys(cur) as (keyof typeof cur)[]) assert.deepEqual(cand[k], cur[k], `the candidate changed a served flag: ${k}`);
   assert.equal(CANDIDATE_FLAG_KEYS.find(v => v.key === 'bidPassed')!.publishOnly, true);
   assert.equal(CANDIDATE_FLAG_KEYS.find(v => v.key === 'formClasses2')!.pool, true);
@@ -288,15 +294,22 @@ test('with the five flags off (absent or false) every fixture prices exactly as 
     [{ ...FROST, estLowUsd: 100 }, frostComps([300, 310, 305, 300, 295])], [sedgwick, sComps], [watch, wComps],
   ];
   const four: EngineFlags = { ...BEFORE, lowConfGap: true, watchRefConf: true, formClasses2: true, bidPassed: true, version: ENGINE_FLAGS_W34.version };
-  let moved = 0;
+  let moved = 0, smallGone = 0;
   for (const [t, comps] of cases) {
     const before = run(BEFORE, t, comps);
     assert.deepEqual(run(allOff, t, comps), before);
-    // the served engine (flags = null) is W34, and W34 is W33 with the four switched on — nothing else
-    const served = run(null, t, comps);
-    assert.deepEqual(served, run(ENGINE_FLAGS_W34, t, comps));
+    // W34 is W33 with the four switched on — nothing else; the served engine (flags = null) is W35
+    const served = run(ENGINE_FLAGS_W34, t, comps);
     assert.deepEqual(served, run(four, t, comps));
     assert.equal(served.value!.engineVersion, '2026.11.30-w34');
+    const now = run(null, t, comps);
+    assert.deepEqual(now, run(ENGINE_FLAGS_W35, t, comps));
+    assert.equal(now.value!.engineVersion, '2026.11.30-w35');
+    // W35 over W34 on these fixtures (none over $1M): the same value, and only a 'below' read on an ask under $200 goes
+    const small = ((t as { estLowUsd?: number }).estLowUsd || 0) < FLAG_MIN_EST.usd;
+    if (small && served.value!.signal?.label === 'below comparable market') { assert.equal(now.value!.signal, null); assert.equal(now.value!.abstain, 'flag:small'); smallGone++; }
+    else assert.deepEqual(body(now.value), body(served.value));
+    assert.equal(now.value!.compValueUsd, served.value!.compValueUsd);
     if (JSON.stringify(body(served.value)) !== JSON.stringify(body(before.value))) {
       moved++;
       const c = served.value!, s0 = before.value!;
@@ -304,6 +317,7 @@ test('with the five flags off (absent or false) every fixture prices exactly as 
     }
   }
   assert.ok(moved >= 3, `the fixtures exercise the promoted rules (${moved} moved)`);
+  assert.ok(smallGone >= 1, 'a fixture exercises the W35 small-ask rule');
   const v = warholValue();
   setEngineFlags(allOff);
   try { assert.equal(floorAtBid(v, WARHOL, NOW), v); } finally { setEngineFlags(null); }

@@ -33,7 +33,7 @@
 import type { AuctionLot } from '../types';
 import { engineFlagOf, signalMagnitude } from './comps';
 import { enginePoolOf } from './engine-pool';
-import { lotHammerFromAllIn } from './premiums';
+import { stampHammerFromAllIn } from './premiums';
 import { fmtUsd, lotMaxBid, lotVerdict } from './verdict';
 import { prioStatic, projectedCloseOf } from './priority';
 import { closeMs as houseCloseMs, closeIsTimed, localDayIn, houseTzOf } from './house-tz';
@@ -301,7 +301,8 @@ export function lotFace(lot: AuctionLot): LotFace {
     const mid = estMidOf(lot);
     let compsHammer: number | null = null, askAdj: number | null = null, net: string | null = null, derivation: string | null = null;
     if (comps && mid && ratio != null) {
-      compsHammer = Math.round(lotHammerFromAllIn(lot, comps.med));
+      // the conversion the stamp's own engine made (a book stamped before W35 read the whole-hammer premium table)
+      compsHammer = Math.round(stampHammerFromAllIn((ev as { engineVersion?: string } | null | undefined)?.engineVersion, lot, comps.med));
       const hf = typeof ev?.houseFactor === 'number' && ev.houseFactor > 0 ? ev.houseFactor : 1;
       askAdj = Math.round(mid * hf);
       const prem = compsHammer > 0 ? Math.round((comps.med / compsHammer - 1) * 100) : 0;
