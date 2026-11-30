@@ -998,7 +998,7 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
     // the build's read; with neither, the title is re-read against the keep
     // roster (≥3-card players ∪ the athletes the object reader names with no
     // roster at all). Every sports object/card stamp below goes through it.
-    const { stampPlayer, keepRoster, NO_ROSTER } = require('./lib/player-stamp') as typeof import('./lib/player-stamp');
+    const { stampPlayer, keepRoster, NO_ROSTER, notAPlayerSlug } = require('./lib/player-stamp') as typeof import('./lib/player-stamp');
     const rosterFree: (string | null)[] = [];
     for (const l of all) if (SPORT_SET.has(l.artist) && !CARD_SLUGS.has(l.artist)) rosterFree.push(athleteOf(playerOf(l.title || '', l.artist, NO_ROSTER), l.title || '').playerSlug);
     const keepPlayers = keepRoster(knownPlayers, rosterFree);
@@ -1028,7 +1028,10 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
         if (hasConditionFlag(l.title) || llmConditionFlag(l)) continue;
         const c = cardIdOf(l);
         const ca = athleteOf(c, l.title || '');
-        l._card = c; l._pid = ca.playerSlug; l._pname = ca.player;
+        // the sold card's player id passes the gate every other stamp does
+        // (player-stamp notAPlayerSlug): 'Opening Day', 'High Grade' are no one
+        const okPid = !!ca.playerSlug && !notAPlayerSlug(ca.playerSlug);
+        l._card = c; l._pid = okPid ? ca.playerSlug : null; l._pname = okPid ? ca.player : null;
         const ck = cardKey(c); if (ck) (byCardKey.get(ck) || byCardKey.set(ck, []).get(ck)!).push(l);
         const lk = cardLadderKey(c); if (lk) (byLadderKey.get(lk) || byLadderKey.set(lk, []).get(lk)!).push(l);
       } else {
