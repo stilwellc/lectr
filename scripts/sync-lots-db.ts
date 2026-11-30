@@ -26,6 +26,7 @@
  */
 import { readCorpus, slimForClient, isServedUpcoming } from './corpus-io';
 import { marketOf } from '../app/constants';
+import { planReconcile, lookupsFromCorpus, applyChange, writeChanges, countByReason, type DbRow, type Change } from './reconcile-lots-db';
 
 const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
 const key = process.env.SUPABASE_SERVICE_KEY || '';
@@ -90,6 +91,84 @@ async function upsert(rows: Record<string, unknown>[], label: string) {
 const dayOf = (l: any): string | null =>
   typeof l.saleDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(l.saleDate) ? l.saleDate.slice(0, 10) : null;
 
+/** the table row of a corpus lot (the identity + queryable columns) */
+function rowOf(l: any, now: string): Record<string, unknown> {
+  const v = l.value ?? null;
+  return {
+    id: String(l.id),
+    artist: l.artist ?? null,
+    market: l.artist ? marketOf(String(l.artist)) : null,
+    status: l.status ?? null,
+    sale_date: dayOf(l),
+    price_usd: l.priceUsd ?? null,
+    est_low_usd: l.estLowUsd ?? l.estimateLow ?? null,
+    est_high_usd: l.estHighUsd ?? l.estimateHigh ?? null,
+    title: l.title ?? null,
+    image_url: l.imageUrl ?? null,
+    house: l.auctionHouse ?? null,
+    sport: l.sport ?? null,
+    signal_label: v?.signal?.label ?? null,
+    signal_pct: v?.signal?.beatRatePct ?? null,
+    value: v,
+    url: l.url ?? null,
+    results_pending: !!l.resultsPending,
+    data: slimForClient(l),
+    updated_at: now,
+  };
+}
+
+/** a hollow corpus must not settle the table: above this many rows the corpus
+ *  does not know, the sync leaves them for scripts/reconcile-lots-db.ts */
+export const ORPHAN_CAP = (bookSize: number) => Math.max(200, Math.round(bookSize * 0.1));
+
+/**
+ * STEP 2, pure: what happens to the table rows that said 'upcoming' and were
+ * not refreshed by tonight's book. (Nov 29 2026) Before this, two kinds of row
+ * stayed 'upcoming' for good — ~5,970 on the audit: a row the corpus no longer
+ * carries ("unknown … left for the age sweep"), and a row the corpus still
+ * calls 'upcoming' past normalize's grace or with no close day (written back
+ * as 'upcoming' every night). The decision is planReconcile's:
+ *   settled  — full rows rebuilt from the corpus lot (sold / bought in /
+ *              withdrawn / unknown-result, or 'upcoming' + results pending
+ *              inside the 3-day grace);
+ *   orphans  — rows the corpus does not know: status-only changes (the row's
+ *              own columns are kept) once the sale day is 3 days gone, or the
+ *              row has sat untouched for a week;
+ *   twins    — alias ids, which leave the table.
+ */
+export function settleStale(stale: readonly DbRow[], lots: readonly any[], nowDate: Date = new Date()): {
+  settled: Record<string, unknown>[]; orphans: Change[]; twins: string[]; kept: Record<string, number>; reasons: Record<string, number>;
+} {
+  const now = nowDate.toISOString();
+  const lk = lookupsFromCorpus(lots, l => isServedUpcoming(l as any, nowDate));
+  // a row is stale only if the book did not refresh it: nothing here is "in the book"
+  // results_pending is read as off so a lot waiting on its result is re-written
+  // from tonight's corpus row every night, as it always was
+  const plan = planReconcile(stale.map(r => ({ ...r, status: 'upcoming', results_pending: false })), lk, nowDate);
+  const settled: Record<string, unknown>[] = [], orphans: Change[] = [], twins: string[] = [];
+  for (const c of plan.changes) {
+    if (c.action === 'delete') { twins.push(c.id); continue; }
+    if (!c.lot) { orphans.push(c); continue; }
+    // Sep 10 2026: carry the identity columns too. Postgres runs NOT NULL
+    // checks on the PROPOSED insert row before ON CONFLICT resolves to an
+    // update, so a settled payload that omits artist/title/house fails the
+    // whole batch (23502 on bonhams-31790-1 took the sync job down) even
+    // though the existing row has them. Same mapping as the upcoming row.
+    const base = rowOf(c.lot, now);
+    settled.push({
+      ...base,
+      id: c.id,
+      status: c.set!.status,
+      results_pending: c.set!.results_pending,
+      signal_label: null,          // a settled lot carries no live flag
+      signal_pct: null,
+      value: null,
+      data: { ...(base.data as Record<string, unknown>), status: c.set!.status, ...(c.set!.results_pending ? { resultsPending: true } : { resultsPending: undefined }) },
+    });
+  }
+  return { settled, orphans, twins, kept: plan.kept, reasons: countByReason(plan.changes) };
+}
+
 async function main() {
   if (!url || !key) { console.log('[sync-lots] SUPABASE_URL / SUPABASE_SERVICE_KEY not set — skipping DB sync'); return; }
   const lots = readCorpus() as any[];
@@ -99,30 +178,7 @@ async function main() {
   // (Sep 27 2026) this used to take every status==='upcoming' row — 11,708
   // pushed while upcoming.json served 7,913: ~3.8k closed-but-unresolved lots
   // sat in the DB as live. Same predicate as build-upcoming now.
-  const rows = lots.filter(l => l.id && isServedUpcoming(l)).map(l => {
-    const v = l.value ?? null;
-    return {
-      id: String(l.id),
-      artist: l.artist ?? null,
-      market: l.artist ? marketOf(String(l.artist)) : null,
-      status: l.status ?? null,
-      sale_date: dayOf(l),
-      price_usd: l.priceUsd ?? null,
-      est_low_usd: l.estLowUsd ?? l.estimateLow ?? null,
-      est_high_usd: l.estHighUsd ?? l.estimateHigh ?? null,
-      title: l.title ?? null,
-      image_url: l.imageUrl ?? null,
-      house: l.auctionHouse ?? null,
-      sport: l.sport ?? null,
-      signal_label: v?.signal?.label ?? null,
-      signal_pct: v?.signal?.beatRatePct ?? null,
-      value: v,
-      url: l.url ?? null,
-      results_pending: !!l.resultsPending,
-      data: slimForClient(l),
-      updated_at: now,
-    };
-  });
+  const rows = lots.filter(l => l.id && isServedUpcoming(l)).map(l => rowOf(l, now));
   await upsert(rows, 'upcoming');
 
   // ── 1b. ONE LOT, ONE ROW (W16, Oct 11 2026) ──────────────────────────────
@@ -150,46 +206,15 @@ async function main() {
   // Everything not refreshed above was upcoming last night and is not now.
   // Refresh each from the corpus into a SLIM settled row so its permalink
   // resolves with the outcome (the data column IS what LotPage renders).
-  const stale = await restAll(`lots?select=id&updated_at=lt.${encodeURIComponent(now)}&status=eq.upcoming`);
+  const stale = await restAll(`lots?select=id,sale_date,results_pending,updated_at&updated_at=lt.${encodeURIComponent(now)}&status=eq.upcoming`) as DbRow[];
   if (stale.length) {
-    const byId = new Map<string, any>();
     // every row NOT in tonight's served live book — incl. a closed lot still
     // 'upcoming' in the corpus (inside normalize's 3-day window before it is
-    // demoted to unknown-result), which settles as results-pending below.
-    for (const l of lots) if (l.id && !isServedUpcoming(l)) byId.set(String(l.id), l);
-    const settled: Record<string, unknown>[] = [];
-    let unknown = 0;
-    for (const r of stale) {
-      const l = byId.get(String(r.id)) ?? byId.get(String(r.id).endsWith('~') ? String(r.id).slice(0, -1) : `${r.id}~`);
-      if (!l) { unknown++; continue; }
-      // Sep 10 2026: carry the identity columns too. Postgres runs NOT NULL
-      // checks on the PROPOSED insert row before ON CONFLICT resolves to an
-      // update, so a settled payload that omits artist/title/house fails the
-      // whole batch (23502 on bonhams-31790-1 took the sync job down) even
-      // though the existing row has them. Same mapping as the upcoming row.
-      settled.push({
-        id: String(r.id),
-        artist: l.artist ?? null,
-        market: l.artist ? marketOf(String(l.artist)) : null,
-        status: l.status ?? null,
-        sale_date: dayOf(l),
-        price_usd: l.priceUsd ?? null,
-        est_low_usd: l.estLowUsd ?? l.estimateLow ?? null,
-        est_high_usd: l.estHighUsd ?? l.estimateHigh ?? null,
-        title: l.title ?? null,
-        image_url: l.imageUrl ?? null,
-        house: l.auctionHouse ?? null,
-        sport: l.sport ?? null,
-        results_pending: !!l.resultsPending || l.status === 'upcoming',
-        signal_label: null,          // a settled lot carries no live flag
-        signal_pct: null,
-        value: null,
-        url: l.url ?? null,
-        data: slimForClient(l),
-        updated_at: now,
-      });
-    }
-    console.log(`[sync-lots] ${stale.length} rows left the live book: ${settled.length} settled from the corpus, ${unknown} unknown to the corpus (left for the age sweep)`);
+    // demoted to unknown-result), which settles as results-pending. The
+    // decision is settleStale's (above); nothing is left saying 'upcoming'
+    // unless it is inside a grace window.
+    const { settled, orphans, twins, kept, reasons } = settleStale(stale, lots, new Date(now));
+    console.log(`[sync-lots] ${stale.length} rows left the live book: ${settled.length} settled from the corpus, ${orphans.length} unknown to the corpus settled as unknown-result, ${twins.length} alias twins · ${JSON.stringify(reasons)} · waiting: ${JSON.stringify(kept)}`);
     if (settled.length) {
       try { await upsert(settled, 'settled'); }
       catch (e) {
@@ -198,10 +223,23 @@ async function main() {
         const msg = (e as Error).message || '';
         if (!/23502/.test(msg)) throw e;
         const keep = settled.filter(r => r.artist && r.title && r.house);
-        const dropped = settled.filter(r => !(r.artist && r.title && r.house)).map(r => r.id);
-        console.warn(`[sync-lots] settled batch hit NOT NULL (23502); retrying without ${dropped.length} incomplete row(s): ${dropped.slice(0, 10).join(', ')}`);
+        const dropped = settled.filter(r => !(r.artist && r.title && r.house));
+        console.warn(`[sync-lots] settled batch hit NOT NULL (23502); retrying without ${dropped.length} incomplete row(s): ${dropped.slice(0, 10).map(r => r.id).join(', ')}`);
         if (keep.length) await upsert(keep, 'settled');
+        // the incomplete rows still settle: a status change on the row the
+        // table already holds (its own columns satisfy the constraint)
+        orphans.push(...dropped.map(r => ({
+          id: String(r.id), action: 'update' as const, reason: 'closed-no-result' as const,
+          set: { status: String(r.status), results_pending: !!r.results_pending, price_usd: (r.price_usd as number) ?? null, sale_date: (r.sale_date as string) ?? null },
+        })));
       }
+    }
+    const loose = [...orphans, ...twins.map(id => ({ id, action: 'delete' as const, reason: 'alias-twin' as const }))];
+    if (orphans.length > ORPHAN_CAP(rows.length) || rows.length === 0) {
+      console.error(`[sync-lots] ORPHANS NOT SETTLED: ${orphans.length} rows the corpus does not know (cap ${ORPHAN_CAP(rows.length)} for a ${rows.length}-lot book) — a hollow corpus or a backlog. Review with: tsx scripts/reconcile-lots-db.ts (dry run), then --write.`);
+    } else if (loose.length) {
+      const done = await writeChanges(loose, rest, now);
+      console.log(`[sync-lots] orphans: ${done.updated} settled, ${done.deleted} alias twins removed, ${done.skipped} skipped`);
     }
   } else {
     console.log('[sync-lots] no rows left the live book since the last sync');
@@ -239,4 +277,5 @@ async function main() {
   console.log(`[sync-lots] swept rows older than ${RETAIN_MONTHS} months: ${n(swept1)} by sale_date < ${cutDay}, ${n(swept2)} dateless by updated_at`);
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+// RAY_SKIP_MAIN lets a test import settleStale without touching the network
+if (process.env.RAY_SKIP_MAIN !== '1') main().catch(e => { console.error(e); process.exit(1); });
