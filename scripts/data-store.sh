@@ -385,7 +385,13 @@ push() {
   # baseline until DATA_PUSH_FORCE=1 resets it deliberately.
   local local_total; local_total=$(total_lots_of public/data/ray/meta.json)
   if [ "${DATA_PUSH_FORCE:-0}" != "1" ] && [ "${REMOTE_TOTAL:-0}" -gt "$local_total" ]; then
-    echo "[data-store] latest/meta.json KEPT at remote baseline (totalLots $REMOTE_TOTAL > local $local_total) — the shrink baseline never lowers without DATA_PUSH_FORCE=1"
+    # (Nov 29 2026) ONLY THE TOTAL IS KEPT. The whole file used to be kept, which froze everything else in it: with the
+    # corpus nine rows under its high-water mark, latest/meta.json stayed at Nov 26 for days, so the freshness guard
+    # compared against a three-day-old lastCrawl and the price-bleed sentinel against three-day-old signatures.
+    # Tonight's meta goes up with the larger total written into it.
+    python3 -c "import json,sys; m=json.load(open('public/data/ray/meta.json')); m['totalLots']=int(sys.argv[1]); m['baselineKeptFrom']=int(sys.argv[2]); json.dump(m,open(sys.argv[3],'w'))" "$REMOTE_TOTAL" "$local_total" "$TMP/meta-baseline.json"
+    obj_put "latest/meta.json" "$TMP/meta-baseline.json"
+    echo "[data-store] latest/meta.json written with the shrink baseline KEPT (totalLots $REMOTE_TOTAL > local $local_total; the rest is tonight's) — the baseline never lowers without DATA_PUSH_FORCE=1"
   else
     obj_put "latest/meta.json" "public/data/ray/meta.json"
   fi
