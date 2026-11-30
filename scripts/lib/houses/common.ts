@@ -51,7 +51,8 @@ export const INCREMENTAL_MODE_REASON =
 // per house, 'na' otherwise. parseErrors: lots DROPPED at parse time for a
 // missing REQUIRED field (id/title/url — see parseDrop call sites). Both feed
 // the machine-greppable `[health]` line emitted per house at the end of main().
-export const HEALTH: { expected: Record<string, number>; parseErrors: Record<string, number>; fetched: Record<string, number> } = { expected: {}, parseErrors: {}, fetched: {} };
+// challenged: pages a site's bot wall answered instead of the page (houses/waf-pass) — never counted as fetched.
+export const HEALTH: { expected: Record<string, number>; parseErrors: Record<string, number>; fetched: Record<string, number>; challenged: Record<string, number> } = { expected: {}, parseErrors: {}, fetched: {}, challenged: {} };
 
 export const noteExpected = (house: string, n: number) => {
   if (Number.isFinite(n) && n > 0) HEALTH.expected[house] = (HEALTH.expected[house] || 0) + n;

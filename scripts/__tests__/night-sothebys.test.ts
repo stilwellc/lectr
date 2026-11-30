@@ -162,3 +162,84 @@ test('resolver: sold needs a price and a currency we convert; UNSOLD is explicit
   assert.deepEqual(adjudicateSothebysHit({}, { salePrice: 500, soldStatus: 'UNSOLD' }), { kind: 'unsold' });
   assert.deepEqual(adjudicateSothebysHit({}, { salePrice: null, soldStatus: null }), { kind: 'none' });
 });
+
+// ── the first scheduled night (Nov 30 2026, run 46458068504) ──
+// [resolve] ids: 484 lot path(s) held under two ids collapsed · 61 slug id(s) renamed · wrote 69447 lots (was 70020)
+// [segment-gate] baseline rows 69918 (settled 69651, sold 69141) → new rows 69447 (settled 69207, sold 68757)
+// per-house shrink gate: lost 384 sold rows (69141 → 68757; max 200) — last-good segment kept
+// The rows below are that night's, from its change listing (the sale slug is cut at 24 characters in the log; the
+// tail is written out here): "[bought_in] USD 52,717,500 → $52,717,500 jean-michel-basquiat Museum Security
+// (Broadway Meltdown)" is the resolver CORRECTING the artist-page copy to sold, not a priced lot marked unsold.
+const NOW = `${BASE}/2026/the-now-contemporary-evening-auction/museum-security-broadway-meltdown`;
+const sold = (usd: number, over: Record<string, unknown> = {}) =>
+  ({ status: 'sold', saleDate: '2026-11-18', nativeCurrency: 'USD', currency: 'USD', realizedUsd: usd, realizedNative: usd, premiumUsd: usd, premiumNative: usd, premiumPrice: usd, priceUsd: usd, priceBasis: 'realized', ...over });
+const soldCount = (lots: Record<string, unknown>[]) => lots.filter(l => l.status === 'sold').length;
+
+test('Nov 30: the old slug row and the new path row of one sold lot fold to one sale — a second copy, counted as that', async () => {
+  const lots: Record<string, unknown>[] = [
+    // the last-good segment's row (old id), sold since the resolver first read it
+    row('sothebys-museum-security-broadway-meltdown', NOW, { title: 'Museum Security (Broadway Meltdown)', ...sold(52717500), firstSeen: '2026-10-30' }),
+    // tonight's crawl copy under the new id, which the resolver flipped from bought_in the same night
+    row('sothebys-2026-the-now-contemporary-evening-auction-museum-security-broadway-meltdown', NOW, { title: 'Museum Security (Broadway Meltdown)', ...sold(52717500), firstSeen: '2026-11-30' }),
+  ];
+  const r = dedupeSothebysIdSchemes(lots as never);
+  assert.equal(lots.length, 1);
+  assert.deepEqual([r.pairs, r.folded, r.foldedSold, r.soldTwins, r.carried.length, r.soldLost.length], [1, 1, 1, 1, 0, 0]);
+  assert.equal(lots[0].id, 'sothebys-2026-the-now-contemporary-evening-auction-museum-security-broadway-meltdown');
+  assert.equal(lots[0].status, 'sold');
+  assert.equal(lots[0].realizedUsd, 52717500);
+  assert.equal(lots[0].firstSeen, '2026-10-30');
+  assert.deepEqual(lots[0].idAliases, ['sothebys-museum-security-broadway-meltdown']);
+  // the gate is right to count it: one sold ROW fewer, no sale fewer. 384 of these in one night is the refusal above.
+  const { segmentGateVerdict } = await import('../ci/segment-gate');
+  const stats = (rows: number, settled: number, n: number) => ({ rows, upcoming: rows - settled, settled, sold: n, priced: n, medianUsd: 14494, p90Usd: 169181, topPriceShare: 0.01 });
+  const v = segmentGateVerdict(stats(69918, 69651, 69141), stats(69447, 69207, 68757));
+  assert.equal(v.ok, false);
+  assert.deepEqual(v.reasons, ['lost 384 sold rows (69141 → 68757; max 200)']);
+});
+
+test('a fold never loses a sale: the artist-page price moves onto a crawled row that has no result', () => {
+  const id = 'sothebys-2e7cc09f-1509-4fde-88f8-53d9e34088a1';
+  const mk = (keepOver: Record<string, unknown>, seedOver: Record<string, unknown> = {}) => [
+    // the sale crawler's row: a gated sale, settled by inference when the pending window lapsed
+    row(id, NOW, { status: 'bought_in', saleDate: '2026-11-18', nativeCurrency: 'USD', realizedUsd: null, priceUsd: null, estLowUsd: 40000000, ...keepOver }),
+    row('sothebys-2026-the-now-contemporary-evening-auction-museum-security-broadway-meltdown', NOW, { ...sold(52717500), ...seedOver }),
+  ] as Record<string, unknown>[];
+
+  let lots = mk({});
+  let r = dedupeSothebysIdSchemes(lots as never);
+  assert.equal(lots.length, 1);
+  assert.equal(lots[0].id, id, "the crawled row's id stands");
+  assert.equal(lots[0].status, 'sold');
+  assert.equal(lots[0].realizedUsd, 52717500);
+  assert.equal(lots[0].priceUsd, 52717500);
+  assert.equal(lots[0].priceBasis, 'realized');
+  assert.equal(lots[0].estLowUsd, 40000000, 'its own estimate stays');
+  assert.deepEqual([r.foldedSold, r.soldTwins, r.carried, r.soldLost], [1, 0, [id], []]);
+  assert.equal(soldCount(lots), 1, 'one sale before, one sale after');
+
+  // a results-pending hold is not a result either
+  lots = mk({ status: 'upcoming', resultsPending: true });
+  r = dedupeSothebysIdSchemes(lots as never);
+  assert.deepEqual([lots[0].status, lots[0].resultsPending, r.carried.length], ['sold', false, 1]);
+
+  // the house said unsold: that is a result, and it stands — the dropped record is reported, not hidden
+  lots = mk({ unsoldExplicit: true });
+  r = dedupeSothebysIdSchemes(lots as never);
+  assert.deepEqual([lots[0].status, lots[0].realizedUsd, r.carried, r.soldLost], ['bought_in', null, [], [id]]);
+
+  // another sale day, or another currency: not this lot's sale (an old slug row re-pointed at a later sale's lot)
+  lots = mk({}, { saleDate: '2025-11-18' });
+  r = dedupeSothebysIdSchemes(lots as never);
+  assert.deepEqual([lots[0].status, r.carried, r.soldLost], ['bought_in', [], [id]]);
+  lots = mk({ nativeCurrency: 'GBP' });
+  r = dedupeSothebysIdSchemes(lots as never);
+  assert.deepEqual([lots[0].status, r.soldLost], ['bought_in', [id]]);
+
+  // a withdrawn lot never becomes a sale; a sold crawled row keeps its own price
+  lots = mk({ status: 'withdrawn' });
+  assert.deepEqual([dedupeSothebysIdSchemes(lots as never).soldLost, lots[0].status], [[id], 'withdrawn']);
+  lots = mk({ ...sold(52000000) });
+  r = dedupeSothebysIdSchemes(lots as never);
+  assert.deepEqual([lots[0].realizedUsd, r.soldTwins, r.carried.length], [52000000, 1, 0]);
+});

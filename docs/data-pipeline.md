@@ -268,7 +268,8 @@ first writer's rows. Two defences, both required:
    p90 outside ×0.5–×2, one price gaining >5pt of all sold rows). The house
    keeps its last-good, `data/qa/leg-health-gate.json` records why, and the
    rest of the night publishes. `SEGMENT_SHRINK_OK=1` = a deliberate shrink
-   (a dedupe heal). Every accepted push also writes a write-once
+   (a dedupe heal); on the nightly, by hand and for one house only: the
+   `shrink_ok_house` dispatch input (`gh workflow run nightly.yml -f shrink_ok_house=sothebys`). Every accepted push also writes a write-once
    `segment-versions/<house>/<UTC>.ndjson.gz` first (the rollback ladder).
 
 ## 2. Supabase — the query layer (not the source of truth)

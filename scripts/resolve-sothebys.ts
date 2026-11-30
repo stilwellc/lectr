@@ -208,6 +208,10 @@ async function main() {
   console.log(`[resolve]   from pending: ${fromPending} · corrected from bought_in/unknown: ${flipped.length - fromPending}`);
   console.log(`[resolve] confirmed unsold (explicit UNSOLD): ${confirmedUnsold} · unmatched (untouched): ${unmatched} · titles repaired from the index: ${retitled}`);
   console.log(`[resolve] ids: ${ids.pairs} lot path(s) held under two ids collapsed · ${ids.renamed} slug id(s) renamed to the path id · ${Object.keys(ids.aliases).length} alias(es) recorded`);
+  // what the fold does to the segment's totals, said in the terms the per-house shrink gate measures (rows, sold rows)
+  console.log(`[resolve] fold: ${ids.folded} row(s) folded into their lot path's row (rows ${lots.length + ids.folded} → ${lots.length}) · ${ids.foldedSold} of them sold: ${ids.soldTwins} a second copy of a sale the kept row holds, ${ids.carried.length} whose sale moved onto a kept row that had no result, ${ids.soldLost.length} dropped against a kept row that could not take it`);
+  if (ids.carried.length) console.log(`[resolve] fold: sale carried onto ${ids.carried.slice(0, 20).join(', ')}${ids.carried.length > 20 ? ` … (+${ids.carried.length - 20})` : ''}`);
+  if (ids.soldLost.length) console.log(`::warning title=Sotheby's fold dropped ${ids.soldLost.length} sale record(s)::the kept row is explicitly unsold, withdrawn, or disagrees on day/currency: ${ids.soldLost.slice(0, 20).join(', ')}`);
   for (const f of flipped.slice(0, 25)) {
     console.log(`  ${f.lot.id.slice(0, 24)}  [${f.from}] ${f.cur} ${f.native.toLocaleString()} → $${Math.round(f.usd).toLocaleString()}  ${f.lot.artist}  ${(f.lot.title || '').slice(0, 45)}`);
   }

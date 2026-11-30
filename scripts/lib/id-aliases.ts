@@ -190,11 +190,51 @@ export function sothebysPathId(url: unknown): string | null {
 
 export const isSothebysCrawledId = (id: unknown): boolean => SOTHEBYS_CRAWLED_ID.test(String(id || ''));
 
+// A FOLD NEVER LOSES A SALE (Nov 30 2026). The first scheduled night folded 573 artist-page rows into their paths'
+// rows and the segment came out 384 sold rows short of the last-good one (69,141 → 68,757; the per-house shrink gate
+// refused it). Most of those are the second copy of a sale the kept row also holds. But the kept row is the sale
+// crawler's whatever its status, and the sale crawler is the one that cannot see a gated sale's prices (its lots
+// settle to an INFERRED bought-in — resolve-sothebys exists for that): where the artist page printed the price and
+// the crawled row has no result, the fold dropped the only record of the sale. Now the folded row's result moves onto
+// the kept row first. Not when the house itself said unsold (`unsoldExplicit`), not onto a withdrawn lot, and only
+// when the two rows agree on the sale day and the currency (a row under the old slug id may have been re-pointed at
+// another sale's lot, which is why that id was retired).
+const RESULT_FIELDS = ['realizedUsd', 'realizedNative', 'hammerUsd', 'hammerNative', 'premiumUsd', 'premiumNative', 'hammerPrice', 'premiumPrice',
+  'priceUsd', 'priceBasis', 'buyerPremiumPct', 'fxRate', 'fxAsOf'] as const;
+const soldWithPrice = (r: Row): boolean => r.status === 'sold' && (Number(r.realizedUsd) > 0 || Number(r.priceUsd) > 0);
+const dayOf = (r: Row): string => String(r.saleDate || '').slice(0, 10);
+/** Whether `keep` (no result of its own) may take the sale `seed` records. */
+export function sothebysFoldCarriesSale(keep: Row, seed: Row): boolean {
+  if (!soldWithPrice(seed) || keep.status === 'sold' || keep.status === 'withdrawn' || keep.unsoldExplicit) return false;
+  if (!dayOf(keep) || dayOf(keep) !== dayOf(seed)) return false;
+  const kc = keep.nativeCurrency ?? keep.currency, sc = seed.nativeCurrency ?? seed.currency;
+  return !kc || !sc || kc === sc;
+}
+
+export interface SothebysFold {
+  /** lot paths that held more than one row */
+  pairs: number;
+  /** lone slug-id rows renamed to their path id */
+  renamed: number;
+  /** alias → id of every row touched */
+  aliases: Record<string, string>;
+  /** rows removed (each one's facts and id live on in its path's row) */
+  folded: number;
+  /** removed rows that were sold with a price — the count the segment's sold total drops by */
+  foldedSold: number;
+  /** …of those, the kept row was already a priced sale (a second copy of one sale) */
+  soldTwins: number;
+  /** …the kept row had no result and took the folded row's (ids of the kept rows) */
+  carried: string[];
+  /** …the kept row has no result and could not take it: the house said unsold, the lot was withdrawn, or the rows
+   *  disagree on the day or the currency (ids of the kept rows). Each is a sale record the fold drops — read these. */
+  soldLost: string[];
+}
+
 /**
- * One Sotheby's lot path, one row, in place. Idempotent. Returns how many paths were collapsed (`pairs`), how many
- * lone slug-id rows were renamed to their path id (`renamed`), and the alias → id map of every row it touched.
+ * One Sotheby's lot path, one row, in place. Idempotent. See SothebysFold for what it reports.
  */
-export function dedupeSothebysIdSchemes(lots: Row[]): { pairs: number; renamed: number; aliases: Record<string, string> } {
+export function dedupeSothebysIdSchemes(lots: Row[]): SothebysFold {
   const byPath = new Map<string, number[]>();
   const heldIds = new Set<string>();
   for (let i = 0; i < lots.length; i++) {
@@ -206,7 +246,8 @@ export function dedupeSothebysIdSchemes(lots: Row[]): { pairs: number; renamed: 
   }
   const drop = new Set<number>();
   const aliases: Record<string, string> = {};
-  let pairs = 0, renamed = 0;
+  let pairs = 0, renamed = 0, foldedSold = 0, soldTwins = 0;
+  const carried: string[] = [], soldLost: string[] = [];
   const rankOf = (i: number) => STATUS_RANK[String(lots[i].status)] ?? 9;
   byPath.forEach(ix => {
     const seeds = ix.filter(i => !isSothebysCrawledId(lots[i].id));
@@ -230,6 +271,18 @@ export function dedupeSothebysIdSchemes(lots: Row[]): { pairs: number; renamed: 
     const ids = new Set<string>(aliasesOf(keep));
     for (const j of twins) {
       const t = lots[j];
+      if (soldWithPrice(t)) {
+        foldedSold++;
+        if (soldWithPrice(keep)) soldTwins++;
+        else if (sothebysFoldCarriesSale(keep, t)) {
+          for (const k of RESULT_FIELDS) keep[k] = t[k] ?? null;
+          if (t.nativeCurrency !== undefined) keep.nativeCurrency = t.nativeCurrency;
+          if (t.currency !== undefined) keep.currency = t.currency;
+          keep.status = 'sold';
+          keep.resultsPending = false;
+          carried.push(keepId);
+        } else soldLost.push(keepId);
+      }
       for (const k of FILL_FIELDS) if ((keep[k] === undefined || keep[k] === null || keep[k] === '') && t[k] !== undefined && t[k] !== null && t[k] !== '') keep[k] = t[k];
       if (typeof t.firstSeen === 'string' && (typeof keep.firstSeen !== 'string' || t.firstSeen < keep.firstSeen)) keep.firstSeen = t.firstSeen;
       ids.add(String(t.id));
@@ -272,5 +325,5 @@ export function dedupeSothebysIdSchemes(lots: Row[]): { pairs: number; renamed: 
     r.idAliases = Array.from(new Set([...aliasesOf(r), legacy])).sort();
     aliases[legacy] = String(r.id);
   });
-  return { pairs, renamed, aliases };
+  return { pairs, renamed, aliases, folded: drop.size, foldedSold, soldTwins, carried, soldLost };
 }

@@ -86,6 +86,10 @@ async function get(url: string): Promise<{ finalUrl: string; html: string } | nu
   GET_FAILS[why] = (GET_FAILS[why] || 0) + 1;
   return null;
 }
+/** A page that ANSWERED and still gave no result is a cause too. The first night the causes were printed (Nov 30) the
+ *  line read "pages failed: 126 · failed pages by cause: (none recorded)": every page had come back 200 and none held
+ *  a record the reader knows, which the tally could not say. */
+const noteUnread = (why: string): null => { GET_FAILS[why] = (GET_FAILS[why] || 0) + 1; return null; };
 
 /** Parse the FULL `window.chrComponents = {…}` assignment (onlineonly pages).
  *  Defensive: bad/missing JSON → null, never throws. */
@@ -116,9 +120,10 @@ async function fetchSaleResults(seedLotUrl: string): Promise<Map<string, RawLot>
   const lotPage = await get(seedLotUrl);
   if (!lotPage) return null;
   const ssoM = lotPage.html.match(/https:\/\/onlineonly\.christies\.com\/sso\?SaleID=\d+&(?:amp;)?SaleNumber=\d+/);
-  if (!ssoM) return null;
+  if (!ssoM) return noteUnread('lot page read, no sale link on it');
   const salePage = await get(ssoM[0].replace('&amp;', '&'));
-  if (!salePage || !/\/lots\//.test(salePage.finalUrl)) return null;
+  if (!salePage) return null;
+  if (!/\/lots\//.test(salePage.finalUrl)) return noteUnread('sale link did not lead to the sale');
   const readLots = (html: string): { lots: RawLot[]; totalPages: number } | null => {
     const d = parseChrComponents(html);
     const data = d?.lots?.data;
@@ -126,7 +131,7 @@ async function fetchSaleResults(seedLotUrl: string): Promise<Map<string, RawLot>
     return { lots: data.lots, totalPages: data.total_pages || 1 };
   };
   let page = readLots(salePage.html);
-  if (!page) return null;
+  if (!page) return noteUnread('sale page read, no lot list in it');
   if (page.totalPages > 1) { // cumulative: the last page carries the whole sale
     await sleep(300);
     const last = await get(`${salePage.finalUrl.split('?')[0]}?page=${page.totalPages}&sortby=lotnumber`);
@@ -149,9 +154,9 @@ async function fetchLotResult(url: string): Promise<RawLot | null> {
   const header = page.html.match(/window\.chrComponents\.lotHeader_\d+\s*=\s*(\{[\s\S]*?\});/);
   if (header) { try { const h = JSON.parse(header[1]); if ('price_realised' in h) return h as RawLot; } catch { /* fall through */ } }
   const d = parseChrComponents(page.html);
-  if (!d) return null;
+  if (!d) return noteUnread(`lot page read (${page.html.length < 20000 ? 'under 20 KB' : '20 KB or more'}), no embedded lot data`);
   const candidates = huntRawLots(d);
-  return candidates.find(c => objectId && (String(c.object_id || '') === objectId || String(c.url || '').includes(`/${objectId}`))) || null;
+  return candidates.find(c => objectId && (String(c.object_id || '') === objectId || String(c.url || '').includes(`/${objectId}`))) || noteUnread('lot page read, this lot not in its data');
 }
 
 /** What a result page WITHOUT a price means for a closed lot (pure; tested in night-christies.test.ts).
@@ -297,7 +302,7 @@ async function main() {
   // closed lots sat without results night after night under a green step. The exit code is set AFTER the segment is
   // written below (whatever did resolve is kept); the workflow turns it into a warning on the run page.
   const blind = stuck.length >= 10 && pagesFailed > 0.5 * stuck.length;
-  if (blind) console.log(`::error title=Christie's results are not being read::${pagesFailed} of ${stuck.length} result pages failed (${Object.entries(GET_FAILS).map(([k, n]) => `${k} × ${n}`).join(', ')}); ${unresolved} closed lot(s) still have no result`);
+  if (blind) console.log(`::error title=Christie's results are not being read::${pagesFailed} result page read(s) failed for ${stuck.length} closed lot(s) (${Object.entries(GET_FAILS).map(([k, n]) => `${k} × ${n}`).join(', ')}); ${unresolved} closed lot(s) still have no result`);
   for (const f of flipped.slice(0, 20)) {
     console.log(`  ${f.lot.id}  ${f.cur} ${f.native.toLocaleString()} → $${Math.round(f.usd).toLocaleString()}  ${f.lot.artist}  ${(f.lot.title || '').slice(0, 50)}`);
   }

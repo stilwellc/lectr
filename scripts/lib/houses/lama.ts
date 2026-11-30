@@ -5,9 +5,9 @@
  */
 import * as cheerio from 'cheerio';
 import type { AuctionLot, LotCategory } from '../../../app/types';
-import { fetchWithRetry } from '../fetch-retry';
+import { wafFetch } from './waf-pass';
 import type { ArtistConfig } from './artists';
-import { UA, isSaleDayPast, noteFetched, parseDrop, sleep, stampMoney } from './common';
+import { isSaleDayPast, noteFetched, parseDrop, sleep, stampMoney } from './common';
 import { WRIGHT_HISTORY, WRIGHT_HOUSE_SKIPS, wrightGroupHouseOf, crawlGroupItemsHtml, withKnownIds } from './wright';
 
 // ── LAMA (Los Angeles Modern Auctions) ──
@@ -37,8 +37,14 @@ export async function crawlLama(artist: ArtistConfig): Promise<AuctionLot[]> {
   // new item-card page, the group's feed on wright20.com, which lists LAMA's lots too (parseLamaItem keeps only
   // LAMA's: a card's house is the host its link points at). Neither → the old Inertia reader below.
   try {
-    let got = await crawlGroupItemsHtml(`${base}/items`, 'www.lamodern.com', 'LAMA', it => parseLamaItem(it, artist.slug));
-    if (!got && artist.wright) got = await crawlGroupItemsHtml(`https://www.wright20.com/artists/${artist.wright}/items`, 'www.wright20.com', 'LAMA via Wright', it => parseLamaItem(it, artist.slug));
+    // a page the bot wall kept is counted for LAMA's own health line and for the wright segment's leg it rides in
+    const H = ['wright', 'lama'] as const;
+    let got = await crawlGroupItemsHtml(`${base}/items`, 'www.lamodern.com', 'LAMA', it => parseLamaItem(it, artist.slug), H);
+    if ((!got || got === 'walled') && artist.wright) {
+      const viaWright = await crawlGroupItemsHtml(`https://www.wright20.com/artists/${artist.wright}/items`, 'www.wright20.com', 'LAMA via Wright', it => parseLamaItem(it, artist.slug), H);
+      if (viaWright && viaWright !== 'walled') got = viaWright; else if (viaWright === 'walled') got = 'walled';
+    }
+    if (got === 'walled') return lots; // the old page sits behind the same wall
     if (got) { noteFetched('lama'); return withKnownIds(got); }
   } catch (err) {
     console.error('  [LAMA] items page error:', err);
@@ -56,11 +62,12 @@ export async function crawlLama(artist: ArtistConfig): Promise<AuctionLot[]> {
   };
 
   try {
-    const res = await fetchWithRetry(base, { headers: { 'User-Agent': UA }, timeoutMs: 30000 });
+    const res = await wafFetch(base, ['wright', 'lama']);
+    if (res.challenged) { console.warn(`  [LAMA] artist page answered a bot challenge (HTTP ${res.status})`); return lots; }
     if (!res.ok) { console.log(`  [LAMA] HTTP ${res.status}`); return lots; }
     noteFetched('wright'); // LAMA crawls inside the wright segment's job (arms its SILENT-ZERO gate)
     noteFetched('lama');   // …and its own [health] line
-    const $ = cheerio.load(await res.text());
+    const $ = cheerio.load(res.html);
     const dataPage = $('#app').attr('data-page');
     if (!dataPage) { console.log('  [LAMA] No data-page on #app'); return lots; }
     const pd = JSON.parse(dataPage);
@@ -77,9 +84,9 @@ export async function crawlLama(artist: ArtistConfig): Promise<AuctionLot[]> {
       for (let pg = 2; pg <= cap; pg++) {
         await sleep(600);
         try {
-          const r2 = await fetchWithRetry(`${base}?page=${pg}`, { headers: { 'User-Agent': UA }, timeoutMs: 30000 });
-          if (!r2.ok) break;
-          const dp2 = cheerio.load(await r2.text())('#app').attr('data-page');
+          const r2 = await wafFetch(`${base}?page=${pg}`, ['wright', 'lama']);
+          if (!r2.ok || r2.challenged) break;
+          const dp2 = cheerio.load(r2.html)('#app').attr('data-page');
           if (!dp2) break;
           const items2 = pageItems(JSON.parse(dp2));
           if (!items2.length) break;
