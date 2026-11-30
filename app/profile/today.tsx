@@ -141,29 +141,54 @@ function ReadRow({ r, wrap = true }: { r: Row; wrap?: boolean }) {
   );
 }
 
+/** a story's caption: the lot's short title without the maker's name it
+ *  opens on ("KAWS (b. 1974) Lost Time, Alone Again…" → "Lost Time, Alone
+ *  Again…"), so three lots by one maker read as three lots */
+function storyCaption(l: AuctionLot, maker: string | null): string {
+  const t = craftTitle(l.title, l.auctionHouse);
+  if (!maker) return t;
+  const esc = maker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cut = t.replace(new RegExp(`^${esc}\\s*(\\([^)]*\\))?[\\s,:·—–-]*`, 'i'), '');
+  return cut.length >= 3 ? cut : t;
+}
+
 /** TONIGHT — the story strip: every lot of yours that hammers tonight as a
- *  round photo, its clock under it; a green ring is a lot the ENGINE reads
- *  under the market (lotSignal / a flagged pick — the same read the row's
- *  "Below market" tag wears), ink otherwise. One glance before the rows
- *  (Oct 20 photo pass). */
+ *  round photo with its SHORT TITLE under it; a green ring is a lot the
+ *  ENGINE reads under the market (lotSignal / a flagged pick — the same read
+ *  the row's "Below market" tag wears), ink otherwise. One glance before the
+ *  rows (Oct 20 photo pass).
+ *  (Nov 30) the strip's head says once what the lots share — one maker, a
+ *  house that published no hour ("time TBC") — instead of printing it under
+ *  every circle; and a strip with no photo at all is not drawn (a row of the
+ *  same initial read as broken — the rows under it carry the same lots). */
 function Tonight({ rows }: { rows: Row[] }) {
   const [open, setOpen] = useState<number | null>(null);
   if (rows.length < 2) return null;
+  if (!rows.some(r => !!imageOf(r.lot))) return null;
   const stories = rows.map(r => ({ lot: r.lot, when: r.tag, pill: r.tone === 'up' ? <SigPill dir="up">Below market</SigPill> : undefined }));
+  const makers = rows.map(r => displayMakerOf(r.lot)?.name ?? null);
+  const oneMaker = makers[0] && makers.every(m => m === makers[0]) ? makers[0] : null;
+  const allTbc = rows.every(r => r.tag === 'Time TBC');
   return (
     <>
     {open != null && <StoryViewer stories={stories} start={open} onClose={() => setOpen(null)} />}
+    <p className="lx-kicker dkx-tonight-k">
+      Tonight · {rows.length} lots{oneMaker ? ` · ${oneMaker}` : ''}{allTbc ? ' · time TBC' : ''}
+    </p>
     <div className="ck-tonight" role="group" aria-label="Hammers tonight">
       {rows.map((r, n) => {
-        const maker = displayMakerOf(r.lot)?.name;
+        const maker = makers[n];
+        const caption = storyCaption(r.lot, maker);
         return (
           <Link key={r.key} href={`/lot?id=${encodeURIComponent(r.lot.id)}`} className="ck-story"
             // a plain tap opens the story; ⌘/ctrl-click keeps the link
             onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); setOpen(n); }}
             aria-label={`${craftTitle(r.lot.title, r.lot.auctionHouse)}${maker ? `, ${maker}` : ''}`}>
-            <Thumb src={imageOf(r.lot)} label={maker || r.lot.title} size={68} round tone={r.tone === 'up' ? 'up' : 'ink'} />
-            <span className="ck-story-t">{r.tag}</span>
-            {maker && <span className="ck-story-m">{maker}</span>}
+            {/* a missing photo falls back to the TITLE's initial — three lots by one maker never read "K K K" */}
+            <Thumb src={imageOf(r.lot)} label={caption} size={68} round tone={r.tone === 'up' ? 'up' : 'ink'} />
+            <span className="ck-story-t dkx-story-cap">{caption}</span>
+            {!allTbc && <span className="ck-story-m">{r.tag === 'Time TBC' ? 'time TBC' : r.tag}</span>}
+            {!oneMaker && maker && <span className="ck-story-m">{maker}</span>}
           </Link>
         );
       })}
@@ -175,7 +200,7 @@ function Tonight({ rows }: { rows: Row[] }) {
 function Head({ label }: { label: string }) {
   return (
     <div className="ck-reads-head">
-      <span className="kicker">{label}</span>
+      <span className="lx-kicker">{label}</span>
       <i className="ck-reads-rule" />
     </div>
   );

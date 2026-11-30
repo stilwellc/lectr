@@ -13,7 +13,7 @@ import { toneOf } from '../utils';
  */
 export interface RecordCell {
   k: string;
-  /** the 27px numeral — a static print or a CountUp, both inherit the ink */
+  /** the 28px numeral — a static print or a CountUp, both inherit the ink */
   v: React.ReactNode;
   /** the small caption under the numeral — string or a live link */
   sub?: React.ReactNode;
@@ -56,19 +56,21 @@ export default function RecordBand({
           padding: var(--card-pad);
           min-width: 0;
         }
+        /* the system stat cell's voice (lectr-system .lx-stat), in the
+           paper ramp: quiet label, light tabular figure, basis line */
         .ray-recband-k {
           color: var(--paper-muted);
-          font-size: 12.5px; font-weight: 400;
-          letter-spacing: 0;
+          font-size: 13px; font-weight: 400;
+          letter-spacing: 0; line-height: 1.35;
           margin-bottom: 8px;
         }
         .ray-recband-v {
-          font-family: var(--font-mono), monospace;
-          font-size: 27px; font-weight: 500;
-          letter-spacing: -0.02em; line-height: 1.1;
+          font-family: var(--font-sans), sans-serif;
+          font-size: 28px; font-weight: 330;
+          letter-spacing: -0.02em; line-height: 1.05;
           font-variant-numeric: tabular-nums;
         }
-        .ray-recband-s { color: var(--paper-muted); font-size: 11.5px; margin-top: 6px; }
+        .ray-recband-s { color: var(--paper-muted); font-size: 12.5px; line-height: 1.45; margin-top: 6px; }
         .ray-recband-s a { color: inherit; text-underline-offset: 3px; }
         @media (max-width: 899px) {
           /* 2x2: reserve two label lines so the numerals share a baseline */
@@ -79,7 +81,7 @@ export default function RecordBand({
       {/* certificate double rule + microcap title row */}
       <div style={{ borderTop: '2px solid currentColor', marginBottom: 2 }} />
       <div style={{ borderTop: '1px solid var(--paper-line)', marginBottom: 10 }} />
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 16, fontSize: 12.5, fontWeight: 500, marginBottom: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 16, flexWrap: 'wrap', fontSize: 13, fontWeight: 500, marginBottom: 10 }}>
         <span>{title}</span>
         {context && <span style={{ color: 'var(--paper-muted)', fontWeight: 400, textAlign: 'right' }}>{context}</span>}
       </div>

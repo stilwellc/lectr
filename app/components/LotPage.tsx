@@ -15,11 +15,11 @@ import { useSavedLots } from '../hooks/useSavedLots';
 import { useLearnVisit } from '../lib/recs-signals';
 import { useRefs } from '../hooks/useRefs';
 import { safeHref } from '../lib/safe-href';
-import { closeDayOf, isLiveUpcoming, localToday, splitTitle, deglue, formatDate, craftTitle, httpsImg, sizedImg, cleanText, getUpcomingCounts, houseColors, refLabel } from '../utils';
+import { closeDayOf, isLiveUpcoming, localToday, splitTitle, deglue, formatDate, craftTitle, httpsImg, sizedImg, cleanText, getUpcomingCounts, refLabel } from '../utils';
 import { isSportsScienceObject, FORM_LABEL, signalMagnitude, scienceReferenceBand, cultureReferenceBand, contextComps } from '../lib/comps';
 import { enginePoolOf } from '../lib/engine-pool';
 import { lotFace, fmtFace, liveBidUsd, medianRowId, FACE_LABEL, projectedCloseFace, splitOtherWorks, otherWorksLabel, otherWorksCount, formNoun } from '../lib/lot-face';
-import { lotAllInFactor } from '../lib/premiums';
+import { lotAllInFactor, lotHammerFromAllIn } from '../lib/premiums';
 import { lotFloor } from '../lib/verdict';
 import { formatEstimate, lotSignal, confidenceMeter } from './LotCard';
 import { daysWord, Colophon } from './Terminal';
@@ -37,20 +37,20 @@ import { parseCard } from '../lib/cards';
 import { editionIdentityKey, isEditionLot } from '../lib/identity';
 import { addLotToCalendar } from '../lib/remind';
 import { closeMs as houseCloseMs, closeIsTimed } from '../lib/house-tz';
-import DecisionLine, { decisionLineShows } from './DecisionLine';
 import { decisionOf } from '../lib/lot-face';
 import { ladderBasisText, rungView, valueRowFlags } from '../lib/card-record';
 import { COPY_BTN_STYLE_ID, COPY_BTN_CSS, LOTPAGE_CSS } from './lotpage-css';
 
 /**
  * LotPage — one lot as a CATALOGUE PAGE in the north-star grammar: the
- * matted photograph plate (monogram fallback, CallPlate's pattern) beside a
- * certificate column — quiet sentence-case head, light-display title, the
- * ns-byline provenance ledger (House / Hammers / the money / Category), the
- * engine's read as a compact ns-cell-color face (lamp-lawful: up only for a
- * real Below Market call, ink otherwise), dotted .ns-ledger-row spec rows,
- * the comp pool as dotted ledger rows under kicker + light headline plates,
- * and the CTA row (view at house / save / copy permalink). Serves BOTH
+ * photograph plate (monogram fallback) beside a certificate column — quiet
+ * sentence-case head, the light title (printed once), the facts row in the
+ * system stat grammar (House / Hammers / the money / Category), THE VERDICT
+ * as one plate (green for a below-market call, red for above, ink for a
+ * value with no call): label, figure and ONE money rail (ask, walk-away,
+ * live bid, comps, the likely range — hammer basis), one status sentence
+ * for where the bid sits against the walk-away, the action pills, dotted
+ * .ns-ledger-row spec rows, and the comp pool as ledger rows. Serves BOTH
  * permalink shapes:
  *   /lot?id=<id>        — universal client resolution from the served data
  *   /lot/<id> (static)  — the flagged set, prerendered with initialLot so the
@@ -104,7 +104,7 @@ export function lotPermalink(id: string): string {
 }
 
 /** The share affordance: copies the universal permalink, confirms for 1.5s.
-    Butter outline — the accent family, never green/red. */
+    The quiet pill skin (lotpage-css COPY_BTN_CSS) — never gold, never green/red. */
 export function CopyLinkButton({ id, style, compact }: {
   id: string; style?: React.CSSProperties;
   /** "Copy" — the lot page's five-button row fits one desktop line */
@@ -261,7 +261,7 @@ function TrailRow({ id, when, house, title, img, price, note }: {
       <span className="lectr-lot-comp-t">
         <span className="lectr-lot-comp-title" style={{ display: 'block' }}>{title ? craftTitle(title) : when}</span>
         <span className="lectr-lot-comp-meta" style={{ display: 'block' }}>
-          {house && <span style={{ color: houseColors[house] || 'var(--color-text-faint)', fontWeight: 600 }}>{house}</span>}
+          {house && <span>{house}</span>}
           {title ? `${house ? ' · ' : ''}${when}` : house ? '' : (note ?? 'same card, same grade')}
         </span>
       </span>
@@ -273,31 +273,48 @@ function TrailRow({ id, when, house, title, img, price, note }: {
     : <span className="lectr-lot-comp" style={{ cursor: 'default' }}>{inner}</span>;
 }
 
-/** THE REFERENCE'S OWN RECORD — a watch lot whose reference has a dossier
-    (refs.json) shows that reference's most recent sales beside the
-    certificate: the exact model, every house, realized prices. Identity is
-    the dossier's own (maker + reference, ref-path codec both sides — the
-    ReferenceRow's existence test), never similarity. */
-function ReferenceSales({ maker, reference, selfId, quietMedian }: {
-  maker: string; reference: string; selfId: string;
-  /** (W23) the page already prints this lot's comps median — the dossier's
-   *  all-sales median (every metal, every dial: Daytona 6265 "$59K median ·
-   *  150 sales" over a gold lot's "$78K" comps median) would be a second
-   *  median for the same question; the count stays */
-  quietMedian?: boolean;
-}) {
+/** the reference's dossier entry and its recent sales (refs.json) — one read
+    for the record section and the comps section's dossier link */
+function useRefRecord(maker: string, reference: string, selfId: string) {
   const { refs } = useRefs();
   const entry = useMemo(
     () => refs?.find(r => r.maker === maker && encodeRefPath(r.ref) === encodeRefPath(reference)) || null,
     [refs, maker, reference],
   );
   const rows = useMemo(() => (entry?.recent || []).filter(r => r.id !== selfId && r.p > 0).slice(0, 8), [entry, selfId]);
-  if (!entry || !rows.length) return null;
+  return { entry, rows };
+}
+
+/** the reference record's rows are the very sales the comps list prints */
+function sameAsComps(rows: readonly { id: string }[], compIds: readonly string[]): boolean {
+  if (!rows.length || !compIds.length) return false;
+  const ids = new Set(compIds);
+  return rows.every(r => ids.has(String(r.id)));
+}
+
+/** THE REFERENCE'S OWN RECORD — a watch lot whose reference has a dossier
+    (refs.json) shows that reference's most recent sales beside the
+    certificate: the exact model, every house, realized prices. Identity is
+    the dossier's own (maker + reference, ref-path codec both sides — the
+    ReferenceRow's existence test), never similarity. */
+function ReferenceSales({ maker, reference, selfId, quietMedian, compIds }: {
+  maker: string; reference: string; selfId: string;
+  /** (W23) the page already prints this lot's comps median — the dossier's
+   *  all-sales median (every metal, every dial: Daytona 6265 "$59K median ·
+   *  150 sales" over a gold lot's "$78K" comps median) would be a second
+   *  median for the same question; the count stays */
+  quietMedian?: boolean;
+  /** (Nov 30) the ids the comps list prints: when these rows ARE those rows
+   *  the page lists them once (the comps), with a link to the dossier there */
+  compIds: readonly string[];
+}) {
+  const { entry, rows } = useRefRecord(maker, reference, selfId);
+  if (!entry || !rows.length || sameAsComps(rows, compIds)) return null;
   return (
     <section className="lectr-lot-comps lectr-lot-record ns-plate" aria-label="This reference, recent sales">
       <div className="lectr-lot-shead">
         <div>
-          <span className="ns-kicker">{refLabel(reference)}</span>
+          <span className="lx-kicker">{refLabel(reference)} · all-in realized</span>
           <h2 className="lectr-lot-h2">This reference, recent sales</h2>
         </div>
         <span className="lectr-lot-shctx">
@@ -316,6 +333,147 @@ function ReferenceSales({ maker, reference, selfId, quietMedian }: {
         The {refLabel(reference)} dossier <Flick size={10} />
       </Link>
     </section>
+  );
+}
+
+/** the comps list's foot on a watch lot whose reference record is these same
+    sales: the one list stands, and this is the way to the reference's dossier */
+function RefDossierLink({ maker, reference, selfId, compIds }: {
+  maker: string; reference: string; selfId: string; compIds: readonly string[];
+}) {
+  const { entry, rows } = useRefRecord(maker, reference, selfId);
+  if (!entry || !sameAsComps(rows, compIds)) return null;
+  return (
+    <Link href={`/ref/${maker}/${encodeRefPath(reference)}`} className="lectr-lot-more">
+      These are this reference&rsquo;s recent sales. The {refLabel(reference)} dossier, {entry.n.toLocaleString()} {entry.n === 1 ? 'sale' : 'sales'} on file <Flick size={10} />
+    </Link>
+  );
+}
+
+/** a sale name the feed cut mid-phrase ("… Featuring Sports, Encapsulation
+    and") ends at its last separator, never on a dangling connective; a whole
+    name prints whole */
+const DANGLING = /(?:[,;:&—–-]|\b(?:and|or|of|the|for|with|from|featuring|including))\s*$/i;
+function saleNameWhole(raw: string | null | undefined): string {
+  let s = cleanText(raw || '').replace(/[\s.…]+$/, '').trim();
+  if (!s || !DANGLING.test(s)) return s;
+  const cut = Math.max(s.lastIndexOf(', '), s.lastIndexOf('; '), s.lastIndexOf(': '), s.lastIndexOf(' — '), s.lastIndexOf(' – '), s.lastIndexOf(' - '), s.lastIndexOf(' | '));
+  if (cut >= 12) s = s.slice(0, cut).trim();
+  for (let i = 0; i < 4 && DANGLING.test(s); i++) s = s.replace(DANGLING, '').trim();
+  return s;
+}
+
+/* ── THE VERDICT RAIL (Nov 30 2026) ───────────────────────────────────────
+   The page printed the call ("+66%", comps against the ask), the lectr
+   value, the likely range and the walk-away as separate text lines, and they
+   could contradict in the reading (a $1.6K bid under a green "below market"
+   plate over "worth up to $1.1K"). They are one picture: every figure on ONE
+   money axis, hammer basis, positions linear in dollars — the ask (the
+   estimate midpoint as this house clears it), the walk-away, the live bid,
+   the comps median before premium, and the likely range as a soft bar. Every
+   figure is lot-face's (or the lot's own estimate / bid); nothing is derived
+   here but the positions. A missing figure has no tick; under two, no rail. */
+type RailKey = 'bid' | 'walk' | 'ask' | 'comps' | 'likely';
+interface RailItem { key: RailKey; short: string; long: string; usd: number; text: string }
+interface RailLabel extends RailItem { x: number; anchor: 'start' | 'mid' | 'end'; side: 'up' | 'dn'; lane: number }
+interface RailModel {
+  ticks: (RailItem & { x: number })[];
+  bar: { x: number; w: number } | null;
+  labels: RailLabel[];
+  legend: RailItem[];
+  up: number; dn: number;
+}
+const RAIL_LANE = 22, RAIL_BAND = 20;
+const RAIL_LANES: { side: 'up' | 'dn'; lane: number }[] = [
+  { side: 'up', lane: 0 }, { side: 'dn', lane: 0 }, { side: 'up', lane: 1 }, { side: 'dn', lane: 1 }, { side: 'up', lane: 2 }, { side: 'dn', lane: 2 },
+];
+const pct2 = (n: number) => Math.round(n * 100) / 100;
+
+function railOf({ ask, askAdjusted, walk, bid, comps, likely }: {
+  ask: number | null; askAdjusted: boolean; walk: number | null; bid: number | null; comps: number | null;
+  likely: { lo: number; hi: number } | null;
+}): RailModel | null {
+  const ok = (n: number | null): n is number => n != null && isFinite(n) && n > 0;
+  const pts: RailItem[] = [];
+  // the order labels are placed in: the two the decision turns on take the lanes nearest the rail
+  if (ok(bid)) pts.push({ key: 'bid', short: 'bid', long: 'live bid', usd: bid, text: fmtFace(bid) });
+  if (ok(walk)) pts.push({ key: 'walk', short: 'walk-away', long: 'walk-away (lectr’s max bid)', usd: walk, text: fmtFace(walk) });
+  if (ok(ask)) pts.push({
+    key: 'ask', short: askAdjusted ? 'adj. ask' : 'ask',
+    long: askAdjusted ? 'adj. ask (the estimate midpoint as this house clears it)' : 'ask (the estimate midpoint)',
+    usd: ask, text: fmtFace(ask),
+  });
+  if (ok(comps)) pts.push({ key: 'comps', short: 'comps', long: 'comps median, before premium', usd: comps, text: fmtFace(comps) });
+  const band = likely && ok(likely.lo) && ok(likely.hi) && likely.hi >= likely.lo ? likely : null;
+  if (pts.length + (band ? 1 : 0) < 2) return null;
+  const all = [...pts.map(p => p.usd), ...(band ? [band.lo, band.hi] : [])];
+  const lo = Math.min(...all), hi = Math.max(...all);
+  // a little under the lowest, a little over the highest
+  const pad = hi > lo ? (hi - lo) * 0.08 : hi * 0.1;
+  const a0 = Math.max(0, lo - pad), a1 = hi + pad;
+  const X = (v: number) => pct2(((v - a0) / (a1 - a0)) * 100);
+  const ticks = pts.map(p => ({ ...p, x: X(p.usd) }));
+  const bar = band ? { x: X(band.lo), w: Math.max(0.6, pct2(X(band.hi) - X(band.lo))) } : null;
+  const items: (RailItem & { x: number })[] = [...ticks];
+  if (band && bar) {
+    items.push({ key: 'likely', short: 'likely', long: 'likely range for the hammer', usd: band.lo, text: `${fmtFace(band.lo)}–${fmtFace(band.hi)}`, x: pct2(bar.x + bar.w / 2) });
+  }
+  // labels sit above and below the rail and never overlap: each takes the
+  // first lane (nearest first, alternating sides) its estimated width is free in
+  const taken: [number, number][][] = RAIL_LANES.map(() => []);
+  const labels: RailLabel[] = items.map(it => {
+    const w = Math.min(100, (it.short.length + it.text.length + 1) * 1.6 + 5);
+    let s = it.x - w / 2;
+    let anchor: RailLabel['anchor'] = 'mid';
+    if (s < 0) { s = 0; anchor = 'start'; } else if (s + w > 100) { s = 100 - w; anchor = 'end'; }
+    const e = s + w;
+    let at = RAIL_LANES.findIndex((_, i) => taken[i].every(([a, b]) => e + 1.5 <= a || s >= b + 1.5));
+    if (at < 0) at = RAIL_LANES.length - 1;
+    taken[at].push([s, e]);
+    return { ...it, anchor, side: RAIL_LANES[at].side, lane: RAIL_LANES[at].lane };
+  });
+  const depth = (side: 'up' | 'dn') => labels.reduce((m, l) => (l.side === side ? Math.max(m, l.lane + 1) : m), 0);
+  return { ticks, bar, labels, legend: [...items].sort((a, b) => a.usd - b.usd), up: depth('up'), dn: depth('dn') };
+}
+
+function VerdictRail({ m }: { m: RailModel }) {
+  const railY = m.up * RAIL_LANE + RAIL_BAND / 2;
+  const plot = { '--rail-h': `${m.up * RAIL_LANE + RAIL_BAND + m.dn * RAIL_LANE}px`, '--rail-y': `${railY}px` } as React.CSSProperties;
+  return (
+    <div className="lectr-lot-rail" data-rail>
+      <span className="sr-only">
+        One money axis, hammer basis: {m.legend.map(l => `${l.long} ${l.text}`).join('; ')}.
+      </span>
+      <div className="lectr-lot-rail-plot" style={plot} aria-hidden>
+        <span className="lectr-lot-rail-axis" />
+        {m.bar && <span className="lectr-lot-rail-bar" style={{ left: `${m.bar.x}%`, width: `${m.bar.w}%` }} />}
+        {m.ticks.map(t => (
+          <span key={t.key} className="lectr-lot-rail-tick" data-tick={t.key} style={{ left: `${t.x}%` }}>
+            <i className={`lectr-lot-g is-${t.key}`} />
+          </span>
+        ))}
+        {m.labels.map(l => {
+          const top = l.side === 'up' ? (m.up - 1 - l.lane) * RAIL_LANE : m.up * RAIL_LANE + RAIL_BAND + l.lane * RAIL_LANE;
+          const pos: React.CSSProperties = l.anchor === 'start' ? { left: 0, top } : l.anchor === 'end' ? { right: 0, top } : { left: `${l.x}%`, top };
+          return (
+            <span key={l.key} className="lectr-lot-rail-lab" data-anchor={l.anchor} title={`${l.long} ${l.text}`} style={pos}>
+              <i className={`lectr-lot-g is-${l.key}`} />
+              <span>{l.short} <b>{l.text}</b></span>
+            </span>
+          );
+        })}
+      </div>
+      <ul className="lectr-lot-rail-legend">
+        {m.legend.map(l => (
+          <li key={l.key}>
+            <span className="g" aria-hidden><i className={`lectr-lot-g is-${l.key}`} /></span>
+            <span>{l.long}</span>
+            <b>{l.text}</b>
+          </li>
+        ))}
+      </ul>
+      <span className="lectr-lot-rail-basis">One axis, in dollars at the hammer (before buyer&rsquo;s premium).</span>
+    </div>
   );
 }
 
@@ -361,7 +519,7 @@ function NotOnTheBook({ id }: { id: string }) {
   return (
     <div className="lectr-lot rail" style={{ paddingTop: 60, paddingBottom: 100, textAlign: 'center' }}>
       <style dangerouslySetInnerHTML={{ __html: LOTPAGE_CSS }} />
-      <span className="ns-kicker" style={{ marginBottom: 14, fontVariantNumeric: 'tabular-nums' }}>
+      <span className="lx-kicker" style={{ marginBottom: 14, fontVariantNumeric: 'tabular-nums' }}>
         {id ? `no. ${id}` : 'no lot number'}
       </span>
       <h1 style={{ fontSize: 'clamp(26px, 4vw, 36px)', fontWeight: 340, letterSpacing: '-0.02em', color: 'var(--color-fg)', margin: '0 0 10px' }}>
@@ -370,7 +528,7 @@ function NotOnTheBook({ id }: { id: string }) {
       <p style={{ fontSize: 13.5, color: 'var(--color-text-muted)', maxWidth: 420, margin: '0 auto 26px', lineHeight: 1.55 }}>
         It may have left the tape — concluded sales roll off as the crawl moves on — or the link may be misprinted.
       </p>
-      <Link href="/" className="ray-call-btn ray-call-btn-primary" style={{ textDecoration: 'none' }}>
+      <Link href="/" className="lx-pill lx-pill--ink">
         Back to the tape <Flick size={11} />
       </Link>
     </div>
@@ -818,7 +976,13 @@ export default function LotPage({ lotId, initialLot }: {
   const compsNeedCorpus = !rowsSettled && (poolPartial || needEvidence || (!band && !called) || (!!called && called.pool.length === 0));
   // (W11) a print also asks for its maker's rows once the reader reaches the
   // comps — the same edition's own record reads over them
-  const compsSentinel = useVisibilityTrigger(requestPool, { rootMargin: '0px 0px -180px 0px', enabled: (compsNeedCorpus || (!!editionKey && !rowsSettled)) && pack !== undefined });
+  // (Nov 30) NO ENGINE READ: no value, no walk-away, no call, no sold band, no
+  // same-card record — the page says so once, where the verdict would be. Its
+  // comps block has nothing stamped to paint first, so it asks for its rows as
+  // soon as it is near the screen (the -180px gate left "Loading comparable
+  // sales…" standing under the fold line on a short certificate).
+  const noRead = !!lot && isUpcoming && !!face && !face.value && !face.maxBid && !sig && !band && !(face.card && face.card.n > 0);
+  const compsSentinel = useVisibilityTrigger(requestPool, { rootMargin: noRead ? '0px 0px 400px 0px' : '0px 0px -180px 0px', enabled: (compsNeedCorpus || (!!editionKey && !rowsSettled)) && pack !== undefined });
 
   // ── resolution states ─────────────────────────────────────────────────
   if (!lot) {
@@ -838,8 +1002,8 @@ export default function LotPage({ lotId, initialLot }: {
             {(fullError || archive.archiveError) && lotId && (
               <div className="rail" style={{ textAlign: 'center', paddingBottom: 60, marginTop: -60 }}>
                 <button
-                  className="ray-call-btn ray-call-btn-quiet"
-                  style={{ cursor: 'pointer' }}
+                  type="button"
+                  className="lx-pill"
                   onClick={() => {
                     if (fullError) retryFullLoad();
                     if (archive.archiveError) { setArchive(a => ({ ...a, archiveError: false })); retryArchiveLoad(); }
@@ -874,7 +1038,6 @@ export default function LotPage({ lotId, initialLot }: {
   // the nightly matches (app/lib/lot-follow; null: nothing named to follow)
   const lotFollow = lotFollowOf(lot);
   const isSold = lot.status === 'sold' || lot.status === 'bought_in';
-  const houseColor = houseColors[lot.auctionHouse] || 'var(--color-text-secondary)';
   // (Oct 6 2026, wave 3) the calibrated odds print only on a BELOW call: on
   // an above / at read the bucket's beat rate is not a rate "of flags like
   // this" (and an uncalibrated read carries 0) — suppressed, never reworded
@@ -884,7 +1047,9 @@ export default function LotPage({ lotId, initialLot }: {
   // how often lots priced like this beat their estimate
   const aboveBeatRate = lot.value?.signal?.label?.startsWith('above') && (lot.value.signal.beatRatePct || 0) > 0
     ? lot.value.signal.beatRatePct : null;
-  const caption = `${lot.lotNumber != null ? `Lot ${lot.lotNumber} · ` : ''}${lot.auctionHouse}${lot.saleName ? ` · ${cleanText(lot.saleName)}` : ''}`;
+  // the sale's name whole, or cut at a separator — never mid-phrase
+  const saleName = saleNameWhole(lot.saleName);
+  const caption = `${lot.lotNumber != null ? `Lot ${lot.lotNumber} · ` : ''}${lot.auctionHouse}${saleName ? ` · ${saleName}` : ''}`;
   // poolPartial (above): an engine pool that resolved only PART of its stamped
   // ids is the same fault as a client read — the rows under an honest
   // "N comparable sales" head would be a silent subset. (An EMPTY pool is
@@ -907,10 +1072,15 @@ export default function LotPage({ lotId, initialLot }: {
   const otherSplit = splitOtherWorks(compRows, !band && called && enginePool ? face?.comps?.other : null);
   const headSameN = headCalled && !band && enginePool && face?.comps && otherSplit.other.length ? face.comps.sameN : headCalled?.n ?? 0;
   const medRowId = !band && compsMed != null && face?.comps && enginePool ? medianRowId(compRows, compsMed) : null;
-  const compRow = (comp: AuctionLot, i: number) => (
+  const otherIdSet = new Set(otherSplit.other.map(r => r.id));
+  // the median row sits under "other works, for context": said plainly
+  const medInOther = medRowId != null && otherIdSet.has(medRowId);
+  const compRow = (comp: AuctionLot, i: number) => {
+    const isMed = comp.id === medRowId;
+    return (
     // safe-href: undefined renders a non-navigating row — the
     // comp's facts still read, no javascript:-shaped click
-    <a key={comp.id} href={safeHref(comp.url)} target="_blank" rel="noopener noreferrer" className="lectr-lot-comp">
+    <a key={comp.id} href={safeHref(comp.url)} target="_blank" rel="noopener noreferrer" className={`lectr-lot-comp${isMed ? ' is-median' : ''}`} data-median={isMed ? '' : undefined}>
       <span className="lectr-lot-comp-i">{i + 1}</span>
       <span className="lectr-lot-comp-thumb" aria-hidden>
         <span>{(craftTitle(comp.title) || '?').charAt(0)}</span>
@@ -921,11 +1091,8 @@ export default function LotPage({ lotId, initialLot }: {
       <span className="lectr-lot-comp-t">
         <span className="lectr-lot-comp-title" style={{ display: 'block' }}>{craftTitle(comp.title)}</span>
         <span className="lectr-lot-comp-meta" style={{ display: 'block' }}>
-          <span style={{ color: houseColors[comp.auctionHouse] || 'var(--color-text-faint)', fontWeight: 600 }}>{comp.auctionHouse}</span>
+          {comp.auctionHouse}
           {' · '}{formatDate(comp.saleDate, { month: 'short', year: 'numeric' })}
-          {/* (r8) the weighted median IS one of these sales — name
-              it (W23: ahead of the medium, which the ellipsis cuts) */}
-          {comp.id === medRowId ? ' · the median' : ''}
           {(() => {
             // a medium the title already carries (Christie's rows
             // echo the secondary title there) is not printed twice
@@ -934,9 +1101,15 @@ export default function LotPage({ lotId, initialLot }: {
           })()}
         </span>
       </span>
-      <span className="lectr-lot-comp-p">{comp.priceUsd ? fmtFace(comp.priceUsd) : '—'}</span>
+      <span className="lectr-lot-comp-p">
+        {comp.priceUsd ? fmtFace(comp.priceUsd) : '—'}
+        {/* (r8) the weighted median IS one of these sales — the row is
+            marked (a faint wash) and says so beside its price */}
+        {isMed && <span className="lectr-lot-comp-tag">{otherIdSet.has(comp.id) ? 'median · other work' : 'median'}</span>}
+      </span>
     </a>
-  );
+    );
+  };
   const formLabel = (band && ((FORM_LABEL as Record<string, string>)[band.form] || band.form))
     || (headCalled?.form && (FORM_LABEL as Record<string, string>)[headCalled.form])
     || 'sales';
@@ -946,7 +1119,27 @@ export default function LotPage({ lotId, initialLot }: {
   // an empty generic pool must not print "No comparable sales clear the
   // gates" under a "This card — N sales" row — a self-contradiction.
   const isCardComp = lot.value?.basis === 'card-comp' && (lot.cardComps?.n ?? 0) > 0;
-  const hideComps = isCardComp && compRows.length === 0;
+  // rows on their way (the pool, the evidence file, the archive tier)
+  const listPending = compsPending || (isSportsScienceObject(lot) && wantsArchive && !archive.archiveLoaded && !archive.archiveError);
+  // (Nov 30) a lot with no engine read says "no comparable sales clear the
+  // gates" once, at the top — an empty comps block under it said it again
+  const hideComps = (isCardComp && compRows.length === 0)
+    || (noRead && !listPending && compRows.length === 0 && !fullError);
+  // ONE PHRASING FOR THE COUNT: "9 of 17 comparable prints + 1 other work" —
+  // the rows listed of the pool's comparables, then the engine's other works
+  const sameShown = otherSplit.same.length;
+  const otherTail = otherSplit.other.length ? ` + ${otherWorksCount(otherSplit.other.length)}` : '';
+  const compsHead = band
+    ? `${!listPending && compRows.length > 0 && compRows.length < band.n ? `${compRows.length} of ` : ''}${band.n} comparable ${formLabel}`
+    : headCalled
+      ? headCalled.kind === 'edition'
+        ? `This exact work, sold ${headCalled.n} ${headCalled.n === 1 ? 'time' : 'times'}`
+        : otherSplit.other.length && !sameShown
+          ? `No comparable ${formLabel}${otherTail}`
+          : `${sameShown && sameShown < headSameN ? `${sameShown} of ` : ''}${headSameN} comparable ${formNoun(formLabel, headSameN)}${otherTail}`
+      : !listPending && compRows.length > 0
+        ? `${compRows.length} comparable ${compRows.length === 1 ? 'sale' : 'sales'}`
+        : 'Comparable sales';
   // a withdrawn lot never went under the hammer: no ask, no "hammered"
   const isWithdrawn = lot.status === 'withdrawn';
   // a live lot a reader can still act on (not withdrawn, not past its hammer)
@@ -981,6 +1174,65 @@ export default function LotPage({ lotId, initialLot }: {
   const editionMed = editionRows.length >= 3
     ? (() => { const v = editionRows.map(r => r.priceUsd!).sort((a, b) => a - b); const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; })()
     : null;
+  /* ── THE VERDICT (Nov 30 2026): one plate, one rail, one sentence ──────
+     'call'  the engine's flag against a printed estimate (green below
+             market, red above — good or bad for the reader);
+     'value' a valued lot with no call (or no estimate to call against): the
+             lectr value on an ink plate;
+     null    no plate (a sold lot; no engine read — `noRead` says that once). */
+  const hasEst = !!(lot.estimateLow || lot.estimateHigh);
+  const plateKind: 'call' | 'value' | null = isUpcoming && sig && hasEst ? 'call' : isUpcoming && face?.value ? 'value' : null;
+  // every rail figure is hammer-basis USD: lot-face's, or the lot's own estimate / bid
+  const walkUsd = face?.maxBid && face.maxBid.hammer > 0 ? face.maxBid.hammer : null;
+  const bidUsd = isActionable ? liveBidUsd(lot) : null;
+  const estMid = (() => {
+    const lo = lot.estLowUsd ?? lot.estimateLow ?? lot.estHighUsd ?? lot.estimateHigh ?? null;
+    const hi = lot.estHighUsd ?? lot.estimateHigh ?? lo;
+    return lo && hi ? (lo + hi) / 2 : null;
+  })();
+  // the ask the call divides by (the midpoint × this house's habit); without a call, the midpoint itself
+  const askUsd = face?.call?.askAdj ?? (estMid ? Math.round(estMid) : null);
+  const askAdjusted = !!(face?.call?.askAdj && estMid && Math.abs(face.call.askAdj / estMid - 1) >= 0.005);
+  // the comps median before premium — the call's own numerator
+  const compsHammer = face?.call?.compsHammer
+    ?? (face?.comps && enginePool ? Math.round(lotHammerFromAllIn(lot, face.comps.med)) : null);
+  const rail = plateKind
+    ? railOf({ ask: askUsd, askAdjusted, walk: walkUsd, bid: bidUsd, comps: compsHammer, likely: face?.value ? { lo: face.value.lo, hi: face.value.hi } : null })
+    : null;
+  // a house that runs its lots as bid sales, as far as the page can tell (the byline's "Current bid" rule)
+  const bidSale = lot.auctionHouse === 'Goldin' || lot.bidCount != null || !(lot.estimateLow && lot.estimateHigh);
+  // THE ONE STATUS SENTENCE — where the bid sits against the walk-away. Read
+  // at the reader's clock (after mount: the SSG HTML was built on another
+  // day). A bid lectr cannot read in dollars makes no claim either way.
+  const status: { passed: boolean; node: React.ReactNode } | null = (() => {
+    if (!isActionable || !mounted || walkUsd == null) return null;
+    const x = fmtFace(walkUsd);
+    if (bidUsd == null) {
+      if ((lot.currentBid || 0) > 0) return null;
+      return { passed: false, node: <>{bidSale ? 'No bids yet.' : 'No bid is published for this lot.'} lectr&rsquo;s walk-away is {x}.</> };
+    }
+    const b = fmtFace(bidUsd);
+    if (bidUsd > walkUsd) {
+      return {
+        passed: true,
+        node: <>The bid ({b}) has passed lectr&rsquo;s walk-away ({x}).{plateKind === 'call' ? ' The call above is against the estimate, not the bid.' : ''}</>,
+      };
+    }
+    if (bidUsd === walkUsd) return { passed: false, node: <>The bid ({b}) is at lectr&rsquo;s walk-away ({x}).</> };
+    return { passed: false, node: <>The bid ({b}) is under lectr&rsquo;s walk-away ({x}): <span className="is-good">{fmtFace(walkUsd - bidUsd)} of room</span>.</> };
+  })();
+  const bidPassed = !!status?.passed;
+  // the ids the comps list prints (a watch lot's reference record is not listed twice)
+  const compIds = compsPending ? [] : compRows.map(r => r.id);
+  // a runaway title (cut with an ellipsis, the whole of it in `rest`) prints ONCE, whole, at a smaller size
+  const titleWhole = titleParts.short.endsWith('…') && titleParts.rest ? titleParts.rest : null;
+  const titleText = titleWhole ?? titleParts.short;
+  const titleClass = `lectr-lot-title${titleWhole ? ' lectr-lot-title-xlong' : titleText.length > 64 ? ' lectr-lot-title-long' : ''}`;
+  const moneyKey = isSold
+    ? (lot.status === 'bought_in' ? 'Result' : 'Realized')
+    : isWithdrawn ? 'Result'
+    : isPastPending ? ((lot.currentBid || 0) > 0 && !(lot.estimateLow && lot.estimateHigh) ? 'Last bid seen' : 'Estimate')
+    : lot.auctionHouse === 'Goldin' || (!(lot.estimateLow && lot.estimateHigh) && (lot.currentBid || 0) > 0) ? 'Current bid' : 'Ask';
   const onRemind = () => {
     if (!addLotToCalendar(lot)) return;
     setReminded(true);
@@ -1010,6 +1262,10 @@ export default function LotPage({ lotId, initialLot }: {
                   alt={craftTitle(lot.title, lot.auctionHouse)}
                   referrerPolicy="no-referrer"
                   onError={() => setImgFailed(true)}
+                  // a response the browser blocked before it became an image
+                  // (a house's hotlink policy) fires load with nothing in it:
+                  // the monogram plate, never an empty white frame
+                  onLoad={e => { if (e.currentTarget.naturalWidth === 0) setImgFailed(true); }}
                   // cache hits never fire onError — complete with zero
                   // naturalWidth at attach is a cached failure
                   ref={el => { if (el && el.complete && el.naturalWidth === 0) setImgFailed(true); }}
@@ -1031,7 +1287,7 @@ export default function LotPage({ lotId, initialLot }: {
             <section className="lectr-lot-comps lectr-lot-prov ns-plate" aria-label="Provenance">
               <div className="lectr-lot-shead">
                 <div>
-                  <span className="ns-kicker">Provenance</span>
+                  <span className="lx-kicker">Provenance</span>
                   <h2 className="lectr-lot-h2">This exact object, {provenance.length} appearances</h2>
                 </div>
                 <span className="lectr-lot-shctx">physical matches, engine-confirmed</span>
@@ -1052,7 +1308,7 @@ export default function LotPage({ lotId, initialLot }: {
                           {here ? ' — this listing' : ''}
                         </span>
                         <span className="lectr-lot-comp-meta" style={{ display: 'block' }}>
-                          <span style={{ color: houseColors[p.auctionHouse] || 'var(--color-text-faint)', fontWeight: 600 }}>{p.auctionHouse}</span>
+                          {p.auctionHouse}
                           {p.saleName ? ` · ${cleanText(p.saleName)}` : ''}
                         </span>
                       </span>
@@ -1074,7 +1330,7 @@ export default function LotPage({ lotId, initialLot }: {
             <section className="lectr-lot-comps lectr-lot-record ns-plate" aria-label="This card, sold before">
               <div className="lectr-lot-shead">
                 <div>
-                  <span className="ns-kicker">{ownRungOf(lot) ?? 'Same card, same grade'}</span>
+                  <span className="lx-kicker">{ownRungOf(lot) ?? 'Same card, same grade'} · all-in realized</span>
                   <h2 className="lectr-lot-h2">This card, sold before</h2>
                 </div>
                 {/* (W17) dated: the last year's median beside a value read
@@ -1104,7 +1360,7 @@ export default function LotPage({ lotId, initialLot }: {
 
           {/* (W11) the reference's own record — watch lots with a dossier */}
           {marketKey === 'watches' && lot.reference && (
-            <ReferenceSales maker={lot.artist} reference={lot.reference} selfId={lot.id} quietMedian={compsMed != null} />
+            <ReferenceSales maker={lot.artist} reference={lot.reference} selfId={lot.id} quietMedian={compsMed != null} compIds={compIds} />
           )}
 
           {/* (W11) THIS EDITION, SOLD BEFORE — other impressions of the same
@@ -1114,7 +1370,7 @@ export default function LotPage({ lotId, initialLot }: {
             <section className="lectr-lot-comps lectr-lot-record ns-plate" aria-label="This edition, sold before">
               <div className="lectr-lot-shead">
                 <div>
-                  <span className="ns-kicker">Same edition</span>
+                  <span className="lx-kicker">Same edition · all-in realized</span>
                   <h2 className="lectr-lot-h2">This edition, sold before</h2>
                 </div>
                 <span className="lectr-lot-shctx">
@@ -1138,7 +1394,7 @@ export default function LotPage({ lotId, initialLot }: {
             <section className="lectr-lot-comps lectr-lot-ladder ns-plate" aria-label="Grade ladder">
               <div className="lectr-lot-shead">
                 <div>
-                  <span className="ns-kicker">The grade ladder</span>
+                  <span className="lx-kicker">The grade ladder</span>
                   <h2 className="lectr-lot-h2">This card, every grade</h2>
                 </div>
                 {/* (W17) each rung says which window its median reads */}
@@ -1178,169 +1434,158 @@ export default function LotPage({ lotId, initialLot }: {
           <div className="lectr-lot-cert">
             <div className="lectr-lot-head">
               <span>
-                {/* the market rides the byline's Category column now —
+                {/* the market rides the facts row's Category column —
                     printing it here too would say it twice */}
                 {lot.artist in ARTIST_LABEL
                   ? <Link href={maker.href} style={{ color: 'inherit', textDecoration: 'none' }}>{makerName}</Link>
                   : makerName}
               </span>
-              {/* the catalogue id on one line — a 60-character Goldin uuid
-                  wrapped to two lines above the title on every phone */}
               {/* the house's lot number when it has one; a raw feed id (a uuid) is not
                   for readers — Copy link still carries it */}
               {lot.lotNumber != null ? <span className="no" title={lot.id}>Lot {lot.lotNumber}</span> : null}
             </div>
 
-            {/* the SHORT title carries the h1; a catalogue description the
-                house poured into the title field rides beneath as prose */}
-            <h1 className={`lectr-lot-title${titleParts.short.length > 64 ? ' lectr-lot-title-long' : ''}`}>{titleParts.short}</h1>
-            {titleParts.rest && <p className="lectr-lot-medium">{titleParts.rest}</p>}
+            {/* the title, ONCE: the short form carries the h1 and a catalogue
+                description the house poured into the title field rides
+                beneath as prose — but a runaway title (cut with an ellipsis)
+                used to print twice, truncated over whole; it now prints
+                whole, in the h1, a size down */}
+            <h1 className={titleClass}>{titleText}</h1>
+            {!titleWhole && titleParts.rest && <p className="lectr-lot-medium">{titleParts.rest}</p>}
             {(lot.year || lot.medium) && (
               <p className="lectr-lot-medium">
                 {[lot.year, lot.medium && !/^dummy\b/i.test(lot.medium.trim()) ? deglue(cleanText(lot.medium)) : null, lot.dimensions].filter(Boolean).join(' · ')}
               </p>
             )}
 
-            {/* the byline ledger — the lot's provenance columns (gray label
-                over ink value, dotted closing rule): House / Hammers /
-                the money / Category. Label logic preserved verbatim —
-                formatEstimate prints "$4K bid · 9 bids" whenever the
-                two-sided estimate is missing and live bids exist (RR runs
-                bid sales too), and "Ask" over a bid reading is a mislabel;
-                sold lots print the realized price, never ask-forward. */}
-            <div className="ns-byline lectr-lot-byline">
-              <div>
-                <div className="k">House</div>
-                <div className="v" style={{ color: houseColor }}>{lot.auctionHouse}</div>
-                {houseIntel && <div className="s">{houseIntel}</div>}
+            {/* THE FACTS — House / Hammers / the money / Category, in the
+                system stat grammar (kicker over an ink value over its basis
+                line). Label logic preserved verbatim — formatEstimate prints
+                "$4K bid · 9 bids" whenever the two-sided estimate is missing
+                and live bids exist (RR runs bid sales too), and "Ask" over a
+                bid reading is a mislabel; sold lots print the realized
+                price, never ask-forward. The money is the fact the decision
+                turns on: one step heavier, and first on a phone. */}
+            <div className="lectr-lot-byline lectr-lot-facts lx-stats">
+              <div className="lx-stat">
+                <div className="lx-stat-k">House</div>
+                <div className="lx-stat-v">{lot.auctionHouse}</div>
+                {houseIntel && <div className="lx-stat-s">{houseIntel}</div>}
               </div>
-              <div>
+              <div className="lx-stat">
                 {/* (W11) a withdrawn lot never went under the hammer — the
                     page read "Hammers · hammered 3d ago" over a live-looking
                     ask on Sotheby's withdrawn Warhol Apple */}
-                <div className="k">{isWithdrawn ? 'Sale' : isSold || isPastPending ? 'Hammered' : 'Hammers'}</div>
-                <div className="v">{formatDate(mounted ? closeDayOf(lot) : lot.saleDate)}</div>
+                <div className="lx-stat-k">{isWithdrawn ? 'Sale' : isSold || isPastPending ? 'Hammered' : 'Hammers'}</div>
+                <div className="lx-stat-v">{formatDate(mounted ? closeDayOf(lot) : lot.saleDate)}</div>
                 {isWithdrawn
-                  ? <div className="s">withdrawn before the sale</div>
+                  ? <div className="lx-stat-s">withdrawn before the sale</div>
                   : isPastPending
                   // the desk's phrase; a watched lot says where the result lands
-                  ? <div className="s">result pending{savedId ? ' · the result lands on your desk under Record' : ''}</div>
+                  ? <div className="lx-stat-s">result pending{savedId ? ' · the result lands on your desk under Record' : ''}</div>
                   : !isSold && mounted && !isNaN(new Date(closeDayOf(lot)).getTime())
                     // the house's published close, on the reader's clock
-                    ? <div className="s">{daysWord(closeDayOf(lot))}{closeClock ? ` · closes ${closeClock}` : ''}</div>
+                    ? <div className="lx-stat-s">{daysWord(closeDayOf(lot))}{closeClock ? ` · closes ${closeClock}` : ''}</div>
                     : null}
               </div>
-              <div>
-                <div className="k">
-                  {isSold
-                    ? (lot.status === 'bought_in' ? 'Result' : 'Realized')
-                    : isWithdrawn ? 'Result'
-                    : isPastPending ? ((lot.currentBid || 0) > 0 && !(lot.estimateLow && lot.estimateHigh) ? 'Last bid seen' : 'Estimate')
-                    : lot.auctionHouse === 'Goldin' || (!(lot.estimateLow && lot.estimateHigh) && (lot.currentBid || 0) > 0) ? 'Current bid' : 'Ask'}
-                </div>
-                <div className="v">
+              <div className="lx-stat lectr-lot-fact-money">
+                <div className="lx-stat-k">{moneyKey}</div>
+                <div className="lx-stat-v">
                   {isSold
                     ? (lot.status === 'bought_in' ? 'bought in' : lot.priceUsd ? fmtFace(lot.priceUsd) : '—')
                     : isWithdrawn ? 'withdrawn'
                     : (estimateFace(lot) || '—')}
                 </div>
                 {isWithdrawn && (lot.estimateLow || lot.estimateHigh) ? (
-                  <div className="s">{estimateFaceOnly(lot)} est.</div>
+                  <div className="lx-stat-s">{estimateFaceOnly(lot)} est.</div>
                 ) : null}
                 {!isSold && !isWithdrawn && !(lot.estimateLow && lot.estimateHigh) && !!(lot.estimateLow || lot.estimateHigh) && (lot.currentBid || 0) > 0 && (
-                  <div className="s">{estimateFaceOnly(lot)} est.</div>
+                  <div className="lx-stat-s">{estimateFaceOnly(lot)} est.</div>
                 )}
               </div>
-              <div>
-                <div className="k">Category</div>
-                <div className="v">{catSubLine}</div>
-                {badgeLine && <div className="s">{badgeLine}</div>}
+              <div className="lx-stat">
+                <div className="lx-stat-k">Category</div>
+                <div className="lx-stat-v">{catSubLine}</div>
+                {badgeLine && <div className="lx-stat-s">{badgeLine}</div>}
               </div>
             </div>
 
-            {/* THE READ AS COLOR — the engine's face in ns-cell-color
-                grammar. dir comes STRICTLY from the signal the row already
-                printed: 'up' only when the engine called Below Market (the
-                lamp); anything else falls to ink — never red, never
-                manufactured. Every figure is the gap row's own number. */}
-            {/* no printed estimate → no "vs. estimate" plate: the label would
-                name a number the page never shows (the byline prints a bid) */}
-            {isUpcoming && sig && !!(lot.estimateLow || lot.estimateHigh) && (
+            {/* THE VERDICT — the engine's face as one plate. The ground is the
+                signal, by the owner's rule (green is good for the reader, red
+                is bad): 'up' for a Below Market call, 'down' for Above; a
+                value with no call sits on ink. Left-aligned: the label, the
+                figure with its derivation, then ONE rail on a single money
+                axis and the honest odds line. No printed estimate → no call
+                plate: its label would name a number the page never shows. */}
+            {plateKind === 'call' && sig && (
               <div className="ns-cell ns-cell-color lectr-lot-read" data-dir={sig.label === 'Below Market' ? 'up' : 'down'}>
-                {/* "vs. estimate", not "the gap" — THE GAP is the no-estimate
-                    lane's name (lanes.ts); this cell is the FLAGS read */}
-                {/* (Nov 30) the number gets its noun: "+66%" under "below market" and "-42%" under "above market" each read
-                    backwards. Green is good for the reader and red is bad (the owner's rule): an above-market lot's
-                    plate is red, where it was ink. */}
+                {/* the number gets its noun: "+66%" under "below market" and
+                    "-42%" under "above market" each read backwards alone */}
                 <span className="ns-cell-label">{sig.label === 'Below Market' ? 'comps over the ask' : 'comps under the ask'} · {sig.label.toLowerCase()}</span>
                 <span className="lectr-lot-read-stat">{face?.call?.text ?? signalMagnitude(sig.label, sig.pct)}</span>
+                {/* (r8) the ratio's own derivation, from numbers the rail
+                    under it prints: the comps median before premium over the
+                    ask as this house clears it */}
+                {face?.call?.derivation && (
+                  <span className="lectr-lot-read-how">
+                    {face.call.derivation}{face.call.net ? ` (${face.call.net})` : ''}
+                  </span>
+                )}
+                {rail && <VerdictRail m={rail} />}
+                {/* no rail to carry them: the value and its range, in words */}
+                {!rail && face?.value && (
+                  <span className="ns-cell-body">{FACE_LABEL.value} {face.value.text} · {FACE_LABEL.range} {face.value.range}</span>
+                )}
                 <span className="ns-cell-body">
                   {beatRate != null
-                    ? `${beatRate}% of flags like this beat their estimate`
+                    ? `${beatRate}% of flags like this beat their estimate · `
                     : aboveBeatRate != null && sig.label === 'Above Market'
-                      ? `only ${aboveBeatRate}% of lots priced like this beat their estimate`
-                      : sig.label === 'Below Market' ? 'comps over ask' : 'comps under ask'}
-                  {' · '}{confidenceMeter(sig.confidence).word} confidence
+                      ? `only ${aboveBeatRate}% of lots priced like this beat their estimate · `
+                      : ''}
+                  {confidenceMeter(sig.confidence).word} confidence
                 </span>
-                {/* the engine's buyer fields (hammer basis, same as the
-                    estimate) — one secondary line, only the fields served */}
-                {(() => {
-                  // (r8) lot-face: the ratio's own derivation from printed
-                  // numbers, then the engine's value — the plate's and the
-                  // modal's exact figures and labels
-                  const mb = face?.maxBid;
-                  const parts = [
-                    face?.call?.derivation ?? null,
-                    face?.value ? `${FACE_LABEL.value} ${face.value.text}` : null,
-                    face?.value ? `${FACE_LABEL.range} ${face.value.range}` : null,
-                    // the walk-away is the decision line's figure, directly under this plate ("worth up to ..."): printed
-                    // here too it was the same number under a second name ("max bid"), with a third in the ledger
-                  ].filter((x): x is string => !!x);
-                  // each figure keeps its words together — a wrap lands on a separator
-                  return parts.length ? (
-                    <span className="ns-cell-body">
-                      {parts.map((t, i) => <span key={t}>{i > 0 && ' · '}<span style={{ whiteSpace: 'nowrap' }}>{t}</span></span>)}
-                    </span>
-                  ) : null;
-                })()}
               </div>
             )}
-
-            {/* (W11) THE DECISION, at the top: what the room is expected to
-                pay, what the engine says it is worth up to, the gap, and the
-                way to act — lot-face decisionOf through DecisionLine, the
-                feed's exact line (one lot, one number). The byline already
-                prints the estimate and the close day, so the line leaves them
-                out; the ledger below is its derivation. */}
-            {/* (Nov 30) THE BID HAS PASSED THE WALK-AWAY: said in words, in the bad colour. The page printed a green
-                "below market" plate and a Bid button over "worth up to $1.1K" on a lot standing at $1.6K, and left the
-                reader to do the subtraction. Bids on the book are USD hammer, as the walk-away is. */}
-            {isActionable && mounted && (() => {
-              const mb = face?.maxBid?.hammer || 0, bid = lot.currentBid || 0;
-              if (!(mb > 0 && bid > mb) || (lot.currency && lot.currency !== 'USD')) return null;
-              return (
-                <p className="lectr-lot-past" role="note">
-                  The bid ({fmtFace(bid)}) has passed lectr&rsquo;s walk-away ({fmtFace(mb)}). The call above is against the estimate, not the bid.
-                </p>
-              );
-            })()}
-            {isActionable && mounted && decisionLineShows(decisionOf(lot), { estimate: false, when: false }) && (
-              <div className="lectr-lot-decision">
-                <DecisionLine lot={lot} estimate={false} when={false} />
+            {plateKind === 'value' && face?.value && (
+              <div className="ns-cell ns-cell-color lectr-lot-read" data-dir="ink">
+                <span className="ns-cell-label">{FACE_LABEL.value} · {FACE_LABEL.valueSub}</span>
+                <span className="lectr-lot-read-stat">{face.value.text}</span>
+                {rail && <VerdictRail m={rail} />}
+                <span className="ns-cell-body">
+                  {!rail ? `${FACE_LABEL.range} ${face.value.range} · ` : ''}{face.value.confidence} confidence{face.card?.basis ? ` · ${face.card.basis}` : ''}
+                </span>
               </div>
+            )}
+            {/* no engine read: said once, here, where the plate would be */}
+            {noRead && (
+              <p className="lx-note lectr-lot-noread" role="note">
+                {ctx?.rows.length
+                  ? 'No engine read on this lot. The sales listed below are context, not a call.'
+                  : 'No engine read — no comparable sales clear the gates.'}
+              </p>
+            )}
+
+            {/* THE ONE STATUS SENTENCE, under the verdict: no bid / the bid
+                under the walk-away (and the room left) / the bid past it, in
+                the bad colour. It replaces the separate "worth up to" line —
+                the rail and this sentence already state the walk-away, and
+                the ledger row below is its derivation. */}
+            {status && (
+              <p className={`lectr-lot-status${status.passed ? ' is-bad lectr-lot-past' : ''}`} role="note">{status.node}</p>
             )}
             <div className="lectr-lot-ctas">
               {/* scheme-allowlisted (safe-href): a crawler-faulted URL means
-                  no house CTA — Save and Copy link still carry the row */}
+                  no house CTA — Save and Copy link still carry the row.
+                  THE primary (the one ink pill): "Bid at" while there is room
+                  under the walk-away, "View at" once the bid has passed it. */}
               {safeHref(lot.url) && (
-                <a className="ray-call-btn ray-call-btn-primary" href={safeHref(lot.url)} target="_blank" rel="noopener noreferrer">
-                  {isActionable ? `Bid at ${lot.auctionHouse}` : `View at ${lot.auctionHouse}`} <Flick size={11} style={{ marginLeft: 2 }} />
+                <a className="lx-pill lx-pill--ink" href={safeHref(lot.url)} target="_blank" rel="noopener noreferrer">
+                  {isActionable && !bidPassed ? `Bid at ${lot.auctionHouse}` : `View at ${lot.auctionHouse}`} <Flick size={11} style={{ marginLeft: 2 }} />
                 </a>
               )}
               <button
                 type="button"
-                className="ray-call-btn ray-call-btn-quiet"
-                style={{ cursor: 'pointer', background: saved ? 'var(--color-bg-elevated)' : 'var(--color-bg)' }}
+                className="lx-pill"
                 onClick={() => toggle(lot.id, lot)}
                 aria-pressed={saved}
               >
@@ -1357,8 +1602,7 @@ export default function LotPage({ lotId, initialLot }: {
               {/* (W11) Remind me — the close handed to the reader's calendar
                   (.ics, app/lib/remind; the lot card's exact handler) */}
               {isActionable && (
-                <button type="button" className="ray-call-btn ray-call-btn-quiet" style={{ cursor: 'pointer', background: 'var(--color-bg)' }}
-                  onClick={onRemind} aria-live="polite">
+                <button type="button" className="lx-pill" onClick={onRemind} aria-live="polite">
                   {reminded ? (
                     <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                       <path d="M2.5 7.5l3 3 6-7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
@@ -1383,9 +1627,14 @@ export default function LotPage({ lotId, initialLot }: {
                 <LeaderRow k="Estimate" v={estimateFace(lot)} />
               ) : null}
 
+              {/* the comps median is all-in realized; the rail and the call
+                  read it before premium — the row names both, so the
+                  derivation's figure is one the page shows */}
               {compsMed != null && (
                 <LeaderRow k={FACE_LABEL.comps} v={fmtFace(compsMed)}
-                  sub={calledIsHonest && face?.comps && enginePool ? face.comps.listSub : compsN != null ? `${compsN} sales` : undefined} />
+                  sub={calledIsHonest && face?.comps && enginePool
+                    ? `${face.comps.listSub} · all-in realized${compsHammer != null && compsHammer > 0 && fmtFace(compsHammer) !== fmtFace(compsMed) ? ` · ${fmtFace(compsHammer)} before premium` : ''}`
+                    : compsN != null ? `${compsN} ${compsN === 1 ? 'sale' : 'sales'}` : undefined} />
               )}
 
               {/* (r8) the engine's value on a valued lot without a read cell —
@@ -1393,7 +1642,9 @@ export default function LotPage({ lotId, initialLot }: {
                   when there is a call). (r9, QA4 B2) card lots too: the max
                   bid below is read off this value, so it prints beside it —
                   the modal's exact sentence (lot-face card path) */}
-              {isUpcoming && face?.value && !(sig && !!(lot.estimateLow || lot.estimateHigh)) && (
+              {/* (Nov 30) the value plate carries it as its figure; under a
+                  call plate (whose figure is the ratio) it prints here */}
+              {isUpcoming && face?.value && plateKind !== 'value' && (
                 <LeaderRow k={FACE_LABEL.value} v={face.value.text} sub={`${FACE_LABEL.valueSub} · ${FACE_LABEL.range} ${face.value.range}${face.card?.basis ? ` · ${face.card.basis}` : ''}`} />
               )}
 
@@ -1423,9 +1674,11 @@ export default function LotPage({ lotId, initialLot }: {
               {isActionable && (() => {
                 // (Oct 6 2026, wave 3) the engine's own max bid (verdict.ts —
                 // one source), not the hammer under the band's all-in low
+                // (Nov 30) one name on this page: the walk-away (the plate's
+                // rail, the status sentence and this row)
                 const mb = face?.maxBid;
                 if (!mb) return null;
-                return <LeaderRow k="Max bid" v={mb.text} sub={mb.sub} />;
+                return <LeaderRow k="Walk-away" v={mb.text} sub={`lectr’s max bid · ${fmtFace(mb.allIn)} all-in`} />;
               })()}
               {isActionable && mounted && (() => {
                 // (Oct 11 2026) THE ONE PROJECTED CLOSE — lot-face
@@ -1449,16 +1702,21 @@ export default function LotPage({ lotId, initialLot }: {
                 const where = fv
                   ? (below ? `under the likely low ${fmtFace(fv.lo)}` : pc.hammer > fv.hi ? `over the likely high ${fmtFace(fv.hi)}` : 'inside the likely range')
                   : null;
+                // (Nov 30) the projection against the walk-away — lot-face
+                // decisionOf's gap (≥10% apart, hammer to hammer), which the
+                // decision line used to print beside a second copy of this figure
+                const gap = face ? decisionOf(lot, Date.now(), face).gap : null;
+                const gapText = gap ? ` · ${fmtFace(gap.usd)} ${gap.dir === 'room' ? 'under' : 'over'} the walk-away` : '';
                 return (
                   <LeaderRow
                     k="Projected close"
                     v={pc.text}
                     tone={below && floor ? 'up' : undefined}
-                    sub={where && floor
+                    sub={(where && floor
                       ? `hammer · ${pc.allInText} · ${where}`
                       : floor
                         ? (below ? `${pc.allInText} · still under the ${fmtFace(floor)} all-in floor` : `${pc.allInText} vs ${fmtFace(floor)} all-in floor`)
-                        : `hammer · ${pc.allInText} with ~${pc.premiumPct}% premium`}
+                        : `hammer · ${pc.allInText} with ~${pc.premiumPct}% premium`) + gapText}
                   />
                 );
               })()}
@@ -1575,21 +1833,17 @@ export default function LotPage({ lotId, initialLot }: {
           <section ref={compsSentinel} className="lectr-lot-comps lectr-lot-pool ns-plate" aria-label="Comparable sales">
           <div className="lectr-lot-shead">
             <div>
-              <span className="ns-kicker">{band ? 'Recent sold' : 'The comps'}</span>
-              <h2 className="lectr-lot-h2">
-                {band
-                  ? `${band.n} comparable ${formLabel}`
-                  : headCalled
-                    ? headCalled.kind === 'edition'
-                      ? `This exact work, sold ${headCalled.n} times`
-                      : otherSplit.other.length && !otherSplit.same.length
-                        ? `No comparable ${formLabel} · ${otherWorksCount(otherSplit.other.length)}`
-                        : `${headSameN} comparable ${formNoun(formLabel, headSameN)}${!compsPending && otherSplit.same.length && otherSplit.same.length < headSameN && compRows.length < 12 ? ` · ${otherSplit.same.length} shown` : ''}`
-                    : 'Comparable sales'}
-              </h2>
+              {/* what they are, and on what basis */}
+              <span className="lx-kicker">{band ? 'Recent sold' : called ? 'The comps behind the read' : 'Sold lots, for context'} · all-in realized</span>
+              <h2 className="lectr-lot-h2">{compsHead}</h2>
             </div>
             <span className="lectr-lot-shctx">{!band && calledIsHonest && face?.comps && enginePool ? 'weighted median: closest, most recent count most' : 'medians, never means'}</span>
           </div>
+          {medInOther && !listPending && (
+            <p className="lectr-lot-shctx" style={{ margin: '8px 0 0', maxWidth: 'none' }}>
+              The median sale is one of the other works listed for context, not one of the comparables.
+            </p>
+          )}
           {/* explanation copy rides a cream well — the printed-bid gate
               language below is preserved verbatim */}
           {band && (
@@ -1601,8 +1855,20 @@ export default function LotPage({ lotId, initialLot }: {
             </div>
           )}
 
-          {compsPending || (lot && isSportsScienceObject(lot) && wantsArchive && !archive.archiveLoaded && !archive.archiveError) ? (
-            <div className="lectr-lot-quiet">Loading comparable sales&hellip;</div>
+          {listPending ? (
+            /* rows on their way: the shape of what arrives, never a sentence left standing */
+            <div role="status" aria-label="Loading comparable sales" style={{ marginTop: 6 }}>
+              {[0, 1, 2].map(i => (
+                <div key={i} className="lectr-lot-skelrow" aria-hidden>
+                  <span className="lectr-lot-skel-block" style={{ width: 40, height: 40, borderRadius: 8, flex: 'none' }} />
+                  <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 7 }}>
+                    <span className="lectr-lot-skel-block" style={{ width: `${62 - i * 9}%`, height: 11 }} />
+                    <span className="lectr-lot-skel-block" style={{ width: '34%', height: 9 }} />
+                  </span>
+                  <span className="lectr-lot-skel-block" style={{ width: 44, height: 11, flex: 'none' }} />
+                </div>
+              ))}
+            </div>
           ) : compRows.length === 0 ? (
             /* the honest empty state — explanation copy in a cream well,
                wording preserved verbatim */
@@ -1611,7 +1877,7 @@ export default function LotPage({ lotId, initialLot }: {
                 {fullError
                   ? <>
                       Comparable sales couldn&rsquo;t be loaded.{' '}
-                      <button onClick={() => retryFullLoad()} style={{ background: 'none', border: 'none', color: 'var(--color-butter-text)', cursor: 'pointer', font: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, padding: 0 }}>
+                      <button type="button" onClick={() => retryFullLoad()} style={{ background: 'none', border: 'none', color: 'var(--color-fg)', cursor: 'pointer', font: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3, padding: 0 }}>
                         Try again
                       </button>
                     </>
@@ -1625,9 +1891,14 @@ export default function LotPage({ lotId, initialLot }: {
               {otherSplit.same.map((comp, i) => compRow(comp, i))}
               {otherSplit.other.length > 0 && (
                 <>
-                  <div className="lectr-lot-ow"><span className="ns-kicker">{otherWorksLabel(makerName)}</span></div>
+                  <div className="lectr-lot-ow"><span className="lx-kicker">{otherWorksLabel(makerName)}</span></div>
                   {otherSplit.other.map((comp, i) => compRow(comp, otherSplit.same.length + i))}
                 </>
+              )}
+              {/* a watch lot whose reference record is these same sales:
+                  one list, and the way to the reference's dossier */}
+              {marketKey === 'watches' && lot.reference && (
+                <RefDossierLink maker={lot.artist} reference={lot.reference} selfId={lot.id} compIds={compIds} />
               )}
             </div>
           )}

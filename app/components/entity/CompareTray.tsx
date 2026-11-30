@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { formatPrice } from '../../utils';
 import { liveBookHref } from '../../lib/lot-browser';
 import { fmtPct, lastQuarterOf, yoyDir, yoyTitle, type Row } from '../../lib/entity/ledger';
-import { Spark, medianTitle, sparkTitle } from './EntityRow';
+import { Spark, sparkReadable, medianTitle, sparkTitle } from './EntityRow';
 import { LiveLotRow } from './EntityPanel';
 
 export default function CompareTray({ picked, search, onRemove, onClear, onSeeLots }: {
@@ -69,7 +69,7 @@ export default function CompareTray({ picked, search, onRemove, onClear, onSeeLo
                   {r.tag && <span className="mk-tag">{r.tag}</span>}
                 </div>
                 <div className="mkc-trend">
-                  {r.spark ? <Spark values={r.spark} w={180} h={40} /> : <span className="mkc-none">No quarterly trend — under 3 sales a quarter</span>}
+                  {r.spark && sparkReadable(r.spark) ? <Spark values={r.spark} w={180} h={40} /> : <span className="mkc-none">No quarterly trend — fewer than six readable quarters in a row</span>}
                   <span className="mkc-cap">
                     {r.spark ? (r.bundle.s.sparkBasis === 'matched'
                       // (r7) a same-items line: its height is scaled to the typical sale, so a

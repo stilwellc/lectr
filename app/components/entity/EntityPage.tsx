@@ -84,11 +84,9 @@ const LIVE_PAGE_PHONE = 8;
 const ENTITY_CSS = `
 @media (max-width: 640px) {
   .nsp-doss .nsp-title-row .nsp-h1 { margin-top: 4px; }
-  .nsp-doss .nsp-byline { margin-top: 14px; row-gap: 10px; }
-  .nsp-doss .nsp-pills { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+  .nsp-doss .nsp-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
   .nsp-doss .nsp-pills::-webkit-scrollbar { display: none; }
   .nsp-doss .nsp-pills > * { flex: none; }
-  .nsp-doss .nsp-byline .s.nsp-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }`;
 
 const NO_COUNTS: Record<string, number> = {};
@@ -221,6 +219,13 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
     document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [setFilters, anchorId]);
 
+  // the header's "N below market": the live book narrowed to exactly those lots,
+  // so the count the header prints is the count of rows the reader lands on
+  const showFlagged = useCallback(() => {
+    setFilters(f => ({ ...f, belowOnly: true, tab: 'all' }));
+    document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [setFilters, anchorId]);
+
   const [every, setEvery] = useState(false);
   // the record photo's frame goes with a dead hotlink (no empty bordered box)
   const [recImgDeadSrc, setRecImgDeadSrc] = useState<string | null>(null);
@@ -252,7 +257,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
           <h1>Nothing tracked here yet</h1>
           <p>lectr keeps a page where at least ten sales back it, or something is on the block.</p>
           <div className="nsp-links">
-            <Link href={ref ? `/makers/m/${market}` : '/makers'} className="ray-call-btn ray-call-btn-quiet" style={{ textDecoration: 'none' }}>Back to the roster</Link>
+            <Link href={ref ? `/makers/m/${market}` : '/makers'} className="lx-pill">Back to the roster</Link>
           </div>
         </div>
         {colophon}
@@ -291,7 +296,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
   // §2 THE LIVE BOOK
   const liveBook = live.length > 0 && (
     <section id={anchorId} className="nsp-section nsp-live ns-plate" aria-label="On the block now">
-      <div className="nsp-shead" style={{ marginBottom: 14 }}>
+      <div className="nsp-shead" style={{ marginBottom: 16 }}>
         <div>
           <span className="ns-kicker">Live</span>
           <h2 className="nsp-h2">On the block now, {live.length.toLocaleString()}</h2>
@@ -354,57 +359,67 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
               {followKey && name ? <FollowButton slug={followKey} name={name} /> : follow && name ? <FollowButton follow={follow} name={name} /> : null}
             </div>
 
-            <div className="ns-byline nsp-byline" aria-busy={pending || undefined}>
-              <div>
-                <div className="k">On the block</div>
-                <div className="v">{booting ? '—' : live.length ? <a href={`#${anchorId}`} style={{ color: 'inherit', textDecoration: 'none' }}>{nf(live.length)} live</a> : 'None live'}</div>
-                {/* (W30) nothing claimed while the book loads: a held line */}
-                <div className="s">{booting ? '\u00a0' : live.length ? `${liveHouses} ${liveHouses === 1 ? 'house' : 'houses'}${flags ? ` · ${flags} Below market` : ''}` : 'nothing up for sale today'}</div>
-              </div>
-              <div className="nsp-lead">
-                <div className="k">Typical sale</div>
-                <div className="v">{pending ? '—' : summary?.med12m != null ? formatPrice(summary.med12m) : '—'}</div>
-                <div className="s">
-                  {pending ? ' ' : summary?.med12m != null
+            {/* THE HEADER FIGURES — one row of system stats. The typical sale leads at
+                display size with its basis; the rest are ordinary cells. Green and
+                red only on the signed, judged moves (a rising price level is green). */}
+            <div className="lx-stats nsp-stats" style={{ '--n': 1 + (rec ? 1 : 0) + (summary?.yoy ? 1 : 0) + (verified ? 1 : 0) } as React.CSSProperties} aria-busy={pending || undefined}>
+              <div className="lx-stat lx-stat--lead">
+                <span className="lx-stat-k">Typical sale</span>
+                <span className="lx-stat-v">{pending ? '—' : summary?.med12m != null ? formatPrice(summary.med12m) : '—'}</span>
+                <span className="lx-stat-s">
+                  {pending ? '\u00a0' : summary?.med12m != null
                     ? `${summary.medScope ? `${summary.medScope.toLowerCase()} · ` : ''}12-mo median${summary.med12mN ? ` · n=${nf(summary.med12mN)}` : ''}`
                     : 'fewer than 5 sales in the past 12 months'}
-                </div>
+                </span>
+              </div>
+              <div className="lx-stat">
+                <span className="lx-stat-k">On the block</span>
+                <span className="lx-stat-v">{booting ? '—' : live.length ? <a href={`#${anchorId}`}>{nf(live.length)} live</a> : 'None live'}</span>
+                {/* (W30) nothing claimed while the book loads: a held line */}
+                <span className="lx-stat-s">
+                  {booting ? '\u00a0' : live.length ? (
+                    <>
+                      {liveHouses} {liveHouses === 1 ? 'house' : 'houses'}
+                      {flags ? <>{' · '}<button type="button" className="nsp-stat-act" onClick={showFlagged} title="Show only the lots priced below their comparables">{flags} below market</button></> : null}
+                    </>
+                  ) : 'nothing up for sale today'}
+                </span>
               </div>
               {rec ? (
-                <div>
-                  <div className="k">Record</div>
-                  <div className="v" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div className="lx-stat">
+                  <span className="lx-stat-k">Record</span>
+                  <span className="lx-stat-v nsp-stat-rec">
                     {recImg && !recImgDead ? (
-                      <span className="lectr-lot-comp-thumb" aria-hidden style={{ width: 32, height: 32 }}>
+                      <span className="lectr-lot-comp-thumb" aria-hidden>
                         {/* (W30) the photo waits for the page's JS: printed in the HTML
                             it took the slow pipe from the scripts (+1.5s at 400kbps) */}
                         {mounted ? <PlateImg src={sizedImg(recImg, 120)} alt="" loading="lazy" referrerPolicy="no-referrer" onDead={onRecImgDead} /> : null}
                       </span>
                     ) : null}
-                    {recId ? <Link href={`/lot?id=${encodeURIComponent(recId)}`} style={{ color: 'inherit', textDecoration: 'none' }}>{formatPrice(rec.p)}</Link> : formatPrice(rec.p)}
-                  </div>
-                  <div className="s nsp-clamp2" title={[recTitle, rec.h, rec.d ? rec.d.slice(0, 4) : null].filter(Boolean).join(' · ') || undefined}>{[recTitle ? (recTitle.length > 72 ? closeCut(recTitle.slice(0, 72), 72) : recTitle) : null, rec.h, rec.d ? rec.d.slice(0, 4) : null].filter(Boolean).join('\u00a0· ')}</div>
+                    {recId ? <Link href={`/lot?id=${encodeURIComponent(recId)}`}>{formatPrice(rec.p)}</Link> : formatPrice(rec.p)}
+                  </span>
+                  <span className="lx-stat-s nsp-clamp2" title={[recTitle, rec.h, rec.d ? rec.d.slice(0, 4) : null].filter(Boolean).join(' · ') || undefined}>{[recTitle ? (recTitle.length > 72 ? closeCut(recTitle.slice(0, 72), 72) : recTitle) : null, rec.h, rec.d ? rec.d.slice(0, 4) : null].filter(Boolean).join('\u00a0· ')}</span>
                 </div>
               ) : null}
               {/* (r8, QA3 N7) the YoY and the verified index are two reads on two
                   bases — each prints under its own label, the index never stands
                   in the YoY's slot (Rolex: row "+9% YoY" vs page "5Y +25%") */}
               {summary?.yoy ? (
-                <div>
-                  <div className="k">Year on year</div>
-                  <div className={`v ${summary.yoy.pct > 0 ? 'up' : summary.yoy.pct < 0 ? 'down' : ''}`}><span className="mono">{signedPct(summary.yoy.pct)}</span></div>
+                <div className="lx-stat">
+                  <span className="lx-stat-k">Year on year</span>
+                  <span className={`lx-stat-v${summary.yoy.pct > 0 ? ' is-good' : summary.yoy.pct < 0 ? ' is-bad' : ''}`}>{signedPct(summary.yoy.pct)}</span>
                   {summary.yoy.basis === 'matched' ? (
-                    <div className="s" title="Like for like: each item (the same card at the same grade, the same reference, the same edition) that sold in both years gives its price ratio; this is the median ratio, the last four complete quarters against the four before. The 90% interval is on that median (order statistics, no shape assumed); a read prints only when the interval is within about ±30% or clear of no change">{summary.medScope ? `${summary.medScope.toLowerCase()}, ` : ''}same items · 4 qtrs vs 4 · {nf(summary.yoy.n)} matched{yoyIntervalText(summary.yoy) ? ` · ${yoyIntervalText(summary.yoy)}` : ''}</div>
+                    <span className="lx-stat-s" title="Like for like: each item (the same card at the same grade, the same reference, the same edition) that sold in both years gives its price ratio; this is the median ratio, the last four complete quarters against the four before. The 90% interval is on that median (order statistics, no shape assumed); a read prints only when the interval is within about ±30% or clear of no change">{summary.medScope ? `${summary.medScope.toLowerCase()}, ` : ''}same items · 4 qtrs vs 4 · {nf(summary.yoy.n)} matched{yoyIntervalText(summary.yoy) ? ` · ${yoyIntervalText(summary.yoy)}` : ''}</span>
                   ) : (
-                    <div className="s" title="The median of the last four complete quarters against the four before, printed only when both years sold a similar number of lots — a level the mix of what sold moves too, not an appreciation rate. The 90% interval covers sampling noise only, never a change in what sold">{summary.medScope ? `${summary.medScope.toLowerCase()} median` : 'median'} · 4 qtrs vs 4 · n={nf(summary.yoy.n)}{yoyIntervalText(summary.yoy) ? ` · ${yoyIntervalText(summary.yoy)}` : ''}</div>
+                    <span className="lx-stat-s" title="The median of the last four complete quarters against the four before, printed only when both years sold a similar number of lots — a level the mix of what sold moves too, not an appreciation rate. The 90% interval covers sampling noise only, never a change in what sold">{summary.medScope ? `${summary.medScope.toLowerCase()} median` : 'median'} · 4 qtrs vs 4 · n={nf(summary.yoy.n)}{yoyIntervalText(summary.yoy) ? ` · ${yoyIntervalText(summary.yoy)}` : ''}</span>
                   )}
                 </div>
               ) : null}
               {verified ? (
-                <div>
-                  <div className="k">Verified index, {verified.horizon}</div>
-                  <div className={`v ${verified.changePct >= 0 ? 'up' : 'down'}`}><span className="mono">{signedPct(verified.changePct)}</span></div>
-                  <div className="s">95% interval [{signedPct(verified.ciLoPct)}, {signedPct(verified.ciHiPct)}] · {nf(verified.n)} lots</div>
+                <div className="lx-stat">
+                  <span className="lx-stat-k">Verified index, {verified.horizon}</span>
+                  <span className={`lx-stat-v${verified.changePct > 0 ? ' is-good' : verified.changePct < 0 ? ' is-bad' : ''}`}>{signedPct(verified.changePct)}</span>
+                  <span className="lx-stat-s">95% interval [{signedPct(verified.ciLoPct)}, {signedPct(verified.ciHiPct)}] · {nf(verified.n)} lots</span>
                 </div>
               ) : null}
             </div>
@@ -431,7 +446,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
             {/* §4 THE LINE */}
             <YearlyLine detail={detail} name={name} defaultLens={defaultLens} />
             {/* §5 RESULTS */}
-            <Results detail={detail} sold={summary?.sold ?? null} onEvery={ref.kind === 'maker' && !every ? () => setEvery(true) : null} />
+            <Results detail={detail} sold={summary?.sold ?? null} name={name} onEvery={ref.kind === 'maker' && !every ? () => setEvery(true) : null} />
           </>
         )}
         {!detail && !booting && !partial && !detailLoading && !pending && (
@@ -440,9 +455,9 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
         {/* §6 CONTEXT */}
         {booting ? null : partial ? <RayLoading /> : <Context name={name} detail={detail} marketData={marketData} sportKey={sportKey} discipline={summary?.discipline ?? null} market={market} />}
         <div className="nsp-links">
-          <Link href={`/makers/m/${market}`} className="ray-call-btn ray-call-btn-quiet" style={{ textDecoration: 'none' }}>The {MARKET_LABEL[market] || market} roster</Link>
-          <Link href={market === 'all' ? '/' : `/${market}`} className="ray-call-btn ray-call-btn-quiet" style={{ textDecoration: 'none' }}>The {MARKET_LABEL[market] || market} market</Link>
-          <Link href="/sub" className="ray-call-btn ray-call-btn-quiet" style={{ textDecoration: 'none' }}>Every sub-market</Link>
+          <Link href={`/makers/m/${market}`} className="lx-pill">The {MARKET_LABEL[market] || market} roster</Link>
+          <Link href={market === 'all' ? '/' : `/${market}`} className="lx-pill">The {MARKET_LABEL[market] || market} market</Link>
+          <Link href="/sub" className="lx-pill">Every sub-market</Link>
         </div>
       </div>
 

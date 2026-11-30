@@ -16,7 +16,6 @@ import FirstPaintIsland, { useFirstPaint, useFirstPaintShown } from '../componen
 import { formatDate, getUpcomingCounts, localToday } from '../utils';
 import { signedPct, dirOf } from '../lib/signed';
 import { FigureCell, FigGate } from '../components/cells';
-import { Accent } from '../components/Masthead';
 import { Colophon } from '../components/Terminal';
 import Link from 'next/link';
 import type { AuctionLot } from '../types';
@@ -727,25 +726,25 @@ function MakersLedger() {
         aria-disabled={lensCounts.tonight === 0 && !countsPending && triage.win !== 'today' ? true : undefined}
         title="Lots whose sale closes today, on your calendar"
         onClick={() => lens(v => ({ triage: { ...v.triage, win: v.triage.win === 'today' ? null : 'today' } }), triage.win !== 'today')}>
-        Closing tonight <i>{countsPending ? '—' : lensCounts.tonight.toLocaleString()}</i>
+        Closing tonight <i>{countsPending ? '—' : lensCounts.tonight.toLocaleString('en-US')}</i>
       </button>
       <button type="button" className="ray-toolbar-pill" data-active={fFlagged} aria-pressed={fFlagged}
         aria-disabled={lensCounts.flagged === 0 && !countsPending && !fFlagged ? true : undefined}
         title="Live lots the engine prices below their comparables"
         onClick={() => lens(v => ({ fl: !v.fl }), !fFlagged)}>
-        Flagged <i>{countsPending ? '—' : lensCounts.flagged.toLocaleString()}</i>
+        Flagged <i>{countsPending ? '—' : lensCounts.flagged.toLocaleString('en-US')}</i>
       </button>
       {((lensCounts.fresh > 0 && !countsPending) || triage.newOnly) && (
         <button type="button" className="ray-toolbar-pill" data-active={triage.newOnly} aria-pressed={triage.newOnly}
           onClick={() => lens(v => ({ triage: { ...v.triage, newOnly: !v.triage.newOnly } }), !triage.newOnly)}>
-          {prevVisitDay ? 'New since last visit' : 'New today'} <i>{lensCounts.fresh.toLocaleString()}</i>
+          {prevVisitDay ? 'New since last visit' : 'New today'} <i>{lensCounts.fresh.toLocaleString('en-US')}</i>
         </button>
       )}
       {(followsOn || fFollowing) && (
         <button type="button" className="ray-toolbar-pill" data-active={fFollowing} aria-pressed={fFollowing}
           title="Only the makers, players and categories you follow — with New since last visit, what's new for them"
           onClick={() => set(v => ({ fw: !v.fw }))}>
-          Following <i>{followCount.toLocaleString()}</i>
+          Following <i>{followCount.toLocaleString('en-US')}</i>
         </button>
       )}
       <span className="ray-toolbar-divider" aria-hidden="true" />
@@ -791,13 +790,13 @@ function MakersLedger() {
           <section className="rail ray-enter mk-top">
             <div className="mk-switch" ref={switchRef}><MarketSwitch compact /></div>
             <header className="mk-head">
-              <h1 className="mk-h1">Every maker, one <Accent>ledger</Accent></h1>
+              <h1 className="lx-h2 mk-h1">Every maker, one ledger</h1>
               <p className="mk-read">
-                <b>{countsPending ? '—' : totalLive.toLocaleString()}</b> live{filtersOn ? <> of {marketLiveAll.length.toLocaleString()}</> : null}
-                {(totalFlags > 0 || countsPending) && <> · <b>{countsPending ? '—' : totalFlags.toLocaleString()}</b> flagged</>}
-                {' '}· <b>{countsPending ? '—' : rosterTotal.toLocaleString()}</b> {namesNoun}
+                <b>{countsPending ? '—' : totalLive.toLocaleString('en-US')}</b> live{filtersOn ? <> of {marketLiveAll.length.toLocaleString('en-US')}</> : null}
+                {(totalFlags > 0 || countsPending) && <> · <b>{countsPending ? '—' : totalFlags.toLocaleString('en-US')}</b> flagged</>}
+                {' '}· <b>{countsPending ? '—' : rosterTotal.toLocaleString('en-US')}</b> {namesNoun}
                 {v && (
-                  <span className="mk-vread" title={`The strongest CI-verified move on the ${activeLabel} book · 95% CI ${Math.round(v.ciLoPct)}% to ${Math.round(v.ciHiPct)}% · n ${v.n.toLocaleString()}`}>
+                  <span className="mk-vread" title={`The strongest CI-verified move on the ${activeLabel} book · 95% CI ${Math.round(v.ciLoPct)}% to ${Math.round(v.ciHiPct)}% · n ${v.n.toLocaleString('en-US')}`}>
                     {' '}· verified {v.horizon}{' '}
                     {vHref ? <Link href={vHref}>{topVerified!.label}</Link> : topVerified!.label}{' '}
                     <b data-dir={v.changePct >= 0 ? 'up' : 'down'}>{fmtPct(v.changePct)}</b>
@@ -823,13 +822,13 @@ function MakersLedger() {
               {/* what a search lands on, said once it settles (the tab counts
                   update silently) — persistent, so the change is announced */}
               <span className="sr-only" role="status" aria-live="polite">
-                {q.trim() ? `${shownTotal.toLocaleString()} ${bodyNoun.toLowerCase()}, ${lensCounts.shown.toLocaleString()} live lots` : ''}
+                {q.trim() ? `${shownTotal.toLocaleString('en-US')} ${bodyNoun.toLowerCase()}, ${lensCounts.shown.toLocaleString('en-US')} live lots` : ''}
               </span>
               <div className="ray-seg mk-seg mk-body" role="tablist" aria-label="Show">
                 {([['names', `${bodyNoun}`, shownTotal], ['lots', 'Lots', lensCounts.shown]] as [ViewBody, string, number][]).map(([k, label, n]) => (
                   <button key={k} type="button" role="tab" className="ray-seg-btn" data-active={vw === k} aria-selected={vw === k}
                     onClick={() => setBody(k)}>
-                    {label} <span className="mk-seg-n">{countsPending ? '—' : n.toLocaleString()}</span>
+                    {label} <span className="mk-seg-n">{countsPending ? '—' : n.toLocaleString('en-US')}</span>
                   </button>
                 ))}
               </div>
@@ -848,7 +847,7 @@ function MakersLedger() {
               <span className="mk-bar-rule" aria-hidden />
               {vw === 'names' && (
                 <div className="mk-display">
-                  <button type="button" className="mk-chip" data-on={showDisplay || fLive || fVerified || undefined} onClick={() => setShowDisplay(x => !x)} aria-expanded={showDisplay}>
+                  <button type="button" className="mk-chip" data-on={showDisplay || fLive || fVerified || undefined} onClick={() => setShowDisplay(x => !x)} aria-expanded={showDisplay} aria-haspopup="menu">
                     Display
                   </button>
                   {showDisplay && (
@@ -930,7 +929,7 @@ function MakersLedger() {
                   .map(sp => (
                     <button key={sp.key} type="button" className="ray-toolbar-pill" data-active={sportPick === sp.key} aria-pressed={sportPick === sp.key}
                       onClick={() => set({ spk: sportPick === sp.key ? null : sp.key })}>
-                      {sp.label} <i>{(sportCounts.get(sp.key) || 0).toLocaleString()}</i>
+                      {sp.label} <i>{(sportCounts.get(sp.key) || 0).toLocaleString('en-US')}</i>
                     </button>
                   ))}
               </div>
@@ -944,7 +943,7 @@ function MakersLedger() {
                  lots the counts promised ── */
               <div className="mk-lots">
                 <div className="mk-lots-head">
-                  <span className="mk-lots-n"><b>{lensCounts.shown.toLocaleString()}</b> live {lensCounts.shown === 1 ? 'lot' : 'lots'}</span>
+                  <span className="mk-lots-n"><b>{lensCounts.shown.toLocaleString('en-US')}</b> live {lensCounts.shown === 1 ? 'lot' : 'lots'}</span>
                   {lk.length > 0 && (
                     <span className="mkc-chip mk-scope">
                       {scopeLabel}
@@ -954,7 +953,7 @@ function MakersLedger() {
                   {words.length > 0 && <span className="mk-lots-q">matching &ldquo;{dQ.trim()}&rdquo;</span>}
                   {gradePlus && (
                     <button type="button" className="mk-chip" onClick={() => set({ q: gradePlus.q })} title="Grades match exactly; the + form is that grade and up">
-                      {gradePlus.label} · {gradePlus.n.toLocaleString()}
+                      {gradePlus.label} · {gradePlus.n.toLocaleString('en-US')}
                     </button>
                   )}
                   <span className="mk-bar-rule" aria-hidden />
@@ -986,7 +985,7 @@ function MakersLedger() {
                     <span className="mk-mono" aria-hidden>
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.5-4.5" /></svg>
                     </span>
-                    <span className="mk-lotsrow-t"><b>{searchLots.toLocaleString()}</b> live {searchLots === 1 ? 'lot matches' : 'lots match'} &ldquo;{dQ.trim()}&rdquo;</span>
+                    <span className="mk-lotsrow-t"><b>{searchLots.toLocaleString('en-US')}</b> live {searchLots === 1 ? 'lot matches' : 'lots match'} &ldquo;{dQ.trim()}&rdquo;</span>
                     <span className="mk-lotsrow-go">See the lots <span aria-hidden>→</span></span>
                   </button>
                 )}
@@ -996,9 +995,18 @@ function MakersLedger() {
                 {gradePlus && (
                   <button type="button" className="mk-lotsrow" onClick={() => set({ q: gradePlus.q })}>
                     <span className="mk-mono" aria-hidden>+</span>
-                    <span className="mk-lotsrow-t"><b>{gradePlus.n.toLocaleString()}</b> live at {gradePlus.label.slice(0, -1)} and up · grades match exactly</span>
+                    <span className="mk-lotsrow-t"><b>{gradePlus.n.toLocaleString('en-US')}</b> live at {gradePlus.label.slice(0, -1)} and up · grades match exactly</span>
                     <span className="mk-lotsrow-go">Search {gradePlus.label} <span aria-hidden>→</span></span>
                   </button>
+                )}
+                {/* the legend: what the marks in a row mean, said once above the rows */}
+                {!followPrompt && groups.length > 0 && (
+                  <p className="mk-legend">
+                    <span className="mk-legend-i"><span className="mk-flagdot" aria-hidden /> beside a live count: some of those lots are priced below their comparables</span>
+                    <span className="mk-legend-i mk-legend-wide">n is the number of sales behind a median</span>
+                    <span className="mk-legend-i mk-legend-wide">a blank trend has too few quarters to draw</span>
+                    <span className="mk-legend-i mk-legend-wide">a column head with a caret sorts</span>
+                  </p>
                 )}
                 {followPrompt ? followPrompt : groups.length === 0 ? (
                   <div className="mk-empty">
@@ -1015,12 +1023,12 @@ function MakersLedger() {
                   <div key={g.key} id={`mk-${g.key}`} className="mk-group" data-solo={activeKey !== 'all' || undefined}>
                     <div className="mk-group-head">
                       <span className="mk-group-mark" aria-hidden><MarketIcon market={g.key} size={15} /></span>
-                      <h2 className="mk-group-name">{g.label}</h2>
-                      <span className="mk-group-count">{g.named.toLocaleString()}</span>
+                      <h2 className="lx-h3 mk-group-name">{g.label}</h2>
+                      <span className="mk-group-count">{g.named.toLocaleString('en-US')}</span>
                       <span className="mk-group-rule" aria-hidden />
                       <span className="mk-group-read">
-                        {g.flags > 0 && <b className="mk-group-flags">{g.flags} flagged</b>}
-                        {g.live > 0 && <>{g.flags > 0 ? ' · ' : ''}{g.live.toLocaleString()} on the block</>}
+                        {g.flags > 0 && <b className="mk-group-flags">{g.flags.toLocaleString('en-US')} flagged</b>}
+                        {g.live > 0 && <>{g.flags > 0 ? ' · ' : ''}{g.live.toLocaleString('en-US')} on the block</>}
                         {g.demandNow !== null && <>{g.flags > 0 || g.live > 0 ? ' · ' : ''}{Math.round(g.demandNow) === 0 ? <span title={g.demandQ ? `Median hammer over estimate, the 12 months to the end of ${g.demandQ}` : undefined}>at estimate</span> : <>demand <b data-dir={dirOf(g.demandNow)} title={g.demandQ ? `Median hammer over estimate, the 12 months to the end of ${g.demandQ}` : undefined}>{signedPct(g.demandNow)}</b></>}</>}
                       </span>
                       <div className="mk-cols">
@@ -1029,10 +1037,12 @@ function MakersLedger() {
                           const c = colSpec(k);
                           // (r8) no Movers on Pop Culture / Science (ledger NO_MOVERS): the head does not sort there
                           return c.sort && !(c.sort === 'movers' && NO_MOVERS.has(g.key))
-                            ? <button key={k} type="button" className="mk-col-k" data-on={sort === c.sort || undefined} title={c.note} onClick={() => set({ sort: sort === c.sort ? 'matters' : c.sort })}>{c.label}</button>
+                            ? <button key={k} type="button" className="mk-col-k" data-sortable data-on={sort === c.sort || undefined} aria-pressed={sort === c.sort}
+                                aria-label={sort === c.sort ? `${c.label}: sorted, highest first. Press to return to the Matters order` : `Sort by ${c.label}, highest first`}
+                                title={c.note} onClick={() => set({ sort: sort === c.sort ? 'matters' : c.sort })}>{c.label}</button>
                             : <span key={k} className="mk-col-k" title={c.note}>{c.label}</span>;
                         })}
-                        <span className="mk-col-mob">Live · median 12 mo</span>
+                        <span className="mk-col-mob">Live · median 12 mo · year on year</span>
                         <span className="mk-col-end" />
                       </div>
                     </div>
@@ -1049,7 +1059,7 @@ function MakersLedger() {
                       ))}
                       {g.more > 0 && (
                         <button type="button" className="mkx-live-more mk-more" onClick={() => showMore(g.key, g.moreInTail)}>
-                          Show {Math.min(CAP_STEP, g.more)} more · {g.more.toLocaleString()} more {g.key === 'sports' ? 'players and sets' : MAKER_MARKETS.has(g.key) ? rosterNoun(g.key, 2) : 'names'}
+                          Show {Math.min(CAP_STEP, g.more)} more · {g.more.toLocaleString('en-US')} more {g.key === 'sports' ? 'players and sets' : MAKER_MARKETS.has(g.key) ? rosterNoun(g.key, 2) : 'names'}
                         </button>
                       )}
                     </div>

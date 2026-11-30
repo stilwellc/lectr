@@ -36,12 +36,12 @@ export default function Q2Science() {
       topSales={[
         { title: 'A pair of George IV 18-inch terrestrial & celestial library globes, John Smith', priceUsd: 38_400, house: "Sotheby's", date: '2026-04-14', maker: 'scientific-instruments' },
         { title: 'A pair of George I nine-inch terrestrial & celestial table globes, John Senex', priceUsd: 35_840, house: "Sotheby's", date: '2026-04-14', maker: 'scientific-instruments' },
-        { title: 'Buzz Aldrin, Apollo 11 — Type I original photograph by Neil Armstrong (Jul. 20, 1969)', priceUsd: 18_910, house: 'Goldin', date: '2026-04-05', maker: 'space-exploration' },
+        { title: 'Buzz Aldrin, Apollo 11 — Type I original photograph by Neil Armstrong (Jul. 20, 1969)', priceUsd: 18_910, house: 'Goldin', date: '2026-04-05', maker: 'space-exploration', id: 'goldin-202602-0514-5819-e0456ff9-b1c4-4f4f-98bb-1bcf5f9254ee' },
         { title: 'Austrian Biedermeier globe table (globustisch), Vienna, circa 1820', priceUsd: 16_640, house: "Sotheby's", date: '2026-04-14', maker: 'scientific-instruments' },
-        { title: 'Apollo 11 first lunar landing — Type I original photograph, NASA (Jul. 20, 1969)', priceUsd: 15_860, house: 'Goldin', date: '2026-04-05', maker: 'space-exploration' },
+        { title: 'Apollo 11 first lunar landing — Type I original photograph, NASA (Jul. 20, 1969)', priceUsd: 15_860, house: 'Goldin', date: '2026-04-05', maker: 'space-exploration', id: 'goldin-202512-2216-5412-0fb14595-fe77-46c3-bbce-aa45a540230a' },
         { title: 'An 18-inch terrestrial globe by Dudley Adams, London, 1809', priceUsd: 11_648, house: "Sotheby's", date: '2026-06-09', maker: 'scientific-instruments' },
         { title: '"The Blue Marble" — Type I original NASA photograph (Dec. 7, 1972)', priceUsd: 4_270, house: 'Goldin', date: '2026-04-05', maker: 'space-exploration' },
-        { title: 'An English brass radius vernier sextant, 19th century', priceUsd: 3_584, house: "Sotheby's", date: '2026-06-24', maker: 'scientific-instruments' },
+        { title: 'An English brass radius vernier sextant, 19th century', priceUsd: 3_584, house: "Sotheby's", date: '2026-06-24', maker: 'scientific-instruments', id: 'sothebys-alg-c3f23d97-80b5-49c6-b117-3e32ea6b287f' },
       ]}
       footnote="A note on hygiene: the raw Q2 science tape carries a run of paintings and design lots that upstream routing mis-filed under scientific instruments and space (works with 'lunar,' 'celestial' or 'astronaut' in the title — a Hockney, a Houseago astronaut sculpture, a Niemeyer bed all surfaced above the real instruments). The top sales above are the cleaned, genuinely scientific set. The demand figures are our engine's per-collection medians over estimate — space +24%, fossils +23%, instruments +2%, meteorites −32% — read against near-complete estimate coverage in this vertical."
     >

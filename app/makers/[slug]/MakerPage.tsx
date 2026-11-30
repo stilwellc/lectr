@@ -34,7 +34,7 @@ export default function MakerPage({ seed }: { seed?: EntitySeed | null }) {
           <h1>{moved ? 'This page moved' : 'Nothing tracked at this address'}</h1>
           <p>{moved ? 'A category, not a maker — it lives with its market now.' : 'The roster lists every maker lectr follows.'}</p>
           <div className="nsp-links">
-            <Link href={moved || '/makers'} className="ray-call-btn ray-call-btn-quiet" style={{ textDecoration: 'none' }}>{moved ? 'Go there' : 'Back to the roster'}</Link>
+            <Link href={moved || '/makers'} className="lx-pill">{moved ? 'Go there' : 'Back to the roster'}</Link>
           </div>
         </div>
         <Colophon record={null} />

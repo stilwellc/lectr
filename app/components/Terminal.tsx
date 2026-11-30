@@ -92,21 +92,21 @@ const CALLPLATE_CSS = `
 .lectr-cp-leaders{display:none}
 .lectr-cp-mono{display:flex;align-items:center;justify-content:center;background:var(--color-bg-elevated)}
 .lectr-cp-monorules{position:absolute;top:10px;left:12px;right:12px;height:5px;background:linear-gradient(to bottom,var(--color-fg) 0,var(--color-fg) 2px,transparent 2px,transparent 4px,var(--cream-hair, rgba(242,238,227,0.28)) 4px,var(--cream-hair, rgba(242,238,227,0.28)) 5px)}
-.lectr-cp-monoglyph{font-size:40px;font-weight:700;color:var(--color-text-faint);letter-spacing:0.02em;line-height:1}
+.lectr-cp-monoglyph{font-size:40px;font-weight:500;color:var(--color-text-faint);letter-spacing:0.02em;line-height:1}
 /* COMPACT density — no image plate: microcap head, maker/title, the dotted-
    leader certificate rows (always visible, every width), band slot, CTA. */
 .lectr-cp-compact{display:block;padding:22px 24px 20px}
-.lectr-cp-compact .lectr-cp-head{position:relative;margin-bottom:12px;padding-top:9px;border-top:2px solid var(--color-fg);font-size:10.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--color-beige-text)}
+.lectr-cp-compact .lectr-cp-head{position:relative;margin-bottom:12px;padding-top:9px;border-top:2px solid var(--color-fg);font-size:12.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--color-text-muted)}
 .lectr-cp-compact .lectr-cp-head::before{content:"";position:absolute;top:2px;left:0;right:0;border-top:1px solid var(--hairline)}
 .lectr-cp-compact .lectr-cp-band{margin:2px -10px 0}
 .lectr-cp-compact .lectr-cp-leaders{display:block;margin-top:14px;border-top:2px dotted var(--hairline);padding-top:4px}
 .lectr-cp-compact .lectr-cp-row{display:flex;align-items:baseline;gap:10px;padding:10px 0;font-size:13.5px}
 .lectr-cp-compact .lectr-cp-k{color:var(--color-text-muted)}
 .lectr-cp-compact .lectr-cp-fill{flex:1;border-bottom:2px dotted var(--cream-hair, rgba(242,238,227,0.28));transform:translateY(-3px)}
-.lectr-cp-compact .lectr-cp-v{font-weight:700;font-variant-numeric:tabular-nums;color:var(--color-fg);white-space:nowrap}
+.lectr-cp-compact .lectr-cp-v{font-weight:600;font-variant-numeric:tabular-nums;color:var(--color-fg);white-space:nowrap}
 .lectr-cp-compact .lectr-cp-v.up{color:var(--color-up)}
 .lectr-cp-compact .lectr-cp-sub{font-size:11.5px;font-weight:500;color:var(--color-text-muted);margin-right:2px;white-space:nowrap}
-.lectr-cp-compact .lectr-cp-dots{font-size:10px;letter-spacing:1px;color:var(--color-beige);margin-right:7px}
+.lectr-cp-compact .lectr-cp-dots{font-size:10px;letter-spacing:1px;color:var(--color-text-muted);margin-right:7px}
 /* the leader key never breaks; on a phone a long sub wraps under itself
    instead of crushing the key ("The / gap") */
 .lectr-cp-compact .lectr-cp-k{white-space:nowrap}
@@ -137,7 +137,7 @@ const CALLPLATE_CSS = `
   .ray-board-belowrow .lectr-cp .lectr-cp-body{display:grid;grid-template-columns:42% minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:36px}
   .ray-board-belowrow .lectr-cp .lectr-cp-fig{display:block;grid-column:1;grid-row:1/span 2;min-width:0}
   .ray-board-belowrow .lectr-cp .lectr-cp-cert{display:flex;flex-direction:column;grid-column:2;grid-row:2;min-width:0}
-  .ray-board-belowrow .lectr-cp .lectr-cp-head{grid-column:2;grid-row:1;position:relative;margin-bottom:12px;padding-top:9px;border-top:2px solid var(--color-fg);font-size:10.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:var(--color-beige-text)}
+  .ray-board-belowrow .lectr-cp .lectr-cp-head{grid-column:2;grid-row:1;position:relative;margin-bottom:12px;padding-top:9px;border-top:2px solid var(--color-fg);font-size:12.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--color-text-muted)}
   .ray-board-belowrow .lectr-cp .lectr-cp-head::before{content:"";position:absolute;top:2px;left:0;right:0;border-top:1px solid var(--hairline)}
   .ray-board-belowrow .lectr-cp .ray-plate-mat{padding:18px;margin-bottom:0}
   .ray-board-belowrow .lectr-cp .ray-plate-img{height:320px;background:var(--color-bg-elevated)}
@@ -150,10 +150,10 @@ const CALLPLATE_CSS = `
   .ray-board-belowrow .lectr-cp .lectr-cp-row{display:flex;align-items:baseline;gap:10px;padding:10px 0;font-size:13.5px}
   .ray-board-belowrow .lectr-cp .lectr-cp-k{color:var(--color-text-muted)}
   .ray-board-belowrow .lectr-cp .lectr-cp-fill{flex:1;border-bottom:2px dotted var(--cream-hair, rgba(242,238,227,0.28));transform:translateY(-3px)}
-  .ray-board-belowrow .lectr-cp .lectr-cp-v{font-weight:700;font-variant-numeric:tabular-nums;color:var(--color-fg);white-space:nowrap}
+  .ray-board-belowrow .lectr-cp .lectr-cp-v{font-weight:600;font-variant-numeric:tabular-nums;color:var(--color-fg);white-space:nowrap}
   .ray-board-belowrow .lectr-cp .lectr-cp-v.up{color:var(--color-up)}
   .ray-board-belowrow .lectr-cp .lectr-cp-sub{font-size:11.5px;font-weight:500;color:var(--color-text-muted);margin-right:2px;white-space:nowrap}
-  .ray-board-belowrow .lectr-cp .lectr-cp-dots{font-size:10px;letter-spacing:1px;color:var(--color-beige);margin-right:7px}
+  .ray-board-belowrow .lectr-cp .lectr-cp-dots{font-size:10px;letter-spacing:1px;color:var(--color-text-muted);margin-right:7px}
   .ray-board-belowrow .lectr-cp .ray-deckcall-cta{margin-top:auto;padding-top:14px;border-top:2px dotted var(--hairline)}
   /* wide plate, image failed: reflow text-first — the monogram becomes a
      ~140px side square and the certificate column takes the width */
@@ -248,12 +248,14 @@ export function CallPlate({
       className="ray-save-btn"
       onClick={e => { e.preventDefault(); e.stopPropagation(); onToggleSave(lot.id, lot); }}
       aria-label={saved ? 'Remove from saved' : 'Save lot'}
+      data-lx-tip={saved ? 'Saved' : 'Save lot'}
+      data-lx-tip-side="left"
       // position/zIndex: on the full-density plate the button must ride ABOVE
       // the stretched /value link overlay (a sibling, never a descendant —
       // button-inside-link is invalid interactive nesting)
-      style={{ position: 'relative', zIndex: 2, width: 44, height: 44, margin: '-14px -12px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 'none', borderRadius: 100, cursor: 'pointer', padding: 0 }}
+      style={{ position: 'relative', zIndex: 2, width: 44, height: 44, margin: '-14px -12px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 'none', borderRadius: 'var(--r-pill)', cursor: 'pointer', padding: 0 }}
     >
-      <span style={{ width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', background: saved ? 'var(--color-fg)' : 'var(--color-bg-elevated)', borderRadius: 100 }}>
+      <span style={{ width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', background: saved ? 'var(--color-fg)' : 'var(--color-bg-elevated)', borderRadius: 'var(--r-pill)' }}>
         <svg width="10" height="12" viewBox="0 0 12 14" fill="none" aria-hidden="true">
           <path d="M1 1.5C1 1.22386 1.22386 1 1.5 1H10.5C10.7761 1 11 1.22386 11 1.5V12.5C11 12.6894 10.8862 12.8625 10.7096 12.9472C10.533 13.0319 10.3239 13.0136 10.1646 12.8994L6 9.91421L1.83541 12.8994C1.67614 13.0136 1.46698 13.0319 1.29037 12.9472C1.11377 12.8625 1 12.6894 1 12.5V1.5Z" fill={saved ? 'var(--color-bg)' : 'var(--color-text-faint)'} />
         </svg>
@@ -453,51 +455,88 @@ function useColophonMeta(): { lots: number; lastCrawl: string; houses: number } 
    channel all stay. */
 const NS_CLOSE_CSS = `
 .ray-close { background: none; border-top: 1px solid var(--hairline); }
-.ray-close-in { padding-block: 88px 40px; }
+.ray-close-in { padding-block: 72px 36px; }
+/* (Nov 30) ONE grid, no dead half: the thesis holds the left column, then
+   three equal columns — markets, the product, and the ledger of what is on
+   file. The two-column list left about 40% of the footer's width empty. */
+.ray-close-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 3fr);
+  gap: 40px 56px;
+  align-items: start;
+}
 .ray-close-thesis {
+  margin: 0;
   font-family: var(--font-sans), sans-serif;
-  font-size: clamp(30px, 2.4vw + 16px, 44px);
+  font-size: clamp(26px, 1.5vw + 14px, 36px);
   font-weight: 330;
   letter-spacing: -0.02em;
-  line-height: 1.1;
+  line-height: 1.12;
   color: var(--color-fg);
-  max-width: 18ch;
+  max-width: 13ch;
+  text-wrap: balance;
 }
-.ray-close-spec { color: var(--color-text-faint); }
-.ray-close-spec b { color: var(--color-text-secondary); }
-.ray-close-spec span + span::before { color: var(--color-text-faint); }
-.ray-close-spec a:hover { color: var(--color-fg); text-decoration-color: var(--color-border-mid); }
 .ray-close-lines {
-  margin-top: 64px;
+  margin-top: 6px;
   border-top: none;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 32px 40px;
 }
-.ray-close-line { display: block; min-height: 0; border-bottom: none; padding: 0; }
+.ray-close-line { display: block; min-height: 0; border-bottom: none; padding: 0; min-width: 0; }
 .ray-close-line-k {
   font-family: var(--font-sans), sans-serif;
-  font-size: 14px;
+  font-size: var(--t-label, 13px);
   font-weight: 400;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
   text-transform: none;
   color: var(--color-text-muted);
   display: block;
   padding: 0 0 8px;
 }
 .ray-close-line-links { display: flex; flex-direction: column; align-items: flex-start; column-gap: 0; }
-.ray-close-line-links a { padding: 8px 0; font-size: 14.5px; font-weight: 450; color: var(--color-fg); }
+.ray-close-line-links a {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0;
+  font-size: 14.5px; font-weight: 400; letter-spacing: 0; color: var(--color-fg);
+}
 .ray-close-line-links a:hover { color: var(--color-text-secondary); text-decoration-color: var(--color-border-mid); }
-.ray-close-line-links a:focus-visible { outline: 1.5px solid var(--color-border-mid); outline-offset: 2px; }
-.ray-close-base { margin-top: 64px; padding-top: 0; color: var(--color-text-faint); }
+.ray-close-line-links a:focus-visible, .ray-close-facts a:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 4px; }
+/* the ledger: label left, figure right, a dotted rule between rows */
+.ray-close-facts { margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ray-close-facts > div {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  min-height: 32px; padding: 6px 0; border-bottom: 1px dotted var(--color-border-mid);
+}
+.ray-close-facts > div:last-child { border-bottom: none; }
+.ray-close-facts > .ray-close-fact-wide { flex-direction: column; align-items: flex-start; gap: 2px; }
+.ray-close-fact-wide dd { text-align: left; }
+.ray-close-facts dt { font-size: 14px; color: var(--color-text-muted); white-space: nowrap; }
+.ray-close-facts dd {
+  margin: 0; min-width: 0; text-align: right;
+  font-family: var(--font-mono), monospace; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--color-fg);
+}
+.ray-close-facts dd small { display: block; margin-top: 2px; font-family: var(--font-sans), sans-serif; font-size: 12.5px; color: var(--color-text-muted); }
+.ray-close-facts a { color: inherit; text-decoration: underline; text-decoration-color: var(--color-border-mid); text-underline-offset: 3px; }
+.ray-close-facts a:hover { text-decoration-color: var(--color-fg); }
+.ray-close-facts .up { color: var(--color-up); font-weight: 500; }
+.ray-close-facts .down { color: var(--color-down-text, var(--color-down)); font-weight: 500; }
+.ray-close-base { margin-top: 56px; padding-top: 0; color: var(--color-text-faint); }
+@media (max-width: 980px) {
+  .ray-close-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .ray-close-thesis { max-width: 20ch; }
+  .ray-close-lines { margin-top: 0; }
+}
 @media (max-width: 720px) {
-  /* compact footer (Collin: mobile footer way too long) — columns sit
-     two-up instead of stacking, links tighten, margins halve */
+  /* compact footer (Collin: mobile footer way too long) — the two link
+     columns sit side by side, the ledger closes them at full width; every
+     link is a 40px target */
   .ray-close-in { padding-block: 44px 28px; }
   .ray-close-thesis { font-size: 26px; }
-  .ray-close-lines { margin-top: 28px; grid-template-columns: 1fr 1fr; gap: 20px 24px; }
-  .ray-close-line-k { padding-bottom: 4px; font-size: 13px; }
-  .ray-close-line-links a { padding: 5px 0; font-size: 13.5px; }
+  .ray-close-lines { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+  .ray-close-ledger { grid-column: 1 / -1; }
+  .ray-close-line-k { padding-bottom: 2px; }
+  .ray-close-line-links a { min-height: 40px; font-size: 15px; }
+  .ray-close-facts > div { min-height: 40px; }
   .ray-close-base { margin-top: 28px; }
 }
 html[data-lectr-light] .ray-close {
@@ -519,7 +558,7 @@ html[data-lectr-light] .ray-close {
 html[data-lectr-light] .ray-close .ray-close-thesis { color: var(--color-fg); }
 `;
 
-const SPEC_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const SPEC_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function specDate(iso: string): string | null {
   const t = new Date(iso);
   if (isNaN(t.getTime())) return null;
@@ -579,59 +618,77 @@ export function Colophon({ lotCount, houseCount, record, lastCrawl }: {
   const lots = meta?.lots || lotCount || null;
   const crawl = lastCrawl || meta?.lastCrawl;
   const read = crawl ? specDate(crawl) : null;
+  const houses = meta?.houses || houseCount || null;
 
   return (
     <footer className={`ray-close${inView ? ' ray-close-on' : ''}`} ref={ref}>
       <style dangerouslySetInnerHTML={{ __html: NS_CLOSE_CSS }} />
       <div className="rail ray-close-in">
-        {/* the monument — the argument, set once, at the close */}
-        <p className="ray-close-thesis">Every estimate, read against every hammer.</p>
+        <div className="ray-close-grid">
+          {/* the monument — the argument, set once, at the close */}
+          <p className="ray-close-thesis">Every estimate, read against every hammer.</p>
 
-        {/* the engraved spec line — provenance printed, the record cited */}
-        <p className="ray-close-spec">
-          {lots && <span><b>{lots.toLocaleString()}</b> lots</span>}
-          {(meta?.houses || houseCount) ? <span><b>{meta?.houses || houseCount}</b> houses</span> : null}
-          {read && <span>last read <b>{read}</b></span>}
-          {record && record.n > 500 ? (
-            <span>
-              {/* (r8) the record's lead basis (lib/record-lead): hammer first */}
-              flagged <Link href="/receipts">{record.hammerMedianPct != null
-                ? <><b className="up">{fmtSignedPct(record.hammerMedianPct)}</b> median hammer vs estimate (all-in {fmtSignedPct(record.medianPerfPct)})</>
-                : <><b className="up">{fmtSignedPct(record.medianPerfPct)}</b> median vs estimate, all-in</>}, over <b>{record.n.toLocaleString()}</b> replays</Link>
-            </span>
-          ) : (
-            <span><Link href="/receipts">see the record</Link></span>
-          )}
-        </p>
-
-        {/* the machined channels — the map as engraved lines, never columns */}
-        <div className="ray-close-lines">
-          <div className="ray-close-line" style={{ '--row-i': 0 } as React.CSSProperties}>
-            <span className="ray-close-line-k">Markets</span>
-            <span className="ray-close-line-links">
-              <Link href="/">Total market</Link>
-              <Link href="/art">Art</Link>
-              <Link href="/design">Design</Link>
-              <Link href="/watches">Watches</Link>
-              <Link href="/sports">Sports</Link>
-              <Link href="/tcg">TCG</Link>
-              <Link href="/science">Science</Link>
-              <Link href="/culture">Pop Culture</Link>
-            </span>
+          {/* (Nov 30) three columns: markets, the product, and the ledger of
+              what is on file (the facts the mono spec line used to print) */}
+          <div className="ray-close-lines">
+            <div className="ray-close-line" style={{ '--row-i': 0 } as React.CSSProperties}>
+              <span className="ray-close-line-k">Markets</span>
+              <span className="ray-close-line-links">
+                <Link href="/">Total market</Link>
+                <Link href="/art">Art</Link>
+                <Link href="/design">Design</Link>
+                <Link href="/watches">Watches</Link>
+                <Link href="/sports">Sports</Link>
+                <Link href="/tcg">TCG</Link>
+                <Link href="/science">Science</Link>
+                <Link href="/culture">Pop Culture</Link>
+              </span>
+            </div>
+            <div className="ray-close-line" style={{ '--row-i': 1 } as React.CSSProperties}>
+              <span className="ray-close-line-k">The desk</span>
+              <span className="ray-close-line-links">
+                <Link href="/value">Value</Link>
+                <Link href="/receipts">The record</Link>
+                <Link href="/makers">Makers</Link>
+                <Link href="/analytics">Analytics</Link>
+                <Link href="/profile">My profile</Link>
+                <Link href="/about">How it works</Link>
+                <Link href="/blog">Notes from the desk</Link>
+              </span>
+            </div>
+            {/* (Nov 29) the "Partner site" row is gone: its link opened a password page for every visitor */}
+            <div className="ray-close-line ray-close-ledger" style={{ '--row-i': 2 } as React.CSSProperties}>
+              <span className="ray-close-line-k">On file</span>
+              <dl className="ray-close-facts">
+                {lots ? <div><dt>Lots on file</dt><dd>{lots.toLocaleString()}</dd></div> : null}
+                {houses ? <div><dt>Houses read</dt><dd>{houses}</dd></div> : null}
+                {read ? <div><dt>Last read</dt><dd>{read}</dd></div> : null}
+                <div className={record && record.n > 500 ? 'ray-close-fact-wide' : undefined}>
+                  <dt>The record</dt>
+                  <dd>
+                    {record && record.n > 500 ? (
+                      // (r8) the record's lead basis (lib/record-lead): hammer first
+                      <Link href="/receipts">
+                        {record.hammerMedianPct != null ? (
+                          <>
+                            <span className={record.hammerMedianPct > 0 ? 'up' : record.hammerMedianPct < 0 ? 'down' : undefined}>{fmtSignedPct(record.hammerMedianPct)}</span> median hammer vs estimate
+                            <small>flagged lots · all-in {fmtSignedPct(record.medianPerfPct)} · {record.n.toLocaleString()} replays</small>
+                          </>
+                        ) : (
+                          <>
+                            <span className={record.medianPerfPct > 0 ? 'up' : record.medianPerfPct < 0 ? 'down' : undefined}>{fmtSignedPct(record.medianPerfPct)}</span> median vs estimate, all-in
+                            <small>flagged lots · {record.n.toLocaleString()} replays</small>
+                          </>
+                        )}
+                      </Link>
+                    ) : (
+                      <Link href="/receipts">See the record</Link>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </div>
           </div>
-          <div className="ray-close-line" style={{ '--row-i': 1 } as React.CSSProperties}>
-            <span className="ray-close-line-k">The desk</span>
-            <span className="ray-close-line-links">
-              <Link href="/value">Value</Link>
-              <Link href="/receipts">The record</Link>
-              <Link href="/makers">Makers</Link>
-              <Link href="/analytics">Analytics</Link>
-              <Link href="/profile">My profile</Link>
-              <Link href="/about">How it works</Link>
-              <Link href="/blog">Notes from the desk</Link>
-            </span>
-          </div>
-          {/* (Nov 29) the "Partner site" row is gone: its link opened a password page for every visitor */}
         </div>
 
         {/* the imprint — the maker signs last, small, next to the edition line */}

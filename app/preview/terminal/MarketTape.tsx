@@ -10,7 +10,7 @@ import { MARKETS } from '../../constants';
 import { useMarket } from '../../lib/market';
 import { CIBeam, DemandLine } from './SubMarketBoard';
 import { fmtInt, fmtMoneyCompact } from './hooks';
-import { fmtPct } from './verified';
+import { fmtPct, indexVolume, subFrontRow } from './verified';
 import styles from './style.module.css';
 import { makerHref } from '../../lib/entity/retired';
 
@@ -199,8 +199,12 @@ const tagFor = (read: TapeRowData['read']): string => {
  *  rest split evenly) is a real read, not a missing one: it prints "0%" in
  *  ink with "at estimate", never a green "+0.0%" wearing an up arrow. */
 function demandFig(v: number): { text: string; dir: 'up' | 'down' | undefined; word: string } {
-  if (Math.abs(v) < 0.5) return { text: '0%', dir: undefined, word: 'at estimate' };
-  return { text: fmtPct(v), dir: v > 0 ? 'up' : 'down', word: 'over estimate' };
+  // (Nov 30) a flat read prints its WORDS at label size ("At estimate") —
+  // a "0%" in display type was the loudest thing on the board and said
+  // nothing; a negative read is "under estimate" (it printed "−8.3% · over
+  // estimate", which contradicts itself)
+  if (Math.abs(v) < 0.5) return { text: 'At estimate', dir: undefined, word: 'at estimate' };
+  return { text: fmtPct(v), dir: v > 0 ? 'up' : 'down', word: v > 0 ? 'over estimate' : 'under estimate' };
 }
 
 /** (r8, QA3 N8) a demand read's OWN n: the estimated sales in its trailing
@@ -276,8 +280,8 @@ export function TapeMonument({ row, play }: { row: TapeRowData; play: boolean })
           <span className={styles.mtMonMeta}>
             <span>
               {r.method === 'repeat-sale'
-                ? `same ${row.key === 'sports' || row.key === 'tcg' ? 'card' : row.key === 'watches' ? 'reference' : 'edition'} resold`
-                : r.method === 'composite' ? 'hedonic composite' : 'hedonic index'}
+                ? `Same ${row.key === 'sports' || row.key === 'tcg' ? 'card' : row.key === 'watches' ? 'reference' : 'edition'} resold`
+                : r.method === 'composite' ? 'Hedonic composite' : 'Hedonic index'}
             </span>
             <span>
               {r.method === 'repeat-sale'
@@ -289,12 +293,15 @@ export function TapeMonument({ row, play }: { row: TapeRowData; play: boolean })
       )}
       {r.kind === 'demand' && (
         <>
-          <span className={`${styles.mtMonFigure} ${styles.pctData}`} data-dir={demandFig(r.now).dir}>
+          <span
+            className={demandFig(r.now).dir ? `${styles.mtMonFigure} ${styles.pctData}` : `${styles.mtMonFigure} ${styles.mtMonFlat}`}
+            data-dir={demandFig(r.now).dir}
+          >
             {demandFig(r.now).text}
           </span>
           <span className={styles.mtMonBeam}>{r.series.length >= 2 && <DemandLine series={r.series} dir={demandFig(r.now).dir} />}</span>
           <span className={styles.mtMonMeta}>
-            <span>demand · {demandFig(r.now).dir ? 'sold over estimate' : 'sold at estimate'}</span>
+            <span>Demand · sold {demandFig(r.now).word}</span>
             <span title={demandNTitle(r)}>{demandN(r)}</span>
           </span>
         </>
@@ -303,7 +310,7 @@ export function TapeMonument({ row, play }: { row: TapeRowData; play: boolean })
         <>
           <span className={styles.mtMonFigure}>{fmtMoneyCompact(r.typicalUsd)}</span>
           <span className={styles.mtMonMeta}>
-            <span>typical at hammer</span>
+            <span>Typical at hammer</span>
             <span>{fmtInt(row.lots)} lots</span>
           </span>
         </>
@@ -366,11 +373,19 @@ export function MarketTape({ market, demandAll, realized, play, omit }: {
             )}
             {r.read.kind === 'demand' && (
               <>
-                <span className={`${styles.mtFigure} ${styles.pctData}`} data-dir={demandFig(r.read.now).dir}>
-                  <span className={styles.tri} data-dir={demandFig(r.read.now).dir} aria-hidden />
-                  {demandFig(r.read.now).text}<span className={styles.mtHz} aria-hidden />
+                {demandFig(r.read.now).dir ? (
+                  <span className={`${styles.mtFigure} ${styles.pctData}`} data-dir={demandFig(r.read.now).dir}>
+                    <span className={styles.tri} data-dir={demandFig(r.read.now).dir} aria-hidden />
+                    {demandFig(r.read.now).text}<span className={styles.mtHz} aria-hidden />
+                  </span>
+                ) : (
+                  <span className={`${styles.mtFigure} ${styles.mtFlat}`}>
+                    {demandFig(r.read.now).text}<span className={styles.mtHz} aria-hidden />
+                  </span>
+                )}
+                <span className={styles.mtSub} title={demandNTitle(r.read)}>
+                  {demandFig(r.read.now).dir ? `${demandFig(r.read.now).word} · ` : 'median sale · '}{demandN(r.read)}
                 </span>
-                <span className={styles.mtSub} title={demandNTitle(r.read)}>{demandFig(r.read.now).word} · {demandN(r.read)}</span>
               </>
             )}
             {r.read.kind === 'descriptive' && (
@@ -392,12 +407,12 @@ export function MarketTape({ market, demandAll, realized, play, omit }: {
     resolver (certified by |move|, then demand by strength, then descriptive
     by size); rows link to the dossier the 02 rows link to. The full board
     lives in "The markets" below — this is the front row, not a replacement. */
-const SUB_CAP = 6;
 /* Art and Design lead with their MAKERS (Picasso, Warhol / Eames, Nakashima) —
    the names ARE those markets. The structural drills (kinds, families, eras)
    stay for watches, sports, science, culture, where the sub-market is the
-   recognizable unit. Collin's call, Aug 6. */
-const MAKER_LED: ReadonlySet<string> = new Set(['art', 'design']);
+   recognizable unit. Collin's call, Aug 6. The pick itself lives in
+   verified.ts (subFrontRow) so "The markets" plate below can leave out the
+   rows this front row already shows. */
 
 function subHref(r: SubMarketRead): string {
   return r.slug.includes(':') ? `/sub/${r.slug.replace(':', '/')}` : makerHref(r.slug);
@@ -415,26 +430,7 @@ export function SubTape({ market, activeKey, play }: {
   activeKey: Market;
   play: boolean;
 }) {
-  const rows = useMemo(() => {
-    const makerLed = MAKER_LED.has(activeKey);
-    const pool: SubMarketRead[] = makerLed
-      ? (market?.subMarkets?.[activeKey] ?? [])
-      : (market?.drills?.[activeKey] ?? []);
-    const cap = makerLed ? 5 : SUB_CAP;
-    // the ladder at drill altitude: repeat-sale > hedonic > demand >
-    // descriptive. Certified rows rank by the size of the certified move;
-    // everything else ranks by DEPTH, not heat — sorting demand reads by
-    // demandNow front-ran thin hot families (Panthère, Cellini) over Daytona
-    // and Nautilus, and a front row should read like the market.
-    const rank = (r: SubMarketRead) =>
-      r.readType === 'index' ? (r.indexMethod === 'repeat-sale' ? 0 : 1)
-      : r.readType === 'demand' ? 2 : 3;
-    const strength = (r: SubMarketRead) =>
-      r.readType === 'index' ? Math.abs(r.index?.changePct ?? 0) : (r.lots ?? 0);
-    return [...pool]
-      .sort((a, b) => rank(a) - rank(b) || strength(b) - strength(a))
-      .slice(0, cap);
-  }, [market, activeKey]);
+  const rows = useMemo(() => subFrontRow(market, activeKey), [market, activeKey]);
   if (!rows.length) return null;
   return (
     <div className={styles.mtTape} data-play={play ? 'true' : undefined}>
@@ -467,17 +463,25 @@ export function SubTape({ market, activeKey, play }: {
                     {fmtPct(idx.changePct)}<span className={styles.mtHz}>{idx.horizon || ''}</span>
                   </span>
                   <span className={styles.mtSub}>
-                    CI {fmtCI(idx.ciLoPct ?? idx.changePct)} to {fmtCI(idx.ciHiPct ?? idx.changePct)}{r.lots ? ` · ${fmtInt(r.lots)} lots` : ''}
+                    CI {fmtCI(idx.ciLoPct ?? idx.changePct)} to {fmtCI(idx.ciHiPct ?? idx.changePct)} · {indexVolume(r)}
                   </span>
                 </>
               )}
               {!idx && r.readType === 'demand' && (
                 <>
-                  <span className={`${styles.mtFigure} ${styles.pctData}`} data-dir={demandFig(r.demandNow ?? 0).dir}>
-                    <span className={styles.tri} data-dir={demandFig(r.demandNow ?? 0).dir} aria-hidden />
-                    {demandFig(r.demandNow ?? 0).text}<span className={styles.mtHz} aria-hidden />
+                  {demandFig(r.demandNow ?? 0).dir ? (
+                    <span className={`${styles.mtFigure} ${styles.pctData}`} data-dir={demandFig(r.demandNow ?? 0).dir}>
+                      <span className={styles.tri} data-dir={demandFig(r.demandNow ?? 0).dir} aria-hidden />
+                      {demandFig(r.demandNow ?? 0).text}<span className={styles.mtHz} aria-hidden />
+                    </span>
+                  ) : (
+                    <span className={`${styles.mtFigure} ${styles.mtFlat}`}>
+                      {demandFig(r.demandNow ?? 0).text}<span className={styles.mtHz} aria-hidden />
+                    </span>
+                  )}
+                  <span className={styles.mtSub}>
+                    {demandFig(r.demandNow ?? 0).dir ? demandFig(r.demandNow ?? 0).word : 'median sale'}{r.lots ? ` · ${fmtInt(r.lots)} lots` : ''}
                   </span>
-                  <span className={styles.mtSub}>{demandFig(r.demandNow ?? 0).word}{r.lots ? ` · ${fmtInt(r.lots)} lots` : ''}</span>
                 </>
               )}
               {!idx && r.readType !== 'demand' && (

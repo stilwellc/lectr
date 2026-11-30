@@ -6,8 +6,10 @@ import { currentPushState, enablePush, disablePush, pushConfigured, type PushSta
 import { track } from '../../lib/analytics';
 
 /**
- * Notifications opt-in — one row in the /profile Account strip, in the
- * strip's own type (kicker + line + underlined action). Per DEVICE: a push
+ * Notifications opt-in — one row in the /profile Account ledger, in the
+ * ledger's own row (rooms/account.tsx Row: a gray label, the control on the
+ * line, the note under it — the same markup as Daily Desk and This device,
+ * so the three read as one list). Per DEVICE: a push
  * subscription belongs to one browser, and to the signed-in account (the
  * server half, scripts/push-send.ts, reads that account's watched lots and
  * nightly matches).
@@ -42,13 +44,9 @@ export default function PushOptIn() {
   if (!user) {
     if (!savedIds.length) return null;
     return (
-      <div className="ck-account-in" style={{ borderTop: 'none', paddingTop: 10 }}>
-        <span className="kicker">Notifications</span>
-        <span>
-          A notification on this device {what}. Needs an account — lectr checks your watches on its side ·{' '}
-          <button type="button" className="ck-warn-btn ck-account-btn" onClick={() => signInWithGoogle()}>Sign in to turn on</button>
-        </span>
-      </div>
+      <LedgerRow note={<>A notification on this device {what}. Needs an account — lectr checks your watches on its side.</>}>
+        <button type="button" className="lx-pill" onClick={() => signInWithGoogle()}>Sign in to turn on</button>
+      </LedgerRow>
     );
   }
 
@@ -67,31 +65,46 @@ export default function PushOptIn() {
     try { setState(await disablePush()); } catch { setErr('Couldn’t turn notifications off — try again.'); } finally { setBusy(false); }
   };
 
+  // the row: the state and its one control on the line, what it sends under it
   let line: React.ReactNode;
+  let note: React.ReactNode = <>A notification on this device {what}.</>;
   switch (state) {
     case 'on':
-      line = <>On for this device: {what} ·{' '}
-        <button type="button" className="ck-warn-btn ck-account-btn" disabled={busy} onClick={turnOff}>Turn off</button></>;
+      line = <><span className="ck-acct-word">On for this device</span>
+        <button type="button" className="lx-pill" disabled={busy} onClick={turnOff}>Turn off</button></>;
       break;
     case 'off':
-      line = <>Notify this device {what} ·{' '}
-        <button type="button" className="ck-warn-btn ck-account-btn" disabled={busy} onClick={turnOn}>{busy ? 'Asking your browser…' : 'Turn on notifications'}</button></>;
+      line = <><span className="ck-acct-word">Off for this device</span>
+        <button type="button" className="lx-pill" disabled={busy} onClick={turnOn}>{busy ? 'Asking your browser…' : 'Turn on notifications'}</button></>;
       break;
     case 'ios-install':
-      line = <>On iPhone and iPad, Safari only notifies a site on your Home Screen: tap Share, then Add to Home Screen, open lectr from that icon and turn notifications on here (iOS 16.4 or later).</>;
+      line = <span className="ck-acct-word">Add lectr to your Home Screen first</span>;
+      note = <>On iPhone and iPad, Safari only notifies a site on your Home Screen: tap Share, then Add to Home Screen, open lectr from that icon and turn notifications on here (iOS 16.4 or later).</>;
       break;
     case 'denied':
-      line = <>Notifications are blocked for lectr in this browser — allow them in the site settings (left of the address bar), then reload.</>;
+      line = <span className="ck-acct-word">Blocked in this browser</span>;
+      note = <>Notifications are blocked for lectr in this browser — allow them in the site settings (left of the address bar), then reload.</>;
       break;
     default:
-      line = <>This browser can&rsquo;t receive web notifications — new matches still land in Your signals on this page.</>;
+      line = <span className="ck-acct-word">Not available in this browser</span>;
+      note = <>This browser can&rsquo;t receive web notifications — new matches still land in Your signals on your desk.</>;
   }
 
   return (
-    <div className="ck-account-in" style={{ borderTop: 'none', paddingTop: 10 }}>
-      <span className="kicker">Notifications</span>
-      <span>{line}</span>
-      {err && <span role="alert" style={{ color: 'var(--color-text-secondary)' }}>{err}</span>}
+    <LedgerRow note={<>{note}{err && <> <span role="alert">{err}</span></>}</>}>{line}</LedgerRow>
+  );
+}
+
+/** the Account ledger's row (rooms/account.tsx Row — the same classes, so the
+ *  globals' label-over-value ledger rules seat it with its neighbours) */
+function LedgerRow({ children, note }: { children: React.ReactNode; note?: React.ReactNode }) {
+  return (
+    <div className="ck-acct-row">
+      <span className="ck-acct-k">Notifications</span>
+      <div className="ck-acct-v">
+        <div className="ck-acct-line">{children}</div>
+        {note && <p className="ck-acct-note">{note}</p>}
+      </div>
     </div>
   );
 }

@@ -30,12 +30,12 @@ export const metadata: Metadata = postMeta('how-we-built-the-pricing-engine', PO
 
 /* NORTH STAR editorial grammar (docs/NORTHSTAR_UI.md): 17px prose on a
    ~680px measure; heads bigger and lighter, never serif, never bold. */
-const wrap: React.CSSProperties = { maxWidth: 728, margin: '0 auto', padding: '0 24px' };
-const h2: React.CSSProperties = { fontFamily: 'var(--font-sans), sans-serif', fontSize: 24, fontWeight: 450, letterSpacing: '-0.02em', lineHeight: 1.2, margin: '46px 0 12px' };
-const p: React.CSSProperties = { fontSize: 17, lineHeight: 1.65, color: 'var(--color-text-secondary)', margin: '0 0 16px' };
+const wrap: React.CSSProperties = { maxWidth: 688, margin: '0 auto', padding: '0 clamp(16px, 4vw, 24px)' };
+const h2: React.CSSProperties = { fontFamily: 'var(--font-sans), sans-serif', fontSize: 'clamp(24px, 6vw, 28px)', fontWeight: 350, letterSpacing: '-0.02em', lineHeight: 1.15, margin: '48px 0 14px' };
+const p: React.CSSProperties = { fontSize: 17, lineHeight: 1.55, color: 'var(--color-text-secondary)', margin: '0 0 16px' };
 const strong: React.CSSProperties = { color: 'var(--color-fg)', fontWeight: 600 };
 const table: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', margin: '6px 0 20px', fontSize: 14, tableLayout: 'fixed', overflowWrap: 'anywhere' };
-const th: React.CSSProperties = { textAlign: 'left', padding: '8px 12px', borderBottom: '1px solid var(--color-border)', color: 'var(--color-text-muted)', fontWeight: 600, fontSize: 12.5 };
+const th: React.CSSProperties = { textAlign: 'left', padding: '8px 12px', borderBottom: '1px solid var(--color-border)', color: 'var(--color-text-muted)', fontWeight: 400, fontSize: 12.5 };
 const td: React.CSSProperties = { padding: '8px 12px', borderBottom: '1px solid var(--hairline)', color: 'var(--color-text-secondary)' };
 const tdNum: React.CSSProperties = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: 'var(--color-fg)' };
 
@@ -77,10 +77,10 @@ export default function PricingEnginePost() {
       <ArtistNav activeSlug="blog" />
       <div style={{ paddingTop: 28, paddingBottom: 60 }}>
         <header style={{ ...wrap, marginBottom: 10 }}>
-          <p className="ns-kicker" style={{ margin: '0 0 14px' }}>
+          <p className="lx-kicker" style={{ margin: '0 0 12px' }}>
             <Link href="/blog" style={{ color: 'inherit', textDecoration: 'none' }}>Notes from the desk</Link>
           </p>
-          <h1 style={{ fontFamily: 'var(--font-sans), sans-serif', fontSize: 'clamp(30px, 4.4vw, 40px)', fontWeight: 330, letterSpacing: '-0.02em', lineHeight: 1.1, margin: '0 0 14px' }}>
+          <h1 className="lx-h2" style={{ margin: '0 0 16px' }}>
             How we built the price-movement engine
           </h1>
           {/* the provenance ledger — gray label over ink value, dotted close */}
@@ -372,10 +372,10 @@ change%  =  100 · ( exp( τ_end − τ_start ) − 1 )`}
             <span style={strong}>We publish less, on purpose — and everything we publish, we can defend.</span>
           </p>
           <p style={{ ...p, marginTop: 28 }}>
-            <Link href="/analytics" className="ray-call-btn ray-call-btn-primary" style={{ textDecoration: 'none', display: 'inline-block' }}>
+            <Link href="/analytics" className="lx-pill lx-pill--ink">
               See the verified movers
             </Link>
-            <Link href="/about" style={{ marginLeft: 18, fontSize: 14, color: 'var(--color-text-muted)' }}>
+            <Link href="/about" className="nt-link" style={{ marginLeft: 18, fontSize: 14 }}>
               Or read the systems walk-through
             </Link>
           </p>

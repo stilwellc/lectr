@@ -127,7 +127,7 @@ function Receipts({ r }: { r: EdgeReport }) {
             sub={`${[c.maker, c.house, c.marketLabel, formatDate(c.date)].filter(Boolean).join(' · ')}${c.provisional ? ' · provisional' : ''}`}
             meta={<span className="dk-meta-fact">called <b>{fmtFace(c.called)}</b> <span className="pe-muted">({pct(c.callPct)} vs est. {fmtFace(c.estMid)})</span></span>}
             figureKind="hammer" figure={fmtFace(c.price)} figureSubText={`${pct(c.missPct)} off your call, a ${c.hit ? 'hit' : 'miss'}`}
-            figureSub={<><b style={missInk(c.missPct)}>{pct(c.missPct)}</b> off your call · <span className={c.hit ? 'pe-hit' : 'pe-faint'}>{c.hit ? 'hit' : 'miss'}</span></>} />
+            figureSub={<><b style={missInk(c.missPct)}>{pct(c.missPct)}</b> off your call · <span className={c.hit ? 'pe-landed' : 'pe-missed'}>{c.hit ? 'hit' : 'miss'}</span></>} />
         ))}
       </div>
       {rows.length > ROWS && (

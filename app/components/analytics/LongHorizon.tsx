@@ -24,7 +24,7 @@ import React, { useMemo } from 'react';
 import type { MarketData, SubMarketRead } from '../../hooks/useRayData';
 import HeroChart, { HeroLine } from '../../preview/terminal/HeroChart';
 import { LAYER_PALETTE } from '../../lib/heroLayers';
-import { HorizonMark } from '../marks';
+import { FigHead, marketName } from './parts';
 import { signedPct, dirOf } from '../../lib/signed';
 
 type DrillRow = SubMarketRead & { parent: string };
@@ -43,25 +43,15 @@ interface Curated {
   anchor: HeroLine;
   layers: HeroLine[];
   method: string;
+  /** the figure's one sentence: what the lines measure */
+  says: string;
+  /** what the y-axis is, for the note under the plot */
+  axis: string;
   legend: LegendRow[];
   caption?: string;
 }
 
 const ANCHOR_INK = 'var(--color-fg, #E8EAED)';
-
-const CSS = `
-.ray-lh-chart{margin-top:4px}
-.ray-lh-legend{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08)}
-.ray-lh-key{display:flex;align-items:baseline;gap:7px}
-.ray-lh-key i{width:9px;height:9px;border-radius:2px;flex:none;transform:translateY(1px)}
-.ray-lh-name{font-size:12.5px;font-weight:600;color:var(--color-fg,#E8EAED)}
-.ray-lh-val{font-size:12px;font-variant-numeric:tabular-nums;color:var(--color-fg,#E8EAED)}
-.ray-lh-val.pct{font-family:var(--font-mono,ui-monospace),monospace}
-.ray-lh-val[data-dir="up"]{color:var(--color-up,#2FBF71)}
-.ray-lh-val[data-dir="down"]{color:var(--color-down-text,#E5484D)}
-.ray-lh-sub{font-size:10.5px;color:var(--color-text-muted, #7A8087);font-variant-numeric:tabular-nums}
-.ray-lh-cap{margin:10px 0 0;font-size:11.5px;color:var(--color-text-muted, #7A8087);line-height:1.5}
-`;
 
 const fmtUsd = (n: number) =>
   n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `$${Math.round(n / 1000)}K` : `$${Math.round(n).toLocaleString()}`;
@@ -110,6 +100,8 @@ function eraChart(md: MarketData, forAll: boolean): Curated | null {
     anchor: line(rebased[0], ANCHOR_INK),
     layers: rebased.slice(1).map((x, i) => line(x, LAYER_PALETTE[i % LAYER_PALETTE.length])),
     method: `card era indexes · repeat-sale, rebased to ${commonStart}`,
+    says: `Price change since ${commonStart} for cards of each era, from the same card selling twice (repeat-sale index, quarterly), on ${rebased.reduce((s, x) => s + x.row.lots, 0).toLocaleString()} lots.`,
+    axis: `change since ${commonStart}, in percent; 0% is the starting level`,
     legend,
     caption: forAll
       ? 'Shown for Total: the corpus’s strongest long-memory read — the card era divergence. Switch markets for each vertical’s own long series.'
@@ -143,6 +135,8 @@ function demandChart(md: MarketData, scope: string, take: number, minLen: number
     anchor: line(rows[0], ANCHOR_INK),
     layers: rows.slice(1).map((r, i) => line(r, LAYER_PALETTE[i % LAYER_PALETTE.length])),
     method,
+    says: `How far sales ran over or under their estimates, quarter by quarter, for the ${rows.length} largest sub-markets with a long record, on ${rows.reduce((s, r) => s + r.lots, 0).toLocaleString()} lots.`,
+    axis: 'percent against estimate; 0% is a sale at its estimate',
     legend,
   };
 }
@@ -175,6 +169,8 @@ function cultureChart(md: MarketData): Curated | null {
     anchor: line(rows[0], ANCHOR_INK),
     layers: rows.slice(1).map((r, i) => line(r, LAYER_PALETTE[i % LAYER_PALETTE.length])),
     method: '23-year typical price · yearly median · n-gated',
+    says: `The typical (median) sale price each year for the ${rows.length} largest subject areas, on ${rows.reduce((s, r) => s + r.lots, 0).toLocaleString()} lots. Years with too few sales are left out.`,
+    axis: 'median sale price, US dollars',
     legend,
   };
 }
@@ -207,6 +203,8 @@ function scienceChart(md: MarketData): Curated | null {
     anchor: line(rows[0], ANCHOR_INK),
     layers: rows.slice(1).map((r, i) => line(r, LAYER_PALETTE[i % LAYER_PALETTE.length])),
     method: 'sales volume · quarterly · counts, not prices',
+    says: `Lots sold per quarter in the ${rows.length} largest collections, on ${rows.reduce((s, r) => s + r.lots, 0).toLocaleString()} lots. These are counts, not prices.`,
+    axis: 'lots sold per quarter',
     legend,
   };
 }
@@ -233,32 +231,27 @@ export default function LongHorizon({ marketData, scope }: {
   const curated = useMemo(() => (marketData ? curate(marketData, scope) : null), [marketData, scope]);
   if (!curated) return null;
 
+  const isPct = curated.anchor.unit === 'pct';
   return (
-    <div className="ray-vm ray-vm-card glass glass-quiet">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <div className="ray-vm-head" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        <span style={{ minWidth: 0 }}>
-          <span className="ns-kicker" style={{ marginBottom: 4 }}>The long-horizon reads</span>
-          <span style={{ display: 'block', fontSize: 30, fontWeight: 340, letterSpacing: '-0.02em', lineHeight: 1.12, color: 'var(--color-fg)' }}>
-            <span className="ray-sect-mark" aria-hidden><HorizonMark size={18} /></span>Long horizon
-          </span>
-        </span>
-        <span className="ray-vm-method">{curated.method}</span>
+    <figure className="lx-figure">
+      <FigHead title={`The long view · ${marketName(scope)}`}>{curated.says}</FigHead>
+      <div className="an-chart">
+        <HeroChart anchor={curated.anchor} layers={curated.layers} play height={300} compact hideLineLabels zeroNote="" />
       </div>
-      <div className="ray-lh-chart">
-        <HeroChart anchor={curated.anchor} layers={curated.layers} play height={260} compact />
-      </div>
-      <div className="ray-lh-legend">
+      {/* the key names the lines; each line's figure is in the ledger below
+          (a count or a price the ledger does not carry stays beside its name) */}
+      <div className="an-key">
         {curated.legend.map(l => (
-          <span key={l.key} className="ray-lh-key">
+          <span key={l.key}>
             <i style={{ background: l.color }} aria-hidden />
-            <span className="ray-lh-name">{l.label}</span>
-            <span className={`ray-lh-val${l.pct ? ' pct' : ''}`} data-dir={l.dir ?? undefined}>{l.num}</span>
-            <span className="ray-lh-sub">{l.sub}</span>
+            {l.label}
+            {!isPct ? <span className="v">{l.num}</span> : null}
           </span>
         ))}
       </div>
-      {curated.caption ? <p className="ray-lh-cap">{curated.caption}</p> : null}
-    </div>
+      <p className="lx-figure-cap">
+        Y-axis: {curated.axis}.{curated.caption ? ` ${curated.caption}` : ''}
+      </p>
+    </figure>
   );
 }

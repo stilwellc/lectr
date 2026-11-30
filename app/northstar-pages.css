@@ -8,8 +8,9 @@
    Imported by the components that speak it, never by layout.tsx.
    ════════════════════════════════════════════════════════════════════ */
 
-/* ── the dossier head ─────────────────────────────────────────────── */
+/* ── the dossier head (Nov 30: the system's type — lectr-system.css) ── */
 .nsp-doss { padding-block: 22px 64px; }
+.nsp-doss .ns-kicker { font-size: var(--t-label); letter-spacing: 0; line-height: 1.4; color: var(--lx-ink-3); }
 .nsp-kicker-row {
   display: flex; justify-content: space-between; align-items: baseline;
   gap: 8px 18px; flex-wrap: wrap;
@@ -17,109 +18,147 @@
 .nsp-kicker-row .ns-kicker { margin-bottom: 0; }
 .nsp-kicker-row a { color: inherit; text-decoration: none; }
 .nsp-kicker-row a:hover { color: var(--color-fg); }
-.nsp-kicker-row .no { font-size: 12.5px; color: var(--color-text-faint); font-variant-numeric: tabular-nums; }
+.nsp-kicker-row .no { font-size: var(--t-cap); color: var(--lx-ink-3); font-variant-numeric: tabular-nums; }
 .nsp-title-row {
   display: flex; align-items: flex-end; justify-content: space-between;
   gap: 12px 24px; flex-wrap: wrap;
 }
 .nsp-h1 {
-  font-size: clamp(32px, 4.6vw, 52px);
-  font-weight: 320;
-  letter-spacing: -0.025em;
-  line-height: 1.06;
+  font-size: var(--t-display);
+  font-weight: var(--w-display);
+  letter-spacing: -0.03em;
+  line-height: 1.04;
   color: var(--color-fg);
   margin: 8px 0 0;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .nsp-dek {
-  font-size: 15px; line-height: 1.55; color: var(--color-text-secondary);
-  margin: 10px 0 0; max-width: 64ch;
+  font-size: var(--t-prose); line-height: 1.55; color: var(--color-text-secondary);
+  margin: 14px 0 0; max-width: 60ch;
 }
-.nsp-byline { margin: 22px 0 0; }
-.nsp-byline .s { font-size: 11px; line-height: 1.45; color: var(--color-text-faint); margin-top: 3px; max-width: 240px; }
-.nsp-byline .v.up { color: var(--color-up); }
-.nsp-byline .v.down { color: var(--color-down-text); }
-.nsp-byline .v .mono { font-family: var(--font-mono), monospace; font-size: 13.5px; }
-/* THE HEADLINE FIGURE of a dossier (Nov 30): the typical sale, at display size and weight, first in the row. */
-.nsp-byline > .nsp-lead { order: -1; min-width: 180px; }
-.nsp-byline > .nsp-lead .v { font-size: 34px; font-weight: 330; letter-spacing: -0.025em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-@media (max-width: 640px) { .nsp-byline > .nsp-lead { flex-basis: 100%; } .nsp-byline > .nsp-lead .v { font-size: 30px; } }
 
-/* ── the read as color — compact ns-cell-color face; the ground IS the
-      signal (lamp-lawful by construction: up / down / ink only) ─────── */
-.nsp-read { min-height: 0; padding: 22px 24px; border-radius: 16px; margin: 22px 0 0; }
-.nsp-read-stat {
-  font-family: var(--font-mono), monospace;
-  font-size: clamp(34px, 4vw, 52px);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  margin: 12px 0 8px;
+/* THE HEADER FIGURES — the system stat row (.lx-stats). The lead (the typical
+   sale, or a sub-market's strongest read) takes a wider first column; the
+   others share the rest in ONE row at desktop width — `--n` is how many
+   follow the lead, so no cell is orphaned onto a second row. */
+.lx-stats.nsp-stats {
+  grid-template-columns: minmax(0, 1.3fr) repeat(var(--n, 3), minmax(0, 1fr));
+  gap: var(--s-5) var(--s-6);
+  margin: var(--s-6) 0 0;
 }
-.nsp-read .ns-cell-label { font-size: 13px; }
-.nsp-read .ns-cell-body { font-size: 13.5px; font-weight: 450; line-height: 1.5; max-width: 44ch; }
+.nsp-stats .lx-stat-v a { color: inherit; text-decoration: none; }
+.nsp-stats .lx-stat-v a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.nsp-stats .lx-stat-v.nsp-stat-words { font-size: var(--t-sub); letter-spacing: -0.01em; line-height: 1.3; font-weight: var(--w-reg); }
+.nsp-stats .nsp-stat-rec { display: flex; align-items: center; gap: 10px; }
+.nsp-stats .nsp-stat-rec .lectr-lot-comp-thumb { width: 32px; height: 32px; }
+.nsp-stat-act {
+  appearance: none; background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
+  font: inherit; color: var(--lx-good); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.nsp-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 900px) {
+  .lx-stats.nsp-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lx-stats.nsp-stats > .lx-stat--lead { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .lx-stats.nsp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); margin-top: var(--s-5); }
+}
 
-/* ── sections: registration plate + quiet kicker + light headline ── */
-.nsp-section { margin-top: 40px; }
-.nsp-section.nsp-live { margin-top: 28px; }
+/* ── sections: registration plate + quiet kicker + the system's light
+      title. The plate's own rule is the divider, so the head carries none ── */
+.nsp-section { margin-top: var(--s-8); }
+.nsp-section.nsp-live { margin-top: var(--s-7); }
 .nsp-shead {
   display: flex; justify-content: space-between; align-items: flex-end;
-  gap: 8px 18px; flex-wrap: wrap; padding-top: 14px;
+  gap: 8px 24px; flex-wrap: wrap; padding-top: var(--s-5);
 }
-.nsp-shead .ns-kicker { margin-bottom: 4px; }
+.nsp-shead > :first-child { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.nsp-shead .ns-kicker { margin-bottom: 0; }
 .nsp-h2 {
-  font-size: clamp(20px, 2.3vw, 24px);
-  font-weight: 350;
+  font-size: var(--t-title);
+  font-weight: var(--w-display);
   letter-spacing: -0.02em;
-  line-height: 1.15;
+  line-height: 1.1;
   color: var(--color-fg);
   margin: 0;
+  text-wrap: balance;
 }
-.nsp-shctx { font-size: 11.5px; color: var(--color-text-faint); padding-bottom: 2px; }
+.nsp-h2 a { color: inherit; text-decoration: none; }
+.nsp-shctx { font-size: var(--t-cap); color: var(--lx-ink-3); padding-bottom: 4px; max-width: 46ch; text-align: right; }
+.nsp-sub-kicker { display: block; margin: var(--s-5) 0 0; font-size: var(--t-label); color: var(--lx-ink-3); }
 
 /* ── the spec ledger (rides .ns-ledger-row) ───────────────────────── */
-.nsp-ledger { margin-top: 8px; }
-.nsp-ledger .ns-ledger-row { padding: 10px 0; }
-.nsp-lk { font-size: 13.5px; color: var(--color-text-muted); min-width: 0; flex: 1 1 auto; }
+.nsp-ledger { margin-top: var(--s-4); }
+.nsp-ledger .ns-ledger-row { padding: 13px 0; }
+.nsp-lk { font-size: var(--t-body); color: var(--color-text-muted); min-width: 0; flex: 1 1 auto; }
 .nsp-lk .t { color: var(--color-fg); }
-.nsp-lsub { font-size: 11px; color: var(--color-text-faint); margin-left: 8px; white-space: nowrap; }
+.nsp-lsub { font-size: var(--t-cap); color: var(--lx-ink-3); margin-left: 10px; white-space: nowrap; }
 .nsp-lval { display: flex; align-items: baseline; justify-content: flex-end; gap: 10px; flex: none; text-align: right; }
-.nsp-lv { font-size: 13.5px; font-weight: 550; font-variant-numeric: tabular-nums; color: var(--color-fg); white-space: nowrap; }
-.nsp-lv.mono { font-family: var(--font-mono), monospace; font-weight: 500; }
+.nsp-lv { font-size: var(--t-body); font-weight: var(--w-med); font-variant-numeric: tabular-nums; color: var(--color-fg); white-space: nowrap; }
+.nsp-lv.mono { font-family: var(--font-mono), monospace; font-size: var(--t-data); font-weight: var(--w-med); }
 .nsp-lv.up { color: var(--color-up); }
 .nsp-lv.down { color: var(--color-down-text); }
+/* a ledger whose right side is fixed, labelled columns (Index · vs estimate ·
+   Typical): one measure per column, blank where a row has none */
+.nsp-cols, .ns-ledger-row.nsp-cols { display: grid; grid-template-columns: minmax(0, 1fr) 84px 96px 84px; column-gap: var(--s-4); align-items: baseline; justify-content: stretch; }
+.nsp-cols > .c { text-align: right; font-size: var(--t-body); font-variant-numeric: tabular-nums; color: var(--color-fg); white-space: nowrap; }
+.nsp-cols > .c.pct { font-family: var(--font-mono), monospace; font-size: var(--t-data); }
+.nsp-cols > .c.up { color: var(--color-up); }
+.nsp-cols > .c.down { color: var(--color-down-text); }
+.nsp-cols > .c small { display: none; }
+.nsp-cols-head { padding: 0 0 8px; border-bottom: 1px solid var(--lx-line); margin-top: var(--s-4); }
+.nsp-cols-head > * { font-size: var(--t-cap); color: var(--lx-ink-3); font-weight: var(--w-reg); }
+.nsp-cols-head > .c { font-size: var(--t-cap); color: var(--lx-ink-3); font-family: inherit; }
+.nsp-cols-head + .nsp-ledger { margin-top: 0; }
+a.nsp-cols:hover .t { text-decoration: underline; text-decoration-color: var(--color-border-mid); text-underline-offset: 3px; }
+.nsp-group { margin: var(--s-5) 0 0; padding: 0 0 6px; font-size: var(--t-label); font-weight: var(--w-med); color: var(--lx-ink-2); }
+@media (max-width: 640px) {
+  /* phone: the row stacks — the name, then its figures on one labelled line */
+  .nsp-cols.nsp-cols-head { display: none; }
+  .nsp-cols, .ns-ledger-row.nsp-cols { display: flex; flex-wrap: wrap; justify-content: flex-start; column-gap: var(--s-4); row-gap: 4px; }
+  .nsp-cols > .nsp-lk { flex: 1 0 100%; }
+  .nsp-cols > .c { text-align: left; font-size: var(--t-data); }
+  .nsp-cols > .c:empty { display: none; }
+  .nsp-cols > .c small { display: inline; margin-left: 5px; font-family: var(--font-sans), sans-serif; font-size: var(--t-cap); color: var(--lx-ink-3); }
+}
 
-/* ── comp rows (LOTPAGE_CSS grammar) re-voiced: dotted, no serif ──── */
-.nsp-doss .lectr-lot-comp { border-bottom: 1px dotted var(--color-border-mid); }
-.nsp-doss .lectr-lot-comp-title { font-weight: 500; }
-.nsp-doss .lectr-lot-comp-p { font-weight: 550; }
+/* ── sold / live rows (LOTPAGE_CSS grammar) re-voiced to the system table
+      row: 56px, ink title, a caption line, the figure right ──────────── */
+.nsp-doss .lectr-lot-comp { border-bottom: 1px solid var(--lx-line); min-height: 56px; padding: 10px 2px; box-sizing: border-box; }
+.nsp-doss .lectr-lot-comp-title { font-size: var(--t-body); font-weight: var(--w-reg); }
+.nsp-doss .lectr-lot-comp-meta { font-size: var(--t-cap); color: var(--lx-ink-3); margin-top: 3px; }
+.nsp-doss .lectr-lot-comp-p { font-family: var(--font-mono), monospace; font-size: var(--t-data); font-weight: var(--w-med); }
 .nsp-doss .lectr-lot-comp-thumb { border-color: var(--hairline); }
 .nsp-doss .lectr-lot-comp-thumb span {
   font-family: var(--font-sans), sans-serif; font-weight: 400; font-size: 15px;
   color: var(--color-text-faint);
 }
-.nsp-rows { margin-top: 6px; }
+.nsp-rows { margin-top: var(--s-4); }
+.nsp-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--s-4); }
+.nsp-after { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); margin-top: var(--s-4); }
 
-/* ── the chart frame: a right-hand y-axis gutter so the tick labels
-      HeroChart draws at its right edge sit beside the plot instead of
-      on the endpoint dot. The svg already overflows visible; the ticks
-      are the only text carrying the hcTick module class. ───────────── */
-.nsp-chart { --nsp-ygut: 44px; padding-right: var(--nsp-ygut); margin-top: 12px; }
-.nsp-chart svg text[class*="hcTick"] { transform: translateX(var(--nsp-ygut)); }
-@media (max-width: 640px) { .nsp-chart { --nsp-ygut: 32px; } }
+/* ── the chart (components/entity/DossierChart): one sentence over the plot,
+      a labelled y-axis, a dot per reading, the reading in words above ── */
+.nsp-figure { margin-top: var(--s-4); }
+.nsp-figure .lx-figure-head { margin-bottom: var(--s-3); }
+.nsp-plot { position: relative; }
+.nsp-plot-read { display: flex; align-items: baseline; gap: 10px; height: 24px; padding-left: 56px; font-size: var(--t-cap); color: var(--lx-ink-3); font-variant-numeric: tabular-nums; }
+.nsp-plot-read b { font-family: var(--font-mono), monospace; font-size: var(--t-data); font-weight: var(--w-med); color: var(--color-fg); }
+.nsp-plot-tick { font-family: var(--font-sans), sans-serif; font-size: 11.5px; fill: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .nsp-plot-read { padding-left: 46px; } }
 
 /* ── footnotes + the cross-link row (pill controls) ───────────────── */
-.nsp-note { font-size: 11.5px; color: var(--color-text-faint); margin: 14px 0 0; line-height: 1.5; }
+.nsp-note { font-size: var(--t-cap); color: var(--lx-ink-3); margin: 14px 0 0; line-height: 1.5; max-width: 80ch; }
 .nsp-links {
   display: flex; flex-wrap: wrap; gap: 10px;
-  margin-top: 36px; padding-top: 18px; border-top: 1px dotted var(--color-border-mid);
+  margin-top: var(--s-7); padding-top: var(--s-5); border-top: 1px solid var(--lx-line);
 }
 
 /* ── empty / loading states ───────────────────────────────────────── */
 .nsp-empty { padding-block: 80px; text-align: center; box-sizing: border-box; }
 .nsp-empty h1 {
-  font-size: clamp(26px, 4vw, 36px); font-weight: 340; letter-spacing: -0.02em;
+  font-size: var(--t-title); font-weight: var(--w-display); letter-spacing: -0.02em; line-height: 1.1;
   color: var(--color-fg); margin: 0 0 10px;
 }
 .nsp-empty p { color: var(--color-text-muted); font-size: 14px; margin: 0; line-height: 1.6; }
@@ -150,7 +189,7 @@ a.nsp-row:hover .nsp-row-name { text-decoration: underline; text-decoration-colo
 .nsp-read-cell[data-dir="up"] .num { color: var(--color-up); }
 .nsp-read-cell[data-dir="down"] .num { color: var(--color-down-text); }
 .nsp-read-cell .tag { color: var(--color-text-faint); font-size: 10.5px; margin-left: 5px; }
-.nsp-more { display: inline-block; margin-top: 8px; font-size: 11.5px; color: var(--color-text-muted); text-decoration: none; }
+.nsp-more { display: inline-block; margin-top: 10px; font-size: var(--t-cap); color: var(--color-text-secondary); text-decoration: underline; text-decoration-color: var(--color-border-mid); text-underline-offset: 3px; }
 a.nsp-more:hover { color: var(--color-fg); }
 
 /* the directory head (SubMarketDirectory on /makers) */
@@ -175,20 +214,26 @@ a.nsp-more:hover { color: var(--color-fg); }
 
 @media (max-width: 640px) {
   .nsp-doss { padding-block: 14px 48px; }
-  .nsp-h1 { font-size: clamp(28px, 8.4vw, 36px); }
-  .nsp-byline .s { max-width: 100%; }
-  .nsp-read-stat { font-size: 32px; }
-  .nsp-section { margin-top: 32px; }
+  .nsp-section { margin-top: var(--s-7); }
+  .nsp-shctx { text-align: left; max-width: none; }
   .nsp-lval { flex-wrap: wrap; margin-left: auto; }
   .nsp-lsub { white-space: normal; }
   .nsp-lv { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .nsp-links { gap: 8px; }
-  /* an entity's live book: the byline above already says "N live", so the
+  .nsp-more { min-height: 40px; display: inline-flex; align-items: center; }
+  /* an entity's live book: the header's "N live" already names it, so the
      section head steps aside and the first lot lands on the first screen
      (QA E2: Mantle's first row sat at y=824 of 844) */
-  .nsp-section.nsp-live { margin-top: 14px; }
+  .nsp-section.nsp-live { margin-top: var(--s-5); }
   .nsp-live > .nsp-shead { display: none; }
 }
 
-/* a plated live book follows the byline: its frame is the divider (no stray double rule) */
-.nsp-byline:has(+ .ns-plate) { border-bottom: 0; padding-bottom: 0; }
+/* ── the /sub index: the market switch under the dek ──────────────── */
+.nsp-switch { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--s-5); }
+.nsp-switch .lx-chip { min-height: 36px; padding: 0 14px; font-size: var(--t-ui); }
+.nsp-switch .lx-chip i { font-style: normal; font-variant-numeric: tabular-nums; opacity: 0.6; }
+@media (max-width: 640px) {
+  .nsp-switch { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter, 16px)); padding-inline: var(--gutter, 16px); }
+  .nsp-switch::-webkit-scrollbar { display: none; }
+  .nsp-switch .lx-chip { flex: none; min-height: 40px; }
+}

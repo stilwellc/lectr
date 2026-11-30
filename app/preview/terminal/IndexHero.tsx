@@ -15,8 +15,31 @@ import { fmtInt, useReducedMotion } from './hooks';
  *  except initialisms, which keep their case ("the TCG market"). */
 const KICKER_NAME: Partial<Record<Market, string>> = { tcg: 'TCG' };
 const kickerName = (k: Market): string => KICKER_NAME[k] ?? k;
-/** the conduit tag — what the selector is feeding the instrument column */
 import styles from './style.module.css';
+
+/** (Nov 30) EVERY MARKET ANNOUNCES ITSELF — the headline was the same
+ *  sentence on all eight pages. One sentence shape, the market's own noun. */
+const MARKET_HEADLINE: Record<Market, string> = {
+  all: 'Every lot on the block, priced against the record.',
+  art: 'Every artwork on the block, priced against the record.',
+  design: 'Every design lot on the block, priced against the record.',
+  watches: 'Every watch on the block, priced against the record.',
+  sports: 'Every sports lot on the block, priced against the record.',
+  tcg: 'Every trading card on the block, priced against the record.',
+  science: 'Every science lot on the block, priced against the record.',
+  culture: 'Every pop-culture lot on the block, priced against the record.',
+};
+/** the kicker over the board's rows: what the rows are */
+const BOARD_KICKER: Record<Market, string> = {
+  all: 'The seven markets, each at the strongest read its data supports',
+  art: 'Art, by maker',
+  design: 'Design, by maker',
+  watches: 'Watches, by model family',
+  sports: 'Sports, by era and sport',
+  tcg: 'TCG, by sub-market',
+  science: 'Science, by sub-market',
+  culture: 'Pop culture, by sub-market',
+};
 
 /* RAIL MARKS — the constructed-mark language on the "Right now" metrics:
    on the block = an auction paddle, value trend = a rising line + arrow, bid
@@ -202,9 +225,20 @@ interface Props {
       board's "closing next" ticker */
   closingNext?: ClosingHouse[];
   /** (Nov 30) TODAY'S CALL, on the first screen. The product is the flagged lot; the first screen showed six market
-   *  indices and a count, and the first actual flagged lot sat four screens down. One row, in the board's own
-   *  grammar: what the lot is on the left, how far under its comps on the right, the whole row a link to it. */
-  call?: { href: string; who: string; what: string; gap: string } | null;
+   *  indices and a count, and the first actual flagged lot sat four screens down. It is the dominant element of the
+   *  right column on a desk and the first thing after the buttons on a phone: one card, the whole card a link to
+   *  the lot. `gap` is the magnitude alone ("3.6×"); the card prints "under comps" beside it. */
+  call?: {
+    href: string; who: string; what: string; gap: string;
+    /** the lot's photograph (already sized), when it has one */
+    img?: string | null;
+    /** the ask and what it is ("Estimate" / "Current bid") */
+    ask?: string | null; askLabel?: string | null;
+    /** the comps median and its basis line ("weighted · 10 closest of 21 sales") */
+    comps?: string | null; compsSub?: string | null;
+    /** "Christie's · closes in 4 days" */
+    when?: string | null;
+  } | null;
   /** the record behind the calls, in one line under the lede (basis, n and scope included) */
   recordLine?: string | null;
   /** (Oct 11) a reader lectr knows nothing about yet: the thesis line ends
@@ -299,6 +333,58 @@ export default function IndexHero({
     transition: { duration: 0.6, ease: EASE, delay: reduce || !play ? 0 : delay },
   });
 
+  // ── TODAY'S CALL — the product, as a card: the photograph, the maker and
+  // the title, how far under its comps (large, green: good for the reader),
+  // the ask and the comps median with their labels, one ink pill.
+  const callCard = call ? (
+    <a className={`lx-card ${styles.callCard}`} href={call.href} data-call="true">
+      <span className={styles.callTop}>
+        <span className="lx-kicker">Today&rsquo;s call</span>
+        {call.when && <span className={`lx-kicker ${styles.callWhen}`}>{call.when}</span>}
+      </span>
+      <span className={styles.callLot}>
+        <span className={styles.callThumb} aria-hidden>
+          <span className={styles.callMono}>{(call.who || '?').charAt(0)}</span>
+          {call.img && (
+            <img
+              src={call.img}
+              alt=""
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            />
+          )}
+        </span>
+        <span className={styles.callName}>
+          <span className={styles.callWho}>{call.who}</span>
+          <span className={styles.callWhat}>{call.what}</span>
+        </span>
+      </span>
+      <span className={styles.callGap}>
+        <span className={styles.callGapFig}>{call.gap}</span>
+        <span className={styles.callGapWords}>under comps</span>
+      </span>
+      {(call.ask || call.comps) && (
+        <span className={styles.callFacts}>
+          {call.ask && (
+            <span className={styles.callFact}>
+              <span className="lx-stat-k">{call.askLabel || 'Ask'}</span>
+              <span className={styles.callFactV}>{call.ask}</span>
+            </span>
+          )}
+          {call.comps && (
+            <span className={styles.callFact}>
+              <span className="lx-stat-k">Comps median</span>
+              <span className={styles.callFactV}>{call.comps}</span>
+              {call.compsSub && <span className="lx-stat-s">{call.compsSub}</span>}
+            </span>
+          )}
+        </span>
+      )}
+      <span className={`lx-pill lx-pill--ink ${styles.callCta}`}>Open the lot</span>
+    </a>
+  ) : null;
+
   // ── THE MASTHEAD — the north-star split hero: quiet kicker, one LIGHT
   // display headline left, the thesis copy right, pill CTAs beneath left.
   // Impact through lightness (weight 300) — no display bold anywhere.
@@ -311,20 +397,24 @@ export default function IndexHero({
             north-star word reveal, same play gate as every rise. */}
         <RevealHeadline
           className={styles.nsMastHead}
-          text="Every lot on the block, priced against the record."
+          text={MARKET_HEADLINE[activeKey] ?? MARKET_HEADLINE.all}
           play={play && !reduce}
         />
       </div>
       {/* right column: the doors first, the thesis under them (Collin) */}
       <div>
         <div className={styles.nsMastCtas}>
-          <a href="#on-the-block" className="ray-call-btn ray-call-btn-primary">
+          {/* one primary per view: the call card's "Open the lot" when there
+              is a call, else this door */}
+          <a href="#on-the-block" className={`lx-pill${call ? '' : ' lx-pill--ink'}`}>
             See what&rsquo;s on the block
           </a>
-          <Link href="/value" className="ray-call-btn ray-call-btn-quiet">
+          <Link href="/value" className="lx-pill">
             Open the value desk
           </Link>
         </div>
+        {/* phone: the call is the first thing after the buttons */}
+        {isMobile && callCard}
         <p className={styles.nsMastThesis}>
           {/* the script mark IS the word — the light-mode ink swap in globals
               retargets this src automatically */}
@@ -361,15 +451,6 @@ export default function IndexHero({
       {/* every cell speaks the same grammar: words left, instrument right —
           slim rows, zero dead space */}
       <div className={styles.pulseGrid}>
-        {call && (
-          <a className={`${styles.pulseBlock} ${styles.pulseCall}`} href={call.href}>
-            <span className={styles.pulseCellText}>
-              <span className={styles.pulseLabel}>Today&rsquo;s call &middot; {call.who}</span>
-              <span className={styles.pulseSub}>{call.what}</span>
-            </span>
-            <span className={styles.pulseCallGap}>{call.gap}<em>under comps</em></span>
-          </a>
-        )}
         <div className={styles.pulseBlock} data-lead="true">
           <span className={styles.pulseCellText}>
             <span className={styles.pulseLabel}>On the block</span>
@@ -460,8 +541,9 @@ export default function IndexHero({
           )}
 
           {/* the pulse board — the lander's heartbeat, phone-native shell.
-              (Nov 30) BEFORE the tape on a phone: today's call is the product, and it sat under six index rows, two screens down.
-              Phone order: board → search → departures → the indices. */}
+              (Nov 30) Phone order: headline → buttons → TODAY'S CALL (in
+              the masthead above) → lede → the market's read → live counts →
+              search → departures → the indices. */}
           <m.div className={styles.mRightNow} {...rise(0.12)}>
             {pulseBoard}
             <button type="button" className={styles.cmdPillFull} onClick={onCommand}>
@@ -472,6 +554,7 @@ export default function IndexHero({
           </m.div>
 
           <m.div className={styles.mtStage} {...rise(0.3)}>
+            <span className={`lx-kicker ${styles.boardKicker}`}>{BOARD_KICKER[activeKey]}</span>
             {activeKey === 'all'
               ? <MarketTape market={market} demandAll={demandAll} realized={realized} play={play} />
               : <SubTape market={market} activeKey={activeKey} play={play} />}
@@ -482,11 +565,10 @@ export default function IndexHero({
     );
   }
 
-  // ── DESKTOP: "the board and the monument". No numeral wearing the whole
-  // market — the masthead is a line, the focal object is the signature
-  // instrument at display scale (the strongest honest read, certified where
-  // one certifies), and the tape reads down the left like a departures board.
-  // The functional rail sits under the monument: glance the state, act.
+  // ── DESKTOP: the board and the call. Left: the market reads as a
+  // departures board, with the search and the next closes at its foot.
+  // Right: TODAY'S CALL as the column's dominant card, then (on a market
+  // page) that market's lead read, then the live counts.
   return (
     <LazyMotion features={domAnimation} strict>
       {/* data-play gates the CSS choreography (masthead glint, serial stamp,
@@ -498,23 +580,31 @@ export default function IndexHero({
         {masthead}
         <div className={styles.mtBoard}>
           <m.div className={styles.mtBoardMain} {...rise(0.1)}>
+            <span className={`lx-kicker ${styles.boardKicker}`}>{BOARD_KICKER[activeKey]}</span>
             {activeKey === 'all'
               ? <MarketTape market={market} demandAll={demandAll} realized={realized} play={play} />
               : <SubTape market={market} activeKey={activeKey} play={play} />}
-          </m.div>
-
-          <m.aside className={styles.mtSide} data-plain="true" {...rise(0.16)}>
-            {/* conduit circuitry retired (Collin, Aug 29) — the cream cell
-                stands on its own; the column simply centers */}
-            {showMonument && <TapeMonument row={lead!} play={play} />}
-            <div className={styles.heroRail} data-under-monument={showMonument ? 'true' : undefined}>
-              {pulseBoard}
-              <button type="button" className={styles.railCmd} onClick={onCommand}>
+            {/* the board's foot: search the whole file, and the next closes.
+                (Nov 30: these sat under the live counts in the right column;
+                the right column now leads with today's call, and the two
+                columns end level.) */}
+            <div className={styles.boardFoot}>
+              <button type="button" className={`lx-pill ${styles.boardSearch}`} onClick={onCommand}>
                 <RailMark k="search" />
                 <span className={styles.cmdLabel}>Search {fmtInt(totalLots)} lots</span>
                 <kbd className={styles.cmdKbd} aria-hidden>⌘K</kbd>
               </button>
               {tickerEl}
+            </div>
+          </m.div>
+
+          <m.aside className={styles.mtSide} data-plain="true" {...rise(0.16)}>
+            {/* the call leads the column; the market's own read and the live
+                counts follow it */}
+            {callCard}
+            {showMonument && <TapeMonument row={lead!} play={play} />}
+            <div className={styles.heroRail} data-under-monument={showMonument ? 'true' : undefined}>
+              {pulseBoard}
             </div>
           </m.aside>
         </div>

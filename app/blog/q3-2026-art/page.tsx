@@ -38,16 +38,16 @@ export default function Q3Art() {
         para: <>Condo&rsquo;s <em>Figures in Motion</em> (2013) is one of his crowded &ldquo;drawing paintings&rdquo; — acrylic, charcoal and pastel on linen, heads and torsos split into planes and stacked edge to edge until the canvas reads as a single agitated crowd. It is the Picasso lineage Condo has always claimed, run through cartoon and caricature, and Hong Kong has become the room that pays for it. At HK$32.6M — $4,175,360 — it landed squarely inside its HK$24M–40M estimate, a hair above the midpoint, at Sotheby&rsquo;s Modern &amp; Contemporary evening sale. Not a stretch and not a discount: a fair price, cleanly met. A year ago Condo&rsquo;s best result in our Q3 tape was <em>Reclining Blue Form</em> at $2.3M, also in Hong Kong; this one nearly doubled it, and it was the second-biggest art lot of the quarter.</>,
       }}
       topSales={[
-        { title: 'Henri Matisse — Jeune femme au canapé', priceUsd: 4_878_080, house: "Christie's", date: '2026-09-29', maker: 'henri-matisse' },
-        { title: 'George Condo — Figures in Motion', priceUsd: 4_175_360, house: "Sotheby's", date: '2026-09-28', maker: 'george-condo' },
-        { title: 'Henri Matisse — Femme nue', priceUsd: 2_691_840, house: "Sotheby's", date: '2026-09-28', maker: 'henri-matisse' },
-        { title: 'Alexander Calder — Untitled', priceUsd: 1_802_240, house: "Sotheby's", date: '2026-09-28', maker: 'alexander-calder' },
-        { title: 'KAWS — Camo Can’t Help You', priceUsd: 1_146_880, house: "Christie's", date: '2026-09-30', maker: 'kaws' },
+        { title: 'Henri Matisse — Jeune femme au canapé', priceUsd: 4_878_080, house: "Christie's", date: '2026-09-29', maker: 'henri-matisse', id: 'christies-6603752' },
+        { title: 'George Condo — Figures in Motion', priceUsd: 4_175_360, house: "Sotheby's", date: '2026-09-28', maker: 'george-condo', id: 'sothebys-d335ffa1-5d3e-48df-8ea3-8082e521a61b' },
+        { title: 'Henri Matisse — Femme nue', priceUsd: 2_691_840, house: "Sotheby's", date: '2026-09-28', maker: 'henri-matisse', id: 'sothebys-01a0618a-5f06-74bc-b82f-de96aebc9985' },
+        { title: 'Alexander Calder — Untitled', priceUsd: 1_802_240, house: "Sotheby's", date: '2026-09-28', maker: 'alexander-calder', id: 'sothebys-8da0b4c3-52c7-47e3-ae5d-194bb2b55df6' },
+        { title: 'KAWS — Camo Can’t Help You', priceUsd: 1_146_880, house: "Christie's", date: '2026-09-30', maker: 'kaws', id: 'christies-auc-6603892' },
         { title: 'Roy Lichtenstein — Blue Nude (Study)', priceUsd: 704_000, house: "Sotheby's", date: '2026-09-25', maker: 'roy-lichtenstein' },
         { title: 'Roy Lichtenstein — Virtual Interior: Portrait of a Duck (Study)', priceUsd: 704_000, house: "Sotheby's", date: '2026-09-25', maker: 'roy-lichtenstein' },
-        { title: 'Pablo Picasso — Deux Têtes (recto); Buste d’homme et sexe féminin (verso)', priceUsd: 524_288, house: "Christie's", date: '2026-09-30', maker: 'pablo-picasso' },
-        { title: 'Keith Haring — Untitled (Subway Drawing)', priceUsd: 512_000, house: "Christie's", date: '2026-09-30', maker: 'keith-haring' },
-        { title: 'Roy Lichtenstein — Singapore Brushstrokes (Maquette)', priceUsd: 486_400, house: "Sotheby's", date: '2026-09-25', maker: 'roy-lichtenstein' },
+        { title: 'Pablo Picasso — Deux Têtes (recto); Buste d’homme et sexe féminin (verso)', priceUsd: 524_288, house: "Christie's", date: '2026-09-30', maker: 'pablo-picasso', id: 'christies-6603757' },
+        { title: 'Keith Haring — Untitled (Subway Drawing)', priceUsd: 512_000, house: "Christie's", date: '2026-09-30', maker: 'keith-haring', id: 'christies-6605426' },
+        { title: 'Roy Lichtenstein — Singapore Brushstrokes (Maquette)', priceUsd: 486_400, house: "Sotheby's", date: '2026-09-25', maker: 'roy-lichtenstein', id: 'sothebys-12bf862c-de31-4b8a-8ef4-94c95e14a6bd' },
       ]}
       movers={[
         { label: 'Alexander Calder', slug: 'alexander-calder', chgPct: 74, n: 23 },

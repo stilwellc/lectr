@@ -52,7 +52,7 @@ function LedgerGate({ onState }: { onState: (s: LedgerState) => void }) {
 
 const pctTone = (p: number | null): React.CSSProperties =>
   p == null ? { color: 'var(--color-text-faint)' }
-    : { color: p > 0 ? 'var(--color-up)' : p < 0 ? 'var(--color-down-text)' : 'var(--color-text-muted)', fontWeight: 700 };
+    : { color: p > 0 ? 'var(--color-up)' : p < 0 ? 'var(--color-down-text)' : 'var(--color-text-muted)', fontWeight: 600 };
 
 const shortDay = (ms: number) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const dayText = (d?: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '');

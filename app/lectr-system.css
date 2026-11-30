@@ -1,0 +1,221 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   lectr-system.css — THE SHARED LAYER (Nov 30 2026)
+
+   One type scale, one stat cell, one section head, one pill, one chip, one way
+   to show a call, one table. The pages had grown 36 type sizes, 28 radii, 41
+   shadows and seven versions of a stat cell; nothing was wrong and nothing was
+   the same twice. Everything here is built from the tokens the site already
+   had (the eggshell ground, the ink, the hairline, the lamp colours), so the
+   look does not change — its consistency does.
+
+   The owner's rules this file encodes:
+     · green is good for the reader, red is bad; a neutral figure is ink
+     · everything serves a purpose
+     · light type, never bold; pills; hairlines; no tracked-uppercase kickers
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* type */
+  --t-display: clamp(40px, 5.2vw, 64px);
+  --t-title: clamp(28px, 3vw, 40px);
+  --t-head: 24px;
+  --t-sub: 19px;
+  --t-prose: 17px;
+  --t-body: 15px;
+  --t-ui: 14px;
+  --t-data: 13px;
+  --t-cap: 12.5px;
+  --t-label: 13px;
+  --w-display: 320;
+  --w-reg: 400;
+  --w-med: 500;
+  --w-strong: 600;
+  /* shape */
+  --r-pill: 999px;
+  --r-card: 16px;
+  --r-ctl: 10px;
+  --r-bar: 2px;
+  /* space */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px;
+  --s-6: 32px; --s-7: 48px; --s-8: 72px; --s-9: 112px;
+  /* roles (the existing tokens, under one set of names) */
+  --lx-ground: var(--color-bg);
+  --lx-raised: var(--color-bg-elevated, var(--color-bg));
+  --lx-ink: var(--color-fg);
+  --lx-ink-2: var(--color-text-secondary);
+  --lx-ink-3: var(--color-text-muted);
+  --lx-line: var(--hairline, rgba(28, 25, 23, 0.10));
+  --lx-good: var(--color-up);
+  --lx-bad: var(--color-down-text, var(--color-down));
+  --lx-good-wash: color-mix(in srgb, var(--color-up) 9%, transparent);
+  --lx-bad-wash: color-mix(in srgb, var(--color-down) 9%, transparent);
+}
+
+/* ── words ─────────────────────────────────────────────────────────────────── */
+.lx-kicker {
+  display: block; margin: 0;
+  font-family: var(--font-sans), sans-serif; font-size: var(--t-label); font-weight: var(--w-reg);
+  letter-spacing: 0; text-transform: none; line-height: 1.4; color: var(--lx-ink-3);
+}
+.lx-h1, .lx-h2, .lx-h3 { margin: 0; font-family: var(--font-sans), sans-serif; font-weight: var(--w-display); color: var(--lx-ink); text-wrap: balance; }
+.lx-h1 { font-size: var(--t-display); letter-spacing: -0.03em; line-height: 1.04; }
+.lx-h2 { font-size: var(--t-title); letter-spacing: -0.02em; line-height: 1.1; }
+.lx-h3 { font-size: var(--t-head); letter-spacing: -0.015em; line-height: 1.2; font-weight: 350; }
+.lx-lede { margin: 0; font-size: var(--t-prose); line-height: 1.55; color: var(--lx-ink-2); max-width: 60ch; }
+.lx-good, .is-good { color: var(--lx-good); }
+.lx-bad, .is-bad { color: var(--lx-bad); }
+
+/* ── the stat cell ─────────────────────────────────────────────────────────── */
+.lx-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s-5) var(--s-6); align-items: start; margin: 0; padding: 0; }
+.lx-stat { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
+.lx-stat-k { font-size: var(--t-label); font-weight: var(--w-reg); color: var(--lx-ink-3); line-height: 1.35; }
+.lx-stat-v {
+  font-size: 28px; font-weight: 330; letter-spacing: -0.02em; line-height: 1.05; color: var(--lx-ink);
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.lx-stat-v.is-good { color: var(--lx-good); }
+.lx-stat-v.is-bad { color: var(--lx-bad); }
+.lx-stat-s { font-size: var(--t-cap); line-height: 1.45; color: var(--lx-ink-3); max-width: 34ch; }
+.lx-stat--lead .lx-stat-v { font-size: 44px; font-weight: var(--w-display); letter-spacing: -0.03em; }
+
+/* ── a section ─────────────────────────────────────────────────────────────── */
+.lx-sec { margin-top: var(--s-8); }
+.lx-sec-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4) var(--s-5); flex-wrap: wrap;
+  padding-bottom: var(--s-4); margin-bottom: var(--s-5); border-bottom: 1px solid var(--lx-line);
+}
+.lx-sec-head > :first-child { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lx-sec-note { margin: 0; font-size: var(--t-ui); line-height: 1.45; color: var(--lx-ink-3); max-width: 64ch; }
+
+/* ── controls ──────────────────────────────────────────────────────────────── */
+.lx-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 18px; border-radius: var(--r-pill);
+  border: 1px solid var(--color-border-mid, var(--lx-line)); background: var(--lx-raised); color: var(--lx-ink);
+  font-family: var(--font-sans), sans-serif; font-size: var(--t-ui); font-weight: 450; letter-spacing: 0; line-height: 1;
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.lx-pill:hover { background: var(--color-hover-item, rgba(28, 25, 23, 0.04)); }
+.lx-pill:active { transform: scale(0.98); }
+.lx-pill:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+.lx-pill--sm { min-height: 36px; padding: 0 14px; font-size: var(--t-data); }
+.lx-pill--ink { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
+.lx-pill--ink:hover { background: var(--lx-ink); filter: brightness(1.18); }
+
+.lx-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: var(--r-pill);
+  border: 1px solid var(--lx-line); background: transparent; color: var(--lx-ink-2);
+  font-family: var(--font-sans), sans-serif; font-size: var(--t-cap); font-weight: var(--w-reg); line-height: 1; white-space: nowrap;
+  text-decoration: none; cursor: pointer;
+}
+.lx-chip.is-on, .lx-chip[aria-pressed="true"], .lx-chip[aria-selected="true"] { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
+
+/* ── the call, wherever a lot is listed: a dot and WORDS, never a bare ring ── */
+.lx-signal {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+  font-family: var(--font-sans), sans-serif; font-size: var(--t-cap); font-weight: var(--w-med); line-height: 1; white-space: nowrap;
+  color: var(--lx-ink-2); background: rgba(28, 25, 23, 0.05);
+}
+.lx-signal::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.lx-signal.is-good { color: var(--lx-good); background: var(--lx-good-wash); }
+.lx-signal.is-bad { color: var(--lx-bad); background: var(--lx-bad-wash); }
+
+/* ── data ──────────────────────────────────────────────────────────────────── */
+.lx-table { width: 100%; border-collapse: collapse; font-size: var(--t-body); }
+.lx-table thead th {
+  padding: 0 var(--s-3) var(--s-3); text-align: left; font-size: var(--t-cap); font-weight: var(--w-reg); color: var(--lx-ink-3);
+  letter-spacing: 0; text-transform: none; white-space: nowrap; border-bottom: 1px solid var(--lx-line);
+}
+.lx-table tbody td { padding: var(--s-3); min-height: 56px; vertical-align: middle; border-bottom: 1px solid var(--lx-line); color: var(--lx-ink); }
+.lx-table tbody tr:last-child td { border-bottom: 0; }
+.lx-table .num, .lx-table td.num, .lx-table th.num { text-align: right; font-family: var(--font-mono), monospace; font-size: var(--t-data); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lx-table .sub { display: block; margin-top: 3px; font-size: var(--t-cap); color: var(--lx-ink-3); }
+
+.lx-card { border-radius: var(--r-card); background: var(--lx-raised); border: 1px solid var(--lx-line); padding: var(--s-5); min-width: 0; }
+.lx-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s-4); }
+
+.lx-figure { margin: 0; }
+.lx-figure-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s-4); }
+.lx-figure-head p { margin: 0; font-size: var(--t-ui); line-height: 1.45; color: var(--lx-ink-3); max-width: 70ch; }
+.lx-figure-cap { margin: var(--s-3) 0 0; font-size: var(--t-cap); line-height: 1.5; color: var(--lx-ink-3); max-width: 80ch; }
+
+.lx-note { margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-ctl); background: rgba(28, 25, 23, 0.04); font-size: var(--t-ui); line-height: 1.5; color: var(--lx-ink-2); }
+.lx-note.is-bad { background: var(--lx-bad-wash); color: var(--lx-bad); }
+.lx-note.is-good { background: var(--lx-good-wash); color: var(--lx-good); }
+
+@media (max-width: 640px) {
+  .lx-sec { margin-top: var(--s-7); }
+  .lx-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-4); }
+  .lx-stat--lead { grid-column: 1 / -1; }
+  .lx-stat--lead .lx-stat-v { font-size: 34px; }
+  .lx-stat-v { font-size: 24px; }
+  .lx-h3 { font-size: 21px; }
+  .lx-pill { min-height: 44px; }
+  .lx-card { padding: var(--s-4); }
+}
+
+/* ── additions for the shell and the lot list (Nov 30 2026; add-only) ──────── */
+/* chips answer the pointer and the keyboard; a radio chip is "on" by aria-checked too */
+.lx-chip { transition: background .15s ease, color .15s ease, border-color .15s ease; }
+.lx-chip:hover { color: var(--lx-ink); border-color: var(--color-border-mid, var(--lx-line)); }
+.lx-chip:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+.lx-chip[aria-checked="true"] { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
+.lx-chip i, .lx-pill i { font-style: normal; font-family: var(--font-mono), monospace; font-size: 11.5px; font-variant-numeric: tabular-nums; opacity: 0.72; }
+/* the quiet pill: no fill, the line only (a secondary beside the one ink primary) */
+.lx-pill--quiet { background: transparent; }
+.lx-pill[aria-expanded="true"] { border-color: var(--lx-ink); }
+
+/* text tabs: the view switch above a list (ink + a rule when on; never a fill) */
+.lx-tabs { display: flex; align-items: stretch; gap: var(--s-5); border-bottom: 1px solid var(--lx-line); }
+.lx-tab {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0; margin-bottom: -1px;
+  border: 0; border-bottom: 1.5px solid transparent; background: none; cursor: pointer; white-space: nowrap;
+  font-family: var(--font-sans), sans-serif; font-size: var(--t-body); font-weight: var(--w-reg); letter-spacing: 0; color: var(--lx-ink-3);
+  transition: color .15s ease, border-color .15s ease;
+}
+.lx-tab:hover { color: var(--lx-ink); }
+.lx-tab[aria-selected="true"], .lx-tab.is-on { color: var(--lx-ink); border-bottom-color: var(--lx-ink); font-weight: 450; }
+.lx-tab:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+.lx-tab i { font-style: normal; font-family: var(--font-mono), monospace; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--lx-ink-3); }
+
+/* a key cap in a hint row */
+.lx-kbd {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px;
+  border: 1px solid var(--lx-line); border-radius: 5px; background: transparent;
+  font-family: var(--font-mono), monospace; font-size: 11px; line-height: 1; color: var(--lx-ink-3);
+}
+
+/* a visible name for an icon-only control, on hover and on keyboard focus */
+[data-lx-tip] { position: relative; }
+[data-lx-tip]::after {
+  content: attr(data-lx-tip); position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  padding: 5px 9px; border-radius: 8px; background: var(--lx-ink); color: var(--lx-ground);
+  font-family: var(--font-sans), sans-serif; font-size: 12px; font-weight: 400; line-height: 1.2; letter-spacing: 0; text-transform: none; white-space: nowrap;
+  opacity: 0; pointer-events: none; z-index: 60; transition: opacity .12s ease;
+}
+[data-lx-tip]:hover::after, [data-lx-tip]:focus-visible::after { opacity: 1; }
+[data-lx-tip][data-lx-tip-side="left"]::after { top: 50%; left: auto; right: calc(100% + 8px); transform: translateY(-50%); }
+@media (hover: none) { [data-lx-tip]::after { display: none; } }
+
+@media (max-width: 640px) {
+  .lx-tabs { gap: var(--s-4); }
+  .lx-tab { min-height: 44px; }
+}
+
+/* the role names resolve where they are declared. Declared once on :root they
+   froze to the root's warm dark ramp, so inside the cool dark shell a raised
+   pill or card came out brown. Re-declared on the shell (and on the surfaces
+   portaled outside it), they follow the ground they sit on. Light mode: no change. */
+.terminal-shell, .ray-ck-overlay, .ray-feedsheet-scrim, .ray-maker-scrim, .ray-cat-menu {
+  --lx-ground: var(--color-bg);
+  --lx-raised: var(--color-bg-elevated, var(--color-bg));
+  --lx-ink: var(--color-fg);
+  --lx-ink-2: var(--color-text-secondary);
+  --lx-ink-3: var(--color-text-muted);
+  --lx-line: var(--hairline, rgba(28, 25, 23, 0.10));
+  --lx-good: var(--color-up);
+  --lx-bad: var(--color-down-text, var(--color-down));
+  --lx-good-wash: color-mix(in srgb, var(--color-up) 9%, transparent);
+  --lx-bad-wash: color-mix(in srgb, var(--color-down) 9%, transparent);
+}

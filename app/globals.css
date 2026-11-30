@@ -5918,9 +5918,403 @@ html:not([data-lectr-light]) .ck-switch[aria-checked='true'] i { background: #13
   .ck-acct-line { min-height: 0; }
 }
 
-/* the feed table drops a column that is empty on every visible row (LotBrowser sets the flags) */
-.ray-feedtable[data-nosig="true"] thead th:nth-child(9), .ray-feedtable[data-nosig="true"] tbody td:nth-child(9) { display: none; }
-.ray-feedtable[data-nobids="true"] thead th:nth-child(7), .ray-feedtable[data-nobids="true"] tbody td:nth-child(7) { display: none; }
+/* the feed table drops a column that is empty on every visible row (LotBrowser sets the flags).
+   By class, not position: the Hammers and In columns merged (Nov 30), which moved every index. */
+.ray-feedtable[data-nosig="true"] .t-col-sig { display: none; }
+.ray-feedtable[data-nobids="true"] .t-col-bids { display: none; }
 .rcp-tally { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--color-text-secondary); }
 .rcp-tally b { color: var(--color-fg); font-weight: 500; }
 
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ONE-SHOT, Nov 30 2026 — THE SHELL AND THE SHARED LOT LIST
+   Site-wide normalisations for the things every page wears: the nav, the
+   search palette, the lot list (toolbar, table, phone rows), and the tokens
+   and base rules under them. Built on app/lectr-system.css (the lx- layer).
+   Everything here is LAST in this file on purpose: it settles the cascade the
+   generations above left open. Page-specific classes are not restyled here.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 0 · tokens ─────────────────────────────────────────────────────────────
+   The doctrine's shadow is a ring (north star §1.5: a 1px edge and two short
+   drops, 4px blur at most). The lift tiers above it had grown 10–40px blooms.
+   Modals keep their own (--shadow-modal, and --lift-3 where a sheet wears it). */
+html[data-lectr-light] {
+  --lift-2: 0 0 1px rgba(28, 25, 23, 0.45), 0 1px 1px rgba(28, 25, 23, 0.05), 0 2px 4px rgba(28, 25, 23, 0.05);
+  --glass-shadow: 0 0 1px rgba(28, 25, 23, 0.40), 0 1px 1px rgba(28, 25, 23, 0.04), 0 2px 4px rgba(28, 25, 23, 0.04);
+  --glass-shadow-hover: 0 0 1px rgba(28, 25, 23, 0.45), 0 1px 1px rgba(28, 25, 23, 0.05), 0 2px 4px rgba(28, 25, 23, 0.05);
+  --shadow-pop: 0 0 1px rgba(28, 25, 23, 0.50), 0 1px 2px rgba(28, 25, 23, 0.06), 0 2px 4px rgba(28, 25, 23, 0.06);
+}
+html:not([data-lectr-light]) {
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 2px 4px rgba(0, 0, 0, 0.40);
+  /* the keyboard ring is ink (near-white on dark), not the old butter */
+  --focus-ring: 2px solid #f7f8f8;
+}
+/* surfaces portaled to <body> sit outside the page's cool dark shell and fell
+   back to the warm root ramp: a brown palette over a cool-black page. They
+   take the shell's own dark values (the .terminal-shell set above). */
+html:not([data-lectr-light]) :is(.ray-ck-overlay, .ray-feedsheet-scrim, .ray-maker-scrim, .ray-cat-menu) {
+  --color-bg: #08090a;
+  --color-bg-elevated: #1c1c1f;
+  --color-fg: #f7f8f8;
+  --color-text-secondary: #d0d6e0;
+  --color-text-muted: #8a8f98;
+  --color-text-faint: #878d97;
+  --hairline: rgba(255, 255, 255, 0.06);
+  --hairline-soft: rgba(255, 255, 255, 0.045);
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-mid: rgba(255, 255, 255, 0.14);
+  --color-hover-item: rgba(255, 255, 255, 0.05);
+  --color-up: #57be87;
+  --color-down: #cc6a5c;
+  --color-down-text: #d98a7f;
+}
+
+/* ── 1 · base rules ───────────────────────────────────────────────────────── */
+:where(h1, h2, h3) { text-wrap: balance; }
+:where(table) { font-variant-numeric: tabular-nums; }
+/* the ring every control answers the keyboard with, where a component had
+   switched the outline off and given nothing back */
+.ray-nav-link:focus-visible, .ray-nav-search:focus-visible, .ray-nav-burger:focus-visible,
+.ray-artist-select-btn:focus-visible, .ray-wordmark:focus-visible, .ray-maker-navitem:focus-visible,
+.ray-maker-sheet-close:focus-visible, .ray-artist-dropdown-item:focus-visible, .ray-artist-dropdown-label:focus-visible,
+.ray-toolbar-pill:focus-visible, .ray-toolbar-reset:focus-visible, .ray-toolbar-clearq:focus-visible,
+.ray-viewtoggle button:focus-visible, .ray-save-btn:focus-visible, .ray-show-more:focus-visible,
+.ray-ck-close:focus-visible, .ray-feedsheet-clear:focus-visible, .ray-feedsheet-done:focus-visible,
+.ray-feedrow:focus-visible, .ray-feedtable .t-title:focus-visible, .ray-feedtable .t-mk:focus-visible,
+.ray-feedtable .t-fold:focus-visible, .ray-lot-remind:focus-visible, .ray-lot-maker:focus-visible {
+  outline: 2px solid var(--color-fg);
+  outline-offset: 2px;
+}
+.ray-artist-dropdown-filter:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.ray-feedrow:focus-visible, .ray-feedtable .t-title:focus-visible { outline-offset: -2px; border-radius: 6px; }
+
+/* nothing above 600 (figures) / 500 (words) in the shared components */
+.ray-deckcall-maker, .ray-deckcall .ray-deckcall-maker, .ray-call-artist, .ray-method h3,
+.ray-watchstrip-k, .lectr-recplate-k { font-weight: 500; }
+.ray-lot-plate-letter, .ray-avatar { font-weight: 500; }
+.ray-hero2-value, .ray-value-row-sig, .ray-watchstrip-line b.up, .ray-engine-stats b { font-weight: 600; }
+.ray-wordmark { font-weight: 500 !important; }
+html .ray-artist-dropdown-label { font-weight: 400 !important; letter-spacing: 0 !important; }
+html .ray-artist-dropdown-item { font-weight: 400 !important; letter-spacing: 0 !important; }
+
+/* the last tracked-uppercase labels in this file become the sentence-case
+   kicker (lectr-system .lx-kicker): quiet grey, no tracking, never capitals */
+.ray-engine-eyebrow, .lectr-recplate-k, .ray-close-line-k {
+  font-family: var(--font-sans), sans-serif;
+  font-size: var(--t-label);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.link-action, .ray-toolbar-reset, .ray-lot-remind, .ray-lot-comps { letter-spacing: 0; text-transform: none; }
+@media (max-width: 899px) {
+  .ray-rail[data-variant=door] .ray-rail-flap { font-size: 11.5px; letter-spacing: 0; text-transform: none; }
+}
+
+/* ONE pill radius (it was written 100px in some rules and 999px in others) */
+.ray-nav-link, .ray-toolbar-pill, .ray-artist-select-btn, .ray-artist-count, .ray-show-more, .ray-save-btn,
+.ray-call-btn, .ray-seg-btn, .ray-sort-pill, .ray-own-btn, .ray-lot-remind, .ray-newchip { border-radius: var(--r-pill); }
+html .ray-artist-select-btn { border-radius: var(--r-pill) !important; }
+
+/* dark: a secondary pill is drawn, not implied — a 1px ring on the quiet fills */
+html:not([data-lectr-light]) :is(.ray-show-more, .ray-call-btn-quiet, .ray-toolbar-tail .ray-toolbar-pill, .ray-feedsheet .ray-toolbar-pill) {
+  box-shadow: inset 0 0 0 1px var(--color-border-mid);
+}
+/* the beige/tan text tokens are not a text colour for labels in the lot list */
+.ray-bidvel-sub, .ray-lot-bidvel { color: var(--color-text-secondary); }
+.ray-bidvel-dot { background: var(--color-text-muted); }
+
+/* ── 2 · THE NAV — one bar, one active state, on every page ───────────────── */
+/* opaque at every width (page text ghosted through the glass while pinned) */
+html .ray-artist-nav {
+  background: var(--color-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* (0,3,1): above the home module's own nav rules, so home and every other
+   page wear the SAME link, hover and active state. Active = ink on a faint
+   ink wash; no border, no white pill, no gold. */
+html .ray-artist-nav .ray-nav-link {
+  min-height: 36px;
+  padding: 0 12px !important;
+  font-size: var(--t-ui) !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+  color: var(--color-text-secondary) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html .ray-artist-nav .ray-nav-link:hover {
+  color: var(--color-fg) !important;
+  background: var(--color-hover-item) !important;
+}
+html .ray-artist-nav .ray-nav-link[data-active=true] {
+  color: var(--color-fg) !important;
+  font-weight: 450 !important;
+  background: color-mix(in srgb, var(--color-fg) 7%, transparent) !important;
+  box-shadow: none !important;
+}
+/* icons: ONE stroke weight on screen, whatever size the mark is drawn at */
+.ray-nav-mark, .ray-nav-find-ico, .ray-nav-search svg, .ray-nav-burger svg, .ray-navitem-mark svg,
+.ray-toolbar-search svg, .ray-toolbar-filters svg, .ray-viewtoggle svg { stroke-width: 1.5; }
+:is(.ray-nav-mark, .ray-nav-find-ico, .ray-nav-search svg, .ray-nav-burger svg, .ray-navitem-mark svg,
+  .ray-toolbar-search svg, .ray-toolbar-filters svg, .ray-viewtoggle svg) * { vector-effect: non-scaling-stroke; }
+.ray-nav-mark, .ray-nav-link[data-active=true] .ray-nav-mark { opacity: 1; }
+.ray-navitem-mark { opacity: 1; }
+/* the search field: the same flat field on every page (home drew its own) */
+html .ray-artist-nav .ray-artist-select-btn {
+  background: var(--color-bg-elevated) !important;
+  border: 1px solid var(--color-border-mid) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: var(--color-text-secondary) !important;
+  font-size: var(--t-ui) !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+}
+html .ray-artist-nav .ray-artist-select-btn::before,
+html .ray-artist-nav .ray-artist-select-btn::after { display: none !important; }
+html .ray-artist-nav .ray-artist-select-btn:hover {
+  background: var(--color-bg-elevated) !important;
+  border-color: var(--color-fg) !important;
+  color: var(--color-fg) !important;
+}
+html .ray-artist-nav .ray-nav-kbd {
+  flex: none;
+  margin-left: 0;
+  padding: 2px 5px;
+  border: 1px solid var(--hairline, rgba(28, 25, 23, 0.10)) !important;
+  border-radius: 5px;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  letter-spacing: 0;
+  color: var(--color-text-muted) !important;
+}
+@media (max-width: 768px) {
+  /* 390: 16px gutters, 44px targets, the bar a clean 64 */
+  .ray-artist-nav .ray-artist-nav-inner { padding-inline: 16px; gap: 4px; }
+  .ray-artist-nav .ray-nav-search, .ray-artist-nav .ray-nav-burger { min-height: 44px; min-width: 44px; }
+  .ray-artist-nav .ray-nav-burger { padding-right: 0; }
+}
+
+/* ── 3 · THE SEARCH PALETTE ───────────────────────────────────────────────── */
+.ray-ck-overlay { background: rgba(12, 10, 9, 0.44); padding: 12vh 16px 16px; }
+.ray-ck {
+  display: flex;
+  flex-direction: column;
+  max-width: 620px;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-mid);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-modal);
+}
+.ray-ck-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 0 20px;
+}
+.ray-ck-head .lx-kicker { min-width: 0; }
+.ray-ck-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.ray-ck-close:hover { background: var(--color-hover-item); color: var(--color-fg); }
+.ray-ck-input { padding: 6px 20px 14px; font-size: 17px; font-weight: 400; letter-spacing: -0.005em; }
+.ray-ck-input:focus-visible { outline: none; }
+.ray-ck-input::placeholder { color: var(--color-text-muted); }
+.ray-ck-list { max-height: min(54vh, 520px); padding: 6px; }
+.ray-ck-item { min-height: 40px; padding: 9px 14px; font-size: var(--t-ui); font-weight: 400; color: var(--color-fg); }
+.ray-ck-item[data-active=true] { background: color-mix(in srgb, var(--color-fg) 6%, transparent); }
+.ray-ck-item.kicker { color: var(--color-text-muted); font-size: var(--t-label); }
+.ray-ck-hint { font-size: var(--t-cap); color: var(--color-text-muted); }
+.ray-ck-sec { color: var(--color-text-muted); }
+.ray-ck-foot {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--color-border);
+  font-size: var(--t-cap);
+  color: var(--color-text-muted);
+}
+.ray-ck-foot > span { display: inline-flex; align-items: center; gap: 5px; }
+@media (max-width: 600px) {
+  .ray-ck-overlay { padding: 72px 12px 12px; }
+  .ray-ck-head { padding: 6px 4px 0 16px; }
+  .ray-ck-close { width: 44px; height: 44px; }
+  .ray-ck-input { padding: 4px 16px 12px; }
+  .ray-ck-list { max-height: 58dvh; }
+  .ray-ck-item { min-height: 44px; padding: 10px 12px; }
+  /* no keys on a phone: the close button in the head is the way out */
+  .ray-ck-foot { display: none; }
+}
+
+/* ── 4 · THE LOT LIST ─────────────────────────────────────────────────────── */
+/* 4a · the toolbar: ONE row, and only that row sticks, on an opaque ground */
+.ray-toolbar {
+  top: 64px;
+  gap: 0;
+  padding: 10px 0;
+  background: var(--color-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.ray-toolbar[data-stuck='true'] { box-shadow: 0 1px 0 var(--color-border-mid); }
+.ray-toolbar-row-main { flex-wrap: nowrap; gap: 8px; }
+.ray-toolbar-row-main .ray-toolbar-search {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 400px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--color-bg-elevated);
+  box-shadow: inset 0 0 0 1px var(--color-border-mid);
+}
+.ray-toolbar-row-main .ray-toolbar-search:focus-within { outline: 2px solid var(--color-fg); outline-offset: 1px; border-color: transparent; }
+.ray-toolbar-search input:focus-visible { outline: none; }
+.ray-toolbar-search svg { color: var(--color-text-muted); }
+.ray-toolbar-search input::placeholder { color: var(--color-text-muted); }
+.ray-toolbar-sorts { flex: 0 1 auto; min-width: 0; gap: 6px; margin-left: auto; overflow-x: auto; scrollbar-width: none; padding: 3px 1px; }
+.ray-toolbar-sorts::-webkit-scrollbar { display: none; }
+.ray-toolbar-sorts .lx-chip { flex: none; }
+.ray-toolbar-filters { flex: none; }
+.ray-toolbar-search + .ray-toolbar-filters { margin-left: auto; }
+.ray-toolbar-filters[data-on] { border-color: var(--color-fg); }
+/* the layout switch: a quiet two-way control (the ink fill is kept for the
+   one chosen sort) with a visible name on hover and focus (data-lx-tip) */
+.ray-viewtoggle { flex: none; gap: 2px; padding: 2px; border-radius: var(--r-pill); background: transparent; box-shadow: inset 0 0 0 1px var(--color-border-mid); }
+.ray-viewtoggle button { min-width: 34px; min-height: 30px; justify-content: center; padding: 0 9px; border-radius: var(--r-pill); color: var(--color-text-muted); }
+.ray-viewtoggle button[data-active=true] { background: color-mix(in srgb, var(--color-fg) 9%, transparent); color: var(--color-fg); }
+/* the view tabs above the bar (lectr-system .lx-tabs) */
+.ray-feed-tabs { margin-bottom: 2px; }
+/* the tail: the panel "Filters" opens, then the count — it scrolls away */
+.ray-toolbar-tail { gap: 10px; padding: 0 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--hairline, rgba(28, 25, 23, 0.10)); }
+.ray-toolbar-panel { display: flex; flex-direction: column; gap: 10px; padding: 12px 0 2px; border-top: 1px solid var(--hairline, rgba(28, 25, 23, 0.10)); }
+/* the lenses are chips (the lx-chip measure): quiet until picked */
+.ray-toolbar-tail .ray-toolbar-pill, .ray-feedsheet .ray-toolbar-pill {
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hairline, rgba(28, 25, 23, 0.10));
+  font-size: var(--t-data);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-text-secondary);
+}
+.ray-toolbar-tail .ray-toolbar-pill:hover, .ray-feedsheet .ray-toolbar-pill:hover { background: var(--color-hover-item); color: var(--color-fg); }
+.ray-toolbar-tail .ray-toolbar-pill[data-active=true], .ray-feedsheet .ray-toolbar-pill[data-active=true] { color: var(--color-bg); box-shadow: none; font-weight: 450; }
+.ray-toolbar-tail .ray-toolbar-pill i, .ray-feedsheet .ray-toolbar-pill i { font-family: var(--font-mono), monospace; font-size: 11.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.ray-toolbar-tail .ray-toolbar-select { padding-right: 26px; }
+.ray-toolbar-tail .ray-toolbar-pill.ray-cat-pill { font-weight: 400; color: var(--color-fg); }
+/* the below-market lens: a green dot and words; green fill only when it is on */
+.ray-toolbar-pill-signal::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--color-up); flex: none; }
+.ray-toolbar-pill-signal[data-active=true]::before { background: currentColor; }
+.ray-toolbar-count { font-size: var(--t-cap); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.ray-toolbar-reset { font-size: var(--t-cap); font-weight: 450; text-decoration: underline; text-decoration-color: var(--color-border-mid); text-underline-offset: 3px; }
+@media (max-width: 768px) {
+  /* 390: search and one "Filters" pill on an opaque bar; nothing shows through */
+  .ray-toolbar { top: 64px; padding: 8px 0; }
+  .ray-toolbar-row-main .ray-toolbar-search { flex: 1 1 auto; max-width: none; min-height: 44px; }
+  .ray-toolbar-filters.lx-pill { min-height: 44px; }
+  .ray-toolbar-count { margin-left: 0; }
+}
+
+/* 4b · the desktop table, on the system table grammar (.lx-table) */
+.ray-feed-rekey:has(> .ray-feedtable.lx-table) { border: 0; border-radius: 0; }
+.ray-feedtable.lx-table thead th { padding: 10px 12px; font-size: var(--t-cap); font-weight: 400; letter-spacing: 0; color: var(--color-text-muted); border-bottom: 1px solid var(--color-border-mid); }
+.ray-feedtable.lx-table tbody td {
+  height: 60px;
+  padding: 9px 12px;
+  font-size: var(--t-data);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--hairline, rgba(28, 25, 23, 0.10));
+}
+.ray-feedtable.lx-table tbody tr:last-child td { border-bottom: 0; }
+.ray-feedtable.lx-table th:first-child, .ray-feedtable.lx-table td:first-child { padding-left: 0; }
+.ray-feedtable.lx-table th:last-child, .ray-feedtable.lx-table td:last-child { padding-right: 0; }
+/* the title leads, in ink; ONE secondary line under it */
+.ray-feedtable.lx-table .t-title {
+  min-height: 22px;
+  line-height: 22px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-body);
+  font-weight: 400;
+  color: var(--color-fg);
+}
+.ray-feedtable .t-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans), sans-serif;
+  font-size: var(--t-cap);
+  line-height: 20px;
+  color: var(--color-text-muted);
+}
+.ray-feedtable .t-mk { color: var(--color-text-secondary); font-weight: 450; text-decoration: none; }
+.ray-feedtable .t-mk:hover { color: var(--color-fg); text-decoration: underline; text-underline-offset: 2px; }
+.ray-feedtable .t-sub .t-fold { display: inline; min-height: 0; line-height: inherit; text-decoration: underline; text-decoration-color: var(--color-border-mid); text-underline-offset: 2px; }
+.ray-feedtable .t-house { font-family: var(--font-sans), sans-serif; color: var(--color-text-secondary); }
+.ray-feedtable.lx-table .t-cat { width: 132px; min-width: 112px; font-size: var(--t-cap); color: var(--color-text-muted); }
+.ray-feedtable.lx-table .t-date { color: var(--color-text-secondary); }
+.ray-feedtable.lx-table .t-days { color: var(--color-text-muted); }
+.ray-feedtable.lx-table .t-est { color: var(--color-fg); font-weight: 600; }
+.ray-feedtable .t-unit { font-family: var(--font-sans), sans-serif; font-size: var(--t-cap); font-weight: 400; color: var(--color-text-muted); }
+.ray-feedtable .t-sig { white-space: nowrap; }
+.ray-feedtable .t-conf { display: block; margin-top: 3px; padding-left: 10px; font-family: var(--font-sans), sans-serif; font-size: 11.5px; color: var(--color-text-muted); }
+.ray-feedtable .t-none { color: var(--color-text-faint); }
+/* the monogram plate is ink on a hairline (the gold tint retired) */
+.ray-feedtable .thumb-plate { border-color: var(--hairline, rgba(28, 25, 23, 0.10)); color: var(--color-text-faint); font-weight: 500; }
+/* the verdict ring stays, finer: the chip beside the price now says it in words */
+.ray-feedtable .thumb-plate[data-tone='up'], .ray-feedrow-thumb[data-tone='up'] { box-shadow: 0 0 0 1.5px var(--color-up); border-color: transparent; }
+.ray-feedtable .thumb-plate[data-tone='down'], .ray-feedrow-thumb[data-tone='down'] { box-shadow: 0 0 0 1.5px var(--color-down); border-color: transparent; }
+.ray-tbl-save { width: 32px; height: 32px; }
+
+/* 4c · the phone row: the title leads in ink; one quiet line under it; the
+   call (words, never a bare ring) sits above the price in the right stack */
+.ray-feedrow { align-items: flex-start; gap: 12px; min-height: 76px; padding: 12px 0; border-bottom: 1px solid var(--hairline, rgba(28, 25, 23, 0.10)); }
+.ray-feedrow-thumb { margin-top: 2px; }
+.ray-feedrow-lead {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  font-size: var(--t-body);
+  font-weight: 450;
+  line-height: 1.3;
+  color: var(--color-fg);
+}
+.ray-feedrow-why { margin-top: 2px; font-size: var(--t-cap); line-height: 1.4; color: var(--color-text-muted); overflow: hidden; }
+.ray-feedrow-right { gap: 4px; max-width: 48%; padding-top: 1px; }
+.ray-feedrow-right .lx-signal { min-height: 24px; padding: 0 8px; font-family: var(--font-sans), sans-serif; font-size: 12px; color: var(--lx-ink-2); }
+.ray-feedrow-right .lx-signal.is-good { color: var(--lx-good); }
+.ray-feedrow-right .lx-signal.is-bad { color: var(--lx-bad); }
+.ray-feedrow-right b { font-size: var(--t-data); font-weight: 600; }
+.ray-feedrow-right .ray-feedrow-when { font-size: 11.5px; color: var(--color-text-muted); }
+.ray-feedrow-stack { padding-block: 12px; }
+
+/* 4d · the lot card: quiet type; the save disc and its name */
+.ray-lot-est { font-variant-numeric: tabular-nums; }
+.ray-lot-remind:hover, .ray-lot-remind:focus-visible { color: var(--color-fg); }

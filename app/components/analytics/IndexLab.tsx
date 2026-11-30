@@ -16,23 +16,8 @@ import React, { useMemo, useState } from 'react';
 import HeroChart, { type HeroLine } from '../../preview/terminal/HeroChart';
 import { resolveHeroLayers, type HeroLayer } from '../../lib/heroLayers';
 import type { MarketData } from '../../hooks/useRayData';
-import { IndexLabMark } from '../marks';
 import FigCap from '../FigCap';
-
-const CSS = `
-.ray-il-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.ray-il-tf{display:inline-flex;gap:5px}
-.ray-il-tfbtn{font-family:var(--font-sans),sans-serif;font-size:11px;font-weight:600;padding:4px 12px;border-radius:100px;border:1px solid var(--color-border);background:transparent;color:var(--color-text-muted);cursor:pointer;transition:border-color var(--duration-fast) var(--ease-signature),color var(--duration-fast) var(--ease-signature)}
-.ray-il-tfbtn:hover{border-color:var(--color-border-mid);color:var(--color-fg)}
-@media (max-width:768px){.ray-il-tfbtn{position:relative}.ray-il-tfbtn::before{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;height:100%;min-width:44px;min-height:44px}}
-.ray-il-tfbtn[data-on=true]{background:var(--color-fg);border-color:var(--color-fg);color:var(--color-bg)}
-.ray-il-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px}
-.ray-il-key{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--color-text-muted)}
-.ray-il-key i{width:7px;height:7px;border-radius:50%;flex:none}
-.ray-il-key .v{font-family:var(--font-mono),monospace;font-variant-numeric:tabular-nums;font-size:11px}
-.ray-il-key .v[data-dir=up]{color:var(--color-up)}
-.ray-il-key .v[data-dir=down]{color:var(--color-down-text)}
-`;
+import { SecHead, marketName } from './parts';
 
 const WINDOWS = [
   { key: '1Y', quarters: 4 },
@@ -110,76 +95,82 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
     return { anchor, main, sub, anchorLast: anchor.points[anchor.points.length - 1].value };
   }, [idx, tf, layerDefs, hasHedonic]);
 
-  // thin history: keep the plate (a silent gap reads as a bug) and say why —
-  // an explanation, not an instrument, so it sits on the cream well
+  // thin history: keep the room (a silent gap reads as a bug) and say why
   if (!built) {
     return (
-      <div className="ns-well">
-        <div className="ns-well-label"><span className="ray-sect-mark" aria-hidden><IndexLabMark size={15} /></span>The index laboratory</div>
-        <div className="ns-well-body">
+      <section>
+        <SecHead kicker={`${marketName(scope)} · price index`} title="The index laboratory" />
+        <p className="lx-note">
           Not enough settled history to chart an index for this market yet — it lights up as quarters accrue.
-        </div>
-      </div>
+        </p>
+      </section>
     );
   }
 
+  const fmtLast = (last: number, kind: HeroLayer['kind'] | 'anchor') =>
+    kind === 'volume'
+      ? `${Math.round(last).toLocaleString()}/qtr`
+      : `${last > 0 ? '+' : ''}${Math.abs(last) >= 100 ? Math.round(last) : last.toFixed(1)}%`;
+  // green/red on a signed price move only; a volume count is ink
   const key = (label: string, color: string, last: number, kind: HeroLayer['kind'] | 'anchor') => (
-    <span key={label} className="ray-il-key">
-      <i style={{ background: color || 'var(--color-fg)' }} aria-hidden />
+    <span key={label}>
+      <i style={color ? { background: color } : undefined} aria-hidden />
       {label}
-      <span
-        className="v"
-        data-dir={kind === 'volume' ? undefined : last >= 0 ? 'up' : 'down'}
-      >
-        {kind === 'volume' ? `${Math.round(last).toLocaleString()}/qtr` : `${last >= 0 ? '+' : ''}${Math.abs(last) >= 100 ? Math.round(last) : last.toFixed(1)}%`}
-      </span>
+      <span className={`v${kind === 'volume' || Math.abs(last) < 0.05 ? '' : last > 0 ? ' is-good' : ' is-bad'}`}>{fmtLast(last, kind)}</span>
     </span>
   );
+  const first = built.anchor.points[0];
+  const lastPt = built.anchor.points[built.anchor.points.length - 1];
+  const nSales = built.anchor.points.reduce((s2, p) => s2 + (p.n || 0), 0);
+  const hasDemandLayer = [...built.main, ...built.sub].some(x => x.kind === 'demand');
 
   return (
-    <div className="ray-vm ray-vm-card glass glass-quiet">
-      <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <div className="ray-vm-head ray-il-head" style={{ alignItems: 'flex-end' }}>
-        <span style={{ minWidth: 0 }}>
-          <span className="ns-kicker" style={{ marginBottom: 4 }}>The research desk&rsquo;s primary instrument</span>
-          <span style={{ display: 'block', fontSize: 30, fontWeight: 340, letterSpacing: '-0.02em', lineHeight: 1.12, color: 'var(--color-fg)' }}>
-            <span className="ray-sect-mark" aria-hidden><IndexLabMark size={18} /></span>The index laboratory
-          </span>
-        </span>
-        <span className="ray-il-tf" role="tablist" aria-label="Window">
-          {WINDOWS.map(w => (
-            <button key={w.key} type="button" role="tab" className="ray-il-tfbtn" data-on={tf === w.key}
-              aria-selected={tf === w.key} onClick={() => setTf(w.key)}>{w.key}</button>
-          ))}
-        </span>
-      </div>
-      <div className="ray-vm-method" style={{ margin: '2px 0 10px', textAlign: 'left' }}>
-        {hasHedonic
-          ? <>hedonic index — like-for-like controls, IRLS fit, rebased Δ% over the window · the shaded ribbon is the model&rsquo;s own 95% interval</>
-          : <>like-for-like cohort index, rebased Δ% over the window · layers: the market&rsquo;s tracked sub-markets</>}
-        {hedonicAbstain && (
-          <span style={{ display: 'block', marginTop: 4 }}>
-            The hedonic index isn’t drawn over {tf} — {hedonicAbstain}.
+    <section className="lx-figure">
+      <SecHead
+        kicker={`${marketName(scope)} · price index`}
+        title="The index laboratory"
+        note={hasHedonic
+          ? <>Price change since {first.period} for like-for-like lots (hedonic index, quarterly){nSales > 0 ? <>, on {nSales.toLocaleString()} lots</> : null}. The shaded ribbon is the model&rsquo;s own 95% interval; the coloured lines are this market&rsquo;s sub-markets.</>
+          : <>Price change since {first.period} for like-for-like lots (cohort index, quarterly){nSales > 0 ? <>, on {nSales.toLocaleString()} lots</> : null}. The coloured lines are this market&rsquo;s tracked sub-markets.</>}
+        action={(
+          <span className="an-seg" role="tablist" aria-label="Window">
+            {WINDOWS.map(w => (
+              <button key={w.key} type="button" role="tab" className="lx-chip"
+                aria-selected={tf === w.key} onClick={() => setTf(w.key)}>{w.key === 'MAX' ? 'Max' : w.key}</button>
+            ))}
           </span>
         )}
-      </div>
-      <HeroChart
-        anchor={built.anchor}
-        layers={built.main.map(x => x.line)}
-        subLayers={built.sub.map(x => x.line)}
-        subLabel={built.sub.length ? (built.sub[0].line.unit === 'count' ? 'sales volume · quarterly' : 'rebased Δ%') : null}
-        height={230}
-        subHeight={72}
-        compact
-        play={false}
-        band={hasHedonic}
-        hideLineLabels
       />
-      <div className="ray-il-legend">
+      {hedonicAbstain && (
+        <p className="lx-note" style={{ marginBottom: 'var(--s-4)' }}>
+          The hedonic index isn’t drawn over {tf === 'MAX' ? 'the full history' : tf} — {hedonicAbstain}. The cohort index is shown instead.
+        </p>
+      )}
+      <div className="an-chart">
+        <HeroChart
+          anchor={built.anchor}
+          layers={built.main.map(x => x.line)}
+          subLayers={built.sub.map(x => x.line)}
+          subLabel={built.sub.length ? (built.sub[0].line.unit === 'count' ? 'sales volume · quarterly' : 'rebased Δ%') : null}
+          height={260}
+          subHeight={72}
+          compact
+          play={false}
+          band={hasHedonic}
+          hideLineLabels
+          zeroNote=""
+        />
+      </div>
+      <div className="an-key">
         {key(hasHedonic ? 'Hedonic index' : 'Cohort index', '', built.anchorLast, 'anchor')}
         {built.main.map(x => key(x.line.label, x.line.color, x.last, x.kind))}
         {built.sub.map(x => key(x.line.label, x.line.color, x.last, x.kind))}
       </div>
+      <p className="an-foot">
+        Y-axis: percent. The index is its change since {first.period} (0% is the starting level)
+        {hasDemandLayer ? <>; a sub-market line with no index of its own is its demand, percent against estimate</> : null}.
+        Figures in the key are each line at {lastPt.period}.
+      </p>
       <FigCap>
         {hasHedonic
           ? <>Hedonic price index, quarterly — log-price regression with reference/form/size/house controls, IRLS-weighted,
@@ -187,6 +178,6 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
           : <>Like-for-like cohort index, quarterly — each cohort measured against its own average, never chained;
               {' '}{idx.length} quarters on file.</>}
       </FigCap>
-    </div>
+    </section>
   );
 }

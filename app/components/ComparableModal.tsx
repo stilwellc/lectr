@@ -127,7 +127,8 @@ function LotValueBlock({ lot, allLots, market, backtest }: { lot: AuctionLot; al
       {v && face.value && lot.status === 'upcoming' && (face.maxBid || (face.card && face.card.n > 0)) && (
         <div style={{ fontSize: 13.5, marginTop: 4, color: 'var(--color-text-muted)' }}>
           {face.maxBid && (
-            <span>Max bid <b style={{ color: 'var(--color-fg)', fontWeight: 500 }}>{face.maxBid.text}</b> · {face.maxBid.sub}</span>
+            // (Nov 30) one name for it, the lot page's: the walk-away
+            <span>Walk-away <b style={{ color: 'var(--color-fg)', fontWeight: 500 }}>{face.maxBid.text}</b> · lectr&rsquo;s max bid · {fmtFace(face.maxBid.allIn)} all-in</span>
           )}
           {face.maxBid && face.card && face.card.n > 0 && ' · '}
           {face.card && face.card.n > 0 && (
@@ -571,7 +572,7 @@ export default function ComparableModal({
     // (r8) the engine's median is the WEIGHTED median of these very rows —
     // labelled as what it is (it was relabelled "lectr value" when it
     // differed from the rows' plain median: a second number's name)
-    if ((called || valued) && face.comps) return `${FACE_LABEL.comps} · ${face.comps.listSub}`;
+    if ((called || valued) && face.comps) return `${FACE_LABEL.comps} · ${face.comps.listSub} · all-in realized`;
     if (!compStats || comparables.length === 0) return 'Median';
     const prices = comparables.map(c => c.lot.priceUsd).filter((p): p is number => !!p).sort((a, b) => a - b);
     if (prices.length === 0) return 'Median';
@@ -621,12 +622,15 @@ export default function ComparableModal({
         target="_blank"
         rel="noopener noreferrer"
         className="comp-modal-row"
+        data-median={comp.id === medId ? '' : undefined}
         style={{
           display: 'block',
           padding: '10px 12px',
           borderRadius: 12,
           textDecoration: 'none',
           color: 'inherit',
+          // the median row is visibly marked: a faint wash (and the word, beside its price)
+          background: comp.id === medId ? 'color-mix(in srgb, var(--color-fg) 5%, transparent)' : undefined,
           transition: 'background var(--duration-fast) var(--ease-signature)',
         }}
       >
@@ -687,7 +691,7 @@ export default function ComparableModal({
               <span style={{ color: compHouseColor, fontWeight: 500 }}>{comp.auctionHouse}</span>
               <span>&middot;</span>
               <span>{formatDate(comp.saleDate, { month: 'short', year: 'numeric' })}</span>
-              {comp.id === medId && (<><span>&middot;</span><span>the median</span></>)}
+              {comp.id === medId && (<><span>&middot;</span><span style={{ color: 'var(--color-fg)' }}>{otherIdSet.has(comp.id) ? 'median · other work' : 'median'}</span></>)}
               {comp.medium && (
                 <>
                   <span>&middot;</span>
@@ -1176,18 +1180,21 @@ export default function ComparableModal({
                 basis, say so rather than shrink the call */}
             {called
               ? (() => {
+                  // (Nov 30) one phrasing for the count, the lot page's:
+                  // "9 of 17 comparable prints + 1 other work"
                   const n = sameN ?? (face.comps?.n || called.signal.basis || comparables.length);
-                  const shown = sameRows.length < n ? ` · ${sameRows.length} shown` : '';
-                  if (sameN != null && !sameRows.length) return `The call — no comparable ${FORM_LABEL[called.signal.form]} · ${otherWorksCount(otherRows.length)}`;
+                  const of = sameRows.length && sameRows.length < n ? `${sameRows.length} of ` : '';
+                  const plus = otherRows.length ? ` + ${otherWorksCount(otherRows.length)}` : '';
+                  if (sameN != null && !sameRows.length) return `The call — no comparable ${FORM_LABEL[called.signal.form]}${plus}`;
                   return called.signal.kind === 'edition'
-                    ? `The call — this exact work, sold ${n} times${shown}`
-                    : `The call — ${n} comparable ${formNoun(FORM_LABEL[called.signal.form], n)}${(lot as AuctionLot & { value?: { crossPlayer?: boolean } | null }).value?.crossPlayer ? ' · same-game jerseys, player-tier matched' : ''}${shown}`;
+                    ? `The call — this exact work, sold ${n} ${n === 1 ? 'time' : 'times'}${of ? ` · ${sameRows.length} listed` : ''}`
+                    : `The call — ${of}${n} comparable ${formNoun(FORM_LABEL[called.signal.form], n)}${plus}${(lot as AuctionLot & { value?: { crossPlayer?: boolean } | null }).value?.crossPlayer ? ' · same-game jerseys, player-tier matched' : ''}`;
                 })()
               : valued
                 // (r7) the engine valued it without a call: its pool, its n
                 ? sameN != null && !sameRows.length
-                  ? `The pool — no comparable sales · ${otherWorksCount(otherRows.length)} · no call`
-                  : `The pool — ${sameN ?? valued.n} comparable ${formNoun('sales', sameN ?? valued.n)}${!compsPending && sameRows.length < (sameN ?? valued.n) ? ` · ${sameRows.length} shown` : ''} · no call`
+                  ? `The pool — no comparable sales + ${otherWorksCount(otherRows.length)} · no call`
+                  : `The pool — ${!compsPending && sameRows.length && sameRows.length < (sameN ?? valued.n) ? `${sameRows.length} of ` : ''}${sameN ?? valued.n} comparable ${formNoun('sales', sameN ?? valued.n)}${otherRows.length ? ` + ${otherWorksCount(otherRows.length)}` : ''} · no call`
               : band
                 ? `Recent sold — ${band.n} comparable ${(FORM_LABEL as Record<string, string>)[band.form] || band.form}${band.confidence === 'low' ? ' · thin evidence' : ''}`
                 : compsPending || comparables.length === 0
@@ -1196,7 +1203,7 @@ export default function ComparableModal({
                     // crawl-signal lot whose pool arrived via the evidence
                     // fetch — these rows ARE the call's pool, never "no call";
                     // the count is the signal's basis, the rows are evidence
-                    ? `The call — ${lot.signal!.basis} comparable sales${comparables.length < lot.signal!.basis! ? ` · ${comparables.length} shown` : ''}`
+                    ? `The call — ${comparables.length < lot.signal!.basis! ? `${comparables.length} of ` : ''}${lot.signal!.basis} comparable sales`
                     : `Context — ${comparables.length} comparable sales (no call on this lot)`}
           </div>
 

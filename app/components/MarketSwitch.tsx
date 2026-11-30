@@ -13,26 +13,80 @@ import MarketIcon from './MarketIcon';
  * fused CELLS on shared hairlines — the index rail of a trading floor. Every
  * cell carries ONE standardized micro-read — the live-lot count (Collin,
  * Aug 22 2026: no % in the rail; one grammar, eight cells) — so the floor
- * hums before you choose. The active cell is the room's one lamp: a 2px
- * butter filament on its top edge, the --glow-lit halo when this switch is
- * the view's lit element.
+ * hums before you choose. The active cell is marked the same way on every
+ * page: an ink bar on its bottom edge, a faint ink wash, the name in ink.
  *
- * Total market is the ANCHOR — first cell, wider, sealed off by a double-
- * hairline spine: everything left of the spine is the index, everything right
- * its components. Its read is the total live count.
+ * Total market is the ANCHOR — first cell, wider. Its read is the total live
+ * count.
  *
- * ≤899px this is NOT a squeezed rail — it becomes THE KEYPAD: a 2×4 board of
- * keys (short labels) over THE FLAP LINE, a split-flap readout printing the
- * active market's read. Pick a key, the line flips.
+ * ≤899px the rail is ONE line: short names in a row that scrolls sideways
+ * (the chosen market is kept in view), with a one-line caption under it on
+ * the door: "Watches · 463 live lots".
  *
  * `compact` (inner pages) is the same chassis with the data stripped: one
- * 40px row, no reads, no flap, filament-only active (each inner view's lit
- * element is its own — the marquee rule).
+ * row, no reads, no caption.
  */
 
 function fmtCount(n: number): string {
   return n.toLocaleString('en-US');
 }
+
+/* THE ONE FORM (Nov 30 2026). The rail's base rules live in globals.css
+   (.ray-rail …); these sit on top of them and travel with the component, so
+   every page that mounts the switch gets the same strip:
+     · one active state everywhere: an ink bar on the cell's bottom edge, a
+       faint ink wash, the name in ink (no gold filament, no halo)
+     · the stray ink rule right of "Total market" is gone (it was the anchor's
+       dark-era shadow), the anchor is parted by the same hairline as the rest
+     · at 899px and under ONE line: short names in a row that scrolls sideways,
+       44px tall, in place of a 2 x 4 keypad
+   Selectors carry `.lx-rail[role]` so they outrank the base and the makers
+   page's own compact rules without !important. */
+const RAIL_CSS = `
+.ray-rail.lx-rail[role] { border: 1px solid var(--lx-line); border-radius: 12px; background: var(--lx-raised); box-shadow: none; }
+.ray-rail.lx-rail[role] .ray-rail-cell { border-left-color: var(--lx-line); }
+.ray-rail.lx-rail[role] .ray-rail-anchor { border-right: 0; box-shadow: none; }
+.ray-rail.lx-rail[role] .ray-rail-top { color: var(--lx-ink-3); }
+.ray-rail.lx-rail[role] .ray-rail-name { font-weight: 450; letter-spacing: 0; color: var(--lx-ink-2); }
+.ray-rail.lx-rail[role] .ray-rail-read { letter-spacing: 0; color: var(--lx-ink-3); }
+.ray-rail.lx-rail[role] .ray-rail-read b { font-weight: 500; color: var(--lx-ink-2); }
+.ray-rail.lx-rail[role] .ray-rail-cell:hover .ray-rail-name { color: var(--lx-ink); }
+.ray-rail.lx-rail[role] .ray-rail-cell::before { inset: auto 0 0 0; height: 2px; background: var(--lx-ink); }
+.ray-rail.lx-rail[role] .ray-rail-cell[data-active=true] { background: color-mix(in srgb, var(--lx-ink) 5%, transparent); box-shadow: none; }
+.ray-rail.lx-rail[role] .ray-rail-cell[data-active=true] .ray-rail-name { color: var(--lx-ink); font-weight: 500; }
+.ray-rail.lx-rail[role] .ray-rail-cell[data-active=true] .ray-rail-top { color: var(--lx-ink); }
+.ray-rail.lx-rail[role] .ray-rail-cell[data-active=true] .ray-rail-read { color: var(--lx-ink-3); }
+.ray-rail.lx-rail[role] .ray-rail-cell[data-active=true] .ray-rail-read b { color: var(--lx-ink); }
+.ray-rail.lx-rail[role] .ray-rail-cell:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: -3px; }
+.lx-rail-cap { display: none; }
+@media (min-width: 900px) and (max-width: 1080px) {
+  .ray-rail.lx-rail[role][data-variant=door] .ray-rail-anchor { background: var(--lx-raised); }
+}
+@media (max-width: 899px) {
+  .ray-rail.lx-rail[role] {
+    display: flex; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .ray-rail.lx-rail[role]::-webkit-scrollbar { display: none; }
+  .ray-rail.lx-rail[role] .ray-rail-cell,
+  .ray-rail.lx-rail[role] .ray-rail-anchor {
+    flex: 1 0 auto; height: 44px; min-width: 0; padding: 0 14px;
+    border-top: 0; border-left: 1px solid var(--lx-line);
+  }
+  .ray-rail.lx-rail[role] .ray-rail-cell:first-child { border-left: 0; }
+  .ray-rail.lx-rail[role] .ray-rail-top { flex-direction: row; gap: 0; }
+  .ray-rail.lx-rail[role] .ray-rail-top svg { display: none; }
+  .ray-rail.lx-rail[role] .ray-rail-name { font-size: 13.5px; }
+  .ray-rail.lx-rail[role] .ray-rail-name-full { display: none; }
+  .ray-rail.lx-rail[role] .ray-rail-name-short { display: inline; }
+  .ray-rail.lx-rail[role] .ray-rail-read { display: none; }
+  .lx-rail-cap {
+    display: block; margin: 8px 2px 0;
+    font-family: var(--font-sans), sans-serif; font-size: var(--t-label, 13px); line-height: 1.4;
+    color: var(--lx-ink-3); font-variant-numeric: tabular-nums;
+  }
+}
+`;
 
 export default function MarketSwitch({
   compact = false,
@@ -42,7 +96,7 @@ export default function MarketSwitch({
   readsPending = false,
 }: {
   /** inner-page variant: the rail dimmed to navigation duty — no reads, no
-   *  flap, no halo. Home omits it and gets the full door. */
+   *  caption. Home omits it and gets the full door. */
   compact?: boolean;
   /** the active cell wears the view's single lit treatment — ONLY pass true
    *  where the switch is that view's lit element (home). */
@@ -96,6 +150,17 @@ export default function MarketSwitch({
   const door = !compact;
   const active = MARKETS.find(m => m.key === market) ?? MARKETS[0];
 
+  // the one-line phone strip scrolls sideways: keep the chosen market in
+  // view. Only the rail's own scrollLeft moves (never scrollIntoView, which
+  // would also scroll the page to the rail).
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail || rail.scrollWidth <= rail.clientWidth) return;
+    const cell = rail.querySelector<HTMLElement>('.ray-rail-cell[data-active="true"]');
+    if (!cell) return;
+    rail.scrollLeft = Math.max(0, cell.offsetLeft - (rail.clientWidth - cell.offsetWidth) / 2);
+  }, [market]);
+
   /** the cell's micro-read — one grammar for all eight: "N live" */
   const readOf = (key: Market): number | '—' | null => {
     if (!door) return null;
@@ -104,21 +169,21 @@ export default function MarketSwitch({
     return n ?? null;
   };
 
-  // THE FLAP LINE (mobile door) — the split-flap destination row for the
-  // active market. Uppercase mono tokens, one quiet register.
-  const flap = (() => {
+  // THE CAPTION (phone door) — the chosen market and its live count in one
+  // quiet sentence-case line under the strip (it was an uppercase mono
+  // "flap" inside a 2 x 4 keypad).
+  const caption = (() => {
     if (!door) return null;
-    const tokens: string[] = [active.label.toUpperCase()];
     const n = reads?.[active.key];
-    if (readsPending) tokens.push('— LIVE LOTS');
-    else if (n != null) tokens.push(`${fmtCount(n)} LIVE ${n === 1 ? 'LOT' : 'LOTS'}`);
-    return tokens;
+    if (readsPending) return `${active.label} · — live lots`;
+    if (n != null) return `${active.label} · ${fmtCount(n)} live ${n === 1 ? 'lot' : 'lots'}`;
+    return active.label;
   })();
 
-  return (
+  const rail = (
     <div
       ref={railRef}
-      className={`ray-rail${energize ? ' is-open' : ''}`}
+      className={`ray-rail lx-rail${energize ? ' is-open' : ''}`}
       data-variant={door ? 'door' : 'compact'}
       data-lit={door && lit ? 'true' : undefined}
       role="tablist"
@@ -155,18 +220,19 @@ export default function MarketSwitch({
           </button>
         );
       })}
-      {flap && (
-        // the flap repeats the selected tab's own name + count (already
-        // announced on the tab) — hidden from AT so the tablist owns only tabs
-        <div className="ray-rail-flap" aria-hidden="true">
-          {flap.map((tok, i) => (
-            <span key={i}>
-              {i > 0 && <span className="ray-rail-flap-dot" aria-hidden="true">·</span>}
-              {tok}
-            </span>
-          ))}
-        </div>
-      )}
     </div>
+  );
+
+  return (
+    <>
+      <style>{RAIL_CSS}</style>
+      {rail}
+      {caption && (
+        // the caption repeats the selected tab's own name + count (already
+        // announced on the tab) — hidden from AT, and outside the tablist so
+        // the tablist owns only tabs
+        <p className="lx-rail-cap" aria-hidden="true">{caption}</p>
+      )}
+    </>
   );
 }

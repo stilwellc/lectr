@@ -58,6 +58,15 @@ const F = backtest.flagged;
 const U = backtest.unflagged;
 const COVER = recordCoverage(backtest as Parameters<typeof recordCoverage>[0]);
 const edgeAllIn = F.medianPerfPct - U.medianPerfPct;
+// THE RECORD'S ONE LEAD FIGURE (the site's): the edge at the HAMMER, flagged
+// median less unflagged median, with its n, the markets it covers and the
+// years. All-in is the labelled secondary.
+const HAM = F.hammerMedianPct != null && U.hammerMedianPct != null;
+const edgeLead = HAM ? (F.hammerMedianPct as number) - (U.hammerMedianPct as number) : edgeAllIn;
+const COVER_TEXT = [
+  COVER.markets ? COVER.markets.replace(/ \+ /g, ' and ') : null,
+  COVER.years ? `${COVER.years[0]}–${COVER.years[1]}` : null,
+].filter(Boolean).join(' · ');
 
 const marketsRec = market.markets as Record<string, { label?: string; n?: number }>;
 const MARKET_LABEL = Object.fromEntries(MARKETS.map((m) => [m.key, m.label]));
@@ -158,10 +167,8 @@ const DEMO_REF = (refs as { refs?: { key: string; n: number }[] }).refs
   ?.slice().sort((a, b) => b.n - a.n)[0]?.key ?? null;
 
 /* ── THE CURVE: the corpus accumulating, 1989 → today ────────────────────
-   Drawn from meta.soldByYear, the same accumulation the OG card plots. The
-   hero numeral IS this curve's final value — numeral = line, the product's
-   oldest chart law — so the cover's count-up and the stroke drawing itself
-   are one statement made twice. */
+   Drawn from meta.soldByYear, the same accumulation the OG card plots: the
+   settled part of the hero's "Lots read" total, drawn as it accrued. */
 const CURVE = (() => {
   const sby = ((meta as Record<string, unknown>).soldByYear ?? {}) as Record<string, number>;
   const years = Object.keys(sby).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
@@ -205,18 +212,19 @@ const TAPE = (() => {
 })();
 
 const CHAPTERS = [
-  ['1', 'Corpus'], ['2', 'Engine'], ['3', 'Record'], ['4', 'Proof'],
+  ['1', 'Record'], ['2', 'Corpus'], ['3', 'Engine'], ['4', 'Proof'],
   ['5', 'Restraint'], ['6', 'Graph'], ['7', 'Stakes'],
 ] as const;
 
 /* ── presentation primitives ─────────────────────────────────────────────── */
 
-function Stat({ figure, label, note }: { figure: React.ReactNode; label: string; note?: string }) {
+/** THE stat cell (lectr-system .lx-stat): quiet label, light figure, basis line. */
+function Stat({ figure, label, note, lead, good }: { figure: React.ReactNode; label: string; note?: React.ReactNode; lead?: boolean; good?: boolean }) {
   return (
-    <div style={{ minWidth: 0 }}>
-      <div className="dk-stat-fig">{figure}</div>
-      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text-secondary)', marginTop: 9 }}>{label}</div>
-      {note && <div style={{ fontSize: 12, color: 'var(--color-text-faint)', marginTop: 3, lineHeight: 1.5 }}>{note}</div>}
+    <div className={`lx-stat${lead ? ' lx-stat--lead' : ''}`}>
+      <span className="lx-stat-k">{label}</span>
+      <span className={`lx-stat-v${good ? ' is-good' : ''}`}>{figure}</span>
+      {note && <span className="lx-stat-s">{note}</span>}
     </div>
   );
 }
@@ -282,7 +290,7 @@ function CoverageChart({ rows }: { rows: Cov[] }) {
 /** THE SHAPE OF THE OUTCOMES — the whole distribution, not just its median,
  *  each arm normalised to its own size (38,734 flagged vs 28,797 controls:
  *  raw counts would draw flagged larger in every bin, including the losing
- *  ones). Control = filled mass, flagged = the butter line — which draws
+ *  ones). Control = filled mass, flagged = the green line — which draws
  *  itself on entry, because the line IS the claim. */
 function OutcomeCurve({ dist }: { dist: typeof distribution }) {
   const { bins, summary } = dist;
@@ -312,6 +320,10 @@ function OutcomeCurve({ dist }: { dist: typeof distribution }) {
 
   return (
     <figure className="dist">
+      <div className="lx-figure-head">
+        <h3 className="lx-h3">Where every replayed lot landed</h3>
+        <p>The share of each group by result against its estimate midpoint, all-in. n = {fN.toLocaleString()} flagged, {uN.toLocaleString()} unflagged, all houses.</p>
+      </div>
       <div className="dist-legend">
         <span className="dist-key dist-key-u"><i />Unflagged control<b>{summary.unflaggedBelowPct.toFixed(1)}% sold under the estimate</b></span>
         <span className="dist-key dist-key-f"><i />Flagged by lectr<b>{summary.flaggedBelowPct.toFixed(1)}% sold under the estimate</b></span>
@@ -342,15 +354,15 @@ function OutcomeCurve({ dist }: { dist: typeof distribution }) {
       </div>
 
       <div className="dist-foot" aria-hidden>
-        <span className="dist-foot-u">under the estimate</span>
-        <span className="dist-foot-o">over it</span>
+        <span className="dist-foot-u">← under the estimate</span>
+        <span className="dist-foot-o">over the estimate →</span>
       </div>
       <figcaption className="dist-cap">
         Where every replayed lot landed against its estimate, as a share of its own arm — the two
         arms differ in size, so raw counts would draw flagged larger in every bin including the
         losing ones. Flagged sits further right, and is below the estimate <b>less</b> often than the
         control.{fN !== F.n ? <> This chart is the wider set: every flag at every house that sold ({fN.toLocaleString()} flags), where the
-        record above counts only the {F.n.toLocaleString()} at houses that also publish what did not sell.</> : null}
+        record table counts only the {F.n.toLocaleString()} at houses that also publish what did not sell.</> : null}
       </figcaption>
     </figure>
   );
@@ -382,6 +394,15 @@ function RecordYears({ series }: { series: SeriesRow[] }) {
 
   return (
     <figure className="yrs">
+      <div className="lx-figure-head">
+        <h3 className="lx-h3">The edge, year by year</h3>
+        <p>Median result against estimate by sale year, all-in. n = {rows.reduce((t, r) => t + (r.nFlagged || 0), 0).toLocaleString()} flagged lots, all houses.</p>
+      </div>
+      <div className="dist-legend">
+        <span className="dist-key dist-key-line-u"><i />Unflagged control</span>
+        <span className="dist-key dist-key-line-f"><i />Flagged by lectr</span>
+        <span className="dist-key dist-key-band"><i />the edge between them</span>
+      </div>
       <div className="dist-plot">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="dist-svg" role="img"
              aria-label={`Median result versus estimate by sale year, ${rows[0].year} to ${rows[rows.length - 1].year}. The flagged line sits above the unflagged control in ${wonText}.`}>
@@ -524,7 +545,6 @@ function LiveBand({ book }: { book: LiveBook }) {
   return (
     <section className="deck-live">
       <div className="rail dk-s">
-        <span className="kicker dk-kick">Tonight&rsquo;s book</span>
         <h2 className="deck-h">
           <b data-count>{fmt(book.total)}</b> lots are on the book. lectr has something to say
           about <b data-count>{String(book.called)}</b>.
@@ -589,7 +609,8 @@ function HeroLot({ c }: { c: typeof proof.cases[number] }) {
   );
 }
 
-function Sec({ ord, label, title, lede, children }: {
+function Sec({ ord, title, lede, children }: {
+  /** `label` names the chapter for the reader of this file; the rail prints CHAPTERS */
   ord: string; label: string; title: React.ReactNode;
   /** north-star split head: the chapter's opening copy rides the right
       column beside the light headline (stacks under 900px) */
@@ -599,7 +620,6 @@ function Sec({ ord, label, title, lede, children }: {
   return (
     <section className="deck-slide" id={`ch-${ord}`} data-ch={ord}>
       <div className="rail dk-s" style={{ position: 'relative' }}>
-        <span className="kicker dk-kick">{label}</span>
         {lede != null ? (
           <div className="ns-split">
             <h2 className="deck-h">{title}</h2>
@@ -662,37 +682,38 @@ export default function AboutPage() {
             <div className="dk-kickrow">
               {/* the quiet kicker voice (north star); the dated serial keeps
                   the mono instrument register — a data label, not an eyebrow */}
-              <span className="ns-kicker" style={{ marginBottom: 0 }}>What is lectr</span>
+              <span className="lx-kicker">What is lectr</span>
               <span className="kicker dk-serial">No. {serial}</span>
             </div>
             {/* the hand-drawn mark, writing itself on — the loader's wipe, once */}
             <img className="dk-mark" src="/brand/lectr-ink-lg.png" alt="lectr" />
             <h1 className="dk-h1">
               Every lot arrives with a guess.{' '}
-              <span className="dk-h1-line2">We score it against{' '}
-                <span className="dk-u"><b data-count>{fmt(meta.totalSold)}</b> results</span>.
-              </span>
+              <span className="dk-h1-line2">We score it against what sold.</span>
             </h1>
             <p className="dk-sub">
-              lectr is the intelligence desk for the auction market. It has read every settled lot
-              across <b>{meta.sources.length} houses</b>, and prices what comes next against the
-              sales that resemble it.
+              lectr is the intelligence desk for the auction market. It reads every settled result the
+              major houses publish, and prices what comes next against the sales that resemble it.
             </p>
             <div className="dk-cover-cta">
-              <Link href="/value" className="close-cta">See tonight&rsquo;s calls <Flick size={12} /></Link>
-              <a href="#ch-01" className="close-alt">How it works</a>
+              <Link href="/value" className="lx-pill lx-pill--ink">See today&rsquo;s calls</Link>
+              <a href="#ch-3" className="lx-pill">How it works</a>
+              <span className="dk-free">Public and free. No account needed.</span>
             </div>
-            <p className="dk-free">Public and free. No account needed.</p>
-            <div className="dk-statband dk-s">
-              <Stat figure={<span data-count><BookTotal fallback={meta.totalLots} /></span>} label="Lots under tracking" note="live and settled, one graph" />
-              <Stat figure={<span data-count><BookTotal fallback={meta.sources.length} field="sources" format={false} /></span>} label="Auction houses" note="named, with their coverage, below" />
-              <Stat figure={<span data-count>{fmt(F.n)}</span>} label="Replayed calls" note="scored against what happened next" />
+            {/* ONE corpus total (the footer's), its settled part labelled; the
+                houses counted once; and the RESULT — the record's lead figure,
+                with its basis, n, markets and years. */}
+            <div className="dk-statband lx-stats dk-s">
+              <Stat lead figure={<span data-count><BookTotal fallback={meta.totalLots} /></span>} label="Lots read"
+                note={<><BookTotal fallback={meta.totalSold} field="sold" /> settled results; the rest are live on the book</>} />
+              <Stat lead figure={<span data-count><BookTotal fallback={meta.sources.length} field="sources" format={false} /></span>} label="Auction houses" note="named, with their coverage, below" />
+              <Stat lead good={edgeLead > 0} figure={pts(edgeLead)} label={`The result: flagged vs unflagged, ${HAM ? 'at the hammer' : 'all-in'}`}
+                note={<>n&nbsp;=&nbsp;{fmt(F.n)} replayed flags{COVER_TEXT ? <> · {COVER_TEXT}</> : null}</>} />
             </div>
           </div>
 
-          {/* the corpus accumulating, 1989 → today. The headline numeral is
-              this curve's final value — numeral = line, made once as a count
-              and once as a stroke. */}
+          {/* the corpus accumulating, 1989 → today: the settled results
+              the hero's first stat counts, as a stroke. */}
           {CURVE && (
             <div className="dk-curve" aria-hidden>
               <div className="dk-curve-plot">
@@ -727,9 +748,73 @@ export default function AboutPage() {
           </div>
         )}
 
+        <Sec ord="1" label="The record" title={<>The whole thesis, replayed against history.</>}
+          lede={<>
+            {fmt(F.n)} flagged calls and {fmt(U.n)} unflagged controls{COVER.markets && COVER.partial ? <> — {COVER.markets} lots, the
+            markets whose houses publish what did not sell{COVER.years ? <>, {COVER.years[0]}&ndash;{COVER.years[1]}</> : null} —</> : null} each scored on what the lot
+            actually did next. Two bases are published side by side, because they answer different
+            questions: <b style={{ color: 'var(--color-fg)' }}>all-in</b> is what a buyer paid,
+            including the house&rsquo;s premium; <b style={{ color: 'var(--color-fg)' }}>at hammer</b> strips
+            the premium out for a like-for-like comparison against an estimate that never included it.
+          </>}>
+          <OutcomeCurve dist={DIST} />
+
+          {SERIES.length >= 4 && <RecordYears series={SERIES} />}
+
+          <div className="lx-figure-head rec-head">
+            <h3 className="lx-h3">The record in four measures</h3>
+            <p>Unflagged control against lectr-flagged, same replay, same period. n = {fmt(F.n)} flagged, {fmt(U.n)} unflagged{COVER_TEXT ? <>, {COVER_TEXT}</> : null}.</p>
+          </div>
+          <table className="rec-table">
+            <caption className="sr-only">The record: unflagged control versus lectr-flagged, same replay, same period.</caption>
+            <thead>
+              <tr>
+                <th scope="col">Measure</th>
+                <th scope="col" className="rec-num">Control</th>
+                <th scope="col" className="rec-num">Flagged</th>
+                <th scope="col" className="rec-num">Edge</th>
+              </tr>
+            </thead>
+            <tbody className="dk-s">
+              {RECORD_ROWS.map((r) => (
+                <tr key={r.k}>
+                  <th scope="row">
+                    {r.k}
+                    <i>{r.note}</i>
+                  </th>
+                  <td className="rec-num rec-ctrl" data-label="Control">{r.fmt(r.lo)}</td>
+                  <td className="rec-num rec-flag" data-label="Flagged">{r.fmt(r.hi)}</td>
+                  <td className="rec-num rec-edge" data-label="Edge">{r.edge}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <p style={caption}>
+            Bought-in lots are scored as outcomes rather than dropped, so a flag on something that
+            then failed to sell counts against the record. <Link href="/receipts" className="deck-more">See the full record <Flick size={11} /></Link>
+          </p>
+        </Sec>
+
+        {/* ── STATEMENT — the deck inhales: one number, full frame ──────── */}
+        <section className="deck-statement">
+          <div className="rail dk-s">
+            <div className="statement-fig">{edgeLead >= 0 ? '+' : '−'}<span data-count>{String(Math.abs(edgeLead))}</span><span className="statement-unit">points{HAM ? ' at the hammer' : ''}</span></div>
+            <p className="statement-lede">
+              is what separates a lot lectr flagged from one it didn&rsquo;t, replayed against every
+              sale that came after.
+            </p>
+            <p className="statement-foot">
+              n&nbsp;=&nbsp;{fmt(F.n)} flags{COVER_TEXT ? <> · {COVER_TEXT}</> : null}{HAM ? <> · {pts(edgeAllIn)} all-in, the buyer&rsquo;s premium included</> : null}.
+              Flagged lots failed to sell about as often as unflagged ones ({F.failToSellPct}% against {U.failToSellPct}%):
+              the edge is not bought with more no-sales.
+            </p>
+          </div>
+        </section>
+
         {/* "It took 35 years to build" overclaimed — lectr didn't spend the
             years, the record spans them. Same swagger, honest verb. */}
-        <Sec ord="1" label="The corpus" title={<>Depth is the moat. {ARCHIVE_YEARS} years of results, one schema.</>}
+        <Sec ord="2" label="The corpus" title={<>Depth is the moat. {ARCHIVE_YEARS} years of results, one schema.</>}
           lede={<>
             Comparable-sales pricing is only as good as the pool behind it, and auction results are
             scattered across houses that publish in different shapes, purge lots when a sale closes,
@@ -750,7 +835,7 @@ export default function AboutPage() {
           </p>
         </Sec>
 
-        <Sec ord="2" label="The value engine" title={<>What a lot is worth, argued from the sales that resemble it.</>}
+        <Sec ord="3" label="The value engine" title={<>What a lot is worth, argued from the sales that resemble it.</>}
           lede={<>
             The engine does not forecast taste. It answers a narrower question with evidence: given
             everything that has actually sold, where should this lot clear — and does the house&rsquo;s
@@ -768,70 +853,11 @@ export default function AboutPage() {
           </div>
           <p style={caption}>
             Validated by temporal holdout: every call is made using only sales dated strictly before
-            the lot in question, so the record below is what the engine would have said at the time —
+            the lot in question, so the record above is what the engine would have said at the time —
             not what it can explain in hindsight.{' '}
             <Link href="/blog/how-we-built-the-pricing-engine" className="deck-more">The method in full <Flick size={11} /></Link>
           </p>
         </Sec>
-
-        <Sec ord="3" label="The record" title={<>The whole thesis, replayed against history.</>}
-          lede={<>
-            {fmt(F.n)} flagged calls and {fmt(U.n)} unflagged controls{COVER.markets && COVER.partial ? <> — {COVER.markets} lots, the
-            markets whose houses publish what did not sell{COVER.years ? <>, {COVER.years[0]}&ndash;{COVER.years[1]}</> : null} —</> : null} each scored on what the lot
-            actually did next. Two bases are published side by side, because they answer different
-            questions: <b style={{ color: 'var(--color-fg)' }}>all-in</b> is what a buyer paid,
-            including the house&rsquo;s premium; <b style={{ color: 'var(--color-fg)' }}>at hammer</b> strips
-            the premium out for a like-for-like comparison against an estimate that never included it.
-          </>}>
-          <OutcomeCurve dist={DIST} />
-
-          {SERIES.length >= 4 && <RecordYears series={SERIES} />}
-
-          <table className="rec-table">
-            <caption className="sr-only">The record: unflagged control versus lectr-flagged, same replay, same period.</caption>
-            <thead>
-              <tr>
-                <th scope="col">Measure</th>
-                <th scope="col" className="rec-num">Control</th>
-                <th scope="col" className="rec-num">Flagged</th>
-                <th scope="col" className="rec-num">Edge</th>
-              </tr>
-            </thead>
-            <tbody className="dk-s">
-              {RECORD_ROWS.map((r) => (
-                <tr key={r.k}>
-                  <th scope="row">
-                    {r.k}
-                    <i>{r.note}</i>
-                  </th>
-                  <td className="rec-num rec-ctrl">{r.fmt(r.lo)}</td>
-                  <td className="rec-num rec-flag">{r.fmt(r.hi)}</td>
-                  <td className="rec-num rec-edge">{r.edge}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <p style={caption}>
-            Bought-in lots are scored as outcomes rather than dropped, so a flag on something that
-            then failed to sell counts against the record. <Link href="/receipts" className="deck-more">See the full record <Flick size={11} /></Link>
-          </p>
-        </Sec>
-
-        {/* ── STATEMENT — the deck inhales: one number, full frame ──────── */}
-        <section className="deck-statement">
-          <div className="rail dk-s">
-            <div className="statement-fig">+<span data-count>{String(edgeAllIn)}</span><span className="statement-unit">points</span></div>
-            <p className="statement-lede">
-              is what separates a lot lectr flagged from one it didn&rsquo;t, replayed against every
-              sale that came after.
-            </p>
-            <p className="statement-foot">
-              Flagged lots failed to sell about as often as unflagged ones ({F.failToSellPct}% against {U.failToSellPct}%).
-              The edge is not bought with more no-sales.
-            </p>
-          </div>
-        </section>
 
         <Sec ord="4" label="The proof" title={<>We said what it was worth. The room paid less.</>}
           lede={<>
@@ -865,7 +891,7 @@ export default function AboutPage() {
             index where the data resolves the sign, a measured demand read where coverage allows, and
             below that, no movement number at all.
           </>}>
-          <div className="dk-s" style={{ display: 'flex', flexWrap: 'wrap', gap: '24px 20px', margin: '24px 0 0', paddingTop: 22, borderTop: '1px solid var(--hairline)' }}>
+          <div className="dk-s lx-stats" style={{ margin: '24px 0 0', paddingTop: 22, borderTop: '1px solid var(--hairline)' }}>
             <Stat figure={<><span data-count>{String(makerPublish)}</span> of <span data-count>{String(makerTotal)}</span></>}
               label="Makers clear the 95% bar" note="the rest publish no index — the interval doesn't resolve the sign" />
             <Stat figure={<><span data-count>{String(drillAbstain)}</span> of <span data-count>{String(drillCount)}</span></>}
@@ -879,10 +905,10 @@ export default function AboutPage() {
           </p>
 
           <div className="scope-note">
-            <span className="kicker" style={{ display: 'block', margin: '0 0 10px' }}>What this does not cover</span>
+            <span className="lx-kicker" style={{ margin: '0 0 10px' }}>What this does not cover</span>
             <p style={{ ...caption, margin: 0 }}>
               lectr reads <b style={{ color: 'var(--color-text-muted)' }}>auction results only</b> — public sales with a
-              published price, at the {meta.sources.length} houses named above. Private treaty, dealer
+              published price, at the houses named above. Private treaty, dealer
               inventory, fixed-price and buy-now listings are deliberately out: a price nobody bid
               against is not a comparable, and mixing them in would quietly inflate every figure on
               this page. Fairs, regional and online-only houses are not yet read, so a maker whose
@@ -907,7 +933,7 @@ export default function AboutPage() {
               <span className="chain-v">what it was expected to make, what it made, and the call that preceded it</span>
             </li>
             <li className="chain-node">
-              <a className="chain-k" href="#ch-04">Its comparables</a>
+              <a className="chain-k" href="#ch-4">Its comparables</a>
               <span className="chain-v">the exact settled sales the call was argued from, each one clickable</span>
             </li>
             <li className="chain-node">
@@ -992,9 +1018,9 @@ export default function AboutPage() {
               projection — it is what {fmt(meta.totalSold)} settled results already say.
             </p>
             <div className="close-actions">
-              <Link href="/value" className="close-cta">See today&rsquo;s calls <Flick size={12} /></Link>
-              <Link href="/analytics" className="close-alt">Open the research desk</Link>
-              <Link href="/blog" className="close-alt">Read the notes</Link>
+              <Link href="/value" className="lx-pill lx-pill--ink">See today&rsquo;s calls</Link>
+              <Link href="/analytics" className="lx-pill">Open the research desk</Link>
+              <Link href="/blog" className="lx-pill">Read the notes</Link>
             </div>
             <p style={{ ...caption, marginTop: 26 }}>
               Figures on this page are read from the live corpus at build time, dated{' '}
@@ -1026,7 +1052,7 @@ export default function AboutPage() {
 const DECK_CSS = `
   /* ── deck scale ─────────────────────────────────────────────────── */
   .deck-scope {
-    --d-cover: clamp(38px, 6.6vw, 88px);      /* the opening statement */
+    --d-cover: clamp(38px, 5.2vw, 64px);      /* the opening statement: the system display size */
     --d-figure: clamp(88px, 15vw, 188px);     /* the one-number slide */
     --d-close: clamp(32px, 5.6vw, 64px);      /* closing line */
     --d-h: clamp(29px, 4vw, 54px);            /* chapter headings */
@@ -1040,6 +1066,19 @@ const DECK_CSS = `
     --d-label: var(--text-label);
     --measure: 60ch;
   }
+  /* the shared roles (lectr-system.css) re-resolved in the deck's scope */
+  .deck-scope {
+    --lx-ground: var(--color-bg-deep, var(--color-bg));
+    --lx-raised: var(--color-bg-elevated, var(--color-bg));
+    --lx-ink: var(--color-fg);
+    --lx-ink-2: var(--color-text-secondary);
+    --lx-ink-3: var(--color-text-muted);
+    --lx-line: var(--hairline, rgba(28, 25, 23, 0.10));
+    --lx-good: var(--color-up);
+    --lx-bad: var(--color-down-text, var(--color-down));
+  }
+  /* nothing above 600: a bare <b> is emphasis by ink, at medium weight */
+  .deck-scope b, .deck-scope strong { font-weight: 500; }
   .deck-scope p, .deck-scope .hero-cap, .deck-scope .method-b,
   .deck-scope .value-what { max-width: var(--measure); }
 
@@ -1074,7 +1113,7 @@ const DECK_CSS = `
   /* ── fixed instruments ──────────────────────────────────────────── */
   .dk-prog {
     position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 80;
-    background: var(--color-butter);
+    background: var(--color-fg);
     transform: scaleX(0); transform-origin: left;
     pointer-events: none;
   }
@@ -1087,9 +1126,9 @@ const DECK_CSS = `
     }
     .dk-rail a {
       display: flex; align-items: center; gap: 8px;
-      font-family: var(--font-mono), monospace; font-size: 10.5px;
-      letter-spacing: .08em; text-decoration: none;
-      color: var(--color-text-faint);
+      font-family: var(--font-sans), sans-serif; font-size: 12.5px;
+      letter-spacing: 0; text-decoration: none;
+      color: var(--color-text-muted);
       transition: color .35s var(--ease-ui);
       /* full-bleed content (the tape) passes under the fixed rail — the blur
          keeps the label legible while anything crosses, and is invisible over
@@ -1098,13 +1137,10 @@ const DECK_CSS = `
       backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
     }
     .dk-rail a i { display: block; width: 12px; height: 1px; background: currentColor; transition: width .35s var(--ease-ui); }
-    .dk-rail a.act { color: var(--color-butter); }
+    .dk-rail a:hover, .dk-rail a.act { color: var(--color-fg); }
     .dk-rail a.act i { width: 22px; }
-    .dk-rail-lb {
-      opacity: 0; transform: translateX(-4px);
-      transition: opacity .35s var(--ease-ui), transform .35s var(--ease-ui);
-    }
-    .dk-rail a:hover .dk-rail-lb, .dk-rail a.act .dk-rail-lb { opacity: 1; transform: none; }
+    /* the labels are always printed: seven bare dashes named nothing */
+    .dk-rail-lb { opacity: 1; }
   }
 
   /* ── cover ──────────────────────────────────────────────────────── */
@@ -1130,7 +1166,7 @@ const DECK_CSS = `
   }
   .dk-serial { color: var(--color-text-faint); }
   .dk-mark {
-    display: block; width: clamp(150px, 20vw, 240px); height: auto;
+    display: block; width: clamp(120px, 14vw, 180px); height: auto;
     margin: 0 0 clamp(18px, 2.4vw, 30px);
   }
   /* NORTH STAR: the cover statement goes LIGHT — impact through lightness,
@@ -1141,41 +1177,31 @@ const DECK_CSS = `
     letter-spacing: -0.03em; line-height: 1.06;
     color: var(--color-fg);
     margin: 0 0 clamp(18px, 2.2vw, 28px);
-    max-width: 15ch; text-wrap: balance;
+    max-width: 17ch; text-wrap: balance;
   }
   .dk-h1-line2 { display: block; }
   .dk-h1 b { font-weight: 450; font-variant-numeric: tabular-nums; }
-  .dk-u { position: relative; white-space: nowrap; }
-  .dk-u::after {
-    content: ""; position: absolute; left: 0; right: 0; bottom: 0.02em; height: 3px;
-    background: var(--color-butter-deep);
-  }
   .dk-sub {
     font-size: var(--d-lead); line-height: 1.62;
     color: var(--color-text-secondary); max-width: 58ch; margin: 0;
   }
-  .dk-sub b { color: var(--color-fg); font-weight: 600; }
+  .dk-sub b { color: var(--color-fg); font-weight: 500; }
   .dk-cover-cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: clamp(22px, 2.6vw, 32px); }
-  .dk-free { font-size: var(--d-cap); color: var(--color-text-faint); margin: 12px 0 0; }
+  .dk-free { font-size: var(--d-cap); color: var(--color-text-muted); margin: 0 0 0 4px; }
+  /* the hero's three stats are the system stat cell (.lx-stat--lead) */
   .dk-statband {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: clamp(20px, 2.2vw, 30px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     margin-top: clamp(30px, 4vw, 52px);
     padding-top: clamp(18px, 2.2vw, 26px);
     border-top: 1px solid var(--hairline);
   }
-  .dk-stat-fig {
-    font-size: clamp(26px, 3vw, 44px); font-weight: 600;
-    letter-spacing: -0.035em; color: var(--color-fg); line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
+  .dk-statband .lx-stat-s { max-width: 40ch; }
+  @media (max-width: 760px) { .dk-statband { grid-template-columns: 1fr; } }
 
   /* cover choreography — pure CSS, runs with or without hydration */
   @media (prefers-reduced-motion: no-preference) {
     .dk-mark { clip-path: inset(0 100% 0 0); animation: dkWrite 1.5s var(--ease-draw) .25s forwards; }
     @keyframes dkWrite { to { clip-path: inset(0 0 0 0); } }
-    .dk-u::after { transform: scaleX(0); transform-origin: left; animation: dkUnder .9s var(--ease-draw) 1.7s forwards; }
-    @keyframes dkUnder { to { transform: scaleX(1); } }
     .dk-kickrow, .dk-h1, .dk-sub, .dk-cover-cta, .dk-free { animation: dkRise .8s var(--ease-signature) both; }
     .dk-h1 { animation-delay: .12s; }
     .dk-sub { animation-delay: .24s; }
@@ -1189,13 +1215,13 @@ const DECK_CSS = `
   .dk-curve-plot { position: relative; }
   .dk-curve svg { display: block; width: 100%; height: clamp(110px, 17vh, 200px); overflow: visible; }
   .dk-curve-line {
-    fill: none; stroke: var(--color-butter); stroke-width: 2.5;
+    fill: none; stroke: var(--color-fg); stroke-width: 2;
     vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round;
     opacity: .92;
   }
   .dk-curve-dot {
     position: absolute; right: -3px; width: 7px; height: 7px; border-radius: 50%;
-    background: var(--color-butter); transform: translateY(-50%);
+    background: var(--color-fg); transform: translateY(-50%);
     /* glow retired — flat identification, north star and house law agree */
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -1206,7 +1232,7 @@ const DECK_CSS = `
   .dk-curve-ticks span {
     position: absolute; transform: translateX(-50%);
     font-family: var(--font-mono), monospace; font-size: var(--d-label);
-    color: var(--color-text-faint); letter-spacing: .04em;
+    color: var(--color-text-faint); letter-spacing: 0;
   }
   .dk-curve-cap {
     position: absolute; right: 0; top: -18px;
@@ -1233,7 +1259,7 @@ const DECK_CSS = `
   .dk-chip { display: inline-flex; align-items: baseline; white-space: nowrap; font-size: var(--d-cap); }
   .dk-chip i { font-style: normal; color: var(--color-text-faint); }
   .dk-chip em { font-style: normal; color: var(--color-text-faint); margin-left: 8px; }
-  .dk-chip b { color: var(--color-fg); font-weight: 600; margin-left: 8px; font-variant-numeric: tabular-nums; }
+  .dk-chip b { color: var(--color-fg); font-weight: 500; margin-left: 8px; font-variant-numeric: tabular-nums; }
 
   /* ── slides ─────────────────────────────────────────────────────── */
   .deck-slide { padding: clamp(64px, 8vw, 120px) 0 clamp(20px, 2.6vw, 36px); scroll-margin-top: 76px; }
@@ -1270,26 +1296,26 @@ const DECK_CSS = `
       none;
   }
   .statement-fig {
-    font-size: var(--d-figure); font-weight: 800;
+    font-size: var(--d-figure); font-weight: 300;
     letter-spacing: -0.05em; line-height: 0.92;
-    color: var(--color-butter);
+    color: var(--color-up);
     margin-bottom: clamp(18px, 2.2vw, 30px);
     font-variant-numeric: tabular-nums;
   }
   .statement-unit {
-    font-size: clamp(22px, 3vw, 40px); font-weight: 650;
+    font-size: clamp(22px, 3vw, 40px); font-weight: 330;
     letter-spacing: -0.02em; margin-left: 0.28em;
-    color: var(--color-butter-text);
+    color: var(--color-fg);
     vertical-align: baseline;
   }
   .statement-lede {
     font-size: var(--d-lead-lg); line-height: 1.45;
     color: var(--color-fg); max-width: 30ch; margin: 0;
-    font-weight: 500; text-wrap: balance;
+    font-weight: 400; text-wrap: balance;
   }
   .statement-foot {
     font-size: var(--d-cap); line-height: 1.6;
-    color: var(--color-text-faint); max-width: 52ch; margin: 18px 0 0;
+    color: var(--color-text-muted); max-width: 60ch; margin: 18px 0 0;
   }
 
   /* ── hero lot ───────────────────────────────────────────────────── */
@@ -1307,7 +1333,7 @@ const DECK_CSS = `
     font-size: var(--d-lead); line-height: 1.55;
     color: var(--color-text-secondary); margin: 20px 0 0; max-width: 62ch;
   }
-  .hero-cap b { color: var(--color-fg); font-weight: 600; }
+  .hero-cap b { color: var(--color-fg); font-weight: 500; }
   .hero-cap-paid { color: var(--color-fg); }
 
   /* ── method steps ───────────────────────────────────────────────── */
@@ -1324,11 +1350,11 @@ const DECK_CSS = `
     border-top: 1px dotted var(--color-border-mid);
   }
   .method-n {
-    grid-row: 1; font-size: var(--d-cap); font-weight: 700;
-    color: var(--color-butter-deep); font-variant-numeric: tabular-nums; padding-top: 3px;
+    grid-row: 1; font-size: var(--d-cap); font-weight: 400;
+    color: var(--color-text-muted); font-variant-numeric: tabular-nums; padding-top: 3px;
     font-family: var(--font-mono), monospace;
   }
-  .method-t { font-size: var(--d-ui); font-weight: 650; color: var(--color-fg); }
+  .method-t { font-size: var(--d-ui); font-weight: 500; color: var(--color-fg); }
   .method-b {
     grid-column: 2; font-size: var(--d-body); line-height: 1.65;
     color: var(--color-text-secondary);
@@ -1346,7 +1372,7 @@ const DECK_CSS = `
     border-top: 1px solid var(--hairline);
   }
   .value-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-  .value-who { font-size: var(--d-body); font-weight: 700; color: var(--color-fg); letter-spacing: -0.01em; }
+  .value-who { font-size: var(--d-body); font-weight: 500; color: var(--color-fg); letter-spacing: -0.01em; }
   .value-job { font-size: var(--d-cap); color: var(--color-text-faint); }
   .value-swap { display: grid; gap: 10px; }
   .value-before, .value-after {
@@ -1356,14 +1382,14 @@ const DECK_CSS = `
     text-wrap: pretty;
   }
   .value-before { color: var(--color-text-faint); }
-  .value-after { color: var(--color-text-secondary); border-left-color: var(--color-butter); }
+  .value-after { color: var(--color-fg); border-left-color: var(--color-fg); }
   .value-before i, .value-after i {
     display: block; font-style: normal;
-    font-family: var(--font-mono), monospace; font-size: var(--d-label);
+    font-family: var(--font-sans), sans-serif; font-size: var(--d-label);
     text-transform: none;
-    color: var(--color-text-faint); margin-bottom: 3px;
+    color: var(--color-text-muted); margin-bottom: 3px;
   }
-  .value-after i { color: var(--color-butter-text); }
+  .value-after i { color: var(--color-text-secondary); }
   @media (min-width: 900px) {
     .value-row { grid-template-columns: 210px minmax(0, 1fr); gap: 0 28px; align-items: start; }
     .value-head { flex-direction: column; gap: 3px; }
@@ -1392,37 +1418,18 @@ const DECK_CSS = `
   .close-sub b { color: var(--color-fg); }
   .deck-more {
     display: inline; padding: 14px 0; margin: -14px 0;
-    color: var(--color-fg); font-weight: 600;
-    text-decoration: underline; text-decoration-color: var(--hairline); text-underline-offset: 3px;
+    color: var(--color-fg); font-weight: 500;
+    text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--hairline)); text-underline-offset: 3px;
   }
   .deck-more svg { margin-left: 5px; vertical-align: -1px; }
   .deck-more:hover { text-decoration-color: var(--color-fg); }
   .close-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
   @media (max-width: 700px) {
     .close-actions { flex-direction: column; align-items: stretch; }
-    .close-cta, .close-alt { justify-content: center; }
+    .dk-cover-cta .lx-pill { flex: 1 1 auto; }
+    .dk-cover-cta .dk-free { flex-basis: 100%; margin: 0; }
   }
-  /* the pill era: CTAs go fully round, weight drops off bold, press = 0.98 */
-  .close-cta {
-    display: inline-flex; align-items: center; gap: 8px;
-    background: var(--color-fg); color: var(--color-bg);
-    border: 1px solid transparent; border-radius: 999px; padding: 15px 28px;
-    font-size: var(--d-body); font-weight: 500; text-decoration: none;
-    transition: transform .25s var(--ease-ui), filter .25s var(--ease-ui);
-  }
-  .close-cta:hover { transform: translateY(-1px); filter: brightness(1.05); }
-  .close-cta:active { transform: scale(0.98); }
-  .close-cta svg { transition: transform .25s var(--ease-ui); }
-  .close-cta:hover svg { transform: translateX(2px); }
-  .close-alt {
-    display: inline-flex; align-items: center;
-    border: 1px solid var(--hairline); border-radius: 999px;
-    padding: 15px 24px; font-size: var(--d-body); font-weight: 500;
-    color: var(--color-text-secondary); text-decoration: none;
-    transition: color .25s var(--ease-ui), border-color .25s var(--ease-ui), transform .25s var(--ease-ui);
-  }
-  .close-alt:hover { color: var(--color-fg); border-color: var(--color-border-mid); }
-  .close-alt:active { transform: scale(0.98); }
+  /* the CTAs are the system pills (.lx-pill; the primary is .lx-pill--ink) */
 
   .scope-note {
     margin-top: clamp(20px, 2.2vw, 26px);
@@ -1438,13 +1445,13 @@ const DECK_CSS = `
     background: color-mix(in srgb, var(--color-fg) 7%, transparent);
     margin: clamp(24px, 3vw, 32px) 0 10px;
   }
-  .live-called { position: absolute; inset: 0 auto 0 0; background: var(--color-butter); border-radius: 6px; }
+  .live-called { position: absolute; inset: 0 auto 0 0; background: var(--color-fg); border-radius: 6px; }
   .live-legend {
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px;
     font-size: var(--d-cap); color: var(--color-text-faint);
   }
   .live-legend b { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-  .live-legend-on b { color: var(--color-butter); }
+  .live-legend-on b { color: var(--color-fg); }
   .live-split {
     display: grid; grid-template-columns: 1fr; gap: clamp(16px, 2vw, 24px);
     margin: clamp(24px, 2.8vw, 32px) 0 0;
@@ -1453,7 +1460,7 @@ const DECK_CSS = `
   }
   .live-cell { display: grid; gap: 6px; align-content: start; }
   .live-n {
-    font-size: var(--d-figure-md); font-weight: 750; letter-spacing: -0.03em;
+    font-size: var(--d-figure-md); font-weight: 320; letter-spacing: -0.03em;
     color: var(--color-fg); line-height: 1; font-variant-numeric: tabular-nums;
   }
   .live-k { font-size: var(--d-cap); line-height: 1.55; color: var(--color-text-secondary); max-width: 30ch; }
@@ -1471,20 +1478,20 @@ const DECK_CSS = `
   .comp-disc > summary::-webkit-details-marker { display: none; }
   .comp-disc > summary:hover { color: var(--color-fg); }
   .comp-disc > summary:hover .comp-caret { color: var(--color-fg); border-color: var(--color-fg); }
-  .comp-disc > summary:focus-visible { outline: 2px solid var(--color-butter); outline-offset: 3px; }
+  .comp-disc > summary:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 3px; }
   .comp-caret {
     flex: none; width: 17px; height: 17px; border-radius: 50%;
     border: 1px solid var(--hairline); color: var(--color-text-faint);
     display: inline-flex; align-items: center; justify-content: center;
-    font-size: 11px; line-height: 1; font-weight: 600;
+    font-size: 11px; line-height: 1; font-weight: 500;
     transition: transform .18s ease;
   }
   .comp-disc[open] .comp-caret { transform: rotate(45deg); }
   .comp-wrap { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hairline); }
   .comp-table { width: 100%; border-collapse: collapse; font-size: var(--d-cap); }
   .comp-table th {
-    text-align: left; font-weight: 600; padding: 0 0 6px;
-    color: var(--color-text-faint); font-size: var(--d-label);
+    text-align: left; font-weight: 400; padding: 0 0 6px;
+    color: var(--color-text-muted); font-size: var(--d-label);
     text-transform: none;
     border-bottom: 1px solid var(--hairline);
   }
@@ -1503,12 +1510,12 @@ const DECK_CSS = `
     text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;
     color: var(--color-fg); font-weight: 600; padding-left: 12px !important;
   }
-  th.comp-num { color: var(--color-text-faint); font-weight: 600; }
+  th.comp-num { color: var(--color-text-muted); font-weight: 400; }
   .comp-note { font-size: var(--d-label); line-height: 1.5; color: var(--color-text-faint); margin: 9px 0 0; }
   .comp-disc-hero { margin-top: 16px; max-width: var(--measure); }
   .comp-disc-hero .comp-table { font-size: var(--d-cap); }
   .comp-disc-hero .comp-lot a, .comp-disc-hero .comp-lot > span { -webkit-line-clamp: 1; }
-  .comp-note b { color: var(--color-text-secondary); font-weight: 600; }
+  .comp-note b { color: var(--color-text-secondary); font-weight: 500; }
 
   /* ── archive coverage ───────────────────────────────────────────── */
   .cov { margin: clamp(26px, 3vw, 34px) 0 0; position: relative; }
@@ -1517,7 +1524,7 @@ const DECK_CSS = `
   .cov-tick i {
     position: absolute; top: 0; left: 4px; font-style: normal;
     font-family: var(--font-mono), monospace; font-size: var(--d-label);
-    color: var(--color-text-faint); letter-spacing: 0.04em;
+    color: var(--color-text-faint); letter-spacing: 0;
   }
   .cov-row {
     display: grid;
@@ -1528,7 +1535,7 @@ const DECK_CSS = `
     padding: 8px 0;
     border-top: 1px solid var(--hairline);
   }
-  .cov-house { grid-area: house; font-size: var(--d-ui); font-weight: 650; color: var(--color-fg); }
+  .cov-house { grid-area: house; font-size: var(--d-ui); font-weight: 500; color: var(--color-fg); }
   .cov-track { grid-area: track; position: relative; display: block; height: 10px; }
   .cov-track::before {
     content: ""; position: absolute; left: 0; right: 0; top: 50%;
@@ -1579,8 +1586,8 @@ const DECK_CSS = `
     width: 9px; height: 9px; border-radius: 50%;
     background: var(--color-text-faint);
   }
-  .chain-node:first-child::before { background: var(--color-butter); }
-  .chain-k { display: block; font-size: var(--d-body); font-weight: 700; color: var(--color-fg); letter-spacing: -0.01em; }
+  .chain-node:first-child::before { background: var(--color-fg); }
+  .chain-k { display: block; font-size: var(--d-body); font-weight: 500; color: var(--color-fg); letter-spacing: -0.01em; }
   a.chain-k {
     width: fit-content; text-decoration: none;
     border-bottom: 1px solid var(--hairline);
@@ -1611,7 +1618,7 @@ const DECK_CSS = `
     font-variant-numeric: tabular-nums;
   }
   .corpus-item:last-child { border-bottom: 1px solid var(--hairline); }
-  .corpus-label { font-size: var(--d-body); font-weight: 600; color: var(--color-fg); }
+  .corpus-label { font-size: var(--d-body); font-weight: 500; color: var(--color-fg); }
   .corpus-track { display: block; height: 14px; }
   .corpus-bar {
     display: block; height: 100%;
@@ -1631,9 +1638,16 @@ const DECK_CSS = `
   .dist-legend { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-bottom: 14px; }
   .dist-key { display: inline-flex; align-items: center; gap: 8px; font-size: var(--d-cap); color: var(--color-text-secondary); }
   .dist-key i { width: 11px; height: 11px; border-radius: 2px; flex: none; }
-  .dist-key b { color: var(--color-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dist-key b { color: var(--color-fg); font-weight: 500; font-variant-numeric: tabular-nums; }
   .dist-key-u i { background: color-mix(in srgb, var(--color-fg) 20%, transparent); border: 1px solid color-mix(in srgb, var(--color-fg) 40%, transparent); }
-  .dist-key-f i { background: transparent; border: 2px solid var(--color-butter); }
+  .dist-key-f i { background: transparent; border: 2px solid var(--color-up); }
+  .dist-key-line-u i, .dist-key-line-f i { height: 2px; border-radius: 0; width: 16px; }
+  .dist-key-line-u i { background: color-mix(in srgb, var(--color-fg) 45%, transparent); }
+  .dist-key-line-f i { background: var(--color-up); }
+  .dist-key-band i { background: color-mix(in srgb, var(--color-up) 20%, transparent); }
+  .dist .lx-figure-head, .yrs .lx-figure-head, .rec-head { margin-bottom: var(--s-4); }
+  .dist .lx-figure-head h3, .yrs .lx-figure-head h3, .rec-head h3 { max-width: none; }
+  .rec-head { margin-top: clamp(30px, 3.6vw, 44px); }
   .dist-plot { position: relative; padding: 0 0 26px 42px; }
   .dist-svg { display: block; width: 100%; height: clamp(165px, 19vw, 230px); overflow: visible; }
   .yrs .dist-svg { height: clamp(125px, 14vw, 170px); }
@@ -1660,31 +1674,38 @@ const DECK_CSS = `
   .dist-zero { stroke: var(--color-fg); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.45; vector-effect: non-scaling-stroke; }
   .dist-zero-h { stroke: color-mix(in srgb, var(--color-fg) 45%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
   .dist-area-u { fill: color-mix(in srgb, var(--color-fg) 15%, transparent); stroke: color-mix(in srgb, var(--color-fg) 38%, transparent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-  .dist-line-f { fill: none; stroke: var(--color-butter); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .dist-line-f { fill: none; stroke: var(--color-up); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .dist-foot {
     display: flex; margin: 2px 0 0; padding-left: 42px;
     font-size: var(--d-label); text-transform: none;
     color: var(--color-text-faint); font-family: var(--font-mono), monospace;
   }
   .dist-foot-u { width: 33.333%; text-align: right; padding-right: 10px; white-space: nowrap; }
-  .dist-foot-o { flex: 1; text-align: left; padding-left: 10px; }
-  @media (max-width: 620px) { .dist-foot { font-size: 10px; letter-spacing: 0.06em; } }
+  .dist-foot-o { flex: 1; text-align: left; padding-left: 10px; white-space: nowrap; }
+  /* phones: a third of the plot is narrower than the words, so the two
+     labels ran into each other — they take the two ends of the axis instead */
+  @media (max-width: 620px) {
+    .dist-foot { justify-content: space-between; gap: 12px; letter-spacing: 0; }
+    .dist-foot-u { width: auto; text-align: left; padding-right: 0; }
+    .dist-foot-o { flex: none; text-align: right; padding-left: 0; }
+  }
   .dist-cap { font-size: var(--d-cap); line-height: 1.6; color: var(--color-text-faint); margin: 12px 0 0; max-width: var(--measure); }
-  .dist-cap b { color: var(--color-text-secondary); font-weight: 600; }
-  .yrs-band { fill: color-mix(in srgb, var(--color-butter) 20%, transparent); }
+  .dist-cap b { color: var(--color-text-secondary); font-weight: 500; }
+  .yrs-band { fill: color-mix(in srgb, var(--color-up) 16%, transparent); }
   .yrs-line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .yrs-line-u { stroke: color-mix(in srgb, var(--color-fg) 45%, transparent); }
-  .yrs-line-f { stroke: var(--color-butter); }
+  .yrs-line-f { stroke: var(--color-up); }
 
-  .rec-table { width: 100%; border-collapse: collapse; margin-top: clamp(30px, 3.6vw, 44px); }
+  .rec-table { width: 100%; border-collapse: collapse; margin-top: 0; }
   .rec-table th, .rec-table td { text-align: left; vertical-align: baseline; }
   .rec-table thead th {
     font-size: var(--d-label); text-transform: none;
-    color: var(--color-text-faint); font-weight: 600;
+    color: var(--color-text-muted); font-weight: 400;
     padding: 0 0 9px; border-bottom: 1px solid var(--hairline);
   }
+  .rec-table thead th.rec-num { padding-left: 24px; }
   .rec-table tbody th {
-    font-size: var(--d-body); font-weight: 650; color: var(--color-fg);
+    font-size: var(--d-body); font-weight: 500; color: var(--color-fg);
     padding: 14px 16px 14px 0; border-bottom: 1px solid var(--hairline);
   }
   .rec-table tbody th i {
@@ -1694,13 +1715,22 @@ const DECK_CSS = `
   }
   .rec-table td { padding: 14px 0; border-bottom: 1px solid var(--hairline); }
   .rec-num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .rec-table tbody .rec-num { font-size: var(--d-body); font-weight: 700; padding-left: 14px; }
-  .rec-ctrl { color: var(--color-text-faint); }
+  .rec-table tbody .rec-num { font-size: var(--d-body); font-weight: 600; padding-left: 24px; }
+  .rec-ctrl { color: var(--color-text-muted); }
   .rec-flag { color: var(--color-fg); }
-  .rec-edge { color: var(--color-butter); }
+  .rec-edge { color: var(--color-up); }
+  /* phones: each measure is a stacked row (its name, then the three figures
+     each under its own label) — the header row jammed "Control Flagged" */
   @media (max-width: 560px) {
-    .rec-table tbody th i { display: none; }
-    .rec-table tbody .rec-num, .rec-table thead th { font-size: var(--d-cap); }
+    .rec-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .rec-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; padding: 14px 0; border-bottom: 1px solid var(--hairline); }
+    .rec-table tbody th { grid-column: 1 / -1; padding: 0; border-bottom: 0; }
+    .rec-table tbody td { padding: 0; border-bottom: 0; }
+    .rec-table tbody .rec-num { text-align: left !important; padding-left: 0; }
+    .rec-table tbody .rec-num::before {
+      content: attr(data-label); display: block; margin-bottom: 2px;
+      font-size: var(--d-label); font-weight: 400; color: var(--color-text-muted);
+    }
   }
 
   /* ── proof cards ────────────────────────────────────────────────── */
@@ -1738,16 +1768,16 @@ const DECK_CSS = `
     .proof-card:has(details[open]) .proof-shot { padding-block: 18px; }
   }
   .proof-shot:has(img) .proof-mono { display: none; }
-  .proof-mono { font-size: var(--d-figure-md); font-weight: 700; color: var(--color-text-faint); opacity: 0.5; }
+  .proof-mono { font-size: var(--d-figure-md); font-weight: 320; color: var(--color-text-faint); opacity: 0.5; }
   .proof-body { padding: 18px 18px 20px; display: flex; flex-direction: column; flex: 1; }
   .proof-meta { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
   .proof-conf { border: 1px solid var(--hairline); border-radius: 999px; padding: 2px 9px; color: var(--color-text-muted); }
   .proof-conf-mid { border-style: dashed; }
-  .proof-title { font-size: var(--d-body); font-weight: 650; line-height: 1.3; color: var(--color-fg); margin: 9px 0 15px; }
+  .proof-title { font-size: var(--d-body); font-weight: 500; line-height: 1.3; color: var(--color-fg); margin: 9px 0 15px; }
   .proof-figs { display: flex; gap: 26px; align-items: baseline; margin-bottom: 10px; }
   .proof-fig { display: flex; flex-direction: column; gap: 3px; }
   .proof-fig-k { color: var(--color-text-faint); }
-  .proof-fig-v { font-size: var(--d-body); font-weight: 700; color: var(--color-fg); font-variant-numeric: tabular-nums; }
+  .proof-fig-v { font-size: var(--d-body); font-weight: 600; color: var(--color-fg); font-variant-numeric: tabular-nums; }
   .proof-fig-ref .proof-fig-v { color: var(--color-text-muted); font-weight: 600; }
   .proof-bullet {
     position: relative; height: 14px; width: 100%;
@@ -1769,7 +1799,7 @@ const DECK_CSS = `
     font-size: var(--d-label); line-height: 1.55; color: var(--color-text-faint);
     display: flex; flex-direction: column; gap: 5px;
   }
-  .proof-gap { font-size: var(--d-figure-sm); font-weight: 750; color: var(--color-up); letter-spacing: -0.025em; line-height: 1; }
+  .proof-gap { font-size: var(--d-figure-sm); font-weight: 330; color: var(--color-up); letter-spacing: -0.025em; line-height: 1; }
   @media (min-width: 760px) {
     .proof-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 1.8vw, 22px); align-items: start; }
     .proof-card { flex-direction: row; }

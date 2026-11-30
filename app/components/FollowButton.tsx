@@ -27,7 +27,7 @@ function FollowPill({ on, busy, name, onClick, short }: { on: boolean; busy: boo
       style={{
         cursor: busy ? 'default' : 'pointer',
         background: on ? 'var(--color-bg-elevated)' : 'var(--color-bg)',
-        color: on ? 'var(--color-fg)' : 'var(--color-butter-text)',
+        color: on ? 'var(--color-fg)' : 'var(--color-fg)',
         display: 'inline-flex', alignItems: 'center', gap: 7,
       }}
     >

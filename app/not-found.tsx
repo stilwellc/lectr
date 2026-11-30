@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import ArtistNav from './components/ArtistNav';
+import { Colophon } from './components/Terminal';
+import { OpenSearchButton } from './components/CommandK';
 
 // Branded head for the 404 — without this the shell ships the site-default
 // title (audit C4 post-GA-2). The root template appends " — lectr".
@@ -9,34 +12,28 @@ export const metadata: Metadata = {
 };
 
 /** Branded 404 — replaces Next's bare default so an unknown URL is never a dead
- *  end. Renders inside the root layout (dark theme + fonts already applied). */
+ *  end. Renders inside the root layout (theme + fonts + providers already
+ *  applied), so it wears the same shell as every page: the nav above, the
+ *  colophon below, the system H1, ONE ink pill home and a quiet Search pill
+ *  that opens the palette. */
 export default function NotFound() {
   return (
     // a <div>, not another <main id="main"> — the root layout already wraps
     // every page in the landmark the skip link targets
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 4,
-        padding: '24px',
-        textAlign: 'center',
-        fontFamily: 'var(--font-sans), sans-serif',
-      }}
-    >
-      <img src="/brand/lectr-ink-lg.png" alt="lectr" loading="lazy" style={{ height: 40, opacity: 0.9, marginBottom: 20 }} />
-      <h1 style={{ fontSize: 34, fontWeight: 340, letterSpacing: '-0.02em', lineHeight: 1.12, margin: 0 }}>
-        This page isn&rsquo;t on the block
-      </h1>
-      <p style={{ fontSize: 14, color: 'var(--color-text-muted)', margin: '10px 0 24px', maxWidth: 420 }}>
-        The address didn&rsquo;t match anything the desk tracks. It may have moved, or never existed.
-      </p>
-      <Link href="/" className="ray-call-btn ray-call-btn-primary" style={{ textDecoration: 'none', display: 'inline-block' }}>
-        Back to the market
-      </Link>
+    <div className="terminal-shell" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--color-bg)', color: 'var(--color-fg)', fontFamily: 'var(--font-sans), sans-serif' }}>
+      <ArtistNav activeSlug="" />
+      <div className="rail" style={{ flex: '1 0 auto', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 'var(--s-4)', paddingBlock: 'clamp(72px, 16vh, 160px)' }}>
+        <span className="lx-kicker">Error 404</span>
+        <h1 className="lx-h1" style={{ maxWidth: '16ch' }}>This page isn&rsquo;t on the block.</h1>
+        <p className="lx-lede">
+          The address didn&rsquo;t match anything the desk tracks. It may have moved, or never existed.
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--s-3)', marginTop: 'var(--s-3)' }}>
+          <Link href="/" className="lx-pill lx-pill--ink">Back to the market</Link>
+          <OpenSearchButton className="lx-pill lx-pill--quiet">Search</OpenSearchButton>
+        </div>
+      </div>
+      <Colophon record={null} />
     </div>
   );
 }

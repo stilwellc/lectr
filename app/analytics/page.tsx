@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { MARKETS, marketArtists, rosterNoun, ROSTER_PHRASE } from '../constants';
 import type { Market } from '../constants';
 import type { MarketStats } from '../types';
@@ -15,11 +16,9 @@ import { formatDate, getUpcomingCounts, fmtSignedPct } from '../utils';
 import Masthead from '../components/Masthead';
 import RayEntrance, { RayLoading } from '../components/RayEntrance';
 import DeskNote from '../components/analytics/DeskNote';
-import { RecordMark } from '../components/marks';
 import VerifiedMovers from '../components/analytics/VerifiedMovers';
 import SubMarketDrills from '../components/analytics/SubMarketDrills';
 import IndexLab from '../components/analytics/IndexLab';
-import RelativeStrength from '../components/analytics/RelativeStrength';
 import LongHorizon from '../components/analytics/LongHorizon';
 import HouseMatrix from '../components/analytics/HouseMatrix';
 import GradeLadderPanel from '../components/analytics/GradeLadderPanel';
@@ -30,6 +29,7 @@ import PortfolioHeader from '../components/analytics/PortfolioHeader';
 import ArtistRankingsTable from '../components/analytics/ArtistRankingsTable';
 import TopSales from '../components/analytics/TopSales';
 import { Colophon } from '../components/Terminal';
+import { SecHead, DeskStyles, marketName, marketNameLc } from '../components/analytics/parts';
 import { recordLead, recordScope, recordCoverage, RECORD_MIN_N } from '../lib/record-lead';
 import meta from '../../public/data/ray/meta.json';
 
@@ -40,7 +40,6 @@ const LabFiguresP = {
   CloseCurve: dynamic(() => import('../components/analytics/LabFigures').then(m => m.CloseCurveFigure), { ssr: false }),
   Funnel: dynamic(() => import('../components/analytics/LabFigures').then(m => m.CoverageFunnel), { ssr: false }),
   Venue: dynamic(() => import('../components/analytics/LabFigures').then(m => m.VenueStrip), { ssr: false }),
-  Field: dynamic(() => import('../components/analytics/LabFigures').then(m => m.DepthField), { ssr: false }),
   Repeat: dynamic(() => import('../components/analytics/LabFigures').then(m => m.RepeatSaleRoom), { ssr: false }),
   Composite: dynamic(() => import('../components/analytics/LabFigures').then(m => m.CompositeParts), { ssr: false }),
   Velocity: dynamic(() => import('../components/analytics/LabFigures').then(m => m.BidVelocityFigure), { ssr: false }),
@@ -94,6 +93,15 @@ export default function AnalyticsPage() {
   // home page must print the same number for the same question.
   const drillCount = useMemo(() => countSubMarkets(marketData, activeKey), [marketData, activeKey]);
 
+  const where = marketName(activeKey);
+  const whereLc = marketNameLc(activeKey);
+  // the scoped book: the full-corpus count over this market's roster (the
+  // figure the deep pools print); the whole book on the all view
+  const scopedLots = useMemo(
+    () => (activeKey === 'all' ? 0 : Object.values(marketStats).reduce((sum, x) => sum + (x.totalLotsTracked || 0), 0)),
+    [activeKey, marketStats],
+  );
+
   const sections: [string, React.ReactNode][] = [
     ['lab', <IndexLab key="lab" marketData={marketData} scope={activeKey} />],
     // the composite-dispersion exhibit rides beside the laboratory: the pooled
@@ -103,79 +111,99 @@ export default function AnalyticsPage() {
     ...(activeKey === 'all'
       ? [['parts', <LabFiguresP.Composite key="parts" marketData={marketData} />] as [string, React.ReactNode]]
       : []),
-    ['strength', <RelativeStrength key="strength" marketData={marketData} scope={activeKey} />],
-    ['verified', <VerifiedMovers key="verified" marketData={marketData} scope={activeKey} variant="card" />],
-    // LabFiguresStyles is hoisted below the sections' host (not in here):
-    // a wrapper carrying only a <style> would defeat the empty-plate guard
-    ['field', <LabFiguresP.Field key="field" lots={allLots} scope={activeKey} />],
-    ['micro', (
-      <div key="micro" className="ray-desk-microgrid">
-        {/* the cockpit — sell-through, depth and the calendar's hottest
-            month merged into ONE dashboard-grammar card (stat tabs over a
-            hairline); it takes the full rail like a dashboard hero */}
-        <MarketCockpit marketData={marketData} scope={activeKey} />
-        <SeasonalityStrip marketData={marketData} scope={activeKey} />
-        {/* bid velocity — the live book's own bids-per-lot distribution; it
-            filters to the scoped market's lots (a measured subset, never a
-            global fit re-labeled) and abstains below n=20 exposed books */}
-        <LabFiguresP.Velocity lots={allLots} scope={activeKey} />
-        <HouseMatrix marketData={marketData} scope={activeKey} />
-      </div>
+    // ONE LEDGER (Nov 30 2026): the relative-strength board, the long-horizon
+    // legend and "the full book" were the same rows three times. The ledger
+    // prints each sub-market once, with the long-view chart of the same rows
+    // set above the table.
+    ['book', (
+      <SubMarketDrills
+        key="book"
+        marketData={marketData}
+        scope={activeKey}
+        figure={<LongHorizon marketData={marketData} scope={activeKey} />}
+      />
     )],
+    ['verified', <VerifiedMovers key="verified" marketData={marketData} scope={activeKey} />],
+    ...(marketData ? [['micro', (
+      <section key="micro">
+        <SecHead
+          kicker={`${where} · liquidity`}
+          title="How the market trades"
+          note="How much of what is offered sells, how much sells each quarter, which months and which houses run above their estimates."
+        />
+        <div className="an-cards">
+          <MarketCockpit marketData={marketData} scope={activeKey} />
+          <SeasonalityStrip marketData={marketData} scope={activeKey} />
+          {/* bid velocity filters to the scoped market's lots (a measured
+              subset, never a global fit re-labelled) and abstains below n=20;
+              beside it, the house calibration. A card alone takes the row. */}
+          <div className="an-grid" data-wide={activeKey === 'all' ? '' : undefined}>
+            <LabFiguresP.Velocity lots={allLots} scope={activeKey} />
+            <HouseMatrix marketData={marketData} scope={activeKey} />
+          </div>
+        </div>
+      </section>
+    )] as [string, React.ReactNode]] : []),
     // the flow trio are CROSS-MARKET fits (bid histories, conformal bands,
     // venue factors) — they render on the all view only; a scoped market
     // must never print a global fit dressed as its own
-    ...(activeKey === 'all' ? [['flow', (
-      <div key="flow" className="ray-lf-grid3">
-        <LabFiguresP.CloseCurve marketData={marketData} />
-        <LabFiguresP.Funnel backtest={backtest} />
-        <LabFiguresP.Venue marketData={marketData} />
-      </div>
+    ...(activeKey === 'all' && marketData ? [['flow', (
+      <section key="flow">
+        <SecHead
+          kicker="Every market · inside the engine"
+          title="Bids, ranges and rooms"
+          note="Three fits the engine uses on every lot: how bids grow before a close, how wide a value range is, and what each house&rsquo;s room adds."
+        />
+        <div className="ray-lf-grid3">
+          <LabFiguresP.CloseCurve marketData={marketData} />
+          <LabFiguresP.Funnel backtest={backtest} />
+          <LabFiguresP.Venue marketData={marketData} />
+        </div>
+      </section>
     )] as [string, React.ReactNode]] : []),
     ['repeat', <LabFiguresP.Repeat key="repeat" marketData={marketData} scope={activeKey} />],
-    ['engine', (
-      <div key="engine">
-        {backtest && activeKey === 'all' && (
-          /* the north-star split head: huge light headline left, the record
-             prose right — the room's intro copy IS the split's right column */
-          <div className="ns-split" style={{ marginBottom: 18 }}>
-            <div>
-              <span className="ns-kicker">Engine science</span>
-              <h2 className="ray-room-h"><span className="ray-sect-mark" aria-hidden><RecordMark size={18} /></span>The engine&rsquo;s record</h2>
-              <div style={{ marginTop: 6, fontSize: 10.5, color: 'var(--color-text-muted)' }}>point-in-time replay of the live engine · dual basis</div>
-            </div>
-            <p>
-              Across <b style={{ color: 'var(--color-fg)', fontVariantNumeric: 'tabular-nums' }}>{backtest.flagged.n.toLocaleString()}</b> flagged
+    ...(backtest ? [['engine', (
+      <section key="engine">
+        <SecHead
+          kicker={`${activeKey === 'all' ? 'Every market' : where} · the engine, tested`}
+          title="The engine&rsquo;s record"
+          note="A point-in-time replay of the live engine against what lots then sold for, on both the hammer and the all-in price."
+        />
+        <div className="an-stack">
+          {activeKey === 'all' && (
+            <p className="lx-lede" style={{ maxWidth: '78ch' }}>
+              Across <b className="an-b">{backtest.flagged.n.toLocaleString()}</b> flagged
               lots replayed against history, our below-market calls went{' '}
               {backtest.flagged.hammerMedianPct != null ? (
                 <>
-                  <b className="pct-data" style={{ color: backtest.flagged.hammerMedianPct >= 0 ? 'var(--color-up)' : 'var(--color-down-text)', fontFamily: 'var(--font-mono), monospace' }}>
+                  <b className={`an-b pct-data ${backtest.flagged.hammerMedianPct >= 0 ? 'is-good' : 'is-bad'}`}>
                     {fmtSignedPct(backtest.flagged.hammerMedianPct)}
                   </b>{' '}
-                  hammer vs estimate (all-in {fmtSignedPct(backtest.flagged.medianPerfPct)}) with{' '}
+                  hammer vs estimate
+                  {backtest.unflagged.hammerMedianPct != null ? <> against {fmtSignedPct(backtest.unflagged.hammerMedianPct)} unflagged</> : null}
+                  {' '}(all-in {fmtSignedPct(backtest.flagged.medianPerfPct)} against {fmtSignedPct(backtest.unflagged.medianPerfPct)}) with{' '}
                 </>
               ) : (
                 <>
-                  <b className="pct-data" style={{ color: backtest.flagged.medianPerfPct >= 0 ? 'var(--color-up)' : 'var(--color-down-text)', fontFamily: 'var(--font-mono), monospace' }}>
+                  <b className={`an-b pct-data ${backtest.flagged.medianPerfPct >= 0 ? 'is-good' : 'is-bad'}`}>
                     {fmtSignedPct(backtest.flagged.medianPerfPct)}
                   </b>{' '}
-                  vs estimate all-in with{' '}
+                  vs estimate all-in against {fmtSignedPct(backtest.unflagged.medianPerfPct)} unflagged with{' '}
                 </>
               )}
-              <b style={{ color: 'var(--color-fg)', fontVariantNumeric: 'tabular-nums' }}>{backtest.flagged.failToSellPct}%</b> failing to sell —
-              unflagged lots went {fmtSignedPct(backtest.unflagged.medianPerfPct)} on {backtest.unflagged.n.toLocaleString()}.
+              <b className="an-b">{backtest.flagged.failToSellPct}%</b> failing to sell. The control is the{' '}
+              {backtest.unflagged.n.toLocaleString()} unflagged lots. The edge{' '}
+              {(() => { const c = recordCoverage(backtest as Parameters<typeof recordCoverage>[0]); return c.years ? `holds in ${c.nYears - c.lost.length} of the ${c.nYears} years with flags (${c.years[0]}–${c.years[1]}${c.lost.length ? `; not ${c.lost.map(l => l.year).join(', ')}` : ''})` : 'holds across the record'; })()}.
+              Indexes publish only where their 95% interval resolves the sign; everything else abstains, and the abstentions are printed.
             </p>
-          </div>
-        )}
-        {(activeKey === 'all' || activeKey === 'sports') && <div style={{ marginBottom: 14 }}><GradeLadderPanel marketData={marketData} /></div>}
-        {backtest && <CalibrationCurve backtest={backtest} scope={activeKey} />}
-        {/* the by-year replay — 27 years of flagged-vs-unflagged, previously
-            unplotted on the research desk; the edge band figure */}
-        {backtest && activeKey === 'all' && <div className="ray-rby-host">{<RecordByYear backtest={backtest} />}</div>}
-      </div>
-    )],
-    ['horizon', <LongHorizon key="horizon" marketData={marketData} scope={activeKey} />],
-    ['book', <SubMarketDrills key="book" marketData={marketData} scope={activeKey} limit={Infinity} title="The full book" method="every tracked sub-market · strongest honest read" />],
+          )}
+          {(activeKey === 'all' || activeKey === 'sports') && <GradeLadderPanel marketData={marketData} />}
+          <CalibrationCurve backtest={backtest} scope={activeKey} />
+          {/* the by-year replay — flagged against unflagged, year by year */}
+          {activeKey === 'all' && <div className="ray-rby-host"><RecordByYear backtest={backtest} /></div>}
+        </div>
+      </section>
+    )] as [string, React.ReactNode]] : []),
   ];
 
   return (
@@ -183,39 +211,27 @@ export default function AnalyticsPage() {
       minHeight: '100vh',
       fontFamily: 'var(--font-sans), sans-serif',
     }}>
+      <DeskStyles />
       <style dangerouslySetInnerHTML={{ __html: `
-        /* the desk byline — the abstract's headline facts as a provenance
-           ledger (north-star byline grammar): gray label over ink value,
-           closed by the dotted rule. Cells always render (— before phase-1
-           lands) so the row never reflows (CLS). */
-        .ray-desk-byline { margin-top: 24px; }
-        .ray-desk-byline > div { min-height: 62px; }
-        .ray-desk-byline .v { font-size: 18px; font-weight: 450; letter-spacing: -0.01em; }
-        .ray-desk-byline .s { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
-        .ray-desk-microgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
-        /* min-width:0 — a 1fr track's minimum is otherwise the item's CONTENT
-           width, and HeroChart's ResizeObserver-sized svg then feeds back into
-           the track (svg width → track min-content → bigger measure → wider
-           svg): on a 390px viewport the panels ran away to ~600px and bled
-           off-screen. Capping the items breaks the loop. */
-        .ray-desk-microgrid > * { min-width: 0; }
-        /* the house matrix needs the full rail on the all view (8 markets of
-           columns) — it spans the grid row instead of scrolling in a half cell */
-        .ray-desk-microgrid > .ray-hm { grid-column: 1 / -1; }
-        /* the cockpit is the room's dashboard hero — full rail, like their
-           Calls/Latency/CSAT panel */
-        .ray-desk-microgrid > .ray-mc { grid-column: 1 / -1; }
-        .ray-abstract { max-width: 760px; margin-top: 26px; padding: 4px 0 0 18px; border-left: 2px solid var(--color-fg); }
-        .ray-abstract .ns-kicker { margin-bottom: 2px; }
-        .ray-abstract p { margin: 6px 0 0; font-size: 14px; line-height: 1.7; color: var(--color-text-secondary); }
-        .ray-abstract b { color: var(--color-fg); font-variant-numeric: tabular-nums; }
+        /* the hero: the market switch, then ONE row of stats, every label
+           naming the market it counts. Cells always render (a dash before
+           phase-1 lands) so the row never reflows (CLS). */
+        .an-hero-switch { margin-top: var(--s-5); }
+        .an-hero-stats { margin-top: var(--s-5); grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); padding-bottom: var(--s-5); border-bottom: 1px solid var(--lx-line); }
+        .an-hero-stats .lx-stat { min-height: 96px; }
+        .an-hero-acts { display: flex; align-items: center; gap: var(--s-3) var(--s-5); flex-wrap: wrap; margin-top: var(--s-5); }
+        .an-b { font-weight: 500; color: var(--lx-ink); font-variant-numeric: tabular-nums; }
+        .an-b.is-good { color: var(--lx-good); }
+        .an-b.is-bad { color: var(--lx-bad); }
+        .an-cards { display: flex; flex-direction: column; gap: var(--s-4); }
+        .an-cards > * { min-width: 0; }
+        .an-grid[data-wide] > * { grid-column: 1 / -1; }
+        .an-grid:empty { display: none; }
         /* the methods colophon as a dotted spec ledger (north-star grammar) */
-        .ray-methods { max-width: 820px; padding-block: 34px 8px; }
+        .ray-methods { max-width: 860px; padding-bottom: var(--s-2); }
         .ray-methods .ns-ledger-row { align-items: baseline; }
-        .ray-methods .ns-ledger-row .k { flex: 0 0 122px; font-size: 12.5px; color: var(--color-text-muted); }
-        .ray-methods .ns-ledger-row .val { flex: 1; font-size: 12.5px; line-height: 1.65; color: var(--color-text-secondary); }
-        /* the room headline — big and LIGHT (authority through lightness) */
-        .ray-room-h { margin: 0; font-family: var(--font-sans), sans-serif; font-size: 30px; font-weight: 340; letter-spacing: -0.02em; line-height: 1.12; color: var(--color-fg); }
+        .ray-methods .ns-ledger-row .k { flex: 0 0 132px; font-size: var(--t-ui); color: var(--lx-ink-3); }
+        .ray-methods .ns-ledger-row .val { flex: 1; font-size: var(--t-ui); line-height: 1.6; color: var(--lx-ink-2); }
         /* a room whose instrument abstained (rendered null) must not print
            a stray plate rule — an empty plate erases itself. (Kept as its
            own rule: a selector list sharing :has would drop :empty too on
@@ -224,8 +240,9 @@ export default function AnalyticsPage() {
         .ns-plate:empty::before, .ns-plate:empty::after { display: none; }
         /* RecordByYear ships as a .rail section for /value — hosted inside
            the engine cell (already inside a rail) it must not double-gutter */
-        .ray-rby-host .rail { padding-inline: 0; max-width: none; }
-        @media (max-width: 900px) { .ray-desk-microgrid { grid-template-columns: 1fr; } }
+        .ray-rby-host .rail { padding-inline: 0; max-width: none; padding-top: 0 !important; }
+        @media (max-width: 900px) { .an-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .an-hero-stats .lx-stat--lead { grid-column: 1 / -1; } }
+        @media (max-width: 640px) { .an-hero-stats .lx-stat { min-height: 0; } .ray-methods .ns-ledger-row { flex-direction: column; gap: 2px; } .ray-methods .ns-ledger-row .k { flex: none; } }
       ` }} />
       <ArtistNav activeSlug="analytics" savedCount={savedIds.length} upcomingCounts={upcomingCounts} lastCrawl={lastCrawl ? formatDate(lastCrawl) : undefined} />
 
@@ -233,83 +250,64 @@ export default function AnalyticsPage() {
         <Masthead
           kicker="The research desk"
           serial={lastCrawl || meta.lastCrawl}
-          title={<>Every market, read as one book.</>}
-          sub={<>Indexes, relative strength, microstructure and the engine&rsquo;s own science —{' '}
-            <b style={{ color: 'var(--color-fg)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{bookLots.toLocaleString()} lots</b>,{' '}
-            <b style={{ color: 'var(--color-fg)', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{drillCount} sub-markets tracked</b>
+          title={activeKey === 'all' ? <>Every market, read as one book.</> : <>{where}, read as one book.</>}
+          sub={<>Price indexes, sub-markets, liquidity and the engine&rsquo;s own record
             {lastCrawl ? <>, read {formatDate(lastCrawl)}</> : null}.</>}
         />
-        <DeskNote market={activeKey} style={{ marginTop: 12 }} />
 
-        {/* THE ABSTRACT — the lab-report opening: what this desk measured and
-            what it found, three claims with their bases. Prose, not tiles. */}
-        {backtest && activeKey === 'all' && (
-          <div className="ray-abstract ray-enter">
-            <span className="ns-kicker">Abstract</span>
-            <p>
-              Nightly, this desk replays every settled sale against the engine&rsquo;s point-in-time calls and refits
-              its indexes with like-for-like controls. Across <b>{backtest.flagged.n.toLocaleString()}</b> replayed
-              flags, below-market calls realized{' '}
-              {/* (r8) the record's lead basis (lib/record-lead): hammer first
-                  where the replay publishes it, all-in alongside */}
-              {backtest.flagged.hammerMedianPct != null && backtest.unflagged.hammerMedianPct != null ? (
-                <>
-                  <b className="pct-data" style={{ color: backtest.flagged.hammerMedianPct >= 0 ? 'var(--color-up)' : 'var(--color-down-text)' }}>
-                    {fmtSignedPct(backtest.flagged.hammerMedianPct)}
-                  </b>{' '}
-                  hammer vs estimate against {fmtSignedPct(backtest.unflagged.hammerMedianPct)} unflagged (all-in {fmtSignedPct(backtest.flagged.medianPerfPct)} against {fmtSignedPct(backtest.unflagged.medianPerfPct)}) — an edge that
-                </>
-              ) : (
-                <>
-                  <b className="pct-data" style={{ color: backtest.flagged.medianPerfPct >= 0 ? 'var(--color-up)' : 'var(--color-down-text)' }}>
-                    {fmtSignedPct(backtest.flagged.medianPerfPct)}
-                  </b>{' '}
-                  vs estimate all-in against {fmtSignedPct(backtest.unflagged.medianPerfPct)} unflagged — an edge that
-                </>
-              )}
-              {(() => { const c = recordCoverage(backtest as Parameters<typeof recordCoverage>[0]); return c.years ? `holds in ${c.nYears - c.lost.length} of the ${c.nYears} years with flags (${c.years[0]}–${c.years[1]}${c.lost.length ? `; not ${c.lost.map(l => l.year).join(', ')}` : ''})` : 'holds across the record'; })()} (FIG. below). Indexes publish only where their 95% interval
-              resolves the sign; everything else abstains, and the abstentions are printed.
-            </p>
-          </div>
-        )}
+        {/* the market switch sits ABOVE the stat row: it sets the scope of
+            every figure under it, and each label below names that scope */}
+        <div className="an-hero-switch"><MarketSwitch compact /></div>
 
-        {/* the desk byline — the eager headline facts as provenance columns */}
-        <div className="ns-byline ray-desk-byline">
-          <div>
-            <div className="k">On the book</div>
-            <div className="v">{bookLots.toLocaleString()}</div>
-            <div className="s">{bookSold.toLocaleString()} sold · {bookHouses} houses</div>
-          </div>
-          <div>
-            <div className="k">Sub-markets tracked</div>
-            <div className="v">{drillCount || '—'}</div>
-            <div className="s">{activeKey === 'all' ? 'taxonomy splits and maker reads, every vertical' : `taxonomy splits in ${activeKey}`}</div>
-          </div>
-          {/* always rendered: this column arriving LATE would shift every
-              sibling sideways (CLS). Until backtest lands it abstains with
-              an ink '—', never a made-up %. */}
-          <div>
-            <div className="k">The record</div>
-            {/* (r8) lib/record-lead — /value's dial figure and label, the
-                same scope; never the unlabelled all-in median */}
+        <dl className="lx-stats an-hero-stats">
+          {/* THE LEAD: the record (lib/record-lead — /value's dial figure and
+              label, the same scope). Always rendered: until backtest lands it
+              abstains with an ink dash, never a made-up %. */}
+          <div className="lx-stat lx-stat--lead">
+            <dt className="lx-stat-k">The record · {whereLc}</dt>
             {recordLeadNow ? (
-              <div className="v" style={{ color: recordLeadNow.pct >= 0 ? 'var(--color-up)' : 'var(--color-down-text)', fontFamily: 'var(--font-mono), monospace' }}>
+              <dd className={`lx-stat-v ${recordLeadNow.pct >= 0 ? 'is-good' : 'is-bad'}`} style={{ margin: 0 }}>
                 {fmtSignedPct(recordLeadNow.pct)}
-              </div>
+              </dd>
             ) : (
-              <div className="v">&mdash;</div>
+              <dd className="lx-stat-v" style={{ margin: 0 }}>&mdash;</dd>
             )}
-            <div className="s">{recordLeadNow ? recordLeadNow.sub : backtest ? `n ${backtest.flagged.n.toLocaleString()} · publishes at ${RECORD_MIN_N}` : 'flagged calls, replayed'}</div>
+            <dd className="lx-stat-s" style={{ margin: 0 }}>
+              {recordLeadNow
+                ? recordLeadNow.sub
+                : !backtest
+                  ? 'flagged calls, replayed'
+                  : activeKey === 'all'
+                    ? `n ${backtest.flagged.n.toLocaleString()} · publishes at ${RECORD_MIN_N}`
+                    : `no flagged ${whereLc} calls replayed yet`}
+            </dd>
           </div>
-          <div>
-            <div className="k">{activeKey === 'all' ? 'Names ranked' : `${rosterNoun(activeKey).replace(/^./, c => c.toUpperCase())} ranked`}</div>
-            <div className="v">{Object.keys(marketStats).length || '—'}</div>
-            <div className="s">{activeKey === 'all' ? ROSTER_PHRASE : `${activeKey} roster`}</div>
+          <div className="lx-stat">
+            <dt className="lx-stat-k">Lots on the book · {whereLc}</dt>
+            <dd className="lx-stat-v" style={{ margin: 0 }}>{activeKey === 'all' ? bookLots.toLocaleString() : scopedLots ? scopedLots.toLocaleString() : '—'}</dd>
+            <dd className="lx-stat-s" style={{ margin: 0 }}>
+              {activeKey === 'all'
+                ? `${bookSold.toLocaleString()} sold · ${bookHouses} houses`
+                : `of ${bookLots.toLocaleString()} across every market`}
+            </dd>
           </div>
+          <div className="lx-stat">
+            <dt className="lx-stat-k">Sub-markets tracked · {whereLc}</dt>
+            <dd className="lx-stat-v" style={{ margin: 0 }}>{drillCount || '—'}</dd>
+            <dd className="lx-stat-s" style={{ margin: 0 }}>{activeKey === 'all' ? 'taxonomy splits and maker reads, every vertical' : `taxonomy splits in ${whereLc}`}</dd>
+          </div>
+          <div className="lx-stat">
+            <dt className="lx-stat-k">{activeKey === 'all' ? 'Names ranked' : `${rosterNoun(activeKey).replace(/^./, c => c.toUpperCase())} ranked`} · {whereLc}</dt>
+            <dd className="lx-stat-v" style={{ margin: 0 }}>{Object.keys(marketStats).length || '—'}</dd>
+            <dd className="lx-stat-s" style={{ margin: 0 }}>{activeKey === 'all' ? ROSTER_PHRASE : `the ${whereLc} roster`}</dd>
+          </div>
+        </dl>
+
+        <div className="an-hero-acts">
+          <Link href="/receipts" className="lx-pill lx-pill--ink">See every call in the record</Link>
+          <DeskNote market={activeKey} />
         </div>
       </section>
-
-      <div className="rail" style={{ paddingTop: 16 }}><MarketSwitch compact /></div>
 
       {/* ── THE EAGER DESK — paints from phase-1, no corpus wait ──
           The wrapper reserves well over a viewport: before market.json lands
@@ -318,15 +316,15 @@ export default function AnalyticsPage() {
           screens down (the site's worst CLS, 0.53–0.65). The settled desk is
           far taller than the reservation, so it never adds whitespace. */}
       <div style={{ minHeight: '160vh' }}>
-        {/* the LabFigures ruleset serves the field, flow and repeat rooms —
+        {/* the LabFigures ruleset serves the parts, flow and repeat rooms —
             mounted once here so no plate has to host a bare <style> */}
         <LabFiguresP.Styles />
         <RayEntrance animate={!fromCache}>
           {sections.map(([k, node], i) => (
-            <div key={k} className="rail ray-enter" style={{ paddingTop: i === 0 ? 20 : 20, '--enter-delay': `${Math.min(i, 3) * 90}ms` } as React.CSSProperties}>
+            <div key={k} className="rail ray-enter an-room" style={{ '--enter-delay': `${Math.min(i, 3) * 90}ms` } as React.CSSProperties}>
               {/* the registration frame: each room is a plate — top rule with
                   crop-mark dots landing on the rail's edges */}
-              <div className="ns-plate" style={{ paddingTop: 18 }}>
+              <div className="ns-plate">
                 {node}
               </div>
             </div>
@@ -341,19 +339,13 @@ export default function AnalyticsPage() {
           built in" grammar drawn for OUR laws. Three of the engine's real
           gates as patent-figure cells; every claim below matches measured
           behavior elsewhere on this page. */}
-      <section className="rail" style={{ paddingTop: 26 }}>
-        <div className="ns-plate" style={{ paddingTop: 18 }}>
-          <div className="ns-split" style={{ marginBottom: 18 }}>
-            <div>
-              <span className="ns-kicker">The doctrine</span>
-              <h2 className="ray-room-h">Honesty, built in</h2>
-            </div>
-            <p>
-              Every figure on this desk names its method and base, and the same laws bind the
-              engine underneath: where the data cannot clear its own bar, the desk abstains —
-              and the abstention is printed. Three of the gates, drawn.
-            </p>
-          </div>
+      <section className="rail an-room">
+        <div className="ns-plate">
+          <SecHead
+            kicker="The doctrine"
+            title="Honesty, built in"
+            note="Every figure on this desk names its method and base. Where the data cannot clear its own bar, the desk abstains, and the abstention is printed. Three of the gates, drawn."
+          />
           <CellGrid min={260}>
             <FigureCell
               figure={<FigGate />}
@@ -381,9 +373,9 @@ export default function AnalyticsPage() {
 
       {/* THE METHODS — the lab colophon: how every figure on this page is
           made, set as a dotted spec ledger (north-star grammar) */}
-      <section className="rail ray-methods">
-        <div className="ns-plate" style={{ paddingTop: 18 }}>
-          <span className="ns-kicker">Methods</span>
+      <section className="rail an-room ray-methods">
+        <div className="ns-plate">
+          <SecHead title="Methods" note="How every figure on this page is made." />
           <div>
             <div className="ns-ledger-row">
               <span className="k">Price movement</span>
@@ -437,12 +429,13 @@ function DeepPools({ activeKey, mktSet, marketStats }: {
 
   return (
     <div ref={ref} data-pools style={{ minHeight: POOLS_HOLD }}>
-      <div className="rail" style={{ paddingTop: 26 }}>
-        {/* no mark here — BookMark belongs to "The full book" head below;
-            one glyph, one room (the mark system's premise) */}
-        <div className="ns-plate" style={{ paddingTop: 18 }}>
-          <span className="ns-kicker">Every lot on the book</span>
-          <h2 className="ray-room-h">The deep pools</h2>
+      <div className="rail an-room">
+        <div className="ns-plate">
+          <SecHead
+            kicker="Every lot on the book"
+            title="The deep pools"
+            note="The panels that need every lot: the book&rsquo;s totals, the rankings, the top sales and how the market splits. They load as you reach them."
+          />
         </div>
       </div>
       {armed ? <DeepPoolsBody activeKey={activeKey} mktSet={mktSet} marketStats={marketStats} /> : (
@@ -505,7 +498,7 @@ function PoolsError() {
       <p style={{ fontSize: 14, color: 'var(--color-text-muted)', marginBottom: 20 }}>
         The sold archive didn&rsquo;t load. Check your connection and try again.
       </p>
-      <button className="ray-call-btn ray-call-btn-primary" onClick={() => { retryFullLoad(); retryArchiveLoad(); }}>
+      <button type="button" className="lx-pill lx-pill--ink" onClick={() => { retryFullLoad(); retryArchiveLoad(); }}>
         Retry
       </button>
     </div>

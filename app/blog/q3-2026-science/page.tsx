@@ -38,16 +38,16 @@ export default function Q3Science() {
         para: <>Found in 2021 on a ranch in Harding County, South Dakota, Gus is a single specimen: about 38 feet long, 12½ feet tall, 183 bone elements plus 30 of the 32 belly ribs, with roughly 82% of the skull present. Sotheby&rsquo;s estimated him at $20&ndash;30 million and he sold for <B>$50.13 million</B> &mdash; about double the estimate midpoint, and the highest price yet paid for a dinosaur at auction. That one lot is 80% of every dollar in our Q3 science tape. It is the story of the quarter, and it is also a problem for reading the quarter, so the sections below show the market twice: with him, and with him taken out.</>,
       }}
       topSales={[
-        { title: 'Tyrannosaurus rex, “Gus” — mounted skeleton, Hell Creek Formation', priceUsd: 50_130_000, house: "Sotheby's", date: '2026-07-14', maker: 'fossils' },
-        { title: 'Tyrannosaurus rex leg', priceUsd: 1_792_000, house: "Sotheby's", date: '2026-07-14', maker: 'fossils' },
-        { title: 'Allosaurus jaws with teeth — skull display', priceUsd: 1_536_000, house: "Sotheby's", date: '2026-07-14', maker: 'fossils' },
-        { title: 'Gryposaurus', priceUsd: 1_280_000, house: "Sotheby's", date: '2026-07-14', maker: 'fossils' },
-        { title: 'Apollo 11 — Duro felt-tip pen and Engine Arm circuit-breaker switch, flown to the lunar surface', priceUsd: 857_600, house: "Sotheby's", date: '2026-07-15', maker: 'space-exploration' },
-        { title: 'Fossil sea lilies — Jurassic display', priceUsd: 640_000, house: "Sotheby's", date: '2026-07-14', maker: 'fossils' },
-        { title: 'Apple-1 computer — the “Neumark” Apple-1 in a Smith-Corona typewriter case', priceUsd: 499_363, house: 'RR Auction', date: '2026-08-20', maker: 'science-tech' },
-        { title: 'Apple-1 computer', priceUsd: 409_600, house: "Sotheby's", date: '2026-07-15', maker: 'scientific-instruments' },
-        { title: 'Seymchan meteorite — monolithic centerpiece', priceUsd: 256_000, house: "Sotheby's", date: '2026-07-14', maker: 'meteorites' },
-        { title: 'Fossil palm frond', priceUsd: 217_600, house: "Sotheby's", date: '2026-07-14', maker: 'fossils' },
+        { title: 'Tyrannosaurus rex, “Gus” — mounted skeleton, Hell Creek Formation', priceUsd: 50_130_000, house: "Sotheby's", date: '2026-07-14', maker: 'fossils', id: 'sothebys-235794c7-b932-49e1-9f65-a60115d5e1cd' },
+        { title: 'Tyrannosaurus rex leg', priceUsd: 1_792_000, house: "Sotheby's", date: '2026-07-14', maker: 'fossils', id: 'sothebys-7b8f2031-cf3e-41d3-aad5-515b923d7158' },
+        { title: 'Allosaurus jaws with teeth — skull display', priceUsd: 1_536_000, house: "Sotheby's", date: '2026-07-14', maker: 'fossils', id: 'sothebys-9beb30dd-accd-4edf-a7c3-bc2bd095eace' },
+        { title: 'Gryposaurus', priceUsd: 1_280_000, house: "Sotheby's", date: '2026-07-14', maker: 'fossils', id: 'sothebys-9872ed2a-b947-4f53-b9a0-b24fe589788b' },
+        { title: 'Apollo 11 — Duro felt-tip pen and Engine Arm circuit-breaker switch, flown to the lunar surface', priceUsd: 857_600, house: "Sotheby's", date: '2026-07-15', maker: 'space-exploration', id: 'sothebys-ee61fd7e-980c-46b3-8878-e022fb02a1d9' },
+        { title: 'Fossil sea lilies — Jurassic display', priceUsd: 640_000, house: "Sotheby's", date: '2026-07-14', maker: 'fossils', id: 'sothebys-c0482302-c545-4577-91e0-3d1d1c8b1e4b' },
+        { title: 'Apple-1 computer — the “Neumark” Apple-1 in a Smith-Corona typewriter case', priceUsd: 499_363, house: 'RR Auction', date: '2026-08-20', maker: 'science-tech', id: 'rrauction-748-351632707484040' },
+        { title: 'Apple-1 computer', priceUsd: 409_600, house: "Sotheby's", date: '2026-07-15', maker: 'scientific-instruments', id: 'sothebys-820aa295-c002-4c56-bda4-1e8ffd225c0a' },
+        { title: 'Seymchan meteorite — monolithic centerpiece', priceUsd: 256_000, house: "Sotheby's", date: '2026-07-14', maker: 'meteorites', id: 'sothebys-df4f985e-7425-4760-b453-066dc895ba2d' },
+        { title: 'Fossil palm frond', priceUsd: 217_600, house: "Sotheby's", date: '2026-07-14', maker: 'fossils', id: 'sothebys-019eb381-7286-7d47-bdd4-0debccc191a4' },
       ]}
       movers={[
         { label: 'Fossils & Dinosaurs', chgPct: 79, n: 35, slug: 'fossils' },

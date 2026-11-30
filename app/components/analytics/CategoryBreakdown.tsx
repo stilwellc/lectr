@@ -77,7 +77,7 @@ export default function CategoryBreakdown({ allLots, data }: Props & { data?: { 
   if (categoryData.length === 0) return null;
 
   return (
-      <div className="glass glass-quiet" style={{
+      <div className="lx-card" style={{
         overflow: 'hidden',
         padding: '20px 8px 16px 0',
       }}>

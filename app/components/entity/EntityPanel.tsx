@@ -280,11 +280,11 @@ export default function EntityPanel({
 
       <div className="mkx-actions">
         {r.page ? (
-          <Link href={liveBookHref(r.page, search, { land: false })} className="ray-call-btn ray-call-btn-primary">
+          <Link href={liveBookHref(r.page, search, { land: false })} className="lx-pill lx-pill--ink">
             {r.kind === 'maker' ? 'Open the maker page' : r.kind === 'player' ? 'Open the player page' : 'Open the page'}
           </Link>
         ) : r.feed ? (
-          <Link href={liveBookHref(r.feed, search)} className="ray-call-btn ray-call-btn-primary">See every lot</Link>
+          <Link href={liveBookHref(r.feed, search)} className="lx-pill lx-pill--ink">See every lot</Link>
         ) : null}
         {r.canCompare && (
           <button type="button" className="mk-chip" data-on={isSel || undefined} onClick={() => onToggleCompare(r.id)}>

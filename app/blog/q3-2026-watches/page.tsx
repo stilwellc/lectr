@@ -127,6 +127,8 @@ export default function Q3Watches() {
       months="July–September"
       basis="sold"
       date="October 22, 2026"
+      asOf={asOf}
+      asOfNote="the index reads, refit nightly; the quarter’s totals are fixed"
       title="Watches in Q3: one Hong Kong weekend made the quarter"
       dek={dek}
       stats={[
@@ -154,16 +156,16 @@ export default function Q3Watches() {
           collector-shape Cartiers — Cheich, Crash, Pebble — are being bid like grand complications.</>,
       }}
       topSales={[
-        { title: 'Cartier — Cheich, a historically important and unique white gold wristwatch (c. 2010)', priceUsd: 3_394_560, house: "Sotheby's", date: '2026-09-18', maker: 'cartier' },
-        { title: 'Patek Philippe — ref. 5074R-018, possibly unique pink gold minute-repeating perpetual calendar, black dial, factory sealed', priceUsd: 1_474_560, house: "Sotheby's", date: '2026-09-19', maker: 'patek-philippe' },
-        { title: 'Patek Philippe — ref. 5016 “Second Series”, pink gold minute-repeating perpetual calendar tourbillon', priceUsd: 1_146_880, house: "Sotheby's", date: '2026-09-18', maker: 'patek-philippe' },
-        { title: 'Patek Philippe — ref. 2497, the last example made, yellow gold perpetual calendar (1963)', priceUsd: 1_064_960, house: "Sotheby's", date: '2026-09-18', maker: 'patek-philippe' },
-        { title: 'Audemars Piguet — Code 11.59 Grande Sonnerie Carillon Supersonnerie “Samurai”, unique pink gold, cloisonné enamel dial', priceUsd: 1_015_808, house: "Sotheby's", date: '2026-09-19', maker: 'audemars-piguet' },
-        { title: 'Patek Philippe — ref. 5531, pink gold minute-repeating world time with cloisonné enamel dial', priceUsd: 983_040, house: "Sotheby's", date: '2026-09-19', maker: 'patek-philippe' },
-        { title: 'Cartier — Crash ref. 2774, possibly unique white gold and sapphire-set wristwatch', priceUsd: 884_736, house: "Sotheby's", date: '2026-09-19', maker: 'cartier' },
-        { title: 'Patek Philippe — Nautilus ref. 5711/111P-001, platinum and sapphire-set', priceUsd: 827_392, house: "Sotheby's", date: '2026-09-18', maker: 'patek-philippe' },
-        { title: 'Patek Philippe — ref. 942/2, unique yellow gold grande sonnerie minute-repeating perpetual calendar split-seconds clock watch (1993)', priceUsd: 720_896, house: "Sotheby's", date: '2026-09-18', maker: 'patek-philippe' },
-        { title: 'Patek Philippe — ref. 5374, platinum minute-repeating perpetual calendar, black enamel dial', priceUsd: 688_128, house: "Sotheby's", date: '2026-09-18', maker: 'patek-philippe' },
+        { title: 'Cartier — Cheich, a historically important and unique white gold wristwatch (c. 2010)', priceUsd: 3_394_560, house: "Sotheby's", date: '2026-09-18', maker: 'cartier', id: 'sothebys-cf833d47-cbb3-4fe7-a9e0-e632f0127b63' },
+        { title: 'Patek Philippe — ref. 5074R-018, possibly unique pink gold minute-repeating perpetual calendar, black dial, factory sealed', priceUsd: 1_474_560, house: "Sotheby's", date: '2026-09-19', maker: 'patek-philippe', id: 'sothebys-01a01d23-b472-73d8-a99c-0d3322abf757' },
+        { title: 'Patek Philippe — ref. 5016 “Second Series”, pink gold minute-repeating perpetual calendar tourbillon', priceUsd: 1_146_880, house: "Sotheby's", date: '2026-09-18', maker: 'patek-philippe', id: 'sothebys-b2e114a1-5d9f-4bb6-bf3a-7a4f70dae548' },
+        { title: 'Patek Philippe — ref. 2497, the last example made, yellow gold perpetual calendar (1963)', priceUsd: 1_064_960, house: "Sotheby's", date: '2026-09-18', maker: 'patek-philippe', id: 'sothebys-684e48de-8881-442c-88db-d63ab77e934c' },
+        { title: 'Audemars Piguet — Code 11.59 Grande Sonnerie Carillon Supersonnerie “Samurai”, unique pink gold, cloisonné enamel dial', priceUsd: 1_015_808, house: "Sotheby's", date: '2026-09-19', maker: 'audemars-piguet', id: 'sothebys-fb732744-5eac-4369-bb8f-2d3fbcccd780' },
+        { title: 'Patek Philippe — ref. 5531, pink gold minute-repeating world time with cloisonné enamel dial', priceUsd: 983_040, house: "Sotheby's", date: '2026-09-19', maker: 'patek-philippe', id: 'sothebys-504e9b40-5dbb-4c30-8321-0c48b204cf49' },
+        { title: 'Cartier — Crash ref. 2774, possibly unique white gold and sapphire-set wristwatch', priceUsd: 884_736, house: "Sotheby's", date: '2026-09-19', maker: 'cartier', id: 'sothebys-9a65854e-33db-4a9c-892c-2324524533f9' },
+        { title: 'Patek Philippe — Nautilus ref. 5711/111P-001, platinum and sapphire-set', priceUsd: 827_392, house: "Sotheby's", date: '2026-09-18', maker: 'patek-philippe', id: 'sothebys-28dbec74-d87a-4e3f-af9c-7949ebd2415e' },
+        { title: 'Patek Philippe — ref. 942/2, unique yellow gold grande sonnerie minute-repeating perpetual calendar split-seconds clock watch (1993)', priceUsd: 720_896, house: "Sotheby's", date: '2026-09-18', maker: 'patek-philippe', id: 'sothebys-09e3c1b6-ac60-4e1d-8ee3-c18bb399f81f' },
+        { title: 'Patek Philippe — ref. 5374, platinum minute-repeating perpetual calendar, black enamel dial', priceUsd: 688_128, house: "Sotheby's", date: '2026-09-18', maker: 'patek-philippe', id: 'sothebys-2334ff91-f636-4c44-aad4-bd9a75983a74' },
       ]}
       moversHeader="Median sold vs estimate"
       movers={[

@@ -250,9 +250,9 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
           position: sticky;
           top: 0;
           z-index: 40;
-          background: var(--color-nav-bg);
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
+          /* (Nov 30) the bar is opaque at every width: page text ghosted
+             through the old translucent glass while it was pinned */
+          background: var(--color-bg);
           border-bottom: 1px solid var(--hairline);
           padding-block: 8px;
         }
@@ -270,7 +270,7 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
           flex: 0 0 auto;
           gap: 9px;
           font-family: var(--font-sans), sans-serif;
-          font-weight: 750;
+          font-weight: 500;
           font-size: 18px;
           line-height: 1;
           letter-spacing: -0.02em;
@@ -301,8 +301,8 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
              wordmark or a nav link ever would (the img used to absorb a 30px
              overflow and shrink to 9px) */
           .ray-artist-select-wrap {
-            flex: 0 1 clamp(200px, 22vw, 280px);
-            width: clamp(200px, 22vw, 280px);
+            flex: 0 1 clamp(210px, 24vw, 310px);
+            width: clamp(210px, 24vw, 310px);
             min-width: 150px;
             margin-left: auto;
           }
@@ -313,7 +313,9 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 8px 16px;
+          gap: 9px;
+          min-height: 40px;
+          padding: 8px 14px;
           color: var(--color-fg);
           font-family: var(--font-sans), sans-serif;
           font-size: 12.5px;
@@ -329,6 +331,16 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
             transform 120ms var(--ease-signature);
         }
         .ray-artist-select-btn:active { transform: scale(0.98); }
+        .ray-nav-find-ico { flex: none; width: 15px; height: 15px; color: var(--color-text-muted); }
+        .ray-nav-find-label {
+          flex: 1 1 auto;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          text-align: left;
+          color: var(--color-text-secondary);
+        }
         .ray-artist-dropdown-item {
           display: block;
           width: 100%;
@@ -359,14 +371,14 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
         .ray-artist-dropdown-item[data-active=true] {
           color: var(--color-fg);
           background: var(--color-hover-item);
-          font-weight: 600;
+          font-weight: 500;
         }
         .ray-artist-count {
           font-size: 12.5px;
-          font-weight: 600;
+          font-weight: 500;
           color: var(--color-bg);
           background: var(--color-fg);
-          border-radius: 100px;
+          border-radius: var(--r-pill, 999px);
           padding: 1px 7px;
           margin-left: 8px;
         }
@@ -376,9 +388,9 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
           padding: 8px 16px 4px;
           font-family: var(--font-sans), sans-serif;
           font-size: 12.5px;
-          font-weight: 600;
+          font-weight: 400;
           /* north star: sentence case, untracked (matches the de-slop layer) */
-          letter-spacing: 0.02em;
+          letter-spacing: 0;
           text-transform: none;
           color: var(--color-text-faint);
           border: none;
@@ -443,12 +455,12 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
             border: none;
             color: var(--color-fg);
             font-family: var(--font-sans), sans-serif;
-            font-size: 13.5px;
-            font-weight: 600;
-            letter-spacing: 0.02em;
+            font-size: 14px;
+            font-weight: 500;
+            letter-spacing: 0;
             cursor: pointer;
           }
-          .ray-nav-burger svg { width: 20px; height: 20px; }
+          .ray-nav-burger svg { width: 21px; height: 21px; }
         }
         /* Mobile maker finder — a full-screen sheet, portaled to body so it
            escapes the nav backdrop-filter. Large rows, a big search field,
@@ -486,7 +498,7 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
         .ray-maker-sheet-title {
           font-family: var(--font-sans), sans-serif;
           font-size: 17px;
-          font-weight: 700;
+          font-weight: 500;
           letter-spacing: -0.01em;
           color: var(--color-fg);
         }
@@ -496,10 +508,11 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
           color: var(--color-fg);
           font-family: var(--font-sans), sans-serif;
           font-size: 16px;
-          font-weight: 600;
+          font-weight: 500;
           padding: 8px 4px;
           margin: -8px -4px;
           min-height: 44px;
+          min-width: 44px;
           cursor: pointer;
         }
         .ray-maker-sheet .ray-artist-dropdown-filter {
@@ -565,10 +578,10 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
         .ray-maker-sheet-sub {
           padding: 18px 20px 4px;
           font-family: var(--font-sans), sans-serif;
-          font-size: 12px;
-          font-weight: 600;
-          letter-spacing: 0.02em;
-          color: var(--color-text-faint);
+          font-size: 13px;
+          font-weight: 400;
+          letter-spacing: 0;
+          color: var(--color-text-muted);
         }
       `}</style>
 
@@ -617,7 +630,14 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
           onClick={() => window.dispatchEvent(new Event(OPEN_CK_EVENT))}
           aria-haspopup="dialog"
         >
-          <span>Find a maker<span className="sr-only"> — search makers and past lots</span></span>
+          {/* (Nov 30) the field says what the palette searches — it read
+              "Find a maker" while the home card said "Search 1,264,352 lots"
+              for the same palette */}
+          <svg className="ray-nav-find-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+          <span className="ray-nav-find-label">Search lots, makers, references</span>
           <kbd className="ray-nav-kbd" aria-hidden="true">&#8984;K</kbd>
         </button>
         </div>
@@ -627,7 +647,7 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
             cluster on the right (this one carries the margin-left:auto). */}
         <button
           className="ray-nav-search"
-          aria-label="Search"
+          aria-label="Search lots, makers, references"
           aria-haspopup="dialog"
           onClick={() => window.dispatchEvent(new Event(OPEN_CK_EVENT))}
         >
@@ -733,7 +753,7 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
                             className="ray-artist-dropdown-item"
                     aria-expanded={showAll}
                     onClick={() => setShowAll(s => !s)}
-                    style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, color: 'var(--color-fg)' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 500, color: 'var(--color-fg)' }}
                   >
                     All makers{' '}
                     <Flick
@@ -749,7 +769,7 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
                   <button
                             className="ray-artist-dropdown-item"
                     onClick={() => navigate('/makers')}
-                    style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, color: 'var(--color-fg)' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 500, color: 'var(--color-fg)' }}
                   >
                     Browse all makers <Flick size={11} style={{ marginLeft: 0 }} />
                   </button>

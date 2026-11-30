@@ -13,7 +13,7 @@
  */
 import React from 'react';
 import type { MarketData } from '../../hooks/useRayData';
-import { GradeMark } from '../marks';
+import { FigHead } from './parts';
 
 const BAR_MAX = 72; // px — tallest bar (log scale)
 const BAR_MIN = 5;  // px — floor so the smallest rung still registers
@@ -21,10 +21,6 @@ const BAR_MIN = 5;  // px — floor so the smallest rung still registers
 const fmtMult = (m: number) => (m >= 10 ? m.toFixed(1) : m.toFixed(2));
 
 const CSS = `
-.ray-gl.ray-vm-card{padding:var(--card-pad)}
-.ray-gl .ray-vm-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
-.ray-gl .ray-vm-title{font-size:13.5px;font-weight:550;color:var(--color-fg)}
-.ray-gl .ray-vm-method{font-size:10.5px;color:var(--color-text-muted);text-align:right}
 .ray-gl-strip{display:grid;column-gap:10px;align-items:end;margin-top:4px}
 .ray-gl-rung{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
 .ray-gl-mult{font-family:var(--font-mono),monospace;font-size:17px;font-weight:500;letter-spacing:-0.5px;color:var(--color-fg);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -33,11 +29,10 @@ const CSS = `
 .ray-gl-barwrap{display:flex;align-items:flex-end;height:${BAR_MAX + 6}px;margin:6px 0 8px}
 .ray-gl-bar{width:14px;border-radius:2px 2px 0 0;background:var(--color-fg);opacity:0.7}
 .ray-gl-rung[data-fitted="false"] .ray-gl-bar{opacity:0.25}
-.ray-gl-grade{font-size:12.5px;font-weight:650;color:var(--color-fg)}
-.ray-gl-old{font-size:10.5px;color:var(--color-text-muted);margin-top:2px;white-space:nowrap}
+.ray-gl-grade{font-size:var(--t-data);font-weight:500;color:var(--color-fg)}
+.ray-gl-old{font-size:11px;color:var(--color-text-muted);margin-top:2px;white-space:nowrap}
 .ray-gl-old s{text-decoration-color:color-mix(in srgb,currentColor 60%,transparent)}
-.ray-gl-pairs{font-size:10px;color:var(--color-text-muted);font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap}
-.ray-gl-caption{font-size:10.5px;color:var(--color-text-muted);line-height:1.5;margin:12px 0 0}
+.ray-gl-pairs{font-size:11px;color:var(--color-text-muted);font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap}
 @media (max-width:520px){.ray-gl-strip{column-gap:6px}.ray-gl-mult{font-size:14px}.ray-gl-bar{width:10px}}
 `;
 
@@ -58,12 +53,13 @@ export default function GradeLadderPanel({ marketData }: { marketData: MarketDat
     : '';
 
   return (
-    <div className="ray-gl ray-vm ray-vm-card glass glass-quiet">
+    <figure className="ray-gl lx-figure">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <div className="ray-vm-head">
-        <span className="ray-vm-title"><span className="ray-sect-mark" aria-hidden><GradeMark size={16} /></span>The grade curve, measured</span>
-        <span className="ray-vm-method">card value multiple by grade · base {ladder.base} = 1.00 · log scale</span>
-      </div>
+      <FigHead title="The grade curve, measured">
+        What one grade is worth against another for the same card: the price multiple at each grade, with grade {ladder.base} as 1.00
+        {ladder.pairs != null && ladder.groups != null ? <>, measured on {ladder.pairs.toLocaleString()} pairs of sales across {ladder.groups.toLocaleString()} cards</> : null}.
+        Bar heights are on a log scale; each bar carries its own figure.
+      </FigHead>
       <div className="ray-gl-strip" style={{ gridTemplateColumns: `repeat(${rungs.length}, 1fr)` }}>
         {rungs.map(r => (
           <div key={r.grade} className="ray-gl-rung" data-fitted={r.fitted}>
@@ -81,9 +77,9 @@ export default function GradeLadderPanel({ marketData }: { marketData: MarketDat
           </div>
         ))}
       </div>
-      <p className="ray-gl-caption">
-        within-card paired log-ratios, base grade {ladder.base} = 1.00{pairsLabel} · replaced the hand-set constants (holdout &minus;6.4% median error)
+      <p className="lx-figure-cap">
+        Within-card paired log-ratios, base grade {ladder.base} = 1.00{pairsLabel} · replaced the hand-set constants (holdout &minus;6.4% median error).
       </p>
-    </div>
+    </figure>
   );
 }

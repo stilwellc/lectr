@@ -3,11 +3,11 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AuctionLot, TopSaleRow } from '../../types';
-import { formatDate, formatPrice, houseColors, craftTitle, overEstimatePct, toneOf, fmtSignedPct } from '../../utils';
+import { formatDate, houseColors, craftTitle, overEstimatePct, toneOf, fmtSignedPct } from '../../utils';
 import { Market } from '../../constants';
 import { makerLineOf } from '../../lib/lot-labels';
 import type { MarketSeriesJson } from '../../hooks/useRayData';
-import { SalesMark } from '../marks';
+import { SecHead, fmtMoney3 } from './parts';
 
 interface Props {
   allLots: AuctionLot[];
@@ -47,7 +47,9 @@ export default function TopSales({ allLots, market, series }: Props) {
   return (
     <section className="ray-top-sales rail" data-open={open}>
       <style>{`
-        .ray-top-sales { padding-block: 40px 48px; }
+        .ray-top-sales { padding-block: var(--s-7) 0; }
+        /* a link is ink, hover and all (gold is for FIG. marks only) */
+        .ray-top-sales .ray-maker-link:hover, .ray-top-sales .ray-maker-link:focus-visible { color: var(--color-fg); text-decoration: underline; text-underline-offset: 3px; }
         .ray-top-row {
           transition: background var(--duration-fast) var(--ease-signature);
         }
@@ -77,7 +79,7 @@ export default function TopSales({ allLots, market, series }: Props) {
           cursor: pointer;
           text-align: left;
         }
-        .ray-disc-t { font-size: 15px; font-weight: 550; letter-spacing: -0.01em; }
+        .ray-disc-t { font-size: var(--t-body); font-weight: 500; }
         .ray-disc-stat {
           font-family: var(--font-mono), monospace;
           font-size: 11.5px; color: var(--color-text-muted);
@@ -93,7 +95,8 @@ export default function TopSales({ allLots, market, series }: Props) {
           .ray-disc { display: flex; }
           .ray-top-body[data-open=false] { display: none; }
           /* the disclosure header owns the title on mobile */
-          .ray-top-body h2 { display: none; }
+          .ray-top-body .lx-h2, .ray-top-body .lx-kicker { display: none; }
+          .ray-top-body .lx-sec-head { border-bottom: 0; padding-bottom: 0; }
           .ray-top-body { margin-top: 16px; }
         }
       `}</style>
@@ -106,32 +109,21 @@ export default function TopSales({ allLots, market, series }: Props) {
         onClick={() => setOpen(o => !o)}
       >
         <span className="ray-disc-t">Top sales</span>
-        <span className="ray-disc-stat">top {formatPrice(topSales[0].priceUsd || 0)}</span>
+        <span className="ray-disc-stat">highest {fmtMoney3(topSales[0].priceUsd || 0)}</span>
         <svg className="ray-disc-chev" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
           <path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
 
       <div className="ray-top-body" id="ray-topsales-body" data-open={open}>
-      <div style={{ marginBottom: 20, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <h2 style={{
-          margin: 0,
-          fontFamily: 'var(--font-sans), sans-serif',
-          fontSize: 30,
-          fontWeight: 340,
-          letterSpacing: '-0.02em',
-          lineHeight: 1.12,
-        }}>
-          <span className="ray-sect-mark" aria-hidden><SalesMark size={18} /></span>Top <span style={{ fontStyle: 'normal', color: 'var(--color-fg)' }}>sales</span>
-        </h2>
-        <span style={{ fontSize: 12, color: 'var(--color-text-faint)' }}>
-          top {topSales.length} · ranked over {fromCorpus ? 'the full corpus' : 'the loaded lots'} · % over est. is the all-in price vs. the estimate mid
-        </span>
-      </div>
+      <SecHead
+        title="Top sales"
+        note={<>The {topSales.length} highest prices paid, ranked over {fromCorpus ? 'the full corpus' : 'the loaded lots'}. Price is the published sold price in US dollars; &ldquo;vs estimate&rdquo; is that price against the estimate midpoint.</>}
+      />
 
       {/* Glass frame; the table keeps its natural min width and scrolls
           inside the inner wrapper instead of widening the page. */}
-      <div className="glass glass-quiet" style={{ overflow: 'hidden' }}>
+      <div className="lx-card" style={{ overflow: 'hidden', padding: 0 }}>
         <div style={{
           overflowX: 'auto',
           WebkitOverflowScrolling: 'touch',
@@ -140,48 +132,48 @@ export default function TopSales({ allLots, market, series }: Props) {
           <thead>
             <tr>
               <th style={{
-                fontSize: 12, letterSpacing: '-0.01em', textTransform: 'none',
-                color: 'var(--color-text-faint)', fontWeight: 500,
-                padding: '14px 16px 10px', textAlign: 'left', width: 40,
+                fontSize: 12.5, letterSpacing: 0, textTransform: 'none',
+                color: 'var(--color-text-muted)', fontWeight: 400,
+                padding: '14px 16px 10px', textAlign: 'left', width: 56,
                 borderBottom: '1px solid var(--color-border)',
               }}>
-                #
+                Rank
               </th>
               <th style={{
-                fontSize: 12, letterSpacing: '-0.01em', textTransform: 'none',
-                color: 'var(--color-text-faint)', fontWeight: 500,
+                fontSize: 12.5, letterSpacing: 0, textTransform: 'none',
+                color: 'var(--color-text-muted)', fontWeight: 400,
                 padding: '14px 16px 10px', textAlign: 'left',
                 borderBottom: '1px solid var(--color-border)',
               }}>
                 Lot
               </th>
               <th style={{
-                fontSize: 12, letterSpacing: '-0.01em', textTransform: 'none',
-                color: 'var(--color-text-faint)', fontWeight: 500,
+                fontSize: 12.5, letterSpacing: 0, textTransform: 'none',
+                color: 'var(--color-text-muted)', fontWeight: 400,
                 padding: '14px 16px 10px', textAlign: 'right',
                 borderBottom: '1px solid var(--color-border)',
               }}>
                 Price
               </th>
               <th style={{
-                fontSize: 12, letterSpacing: '-0.01em', textTransform: 'none',
-                color: 'var(--color-text-faint)', fontWeight: 500,
+                fontSize: 12.5, letterSpacing: 0, textTransform: 'none',
+                color: 'var(--color-text-muted)', fontWeight: 400,
                 padding: '14px 16px 10px', textAlign: 'right',
                 borderBottom: '1px solid var(--color-border)',
               }}>
-                % over est.
+                vs estimate
               </th>
               <th className="ray-top-hide-mobile" style={{
-                fontSize: 12, letterSpacing: '-0.01em', textTransform: 'none',
-                color: 'var(--color-text-faint)', fontWeight: 500,
+                fontSize: 12.5, letterSpacing: 0, textTransform: 'none',
+                color: 'var(--color-text-muted)', fontWeight: 400,
                 padding: '14px 16px 10px', textAlign: 'left',
                 borderBottom: '1px solid var(--color-border)',
               }}>
                 House
               </th>
               <th className="ray-top-hide-mobile" style={{
-                fontSize: 12, letterSpacing: '-0.01em', textTransform: 'none',
-                color: 'var(--color-text-faint)', fontWeight: 500,
+                fontSize: 12.5, letterSpacing: 0, textTransform: 'none',
+                color: 'var(--color-text-muted)', fontWeight: 400,
                 padding: '14px 16px 10px', textAlign: 'right',
                 borderBottom: '1px solid var(--color-border)',
               }}>
@@ -244,7 +236,7 @@ export default function TopSales({ allLots, market, series }: Props) {
                     whiteSpace: 'nowrap',
                     fontVariantNumeric: 'tabular-nums',
                   }}>
-                    {formatPrice(lot.priceUsd || 0)}
+                    {fmtMoney3(lot.priceUsd || 0)}
                   </td>
                   <td className="ray-top-td" style={{
                     textAlign: 'right',
@@ -301,23 +293,7 @@ export default function TopSales({ allLots, market, series }: Props) {
       </div>
       {!expanded && topSales.length > COLLAPSED_ROWS && (
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 20 }}>
-          <button
-            onClick={() => setExpanded(true)}
-            style={{
-              background: 'none',
-              border: '1px solid var(--color-border)',
-              borderRadius: 100,
-              padding: '10px 32px',
-              fontSize: 12,
-              letterSpacing: '-0.01em',
-              textTransform: 'none',
-              color: 'var(--color-text-muted)',
-              fontWeight: 500,
-              cursor: 'pointer',
-              fontFamily: 'var(--font-sans), sans-serif',
-              transition: 'border-color var(--duration-fast) var(--ease-signature)',
-            }}
-          >
+          <button type="button" className="lx-pill lx-pill--sm" onClick={() => setExpanded(true)}>
             Show all {topSales.length}
           </button>
         </div>

@@ -14,6 +14,11 @@
  *                 graded; until then the cell is what it is: "Record", the
  *                 settled watches' median vs estimate (R4#2, R1#1)
  *
+ * THE LEAD (Nov 30 2026): the row opens on the cell that answers "what needs
+ * me today" — Needs you on a desk with watches (then Next hammer, Watching,
+ * Your calls), Next hammer on a desk of picks. An empty cell says so in words
+ * ("None settled yet"), never a bare dash.
+ *
  * Every number is the provider's or the week's (summary / record /
  * planWeek / gradeDesk — the same figures the sub-line, Watching, Your week
  * and Your edge print; nothing is re-derived here).
@@ -56,8 +61,11 @@ import type { AuctionLot } from '../../types';
 
 const lamp = (v: number) => (v > 0 ? 'var(--color-up)' : v < 0 ? 'var(--color-down-text)' : 'var(--color-fg)');
 
-function Cell({ k, v, note, body, href, tone, tap, children }: {
+function Cell({ k, v, note, body, href, tone, tap, lead, children }: {
   k: string; v: React.ReactNode; note?: React.ReactNode; body: React.ReactNode; href?: string;
+  /** THE LEAD (Nov 30): the cell that answers "what needs me today" — first in
+   *  the row, wider, its figure at the system's lead size (styles/rooms.css) */
+  lead?: boolean;
   /** the value's ink — a signed read only (lamp law) */
   tone?: string;
   /** a cold cell IS its tap: the value is the action's words, not a figure */
@@ -72,11 +80,12 @@ function Cell({ k, v, note, body, href, tone, tap, children }: {
       {children}
     </>
   );
+  const ld = lead || undefined;
   return href
     ? (href.startsWith('#')
-        ? <a className="ck-ccell" href={href} onClick={e => { e.preventDefault(); jump(href.slice(1)); }}>{inner}</a>
-        : <Link className="ck-ccell" href={href}>{inner}</Link>)
-    : <div className="ck-ccell">{inner}</div>;
+        ? <a className="ck-ccell" data-lead={ld} href={href} onClick={e => { e.preventDefault(); jump(href.slice(1)); }}>{inner}</a>
+        : <Link className="ck-ccell" data-lead={ld} href={href}>{inner}</Link>)
+    : <div className="ck-ccell" data-lead={ld}>{inner}</div>;
 }
 
 /** the lot line a Next-hammer cell prints: who · title, the estimate / house under it.
@@ -213,20 +222,23 @@ export default function Cockpit() {
   const ny = needsYouOf(upcoming, id => desk.metaFor(id)?.maxUsd, i.unclaimedWins, desk.now);
   const needs = ny.n;
   const needsHref = overMax > 0 ? '#watching' : summary.closesToday > 0 ? '#today' : i.todayShows ? '#results' : '#settled';
+  // a bid past your own ceiling is the one fact here that is bad for the
+  // reader (red, the owner's rule); the rest are counts and stay ink
   const needsFacts = [
-    overMax > 0 ? `${overMax} ${overMax === 1 ? 'bid' : 'bids'} past your max` : null,
-    summary.closesToday > 0 ? `${summary.closesToday} ${summary.closesToday === 1 ? 'closes' : 'close'} today` : null,
-    i.unclaimedWins > 0 ? `${i.unclaimedWins} ${i.unclaimedWins === 1 ? 'result' : 'results'} to confirm` : null,
-    ny.closedEarlierToday > 0 ? `${ny.closedEarlierToday} closed earlier today · results pending` : null,
-  ].filter(Boolean) as string[];
+    overMax > 0 ? { text: `${overMax} ${overMax === 1 ? 'bid' : 'bids'} past your max`, bad: true } : null,
+    summary.closesToday > 0 ? { text: `${summary.closesToday} ${summary.closesToday === 1 ? 'closes' : 'close'} today`, bad: false } : null,
+    i.unclaimedWins > 0 ? { text: `${i.unclaimedWins} ${i.unclaimedWins === 1 ? 'result' : 'results'} to confirm`, bad: false } : null,
+    ny.closedEarlierToday > 0 ? { text: `${ny.closedEarlierToday} closed earlier today · results pending`, bad: false } : null,
+  ].filter(Boolean) as { text: string; bad: boolean }[];
   const showNeeds = live || needs > 0 || ny.closedEarlierToday > 0;
   const nCells = cold ? 3 : showNeeds ? 4 : 3;
+  // THE LEAD CELL (Nov 30): what needs the reader today leads the row — the
+  // Needs-you count on a desk with watches, the next hammer on a desk of
+  // picks. A cold desk has no figure to lead with: its three cells are taps.
+  const leadIs: 'needs' | 'next' | null = cold ? null : showNeeds ? 'needs' : 'next';
 
-  return (
-    <div className="ck-cockpit" data-cold={cold || undefined} data-live={picksOnly ? 'picks' : undefined} aria-label="Your desk at a glance">
-      <div className="ck-ccells" data-n={nCells}>
-        {/* 1 · WATCHING — the lots on the block and what they add to */}
-        {cold ? (
+  // 1 · WATCHING — the lots on the block and what they add to
+  const watchingCell = cold ? (
           <Cell k="Watching" tap v={<>Watch a lot <span aria-hidden>›</span></>} href="#for-you"
             body="Bookmark any lot on lectr — the picks under For you have the button — and its estimate counts here to the hammer, with the engine’s read beside it." />
         ) : picksOnly ? (
@@ -246,25 +258,25 @@ export default function Cockpit() {
             body={<>
               <span>{fmtFace(summary.totalEst)} at estimate midpoint</span>
               <span>{summary.priced} of {upcoming.length} priced{summary.oneSided > 0 && <> · {summary.oneSided} from one bound, not summed</>}</span>
-              {summary.flagged > 0 && <span><b>{summary.flagged} below market</b></span>}
+              {summary.flagged > 0 && <span><b style={{ color: 'var(--color-up)' }}>{summary.flagged} below market</b></span>}
             </>}
             href="#watching" />
         ) : (
           <Cell k="Watching"
-            v={upcoming.length > 0 ? upcoming.length.toLocaleString() : '—'}
+            v={upcoming.length > 0 ? upcoming.length.toLocaleString() : <span className="ck-ccell-vword">None live</span>}
             note={upcoming.length > 0 ? (upcoming.length === 1 ? 'live lot' : 'live lots') : null}
             body={upcoming.length === 0
               ? 'Nothing live on the block — your settled watches are judged under Your record.'
-              : <><span>{upcoming.length === 1 ? 'no two-sided estimate' : 'no two-sided estimates to sum'}</span>{summary.flagged > 0 && <span><b>{summary.flagged} below market</b></span>}</>}
+              : <><span>{upcoming.length === 1 ? 'no two-sided estimate' : 'no two-sided estimates to sum'}</span>{summary.flagged > 0 && <span><b style={{ color: 'var(--color-up)' }}>{summary.flagged} below market</b></span>}</>}
             href={upcoming.length > 0 ? '#watching' : undefined} />
-        )}
+        );
 
-        {/* 2 · NEXT HAMMER — the soonest closing watch (else pick / your name), counting down */}
-        {cold ? (
+  // 2 · NEXT HAMMER — the soonest closing watch (else pick / your name), counting down
+  const nextCell = cold ? (
           <Cell k="Next hammer" tap v={<>Tonight&rsquo;s closers <span aria-hidden>›</span></>} href="/value?sort=closing"
             body="Your soonest closing watch counts down here, with the engine’s max bid and the gap to its projected close. Until you watch one: what closes on the block tonight." />
         ) : (
-          <Cell k="Next hammer"
+          <Cell k="Next hammer" lead={leadIs === 'next'}
             // (pass 6) a phone's cell prints the time alone — "10:00 PM · in 4h 0m"
             // overflowed the 90px cell into Needs you; the countdown rides the
             // next-lot line under the cells (ck-cockpit-next). A day word wraps.
@@ -272,7 +284,7 @@ export default function Cockpit() {
               ? (nextDays === 0 && next.saleDateTime
                   ? <><span className="ck-ccell-vwide"><CloseClock iso={next.saleDateTime} windowHours={24} /></span><span className="ck-ccell-vphone"><CloseClock iso={next.saleDateTime} windowHours={24} tail={false} /></span></>
                   : <span className="ck-ccell-vword">{hammerWord(nextDays)}</span>)
-              : '—'}
+              : <span className="ck-ccell-vword">None scheduled</span>}
             note={next
               ? <>{nextKind && nextKind !== 'watch' ? KIND_WORD[nextKind] : 'your watch'}{!(nextDays === 0 && next.saleDateTime) && next.saleDateTime ? <span className="ck-ccell-clock"><CloseClock iso={next.saleDateTime} windowHours={48} /></span> : null}</>
               : null}
@@ -291,19 +303,22 @@ export default function Cockpit() {
             href={next ? `/lot?id=${encodeURIComponent(next.id)}` : undefined}>
             {next && <DecisionLine lot={next} estimate={false} when={false} abstain="quiet" className="ck-ccell-decision" />}
           </Cell>
-        )}
+        );
 
-        {/* 3 · NEEDS YOU — what waits on the reader, counted once, with its home */}
-        {!cold && showNeeds && (
-          <Cell k="Needs you"
-            v={needs > 0 ? needs.toLocaleString() : '0'}
-            note={needs === 0 ? 'all clear' : 'waiting on you'}
-            body={needsFacts.length ? needsFacts.map(f => <span key={f}>{f}</span>) : 'No bid past your max, nothing of yours closing today, no result waiting on you.'}
+  // 3 · NEEDS YOU — what waits on the reader, counted once, with its home
+  const needsCell = !cold && showNeeds ? (
+          <Cell k="Needs you" lead
+            // nothing waiting is said in words, never a bare 0
+            v={needs > 0 ? needs.toLocaleString() : <span className="ck-ccell-vword">All clear</span>}
+            note={needs > 0 ? 'waiting on you today' : null}
+            body={needsFacts.length
+              ? needsFacts.map(f => <span key={f.text} className={f.bad ? 'is-bad' : undefined}>{f.text}</span>)
+              : 'No bid past your max, nothing of yours closing today, no result waiting on you.'}
             href={needs > 0 ? needsHref : undefined} />
-        )}
+        ) : null;
 
-        {/* 4 · YOUR EDGE — your calls graded (edge.ts); else the settled record, named as such */}
-        {cold ? (
+  // 4 · YOUR EDGE — your calls graded (edge.ts); else the settled record, named as such
+  const callsCell = cold ? (
           <Cell k="Your calls" tap v={<>The engine&rsquo;s record <span aria-hidden>›</span></>} href="/receipts"
             body="Every watch that settles is judged against its estimate — your eye, measured, call by call. Until then: how the engine’s own calls have done." />
         ) : edge && edge.n > 0 ? (
@@ -317,7 +332,7 @@ export default function Cockpit() {
               : (edge.n === 1 ? 'call graded' : 'calls graded')}
             body={<>
               <span>{edge.n} {edge.n === 1 ? 'call' : 'calls'} graded against the hammer</span>
-              <span>{hits} of {edge.n} within ±{EDGE_HIT_PCT}%{edge.streak.current >= 2 && <> · <b>{edge.streak.current} hits in a row</b>{edge.streak.provisional > 0 && <> ({edge.streak.provisional} provisional)</>}</>}</span>
+              <span>{hits} of {edge.n} within ±{EDGE_HIT_PCT}%{edge.streak.current >= 2 && <> · <b style={{ color: 'var(--color-up)' }}>{edge.streak.current} hits in a row</b>{edge.streak.provisional > 0 && <> ({edge.streak.provisional} provisional)</>}</>}</span>
             </>}
             href="#edge" />
         ) : record && record.med != null ? (
@@ -331,13 +346,31 @@ export default function Cockpit() {
             </>}
             href="#record" />
         ) : (
-          <Cell k="Your calls" v="—"
+          <Cell k="Your calls" v={<span className="ck-ccell-vword">None settled yet</span>}
             body={desk.saved.length > 0
               ? 'Grades once a watch settles with a published price against an estimate.'
               : 'Every watch that settles is judged against its estimate — your eye, measured, call by call.'}
             href={desk.saved.length > 0 ? '#edge' : undefined} />
-        )}
+        );
+
+  return (
+    <div className="ck-cockpit" data-cold={cold || undefined} data-live={picksOnly ? 'picks' : undefined} aria-label="Your desk at a glance">
+      <div className="ck-ccells" data-n={nCells} data-lead={leadIs ?? undefined}>
+        {/* the lead first, then the order a collector reads: what closes next,
+            what is on the block, how the calls have done */}
+        {leadIs === 'needs' ? <>{needsCell}{nextCell}{watchingCell}{callsCell}</>
+          : leadIs === 'next' ? <>{nextCell}{watchingCell}{callsCell}</>
+          : <>{watchingCell}{nextCell}{callsCell}</>}
       </div>
+
+      {/* phone: the lead's facts ride as one line under the folded cells (the
+          cell bodies are hidden at 390 — the count alone said too little) */}
+      {needs > 0 && needsFacts.length > 0 && (
+        <a className="dkx-needsline" href={needsHref} onClick={e => { e.preventDefault(); jump(needsHref.slice(1)); }}>
+          {needsFacts.map((f, n) => <span key={f.text} className={f.bad ? 'is-bad' : undefined}>{n > 0 ? ' · ' : ''}{f.text}</span>)}
+          <span aria-hidden> →</span>
+        </a>
+      )}
 
       {/* phone (≤639): the cells fold to one row of label · figure; the
           Next-hammer lot and its decision line ride as one line under them

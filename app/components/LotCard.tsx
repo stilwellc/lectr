@@ -55,6 +55,13 @@ export function lotSignal(lot: AuctionLot, _allLots?: readonly AuctionLot[]): Lo
   return liveSignalOf(lot);
 }
 
+/** THE CALL IN WORDS (lectr-system `.lx-signal`): the engine's own magnitude
+ *  (lot-face call.text — never re-derived here), then which side of its comps
+ *  the ask sits on. "2.1× under comps" reads green, "−27% over comps" red. */
+export function signalWords(magnitude: string, label: string): string {
+  return `${magnitude} ${label === 'Below Market' ? 'under comps' : 'over comps'}`;
+}
+
 /** Confidence as a compact meter: filled dots out of four. */
 export function confidenceMeter(c?: string): { dots: string; word: string } {
   switch (c) {
@@ -85,6 +92,9 @@ const LOT_CARD_CSS = `
   .ray-lot-card .ray-save-btn { width: 32px; height: 32px; }
   .ray-lot-maker { position: relative; z-index: 2; }
   .ray-lot-maker:hover { text-decoration: underline; }
+  /* the call: the system chip with words, then its basis in one quiet line */
+  .ray-lot-sig { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; margin-bottom: 8px; }
+  .ray-lot-sig-ctx { font-size: var(--t-cap, 12.5px); line-height: 1.4; color: var(--color-text-muted); }
   @media (max-width: 900px) {
     /* compact mobile card: shorter image, 44px touch target on save */
     .ray-lot-img { height: 140px; }
@@ -255,7 +265,7 @@ function LotCard({
         border: 'none',
         padding: 0,
         cursor: 'pointer',
-        borderRadius: 18,
+        borderRadius: 'var(--r-card)',
       }}
     />
   ) : safeHref(lot.url) ? (
@@ -268,7 +278,7 @@ function LotCard({
         position: 'absolute',
         inset: 0,
         zIndex: 1,
-        borderRadius: 18,
+        borderRadius: 'var(--r-card)',
       }}
     />
   ) : null; // faulted URL: the card still reads, it just isn't a dead link
@@ -298,7 +308,7 @@ function LotCard({
               href={maker?.href ?? makerHref(lot.artist)}
               className="ray-lot-maker"
               onClick={e => e.stopPropagation()}
-              style={{ fontSize: 14, letterSpacing: '-0.01em', color: 'var(--color-fg)', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}
+              style={{ fontSize: 14, letterSpacing: '-0.01em', color: 'var(--color-fg)', fontWeight: 500, textDecoration: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}
             >
               {makerLabel}
             </Link>
@@ -307,8 +317,8 @@ function LotCard({
             <span className="ray-lot-title" style={{
               fontFamily: 'var(--font-sans), sans-serif',
               fontSize: showArtist ? 13 : 14,
-              fontWeight: showArtist ? 400 : 600,
-              color: showArtist ? 'var(--color-text-muted)' : 'var(--color-fg)',
+              fontWeight: showArtist ? 400 : 500,
+              color: showArtist ? 'var(--color-text-secondary)' : 'var(--color-fg)',
               letterSpacing: '-0.01em',
               lineHeight: 1.4,
               overflow: 'hidden',
@@ -320,7 +330,7 @@ function LotCard({
             </span>
           )}
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--color-text-faint)', letterSpacing: '-0.01em', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div style={{ fontSize: 12.5, color: 'var(--color-text-muted)', letterSpacing: 0, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {isNewToday && <span className="ray-newchip" style={{ marginRight: 6 }}>New today</span>}
           {lot.auctionHouse}
           {catLabel ? ` · ${catLabel}` : ''}
@@ -344,11 +354,10 @@ function LotCard({
       </div>
       <div style={{ flexShrink: 0, textAlign: 'right', zIndex: 'auto' }}>
         {buySignal && (
-          <div className="ray-sigrow" data-tone={buySignal.label === 'Below Market' ? 'up' : 'down'} style={{ margin: 0, justifyContent: 'flex-end' }}>
-            <span className="ray-sigrow-pct">
-              {lotFace(lot).call?.text ?? signalMagnitude(buySignal.label, buySignal.pct)}
-            </span>
-          </div>
+          // (Nov 30) the call is the system chip, with words, above the price
+          <span className={`lx-signal ${buySignal.label === 'Below Market' ? 'is-good' : 'is-bad'}`} style={{ marginBottom: 4 }}>
+            {signalWords(lotFace(lot).call?.text ?? signalMagnitude(buySignal.label, buySignal.pct), buySignal.label)}
+          </span>
         )}
         {cardComp && (
           <div
@@ -383,12 +392,14 @@ function LotCard({
             justifyContent: 'center',
             background: saved ? 'var(--color-fg)' : 'var(--color-bg-elevated)',
             border: 'none',
-            borderRadius: 100,
+            borderRadius: 'var(--r-pill)',
             cursor: 'pointer',
             padding: 0,
             zIndex: 2,
           }}
           aria-label={saved ? 'Remove from saved' : 'Save lot'}
+          data-lx-tip={saved ? 'Saved' : 'Save lot'}
+          data-lx-tip-side="left"
         >
           <svg width="12" height="14" viewBox="0 0 12 14" fill="none" aria-hidden="true">
             <path
@@ -485,12 +496,14 @@ function LotCard({
               justifyContent: 'center',
               background: saved ? 'var(--color-fg)' : 'rgba(0,0,0,0.5)',
               border: 'none',
-              borderRadius: 100,
+              borderRadius: 'var(--r-pill)',
               cursor: 'pointer',
               padding: 0,
               zIndex: 2,
             }}
             aria-label={saved ? 'Remove from saved' : 'Save lot'}
+            data-lx-tip={saved ? 'Saved' : 'Save lot'}
+            data-lx-tip-side="left"
           >
             <svg width="12" height="14" viewBox="0 0 12 14" fill="none" aria-hidden="true">
               <path
@@ -520,7 +533,7 @@ function LotCard({
                 fontSize: 15,
                 letterSpacing: '-0.01em',
                 color: 'var(--color-fg)',
-                fontWeight: 600,
+                fontWeight: 500,
                 textDecoration: 'none',
               }}
             >
@@ -532,8 +545,8 @@ function LotCard({
           <h3 className="ray-lot-title" style={{
             fontFamily: 'var(--font-sans), sans-serif',
             fontSize: showArtist ? 14 : 15,
-            fontWeight: showArtist ? 400 : 600,
-            color: showArtist ? 'var(--color-text-muted)' : 'var(--color-fg)',
+            fontWeight: showArtist ? 400 : 500,
+            color: showArtist ? 'var(--color-text-secondary)' : 'var(--color-fg)',
             letterSpacing: '-0.01em',
             margin: '0 0 3px',
             lineHeight: 1.4,
@@ -542,7 +555,7 @@ function LotCard({
             {titleText}
           </h3>
         )}
-        <div style={{ fontSize: 13.5, color: 'var(--color-text-faint)', letterSpacing: '-0.01em', marginBottom: 10 }}>
+        <div style={{ fontSize: 12.5, color: 'var(--color-text-muted)', letterSpacing: 0, marginBottom: 10 }}>
           {lot.auctionHouse}
           {catLabel ? ` · ${catLabel}` : ''}
           {isPastPending
@@ -552,7 +565,7 @@ function LotCard({
             : <> · {isUpcoming ? 'hammers ' : ''}{formatDate(closeDayOf(lot))}{isUpcoming && lot.saleDateTime && <CloseClock iso={lot.saleDateTime} windowHours={24} prefix=" · " />}{isUpcoming && lot.overlayAt && <> · <LiveStamp iso={lot.overlayAt} /></>}</>}
         </div>
         {note && (
-          <div style={{ fontSize: 12.5, color: 'var(--color-text-secondary)', letterSpacing: '-0.01em', marginTop: -4, marginBottom: 10, ...(onNote ? { position: 'relative' as const, zIndex: 2 } : null) }}>
+          <div style={{ fontSize: 12.5, color: 'var(--color-text-muted)', letterSpacing: 0, marginTop: -4, marginBottom: 10, ...(onNote ? { position: 'relative' as const, zIndex: 2 } : null) }}>
             {onNote ? (
               <button
                 type="button"
@@ -568,21 +581,17 @@ function LotCard({
         <div style={{ marginTop: 'auto' }}>
           {/* The intelligence leads — the number IS the card's rank. */}
           {buySignal && (
-            <div className="ray-sigrow" data-tone={buySignal.label === 'Below Market' ? 'up' : 'down'}>
-              <span className="ray-sigrow-pct">
-                {lotFace(lot).call?.text ?? signalMagnitude(buySignal.label, buySignal.pct)}
+            // (Nov 30) the system chip, in words; its basis and confidence
+            // in one quiet line under it (the dots are spelled out)
+            <div className="ray-lot-sig">
+              <span className={`lx-signal ${buySignal.label === 'Below Market' ? 'is-good' : 'is-bad'}`}>
+                {signalWords(lotFace(lot).call?.text ?? signalMagnitude(buySignal.label, buySignal.pct), buySignal.label)}
               </span>
-              <span className="ray-sigrow-ctx">
+              <span className="ray-lot-sig-ctx">
                 {buySignal.kind === 'edition'
-                  ? <>this edition&rsquo;s sales run {buySignal.label === 'Below Market' ? 'over' : 'under'} the ask · {buySignal.basis} sales</>
+                  ? <>{buySignal.basis} sales of this edition</>
                   : <>comps median vs ask · {buySignal.basis} {(buySignal.form ? (FORM_LABEL as Record<string, string>)[buySignal.form] : null) || 'comps'}</>}
-                <span
-                  className="ray-sigrow-dots"
-                  title={`${confidenceMeter(buySignal.confidence).word} confidence`}
-                  aria-label={`${confidenceMeter(buySignal.confidence).word} confidence`}
-                >
-                  {confidenceMeter(buySignal.confidence).dots}
-                </span>
+                {' · '}{confidenceMeter(buySignal.confidence).word} confidence
               </span>
             </div>
           )}

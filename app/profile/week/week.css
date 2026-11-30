@@ -86,7 +86,8 @@
 /* an overlap: the word, in ink, then the partners — a fact to plan around, not a loss */
 .ck-week-conflict.dk-meta-fact { white-space: normal; color: var(--color-text-secondary); }
 .ck-week-conflict b { font-weight: 500; color: var(--color-fg); }
-.ck-week-conflict-word { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-fg); font-weight: 600; }
+/* (Nov 30) a sentence-case label: no tracked capitals anywhere on the desk */
+.ck-week-conflict-word { font-size: 12.5px; letter-spacing: 0; text-transform: none; color: var(--color-fg); font-weight: 600; }
 .ck-week-namesrule { display: flex; align-items: center; gap: 10px; padding: 14px 2px 4px; }
 .ck-week-namesrule[data-first] { padding-top: 4px; }
 

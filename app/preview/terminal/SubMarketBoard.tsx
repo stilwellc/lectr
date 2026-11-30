@@ -12,7 +12,7 @@ import { closeDayOf, formatPrice, httpsImg } from '../../utils';
 import { lotFace, fmtFace } from '../../lib/lot-face';
 import { countSubMarkets } from '../../lib/submarkets';
 import { fmtInt, fmtMoneyCompact, useInView, useReducedMotion } from './hooks';
-import { fmtPct } from './verified';
+import { fmtPct, indexVolume, demandWord, subFrontRow } from './verified';
 import { daysWord } from '../../components/Terminal';
 import { confidenceMeter } from '../../components/LotCard';
 import MarketIcon from '../../components/MarketIcon';
@@ -32,15 +32,14 @@ import { makerHref } from '../../lib/entity/retired';
      02 · THE MARKETS — the verified board: the scoped read as
           a monument (95% CI beam — the range IS the headline)
           over the full-market tape. Plate & Tape grammar.
-     03 · THE RECEIPT — the backtest, printed as an actual
-          thermal receipt: perforated edges, mono line items,
-          the replay seal stamped in red ink, a barcode footer.
-          It PRINTS itself on scroll. Fun, but every figure on
-          it is real — stamped, never spun.
+     03 · THE RECORD — the backtest as a plain system card: the
+          hammer-basis edge as the lead figure, with its n, the
+          markets it covers and the years; all-in as a labelled
+          secondary. (The thermal slip, its barcode, stamp and
+          tilt were retired Nov 30 2026.)
 
-   Typography: Fraunces speaks in the headline + monument; Plex
-   Mono in percent-change figures — and on the receipt, which
-   is a printed ARTIFACT, mono carries the whole slip.
+   Typography: Inter, light, throughout; Plex Mono only on
+   percent-change figures.
    ============================================================ */
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -53,6 +52,10 @@ interface Receipts {
   unflaggedHammerPct?: number | null;
   n: number;
   asOf?: string | null;
+  /** what the record covers, from the record itself (lib/record-lead
+   *  recordCoverage): the markets that hold replayed flags, and the years */
+  markets?: string | null;
+  years?: [number, number] | null;
 }
 
 /** the chapter-01 hero: the highest-confidence, deepest-value flagged lot */
@@ -195,18 +198,6 @@ function tapeTag(r: SubMarketRead): string {
 // signed integer for CI terminals: +79 / −4
 const fmtCI = (v: number) => { const r = Math.round(v); return r === 0 ? '0' : `${r > 0 ? '+' : '−'}${Math.abs(r)}`; }; // never '−0'
 
-/** The volume an INDEX read was fitted on. A repeat-sale CI is estimated
- *  from resale PAIRS (indexSeries.n is pairs per period — MarketTape prints
- *  the same fact); captioning it with the row's lot count overstated the
- *  evidence by an order of magnitude. Hedonic reads regress over lots. */
-function indexVolume(r: SubMarketRead): string {
-  if (r.indexMethod === 'repeat-sale') {
-    const pairs = (r.indexSeries || []).reduce((s, p) => s + (p.n || 0), 0);
-    return pairs > 0 ? `${fmtInt(pairs)} pairs` : 'repeat-sale pairs';
-  }
-  return `${fmtInt(r.lots)} lots`;
-}
-
 export { CIBeam };
 
 /* ── the demand line — the real quarterly series over its median. */
@@ -319,74 +310,14 @@ function Monument({ r, play }: { r: SubMarketRead; play: boolean }) {
   );
 }
 
-/* ── THE REPLAY SEAL — a line-drawn hallmark; draws once on entry. */
-function ReplaySeal({ n, play }: { n: number; play: boolean }) {
-  const draw = (delay: number) => ({
-    initial: play ? { pathLength: 0 } : false,
-    animate: { pathLength: 1 },
-    transition: { duration: 0.9, ease: 'easeOut' as const, delay },
-  });
-  const ticks = Array.from({ length: 24 }, (_, i) => {
-    const a = (i / 24) * Math.PI * 2;
-    const r1 = 40, r2 = 45;
-    return { x1: 48 + Math.cos(a) * r1, y1: 48 + Math.sin(a) * r1, x2: 48 + Math.cos(a) * r2, y2: 48 + Math.sin(a) * r2 };
-  });
-  return (
-    <div className={styles.seal} role="img" aria-label={`Replayed against ${fmtInt(n)} historical sales`}>
-      <svg viewBox="0 0 96 96">
-        <m.circle cx="48" cy="48" r="46" {...draw(0)} />
-        <m.circle cx="48" cy="48" r="38" {...draw(0.15)} />
-        {ticks.map((t, i) => (
-          <line key={i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} className={styles.sealTick} />
-        ))}
-        {/* the gavel: two parallel head strokes over a baseline dash */}
-        <m.line x1="34" y1="40" x2="52" y2="52" {...draw(0.5)} />
-        <m.line x1="38" y1="34" x2="56" y2="46" {...draw(0.55)} />
-        <m.line x1="50" y1="42" x2="62" y2="30" {...draw(0.6)} />
-        <m.line x1="36" y1="62" x2="60" y2="62" strokeDasharray="4 3" {...draw(0.7)} />
-      </svg>
-    </div>
-  );
-}
-
-/* ── section glyphs — the constructed-mark language, one per chapter:
-   the engine (a gear/mechanism), the markets (an index of bars), the receipt
-   (a perforated settlement slip). 24-grid, currentColor, round caps. ── */
-const CHAPTER_GLYPHS: Record<string, React.ReactNode> = {
-  'the engine': (
-    <>
-      <circle cx="12" cy="12" r="4.1" />
-      <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
-      <path d="M12 3.9v2.3M12 17.8v2.3M3.9 12h2.3M17.8 12h2.3M6.4 6.4l1.6 1.6M16 16l1.6 1.6M17.6 6.4l-1.6 1.6M6.4 17.6l1.6-1.6" />
-    </>
-  ),
-  'the markets': (
-    <>
-      <path d="M4 19h16" />
-      <path d="M7 19v-5M12 19V8.5M17 19v-8" />
-    </>
-  ),
-  'the receipt': (
-    <>
-      <path d="M7 4.5h10v13l-1.65-1.15-1.6 1.15-1.65-1.15-1.6 1.15-1.65-1.15L7 17.5z" />
-      <path d="M10 8.6h4M10 11.6h4" />
-    </>
-  ),
-};
-
-/* ── a chapter marker — "01 · The engine", hairlines either side ── */
-function Chapter({ no, label }: { no: string; label: string }) {
-  void no; // ordinal retired — chapters introduce themselves by name alone
-  const glyph = CHAPTER_GLYPHS[label.toLowerCase()];
+/* ── a chapter head inside the vault: one light sentence-case title, an
+   optional one-line note under it. (The tracked-uppercase label, its gold
+   glyph and its dotted leaders were retired Nov 30 2026.) ── */
+function Chapter({ label, note }: { label: string; note?: React.ReactNode }) {
   return (
     <div className={styles.chapter}>
-      {glyph && (
-        <svg className={styles.chapterGlyph} width="15" height="15" viewBox="0 0 24 24"
-          fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          {glyph}
-        </svg>
-      )}
-      {label}
+      <h3 className={styles.chapterTitle}>{label}</h3>
+      {note ? <p className={styles.chapterSub}>{note}</p> : null}
     </div>
   );
 }
@@ -435,8 +366,8 @@ function EngineHero({ h, onOpen }: { h: EngineHeroData; onOpen?: (lot: AuctionLo
         </span>
         <span className={styles.ehTitle}>{lot.title}</span>
         <span className={styles.ehVerdict}>
-          <span className={styles.ehRatio}>{ratioText}</span>
-          <span className={styles.ehVerdictCap}>its comparables sell above<br />this ask, at the median</span>
+          <span className={styles.ehRatio}>{ratioText.replace(/^[+−-]/, '')}</span>
+          <span className={styles.ehVerdictCap}><b>under comps</b>its comparables sell above this ask, at the median</span>
         </span>
         <span className={styles.ehRows}>
           <span className={styles.ehRow}><span>The ask</span><span className={styles.ehDots} /><span>{askText}</span></span>
@@ -446,19 +377,24 @@ function EngineHero({ h, onOpen }: { h: EngineHeroData; onOpen?: (lot: AuctionLo
           <span className={styles.ehRow}><span>Confidence</span><span className={styles.ehDots} /><span><b className={styles.ehConfDots}>{conf.dots}</b> {conf.word}</span></span>
         </span>
         <span className={styles.ehFine}>read from same-maker, same-form, size-banded comps · medians, never means</span>
-        <span className={styles.ehCta}>Open the full read →</span>
+        <span className={`lx-pill lx-pill--sm ${styles.ehCta}`}>Open the full read</span>
       </span>
     </button>
   );
 }
 
-/* ── chapter 03: THE RECEIPT — the backtest as a thermal slip. Every figure
-   real; the slip prints itself (clip reveal), the replay seal stamps it in
-   red ink. Mono carries the whole artifact — a receipt IS a printed thing. */
+/* ── chapter 03: THE RECORD — the backtest as a plain system card. The lead
+   figure is the HAMMER-basis edge (flagged less unflagged, in points) — the
+   same figure the hero's lede prints, rounded the same way — with its n, the
+   markets it covers and the years. All-in is a labelled secondary. */
+const fmtPts = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)} pts`;
 function ValueReceipt({ r, play }: { r: Receipts; play: boolean }) {
-  const spread = r.flaggedPct - r.unflaggedPct;
+  const allInEdge = Math.round((r.flaggedPct - r.unflaggedPct) * 10) / 10;
+  const hasHammer = r.flaggedHammerPct != null && r.unflaggedHammerPct != null;
+  const hammerEdge = hasHammer ? Math.round((r.flaggedHammerPct as number) - (r.unflaggedHammerPct as number)) : null;
+  const lead = hammerEdge ?? allInEdge;
   const reduce = useReducedMotion();
-  // #7 · "vs your last read" — the receipt reprints each visit; a ref guards
+  // #7 · "vs your last read" — the record reprints each visit; a ref guards
   // the read-then-write against StrictMode's double effect (else run 2 reads
   // the just-written value and the delta zeroes). Shown only when it moved.
   const [lastRead, setLastRead] = useState<number | null>(null);
@@ -473,36 +409,66 @@ function ValueReceipt({ r, play }: { r: Receipts; play: boolean }) {
     } catch { setLastRead(null); }
   }, [r.flaggedPct]);
   const move = lastRead != null && Math.abs(r.flaggedPct - lastRead) >= 0.1 ? r.flaggedPct - lastRead : null;
+  const scope = [
+    `n ${fmtInt(r.n)} replayed flags`,
+    r.markets || null,
+    r.years ? `${r.years[0]}–${r.years[1]}` : null,
+  ].filter(Boolean).join(' · ');
   return (
-    <div className={styles.rcptWrap}>
+    <div className={styles.recordWrap}>
       <m.div
-        className={styles.rcpt}
+        className={`lx-card ${styles.recordCard}`}
         initial={reduce ? false : { clipPath: 'inset(0 0 100% 0)' }}
         animate={play || reduce ? { clipPath: 'inset(0 0 0% 0)' } : undefined}
-        transition={{ duration: 1.1, ease: 'easeOut' as const, delay: 0.2 }}
+        transition={{ duration: 0.9, ease: 'easeOut' as const, delay: 0.15 }}
       >
-        <div className={styles.rcptHead}>lectr · value engine</div>
-        <div className={styles.rcptSub}>backtest receipt — every flag replayed against history</div>
-        <div className={styles.rcptRule} />
-        <div className={styles.rcptRow}><span>Replayed sales</span><span className={styles.rcptDots} /><span>{fmtInt(r.n)}</span></div>
-        <div className={styles.rcptRow}><span>Flagged · median vs est</span><span className={styles.rcptDots} /><span className={r.flaggedPct >= 0 ? styles.rcptUp : styles.rcptDown}>{fmtPct(r.flaggedPct)}</span></div>
-        <div className={styles.rcptRow}><span>Unflagged</span><span className={styles.rcptDots} /><span className={r.unflaggedPct >= 0 ? styles.rcptUp : styles.rcptDown}>{fmtPct(r.unflaggedPct)}</span></div>
-        <div className={styles.rcptRule} />
-        <div className={`${styles.rcptRow} ${styles.rcptTotal}`}><span>The edge (flag − rest)</span><span className={styles.rcptDots} /><span>{spread >= 0 ? '+' : '−'}{Math.abs(spread).toFixed(1)} pts</span></div>
-        <div className={styles.rcptRule} />
-        <div className={styles.rcptMeta}>
-          all-in basis
-          {r.flaggedHammerPct != null && r.unflaggedHammerPct != null
-            ? ` · hammer-only ${fmtPct(r.flaggedHammerPct)} vs ${fmtPct(r.unflaggedHammerPct)}`
-            : ''}
-          {' '}· settled nightly{r.asOf ? ` · as of ${r.asOf}` : ''}
+        <div className={`lx-stat lx-stat--lead ${styles.recordLead}`}>
+          <span className="lx-stat-k">Flagged lots against unflagged, {hasHammer ? 'at the hammer' : 'all-in'}</span>
+          <span className={`lx-stat-v${lead > 0 ? ' is-good' : lead < 0 ? ' is-bad' : ''}`}>{fmtPts(lead)}</span>
+          <span className="lx-stat-s">{scope}</span>
         </div>
-        {move != null && (
-          <div className={styles.rcptMeta}>vs your last read · {move >= 0 ? '▲' : '▼'} {Math.abs(move).toFixed(1)} pts</div>
-        )}
-        <div className={styles.rcptNo}>no. {fmtInt(r.n)}</div>
-        <Link href="/value" className={styles.rcptLink}>see the full record →</Link>
-        {/* (Nov 30) the barcode and the red stamp are gone: they printed nothing a reader could use. The ledger is the receipt. */}
+        <div className={`lx-stats ${styles.recordStats}`}>
+          {hasHammer && (
+            <>
+              <div className="lx-stat">
+                <span className="lx-stat-k">Flagged, hammer vs estimate</span>
+                <span className="lx-stat-v">{fmtPct(r.flaggedHammerPct as number)}</span>
+                <span className="lx-stat-s">median</span>
+              </div>
+              <div className="lx-stat">
+                <span className="lx-stat-k">Unflagged, hammer vs estimate</span>
+                <span className="lx-stat-v">{fmtPct(r.unflaggedHammerPct as number)}</span>
+                <span className="lx-stat-s">median, the control</span>
+              </div>
+              <div className="lx-stat">
+                <span className="lx-stat-k">All-in edge</span>
+                <span className="lx-stat-v">{fmtPts(allInEdge)}</span>
+                <span className="lx-stat-s">{fmtPct(r.flaggedPct)} vs {fmtPct(r.unflaggedPct)}, buyer&rsquo;s premium included</span>
+              </div>
+            </>
+          )}
+          {!hasHammer && (
+            <>
+              <div className="lx-stat">
+                <span className="lx-stat-k">Flagged, realized vs estimate</span>
+                <span className="lx-stat-v">{fmtPct(r.flaggedPct)}</span>
+                <span className="lx-stat-s">median, all-in</span>
+              </div>
+              <div className="lx-stat">
+                <span className="lx-stat-k">Unflagged, realized vs estimate</span>
+                <span className="lx-stat-v">{fmtPct(r.unflaggedPct)}</span>
+                <span className="lx-stat-s">median, all-in, the control</span>
+              </div>
+            </>
+          )}
+        </div>
+        <div className={styles.recordFoot}>
+          <p className="lx-stat-s">
+            Every flag replayed against the sale that followed · settled nightly{r.asOf ? ` · as of ${r.asOf}` : ''}
+            {move != null ? ` · since your last visit the flagged all-in median moved ${move >= 0 ? 'up' : 'down'} ${Math.abs(move).toFixed(1)} pts` : ''}
+          </p>
+          <Link href="/value" className="lx-pill lx-pill--sm">See the full record</Link>
+        </div>
       </m.div>
     </div>
   );
@@ -555,22 +521,32 @@ function TapeRow({ r, active, onPick }: { r: SubMarketRead; active: boolean; onP
           <>
             <span className={`${styles.tapeFigure} ${styles.pctData}`} data-dir={dir}>
               <span className={styles.tri} data-dir={dir} aria-hidden />
-              {fmtPct(r.index!.changePct)} · {r.index!.horizon}
+              {fmtPct(r.index!.changePct)}<em className={styles.tapeHz}>{r.index!.horizon}</em>
             </span>
             <span className={styles.tapeSub}>CI {fmtCI(r.index!.ciLoPct)} to {fmtCI(r.index!.ciHiPct)} · {indexVolume(r)}</span>
           </>
         ) : r.readType === 'demand' && r.demandNow != null ? (
           <>
-            <span className={styles.tapeFigure}>Demand {fmtPct(r.demandNow)}</span>
-            <span className={styles.tapeSub}>over estimate · {fmtInt(r.lots)} lots</span>
+            {/* a negative read is UNDER estimate (it printed "Demand −8.3% ·
+                over estimate"); a flat one says so in words */}
+            {demandWord(r.demandNow) === 'at estimate' ? (
+              <span className={styles.tapeFigureDesc}>At estimate</span>
+            ) : (
+              <span className={`${styles.tapeFigure} ${styles.pctData}`} data-dir={r.demandNow > 0 ? 'up' : 'down'}>
+                <span className={styles.tri} data-dir={r.demandNow > 0 ? 'up' : 'down'} aria-hidden />
+                {fmtPct(r.demandNow)}
+              </span>
+            )}
+            <span className={styles.tapeSub}>
+              {demandWord(r.demandNow) === 'at estimate' ? 'median sale' : `demand, ${demandWord(r.demandNow)}`} · {fmtInt(r.lots)} lots
+            </span>
           </>
         ) : (
           <>
             <span className={styles.tapeFigureDesc}>
               {r.typicalUsd != null ? `Typical ${fmtMoneyCompact(r.typicalUsd)}` : '—'}
-              {r.record ? ` · Record ${fmtMoneyCompact(r.record.usd)}` : ''}
             </span>
-            <span className={styles.tapeSub}>{fmtInt(r.lots)} lots</span>
+            <span className={styles.tapeSub}>{r.record ? `record ${fmtMoneyCompact(r.record.usd)} · ` : ''}{fmtInt(r.lots)} lots</span>
           </>
         )}
       </button>
@@ -586,7 +562,22 @@ export default function SubMarketBoard({
   const reduce = useReducedMotion();
   const [ref] = useInView<HTMLDivElement>();
   const [receiptsRef, receiptsSeen] = useInView<HTMLDivElement>();
-  const rows = useMemo(() => resolveRows(market, activeKey), [market, activeKey]);
+  // (Nov 30) on a market page the hero's front row already prints that
+  // market's leading sub-markets; this plate repeated them. It now lists the
+  // ones the hero does NOT show (the whole list when leaving them out would
+  // empty it).
+  const allRows = useMemo(() => resolveRows(market, activeKey), [market, activeKey]);
+  const frontCount = useMemo(() => {
+    if (activeKey === 'all') return 0;
+    const front = new Set(subFrontRow(market, activeKey).map((r) => `${r.vertical}:${r.slug}`));
+    return allRows.filter((r) => front.has(`${r.vertical}:${r.slug}`)).length;
+  }, [market, activeKey, allRows]);
+  const rows = useMemo(() => {
+    if (activeKey === 'all' || frontCount === 0 || frontCount >= allRows.length) return allRows;
+    const front = new Set(subFrontRow(market, activeKey).map((r) => `${r.vertical}:${r.slug}`));
+    return allRows.filter((r) => !front.has(`${r.vertical}:${r.slug}`));
+  }, [market, activeKey, allRows, frontCount]);
+  const frontLeftOut = rows.length < allRows.length ? frontCount : 0;
   // "154 sub-markets" was rows.length — the 100 taxonomy drills PLUS the 54
   // per-maker reads appended for the marquee. The tracked count is the
   // drills taxonomy itself (every vertical, deduped by slug), the same list
@@ -596,8 +587,8 @@ export default function SubMarketBoard({
   // tail, behind "Show more") — the intro names them, so "149 sub-markets
   // tracked" never sits over a "Show 195 more" that counts 54 others too
   const makerReadCount = useMemo(
-    () => (activeKey === 'all' ? rows.length - (market?.drills ? Object.values(market.drills as Record<string, SubMarketRead[]>).flat().length : 0) : 0),
-    [rows, market, activeKey],
+    () => (activeKey === 'all' ? allRows.length - (market?.drills ? Object.values(market.drills as Record<string, SubMarketRead[]>).flat().length : 0) : 0),
+    [allRows, market, activeKey],
   );
 
   const CAP = 8;
@@ -667,10 +658,10 @@ export default function SubMarketBoard({
           {/* ── 01 · THE ENGINE — demonstrated on one lot ── */}
           {hero && (
             <>
-              <Chapter no="01" label="The engine" />
+              <Chapter label="The engine, on one lot" />
               <EngineHero h={hero} onOpen={onOpenLot} />
               <div className={styles.engineCtaRow}>
-                <Link href="/value" className={styles.roomPill}>See all value lots →</Link>
+                <Link href="/value" className="lx-pill">See all value lots</Link>
               </div>
             </>
           )}
@@ -679,22 +670,25 @@ export default function SubMarketBoard({
               full instrument in a pop-up read card. Chapters renumber when
               the engine has no call to showcase (no orphaned "02" after a
               missing "01"). ── */}
-          <Chapter no={hero ? '02' : '01'} label="The markets" />
-          <p className={styles.chapterSub}>
-            {/* the cross-market enumeration is true only at full scope — a
-                scoped lander (culture: 17 sub-markets) must not claim cards
-                and watch families it doesn't show */}
-            {fmtInt(subMarketCount)} sub-markets tracked{activeKey === 'all' ? ` — cards by era and sport, watch model families, art and design kinds —${makerReadCount > 0 ? ` plus ${fmtInt(makerReadCount)} maker reads,` : ''}` : ','} each read at the strength its data supports:{' '}
-            <svg className={styles.legendGlyph} viewBox="0 0 34 12" aria-label="confidence-range glyph">
-              <line x1="3" y1="6" x2="31" y2="6" /><line x1="3" y1="2.5" x2="3" y2="9.5" /><line x1="31" y1="2.5" x2="31" y2="9.5" />
-              <path d="M20 2.8 L23.2 6 L20 9.2 L16.8 6 Z" className={styles.legendFill} />
-            </svg>{' '}
-            a 95% confidence range,{' '}
-            <svg className={styles.legendGlyph} viewBox="0 0 34 12" aria-label="demand-series glyph">
-              <path d="M2 8.5 C5 8.5 5 3.5 8.5 3.5 S12 8.5 15.5 8.5 19 3.5 22.5 3.5 26 8.5 29 8 32 6 32 6" fill="none" />
-            </svg>{' '}
-            demand against estimate. Tap any row for the full instrument.
-          </p>
+          <Chapter
+            label="The markets"
+            note={<>
+              {/* the cross-market enumeration is true only at full scope — a
+                  scoped lander (culture: 17 sub-markets) must not claim cards
+                  and watch families it doesn't show */}
+              {fmtInt(subMarketCount)} sub-markets tracked{activeKey === 'all' ? `: cards by era and sport, watch model families, art and design kinds${makerReadCount > 0 ? `, plus ${fmtInt(makerReadCount)} maker reads` : ''}.` : frontLeftOut > 0 ? `; the leading ${frontLeftOut} are on the board at the top of the page.` : '.'}{' '}
+              Each is read at the strength its data supports:{' '}
+              <svg className={styles.legendGlyph} viewBox="0 0 34 12" aria-label="confidence-range glyph">
+                <line x1="3" y1="6" x2="31" y2="6" /><line x1="3" y1="2.5" x2="3" y2="9.5" /><line x1="31" y1="2.5" x2="31" y2="9.5" />
+                <path d="M20 2.8 L23.2 6 L20 9.2 L16.8 6 Z" className={styles.legendFill} />
+              </svg>{' '}
+              a 95% confidence range,{' '}
+              <svg className={styles.legendGlyph} viewBox="0 0 34 12" aria-label="demand-series glyph">
+                <path d="M2 8.5 C5 8.5 5 3.5 8.5 3.5 S12 8.5 15.5 8.5 19 3.5 22.5 3.5 26 8.5 29 8 32 6 32 6" fill="none" />
+              </svg>{' '}
+              demand against estimate. Tap any row for the full instrument.
+            </>}
+          />
 
           {(() => {
             const left = shown.slice(0, Math.ceil(shown.length / 2));
@@ -707,13 +701,13 @@ export default function SubMarketBoard({
             return (
               <div className={styles.tape}>
                 <div className={styles.tapeCol}>
-                  {pure && <div className={styles.colHead}>Certified indices · 95% CI</div>}
+                  {pure && <div className={styles.colHead}>Certified indices, 95% confidence range</div>}
                   {left.map((r) => (
                     <TapeRow key={keyOf(r)} r={r} active={!!openRead && keyOf(openRead) === keyOf(r)} onPick={() => setOpenRead(r)} />
                   ))}
                 </div>
                 <div className={styles.tapeCol}>
-                  {pure && <div className={styles.colHead}>Demand reads · vs estimate</div>}
+                  {pure && <div className={styles.colHead}>Demand reads, against estimate</div>}
                   {right.map((r) => (
                     <TapeRow key={keyOf(r)} r={r} active={!!openRead && keyOf(openRead) === keyOf(r)} onPick={() => setOpenRead(r)} />
                   ))}
@@ -759,8 +753,8 @@ export default function SubMarketBoard({
                       record and history for that sub-market */}
                   {openRead.slug.includes(':') && (
                     <div className={styles.engineCtaRow}>
-                      <Link href={rowHref(openRead)} className={styles.roomPill}>
-                        Open the {openRead.label} dossier →
+                      <Link href={rowHref(openRead)} className="lx-pill">
+                        Open the {openRead.label} dossier
                       </Link>
                     </div>
                   )}
@@ -769,10 +763,10 @@ export default function SubMarketBoard({
             )}
           </AnimatePresence>
 
-          {/* ── 03 · THE RECEIPT — the backtest, printed ── */}
+          {/* ── 03 · THE RECORD — the backtest, as a plain card ── */}
           {receipts && receipts.n > 500 && (
             <div ref={receiptsRef}>
-              <Chapter no={hero ? '03' : '02'} label="The receipt" />
+              <Chapter label="The record" />
               <ValueReceipt r={receipts} play={receiptsSeen && !reduce} />
             </div>
           )}

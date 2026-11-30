@@ -23,8 +23,8 @@ export const COLS: ColSpec[] = [
   { k: 'live', label: 'Live', width: '72px', note: 'Live lots on the block that pass the filters (the dot: some are flagged below their comparables)', sort: 'live' },
   { k: 'median', label: 'Median · 12 mo', width: '128px', note: 'Median sale over the trailing 12 months, with its n (hover a cell for the scope it covers)', sort: 'median' },
   { k: 'sold12', label: 'Sold · 12 mo', width: '92px', note: 'Sales tracked in the last 12 months', sort: 'sold12' },
-  { k: 'curve', label: 'Trend · 12 q', width: '96px', note: 'The last 12 complete quarters, each point the trailing year to that quarter (so four points apart is the year-over-year comparison): the median sale — for cards, Pokémon, watch references and print editions, the same items\u2019 price level, chained (a repeat-sales line scaled to the typical sale). A gap is a quarter too thin to read' },
-  { k: 'yoy', label: 'YoY', width: '64px', note: 'Year over year, like for like: the median price ratio of the same items sold in both years, else the median sale when both years sold a similar number (n ≥ 10 each side). Printed only with a 90% interval within about ±30%, or one clear of no change; colored only for a clear move. Movers ranks by the move the interval guarantees', sort: 'movers' },
+  { k: 'curve', label: 'Trend · 12 q', width: '96px', note: 'The last 12 complete quarters, each point the trailing year to that quarter (so four points apart is the year-over-year comparison): the median sale — for cards, Pokémon, watch references and print editions, the same items\u2019 price level, chained (a repeat-sales line scaled to the typical sale). A gap is a quarter too thin to read; a line needs six quarters in a row, else the cell is blank' },
+  { k: 'yoy', label: 'Year on year', width: '96px', note: 'Year over year, like for like: the median price ratio of the same items sold in both years, else the median sale when both years sold a similar number (n ≥ 10 each side). Printed only with a 90% interval within about ±30%, or one clear of no change; colored only for a clear move. Movers ranks by the move the interval guarantees', sort: 'movers' },
   { k: 'flags', label: 'Flags', width: '56px', note: 'Live lots the engine prices below their comparables', sort: 'flags' },
   { k: 'sold', label: 'Sold · all', width: '88px', note: 'Sales tracked, all time' },
   { k: 'record', label: 'Record', width: '84px', note: 'Highest price tracked' },
@@ -51,9 +51,22 @@ export function sparkTitle(basis: 'median' | 'matched' | null | undefined, off?:
   return `${head}. Its year change, ${fmtPct(off)}, falls outside the YoY\u2019s 90% interval: ${why}`;
 }
 
+/** a trend line is worth drawing once it has this many quarters in a row */
+const SPARK_RUN = 6;
+/** true when the series holds SPARK_RUN readings in a row: under that the line
+ *  broke into dots and dashes that read as noise, so the cell stays blank */
+export function sparkReadable(values: readonly (number | null)[]): boolean {
+  let run = 0;
+  for (const v of values) {
+    run = v != null && v > 0 ? run + 1 : 0;
+    if (run >= SPARK_RUN) return true;
+  }
+  return false;
+}
+
 export function Spark({ values, w = 90, h = 22 }: { values: readonly (number | null)[]; w?: number; h?: number }) {
   const nums = values.filter((v): v is number => v != null && v > 0);
-  if (nums.length < 2) return null;
+  if (nums.length < 2 || !sparkReadable(values)) return null;
   const min = Math.min(...nums), max = Math.max(...nums);
   const span = max - min || 1;
   const px = (i: number) => (values.length > 1 ? (i / (values.length - 1)) * (w - 6) + 2 : w / 2);
@@ -71,7 +84,7 @@ export function Spark({ values, w = 90, h = 22 }: { values: readonly (number | n
     <svg width={w} height={h} aria-hidden>
       {segs.map((pts, i) => pts.length > 1
         ? <polyline key={i} points={pts.join(' ')} fill="none" stroke="var(--lw-5, rgba(255, 255, 255, 0.5))" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-        : <circle key={i} cx={pts[0].split(',')[0]} cy={pts[0].split(',')[1]} r="1.1" fill="var(--lw-5, rgba(255, 255, 255, 0.5))" />)}
+        : null)}
       {last >= 0 && <circle cx={px(last)} cy={py(values[last]!)} r="2" fill="var(--color-fg)" />}
     </svg>
   );
@@ -136,7 +149,7 @@ const EntityRow = React.memo(function EntityRow({
           {r.sold12 > 0 ? (r.sold12Since ? `${r.sold12.toLocaleString()} since ${r.sold12Since}` : r.sold12.toLocaleString()) : '—'}
         </span>
       );
-      case 'curve': return <span key={k} className="mk-cell mk-spark" aria-hidden title={r.spark ? sparkTitle(r.bundle.s.sparkBasis, r.bundle.s.sparkYoyOff, r.yoy?.basis) : undefined}>{r.spark ? <Spark values={r.spark} /> : <span className="mk-sparkgap" />}</span>;
+      case 'curve': return <span key={k} className="mk-cell mk-spark" aria-hidden title={r.spark && sparkReadable(r.spark) ? sparkTitle(r.bundle.s.sparkBasis, r.bundle.s.sparkYoyOff, r.yoy?.basis) : undefined}>{r.spark && sparkReadable(r.spark) ? <Spark values={r.spark} /> : <span className="mk-sparkgap" />}</span>;
       case 'yoy': return (
         <span key={k} className="mk-cell mk-delta" data-dir={yoyDir(r.yoy)} title={yoyTitle(r.yoy)}>
           {r.yoy ? fmtPct(r.yoy.pct) : '—'}
