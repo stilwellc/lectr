@@ -89,7 +89,7 @@ function DailyDeskRow() {
   const { auth, daily: { state, busy, set } } = useDeskInternals();
   const user = auth.authEnabled ? auth.user : null;
   const preview = useDailyPreview();
-  if (!preview && user && (state === 'unavailable' || state === 'loading')) return null;
+  const hidden = !preview && !!user && (state === 'unavailable' || state === 'loading');
   const on = state === 'on';
   const live = preview || !!user;
   // the switch answers like every other action on the desk: the toast says what
@@ -103,6 +103,7 @@ function DailyDeskRow() {
     if ((state === 'on') === asked) say(asked ? 'Daily Desk email on · arrives each morning' : 'Daily Desk email off');
     else say('Couldn’t save that — try the switch again');
   }, [busy, state]);
+  if (hidden) return null;
   return (
     <Row id="daily-desk" label="Daily Desk email"
       note={<>Your desk as a morning email, 7 AM ET.{!live && auth.authEnabled ? <> Needs you signed in.</> : null}</>}>

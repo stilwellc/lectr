@@ -135,7 +135,7 @@ export function HeroStrip({ tiles, ready, show }: { tiles: HeroTile[]; ready: bo
  *  which fades in. (Christie's and a few others answer a hotlink with nothing:
  *  no error event, just an image that never has a width.) */
 export function PhotoPlate({ img, initial, w = 400, className = 'dz-plate', eager }: { img: string | null | undefined; initial: string; w?: number; className?: string; eager?: boolean }) {
-  const src = httpsImg(img ?? null);
+  const src = httpsImg(img ?? null) ?? null;
   const [fate, setFate] = useState<{ src: string | null; f: 'ok' | 'dead' } | null>(null);
   const f = fate && fate.src === src ? fate.f : null;
   const mark = (v: 'ok' | 'dead') => setFate(c => (c && c.src === src && c.f === v ? c : { src, f: v }));

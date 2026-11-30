@@ -1944,7 +1944,7 @@ export default function LotPage({ lotId, initialLot }: {
               <div className="lp-fact">
                 {/* (W11) a withdrawn lot never went under the hammer */}
                 <dt className="lp-fact-k">{isWithdrawn ? 'Sale' : isSold || isPastPending ? 'Closed' : liveSale ? 'Live sale' : 'Closes'}</dt>
-                <dd className="lp-fact-v">{mounted ? dayText(closeDayOf(lot)) : formatDate(lot.saleDate)}</dd>
+                <dd className="lp-fact-v">{dayText(mounted ? closeDayOf(lot) : lot.saleDate)}</dd>
                 {isWithdrawn
                   ? <dd className="lp-fact-s">withdrawn before the sale</dd>
                   : isPastPending
