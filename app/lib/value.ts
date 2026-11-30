@@ -332,30 +332,30 @@ export interface EngineFlags {
    *  confidence demotes a notch, `value.estCarry.thin`), and abstains
    *  ('no-index') when its market has no index to carry with */
   estCarry?: boolean;
-  /** (W34 candidate, Nov 29 2026) THE THIN GAP: a 'below' read at LOW confidence needs the comps at least
+  /** (W34, served Nov 30 2026) THE THIN GAP: a 'below' read at LOW confidence needs the comps at least
    *  LOW_CONF_GAP.fr × the house-adjusted ask — a small gap on a thin, loose pool is the one cell of the record that
    *  does not carry the claim (served record since Oct 2023: low-confidence flags at 1.3–2× beat their adjusted top
    *  44.8% of the time on open-ended estimates, n 612, and 39.0% on ranges, n 200, against 52.2% for all flags; the
    *  same tier at 2–3× runs 60.2% / 56.3%). Else signal = null, abstain 'flag:thin-gap'. The value is unchanged. */
   lowConfGap?: boolean;
-  /** (W34, measured by itself and NOT in the candidate) THE SMALLEST ASKS: an estimate under FLAG_MIN_EST.usd
+  /** (measured beside W34, NOT served — the next candidate) THE SMALLEST ASKS: an estimate under FLAG_MIN_EST.usd
    *  carries no 'below' read (abstain 'flag:small'). The served record put RR's "$100+" tier at 44.6% over 1,005
-   *  flags since 2021 against 54% above it; the holdout did not agree — the 90 flags the rule removed beat their
-   *  adjusted top 54.4% of the time against 51.5% for all flags (at $250: 627 removed at 52.0%; at $500: 829 at
-   *  51.4%). A small ask is not a worse call. The value is unchanged either way. */
+   *  flags since 2021 against 54% above it. The two holdout readings disagree on the 90 flags the rule removes: a
+   *  local replay (Oct 22 corpus) had them beating their adjusted top 54.4% of the time, the workflow on the full
+   *  corpus 38.9% (all flags: 51.5%). n = 90 — not decided. The value is unchanged either way. */
   flagMinEst?: boolean;
-  /** (W34 candidate) A WATCH WITH NO REFERENCE never claims 'high' confidence: valued off the model name alone its
+  /** (W34) A WATCH WITH NO REFERENCE never claims 'high' confidence: valued off the model name alone its
    *  'high' tier ran 22.5% median error (n 389, since Oct 2023) — the referenced watches' 'low' tier (21.8%; their
    *  'high' 16.6%) — and its band covered 76.6% against 85.7%. Its directional read is NOT weaker (an 'above' call
    *  landed under the adjusted estimate 72.0% without a reference, 73.2% with one), so the call stays. */
   watchRefConf?: boolean;
-  /** (W34 candidate) THE FORMS THE CLASS TABLE COULD NOT READ (comp-purity OBJECT_CLASSES_2 / FORM_RULES_2): artwork,
+  /** (W34) THE FORMS THE CLASS TABLE COULD NOT READ (comp-purity OBJECT_CLASSES_2 / FORM_RULES_2): artwork,
    *  cel, currency, more record formats, and a painted "portrait" is not a photograph — a photograph no longer
    *  prices off sketches, a cel off drawings, a signed bill off signed photographs (the hard object-class boundary).
    *  The art-print class is measured and OFF: a signed print and a signed photograph price alike (the 22 holdout
    *  flags that rule removed beat their top 59.1% of the time) */
   formClasses2?: boolean;
-  /** (W34 candidate) THE ROOM HAS PASSED THE WALK-AWAY: a live lot whose bid is at or over the engine's own max bid
+  /** (W34) THE ROOM HAS PASSED THE WALK-AWAY: a live lot whose bid is at or over the engine's own max bid
    *  (maxBidUsd, the comps' — FLAGS.maxBidOwn) is no longer called 'below' — the flag says "under what the comps
    *  support" while the value beside it says the bid is already past what to pay. Applied where the bid meets the
    *  value (floorAtBid, at publish and on the client's intraday bids): value.signal = null, abstain
@@ -519,14 +519,22 @@ export const ENGINE_FLAGS_W32: EngineFlags = {
  *  value error unchanged (medErr 25.7%, within 30% 55.4%, band 82.8%); flags 2,048 -> 2,022; adjusted edge
  *  25.6 -> 25.8 pt; adjusted precision 53.8 -> 54.1%. PROMOTED. docs/ENGINE_LANES.md section 25. */
 export const ENGINE_FLAGS_W33: EngineFlags = { ...ENGINE_FLAGS_W24, version: '2026.11.29-w33', variants2: true, shapeQty2: true };
-export const ENGINE_FLAGS_CURRENT: EngineFlags = ENGINE_FLAGS_W33;
+/** (Nov 30 2026, W34) WHICH CALLS THE EVIDENCE CARRIES. Four rules, each weighed alone on the holdout by the
+ *  engine-candidate workflow (run 46357956697, full corpus) before it was served: lowConfGap — flags 2,014 -> 1,614,
+ *  adjusted precision 51.5 -> 54.3%, edge 25.8 pt, the 400 flags it removed beat their top 40.5% of the time;
+ *  watchRefConf — neutral (watch medErr 21.5 -> 21.4%, band 82.3 -> 82.5%); formClasses2 — neutral (8 flags removed, 1
+ *  added); bidPassed — a consistency rule the holdout cannot replay (no bids). PROMOTED. flagMinEst was measured
+ *  beside them and left out on conflicting evidence. docs/ENGINE_LANES.md section 26. */
+export const ENGINE_FLAGS_W34: EngineFlags = { ...ENGINE_FLAGS_W33, version: '2026.11.30-w34', lowConfGap: true, watchRefConf: true, formClasses2: true, bidPassed: true };
+export const ENGINE_FLAGS_CURRENT: EngineFlags = ENGINE_FLAGS_W34;
 /** The candidate under evaluation. Equal to CURRENT's flags when nothing is
  *  pending — a candidate run then reports a no-op comparison. */
 export const ENGINE_FLAGS_CANDIDATE: EngineFlags = {
   ...ENGINE_FLAGS_CURRENT, version: `${ENGINE_FLAGS_CURRENT.version}+cand`,
-  // W34 (docs/ENGINE_LANES.md section 26): four of the five rules. flagMinEst is built and measured by itself, and
-  // is NOT in the candidate — on the holdout the flags it removes beat their top more often than the ones it keeps.
-  lowConfGap: true, watchRefConf: true, formClasses2: true, bidPassed: true,
+  // the next candidate: the smallest asks (FLAG_MIN_EST.usd). Two readings so far, 90 flags each — a local replay
+  // (Oct 22 corpus) had the removed flags at 54.4%, the workflow on the full corpus at 38.9% — so it is measured
+  // again, alone, before anything is decided (docs/ENGINE_LANES.md section 26)
+  flagMinEst: true,
 };
 /** THE RULES UNDER MEASUREMENT, ONE AT A TIME. validate-engine prices the holdout once more per key (CURRENT + that
  *  flag alone) so each rule is weighed by itself, whether or not the candidate carries it. `pool`: the rule changes
@@ -701,7 +709,7 @@ export function floorAtBid<V extends Partial<ValueResult> & { compValueUsd: numb
 ): V {
   return bidPassedOf(floorAtBid0(v, lot, nowMs), lot);
 }
-/** (W34 candidate, EngineFlags.bidPassed) THE ROOM HAS PASSED THE WALK-AWAY. A 'below' read on a lot whose live bid
+/** (W34, EngineFlags.bidPassed) THE ROOM HAS PASSED THE WALK-AWAY. A 'below' read on a lot whose live bid
  *  is at or over the engine's own max bid is withdrawn: signal = null, abstain 'flag:bid-passed'. It lives here, on
  *  the value, because every reader of the call derives from the value — the build stamps lot.signal =
  *  comps.engineFlagOf(lot) from it, isFlagged reads that stamp, the face prints it — so the four cannot disagree (a
@@ -1235,13 +1243,14 @@ export const CARD_THIN = { n: 3 };
 /** (wave 4) EngineFlags.partialHabit: the flag ratio under which a
  *  single-point estimate's pure comps shrink the house habit by `s` */
 export const PARTIAL_HABIT = { fr: 0.8, s: 0.3 };
-/** (W34 candidate) EngineFlags.lowConfGap: the flag ratio a LOW-confidence 'below' read needs, and the estimate
+/** (W34) EngineFlags.lowConfGap: the flag ratio a LOW-confidence 'below' read needs, and the estimate
  *  kinds it reads (1 = on) — the harness sweep. Holdout, flags removed and how often THEY beat their adjusted top
  *  (all flags: 51.5%): 1.6 → 171 at 38.0%; 2 → 354 at 44.6%; 2.5 → 473 at 45.9%; 3 → 534 at 46.6%. At 2,
  *  open-ended estimates alone: 196 at 41.8%; ranges alone: 158 at 48.1% */
 export const LOW_CONF_GAP = { fr: 2, point: 1, band: 1 };
-/** (W34, not in the candidate) EngineFlags.flagMinEst: the estimate (mid, hammer USD) under which a lot carries no
- *  'below' read — the harness sweep (150 / 200 / 250 / 500 all removed flags no worse than the ones they kept) */
+/** (the next candidate) EngineFlags.flagMinEst: the estimate (mid, hammer USD) under which a lot carries no 'below'
+ *  read — the harness sweep (locally 150 / 200 / 250 / 500 all removed flags no worse than the ones they kept; the
+ *  full-corpus workflow read the 90 under 200 at 38.9%) */
 export const FLAG_MIN_EST = { usd: 200 };
 /** (wave 4) EngineFlags.sameWork's bar */
 export const SAME_WORK = { minN: 3, maxAgeY: 3, dimTol: 0.1, w: 0.5 };
@@ -1625,7 +1634,7 @@ export function estimateValueEx(
   else if (pool.length >= 4 && (bestCos >= 0.72 || idn >= 3) && disp <= 2.5) confidence = 'medium';
   // a relaxed-gate pool never claims the top tier
   if (tier === 'fallback' && confidence === 'high') confidence = 'medium';
-  // (W34 candidate, FLAGS.watchRefConf) a watch read off its model name alone has not earned the top tier either
+  // (W34, FLAGS.watchRefConf) a watch read off its model name alone has not earned the top tier either
   if (FLAGS.watchRefConf && confidence === 'high' && WATCH_SLUGS.has(lot.artist) && !lot.reference) confidence = 'medium';
   // PER-MARKET HONESTY (P2): the record's own MdAPE for this market × tier
   // decides whether the tier label is earned — 'high' must run ≤30% MdAPE in
@@ -1754,7 +1763,7 @@ export function estimateValueEx(
       if (!(compRatio <= PURITY.ratioCap && compRatio >= 1 / PURITY.ratioCap)) { signal = null; partial = 'flag:ratio-x5'; }
       else if (pureOf(top).length < PURITY.minPure) { signal = null; partial = 'flag:purity'; }
     }
-    // (W34 candidate) the two cells of the record where a 'below' read does not carry its claim: the smallest asks
+    // (W34) the two cells of the record where a 'below' read does not carry its claim: the smallest asks
     // (FLAGS.flagMinEst) and a small gap on a low-confidence pool (FLAGS.lowConfGap). The value stands; the call goes.
     if (signal && signal.label === SIGNAL_LABEL.below) {
       if (FLAGS.flagMinEst && estMid < FLAG_MIN_EST.usd) { signal = null; partial = 'flag:small'; }

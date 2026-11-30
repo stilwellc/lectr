@@ -298,7 +298,7 @@ const OBJECT_CLASSES: [string, RegExp][] = [
   ['trophy', /\b(?:trophy|trophies|rings?|plaques?|awards?|cups?)\b/],
   ['model', /\b(?:models?|replicas?|maquettes?)\b/],
 ];
-/** (W34 candidate, Nov 29 2026 — EngineFlags.formClasses2) THE FORMS THE TABLE HAD NO WORD FOR. The audit's cross-form
+/** (W34, served Nov 30 2026 — EngineFlags.formClasses2) THE FORMS THE TABLE HAD NO WORD FOR. The audit's cross-form
  *  pools at RR all pair a title whose form the table reads with one it cannot: an 'Original Photograph' priced by the
  *  same sitter's sketches and paintings (no class, or 'photo' off the word "Portrait"), a production cel by production
  *  drawings, a signed dollar bill by signed photographs, a signed EP sleeve by a signed photograph, a signature by a
@@ -430,7 +430,7 @@ const WATCH_VARIANTS_2: [string, RegExp][] = [
 ];
 let VARIANTS_2 = true;    // served since W33
 let SHAPE_QTY_2 = true;
-let FORM_CLASSES_2 = false;   // W34 candidate — not served
+let FORM_CLASSES_2 = true;    // served since W34
 /** which candidate purity rules are live (value.setEngineFlags calls this; the title caches are cleared by the callers) */
 export function setPurityRules(r: { variants2?: boolean; shapeQty2?: boolean; formClasses2?: boolean } | null) {
   VARIANTS_2 = !!r?.variants2; SHAPE_QTY_2 = !!r?.shapeQty2; FORM_CLASSES_2 = !!r?.formClasses2;
