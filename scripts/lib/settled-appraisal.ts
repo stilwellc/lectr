@@ -179,3 +179,70 @@ export function cohortRatios(rows: readonly GradedRow[], todayIso: string): Reco
   for (const [k] of SETTLED_COHORTS) out[k] = { all: cell(acc[k].all), e: cell(acc[k].e), n: cell(acc[k].n), c: cell(acc[k].c) };
   return out;
 }
+
+// ── CARRIED BETWEEN BUILDS (Nov 29 2026) ────────────────────────────────────
+// The build clears every settled stamp and re-reads the scope under a
+// wall-clock budget. A row the pass does not reach tonight (budget hit, or
+// the pass threw) used to ship with NO appraisal although last night's read
+// of it sat in the corpus — and with a fixed newest-first order the rows cut
+// were the same oldest ones every night. Three pure pieces fix that:
+//   snapshotSettled — last night's reads, taken BEFORE the build clears them
+//   settledOrder    — never-read rows first, then the stalest read first, so
+//                     a budget that covers a fraction f of the scope still
+//                     reaches every row within ceil(1/f) nights
+//   carrySettled    — an unreached row keeps its last read. It names its own
+//                     day (`valueAsOf`, printed beside the value on the
+//                     reader's page), so an older read is stated, not hidden.
+// `settledReadOn` (corpus-only, stripped from the served rows) is the day the
+// pass last read a row, valued OR abstained — `valueAsOf` exists only on a
+// valued row, and an abstained row must not look never-read every night.
+
+/** a carried read older than this is no longer "today's value" — it lapses
+ *  and the row queues as never-read */
+export const SETTLED_CARRY_DAYS = 30;
+
+export interface PriorSettled { value: unknown | null; valueAsOf?: string; abstain?: string; readOn: string }
+
+type StampedRow = { id: string; status?: string; realizedUsd?: number | null; value?: unknown; valueAsOf?: string | null; abstain?: string; settledReadOn?: string | null };
+
+/** last night's settled reads by id. A settled read is a SOLD row carrying
+ *  `valueAsOf` (valued) or `settledReadOn` (valued or abstained); a value
+ *  without either is a live stamp on a lot that has since sold, not a read. */
+export function snapshotSettled(rows: readonly StampedRow[]): Map<string, PriorSettled> {
+  const out = new Map<string, PriorSettled>();
+  for (const l of rows) {
+    if (l.status !== 'sold') continue;
+    const asOf = typeof l.valueAsOf === 'string' && l.valueAsOf ? l.valueAsOf.slice(0, 10) : null;
+    const readOn = typeof l.settledReadOn === 'string' && l.settledReadOn ? l.settledReadOn.slice(0, 10) : asOf;
+    if (!readOn) continue;
+    if (l.value && asOf) out.set(String(l.id), { value: l.value, valueAsOf: asOf, readOn });
+    else if (l.value == null && l.settledReadOn) out.set(String(l.id), { value: null, ...(l.abstain ? { abstain: l.abstain } : {}), readOn });
+  }
+  return out;
+}
+
+/** the pass's reading order: rows with no prior read first, then the oldest
+ *  read first. Stable — within a group the input order (settledTargets:
+ *  newest sale first) is kept. */
+export function settledOrder<T extends { id: string }>(targets: readonly T[], prior: ReadonlyMap<string, PriorSettled>): T[] {
+  if (!prior.size) return targets.slice();
+  const key = (t: T) => prior.get(String(t.id))?.readOn || '';
+  return targets.map((t, i) => ({ t, i, k: key(t) }))
+    .sort((a, b) => (a.k === b.k ? a.i - b.i : a.k < b.k ? -1 : 1))
+    .map(x => x.t);
+}
+
+/** In place: a row tonight's pass did not reach (`value` still undefined)
+ *  takes back its last read — the value with ITS day, or the abstention.
+ *  Never over tonight's read (a value or a null), never onto a row that is no
+ *  longer a priced sale, never a read older than SETTLED_CARRY_DAYS. */
+export function carrySettled(row: StampedRow, prior: PriorSettled | undefined, todayIso: string, maxAgeDays: number = SETTLED_CARRY_DAYS): boolean {
+  if (!prior || row.value !== undefined) return false;
+  if (row.status !== 'sold' || !((row.realizedUsd || 0) > 0)) return false;
+  const floor = new Date(Date.parse(`${todayIso.slice(0, 10)}T00:00:00Z`) - maxAgeDays * 864e5).toISOString().slice(0, 10);
+  if (prior.readOn < floor) return false;
+  if (prior.value) { row.value = prior.value; row.valueAsOf = prior.valueAsOf; }
+  else { row.value = null; if (prior.abstain) row.abstain = prior.abstain; }
+  row.settledReadOn = prior.readOn;
+  return true;
+}
