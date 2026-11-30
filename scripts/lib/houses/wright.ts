@@ -5,10 +5,10 @@
  */
 import * as cheerio from 'cheerio';
 import type { AuctionLot, AuctionHouse, LotCategory } from '../../../app/types';
-import { fetchWithRetry } from '../fetch-retry';
+import { wafFetch } from './waf-pass';
 import { parseEstimateRange } from '../estimate-range';
 import type { ArtistConfig } from './artists';
-import { DEEP, UA, isSaleDayPast, noteFetched, parseDrop, sleep, stampMoney } from './common';
+import { DEEP, isSaleDayPast, noteFetched, parseDrop, sleep, stampMoney } from './common';
 import { isWrightItemsHtml, parseWrightItemsHtml, lastItemsPage, knownIdsByUrl, keepKnownIds } from './wright-html';
 import { readSegment } from '../../corpus-io';
 
@@ -127,9 +127,9 @@ async function walkWrightHistory(url: string, firstPage: any, lots: AuctionLot[]
   for (let p = 2; p <= cap; p++) {
     await sleep(600);
     try {
-      const r2 = await fetchWithRetry(`${url}?page=${p}`, { headers: { 'User-Agent': UA }, timeoutMs: 30000 });
-      if (!r2.ok) { console.log(`  [Wright] history page ${p}: HTTP ${r2.status} — stopping`); break; }
-      const dp2 = cheerio.load(await r2.text())('#app').attr('data-page');
+      const r2 = await wafFetch(`${url}?page=${p}`, ['wright']);
+      if (!r2.ok || r2.challenged) { console.log(`  [Wright] history page ${p}: HTTP ${r2.status} — stopping`); break; }
+      const dp2 = cheerio.load(r2.html)('#app').attr('data-page');
       if (!dp2) break;
       const items2 = paginatorOf(JSON.parse(dp2))?.data;
       if (!Array.isArray(items2) || items2.length === 0) break;
@@ -151,19 +151,21 @@ export function withKnownIds(lots: AuctionLot[]): AuctionLot[] {
 
 /**
  * One artist's item cards from a group site. null = the page is not the rebuilt site's (the caller falls back);
- * otherwise the rows `build` made of the cards (a card `build` returns null for is another house's, or dropped).
+ * 'walled' = the site's bot wall answered instead of the page and no browser pass cleared it (counted under
+ * `houses`; the caller reads nothing — the old page sits behind the same wall); otherwise the rows `build` made of
+ * the cards (a card `build` returns null for is another house's, or dropped).
  * The nightly reads page 1 (the 250 newest, as results_grouped was); deep mode walks the rest, capped.
  */
-export async function crawlGroupItemsHtml(itemsUrl: string, host: string, label: string, build: (item: any) => AuctionLot | null): Promise<AuctionLot[] | null> {
-  const res = await fetchWithRetry(itemsUrl, { headers: { 'User-Agent': UA }, timeoutMs: 30000 });
-  if (!res.ok) { console.log(`  [${label}] items page HTTP ${res.status}`); return null; }
-  const html = await res.text();
-  // the sites sit behind a bot challenge that answers 202 with an empty body: that is "we were not let in", and it is
-  // said, not passed off as "this is not the new site" (which read exactly like the 41 silent nights before)
-  if (res.status === 202 || res.headers.get('x-amzn-waf-action') || !html.trim()) {
-    console.warn(`  [${label}] items page answered a bot challenge (HTTP ${res.status}, ${html.length} bytes) — no lots can be read from here`);
-    return null;
+export async function crawlGroupItemsHtml(itemsUrl: string, host: string, label: string, build: (item: any) => AuctionLot | null, houses: readonly string[] = ['wright']): Promise<AuctionLot[] | null | 'walled'> {
+  const res = await wafFetch(itemsUrl, houses);
+  // "we were not let in" is said, and counted as that — not passed off as "this is not the new site" (which read
+  // exactly like the 41 silent nights before), nor as a fetched page that parsed to nothing (Nov 30: 50 of them)
+  if (res.challenged) {
+    console.warn(`  [${label}] items page answered a bot challenge (HTTP ${res.status}, ${res.html.length} bytes) — no lots can be read from here`);
+    return 'walled';
   }
+  if (!res.ok) { console.log(`  [${label}] items page HTTP ${res.status}`); return null; }
+  const html = res.html;
   if (!isWrightItemsHtml(html)) return null;
   noteFetched('wright');
   const lots: AuctionLot[] = [];
@@ -185,9 +187,9 @@ export async function crawlGroupItemsHtml(itemsUrl: string, host: string, label:
     for (let p = 2; p <= Math.min(last, WRIGHT_MAX_PAGES); p++) {
       await sleep(600);
       try {
-        const r2 = await fetchWithRetry(`${itemsUrl}?page=${p}`, { headers: { 'User-Agent': UA }, timeoutMs: 30000 });
-        if (!r2.ok) { console.log(`  [${label}] items page ${p}: HTTP ${r2.status} — stopping`); break; }
-        if (!take(await r2.text())) break;
+        const r2 = await wafFetch(`${itemsUrl}?page=${p}`, houses);
+        if (!r2.ok || r2.challenged) { console.log(`  [${label}] items page ${p}: HTTP ${r2.status} — stopping`); break; }
+        if (!take(r2.html)) break;
       } catch { break; }
     }
     console.log(`  [${label}] deep walk: ${lots.length} lots`);
@@ -208,22 +210,24 @@ export async function crawlWright(artist: ArtistConfig): Promise<AuctionLot[]> {
     const got = await crawlGroupItemsHtml(`${url}/items`, 'www.wright20.com', 'Wright', it => parseWrightAdvancedItem(it, artist.slug, { idKey: 'id' }));
     // no session-level Rago fix here: on these pages a lot's house is the host its own card links to, which is
     // authoritative (the fix would turn a Wright lot into a Rago one whenever the two houses shared a month and a sale name)
+    if (got === 'walled') return lots;
     if (got) return withKnownIds(got);
   } catch (err) {
     console.error('  [Wright] items page error:', err);
   }
 
   try {
-    const res = await fetchWithRetry(url, {
-      headers: { 'User-Agent': UA },
-      timeoutMs: 30000,
-    });
+    const res = await wafFetch(url, ['wright']);
+    if (res.challenged) {
+      console.warn(`  [Wright] artist page answered a bot challenge (HTTP ${res.status})`);
+      return lots;
+    }
     if (!res.ok) {
       console.log(`  [Wright] HTTP ${res.status}`);
       return lots;
     }
     noteFetched('wright');
-    const html = await res.text();
+    const html = res.html;
     const $ = cheerio.load(html);
 
     const dataPage = $('#app').attr('data-page');

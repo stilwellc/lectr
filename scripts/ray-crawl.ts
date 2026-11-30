@@ -40,6 +40,7 @@ import {
 // Per-house crawlers (fetch + parse + enrich) live in scripts/lib/houses/.
 import { ARTISTS, type ArtistConfig } from './lib/houses/artists';
 import { crawlBonhams, bonhamsHealthReason } from './lib/houses/bonhams';
+import { wallReason } from './lib/houses/waf-pass';
 import { crawlChristies, crawlChristiesAuctions, carryResultCheck } from './lib/houses/christies';
 import { enrichChristiesCloseTimes } from './lib/houses/christies-close';
 import { DELAY_MS, HEALTH, INCREMENTAL_MODE_REASON, UA, runPool, sleep, stampMoney } from './lib/houses/common';
@@ -1039,6 +1040,7 @@ async function main() {
       const expected = HEALTH.expected[h] != null ? String(HEALTH.expected[h]) : 'na';
       console.log(`[health] house=${h} lots_expected=${expected} pages_fetched=${HEALTH.fetched[h] || 0} lots_fetched=${fetchedByHouse[h] || 0} parse_errors=${HEALTH.parseErrors[h] || 0} upcoming_prev=${upcomingPrevByHouse[h] || 0} upcoming_now=${upcomingNowByHouse[h] || 0}`);
     }
+    for (const h of Object.keys(HEALTH.challenged).sort()) console.log(`[bot-wall] house=${h} pages_challenged=${HEALTH.challenged[h]}`);
     // Tripwire: a house's upcoming book dropping >20% night-over-night (>30%
     // for Goldin — its live inventory naturally churns as auctions complete)
     // is the signature of a broken crawler/source, not a market move. WARN
@@ -1074,14 +1076,19 @@ async function main() {
       const fresh = freshLots.filter(l => segmentOf(l.auctionHouse) === CRAWL_HOUSE);
       const settled = fresh.filter(l => l.status === 'sold' || l.status === 'bought_in').length;
       const reasons: string[] = [];
+      // a bot wall is its own reason (houses/waf-pass): "we were not let in" is neither a parser that stopped matching
+      // nor a source that is down. With lots read, the pages it kept are a note; with none, the leg is not ok.
+      const wall = wallReason(CRAWL_HOUSE, fresh.length);
+      if (wall && fresh.length === 0) reasons.push(wall);
       if (pagesFetched > 0 && fresh.length === 0) reasons.push(`${pagesFetched} lot-bearing page(s) fetched but 0 lots parsed (parse_errors=${HEALTH.parseErrors[CRAWL_HOUSE] || 0})`);
-      if (pagesFetched === 0 && fresh.length === 0) reasons.push('no lot-bearing page fetched and 0 lots parsed — source down or walled');
+      if (pagesFetched === 0 && fresh.length === 0 && !wall) reasons.push('no lot-bearing page fetched and 0 lots parsed — source down or walled');
       if (existingLots.length > 200 && segLots.length < existingLots.length * 0.7) reasons.push(`segment would collapse ${existingLots.length} → ${segLots.length}`);
       // A truncated Bonhams maker search is SAID (the ledger and status carry the
       // reason; bonhams.ts prints its own ::error annotation) but does not turn the
       // leg not-ok: a not-ok house stops refreshing lastOkAt and its live lots are
       // hidden after the stale window — too heavy for a partly read search.
       const notes: string[] = [];
+      if (wall && fresh.length > 0) notes.push(wall);
       if (CRAWL_HOUSE === 'bonhams') { const r = bonhamsHealthReason(); if (r) notes.push(r); }
       reportLegHealth({ house: CRAWL_HOUSE, ok: reasons.length === 0, fetched: pagesFetched, parsed: fresh.length, settled, reason: reasons.concat(notes).join('; ') || null });
       // sub-houses crawled inside this leg (LAMA rides the wright job)
@@ -1090,8 +1097,9 @@ async function main() {
         const subFetched = HEALTH.fetched[sub] || 0;
         const subFresh = freshLots.filter(l => l.auctionHouse === house);
         const subSettled = subFresh.filter(l => l.status === 'sold' || l.status === 'bought_in').length;
-        const subOk = !(subFetched > 0 && subFresh.length === 0);
-        reportLegHealth({ house: sub, ok: subOk, fetched: subFetched, parsed: subFresh.length, settled: subSettled, reason: subOk ? null : `${subFetched} page(s) fetched but 0 lots parsed` });
+        const subWall = wallReason(sub, subFresh.length);
+        const subOk = !(subFetched > 0 && subFresh.length === 0) && !(subWall && subFresh.length === 0);
+        reportLegHealth({ house: sub, ok: subOk, fetched: subFetched, parsed: subFresh.length, settled: subSettled, reason: subOk ? subWall : subWall || `${subFetched} page(s) fetched but 0 lots parsed` });
       }
     }
     // SILENT-ZERO guard (Sep 2 2026 audit): the source ANSWERED — lot-bearing
@@ -1105,6 +1113,11 @@ async function main() {
       const parsedFresh = freshLots.filter(l => segmentOf(l.auctionHouse) === CRAWL_HOUSE).length;
       if (pagesFetched > 0 && parsedFresh === 0 && existingLots.length > 0) {
         throw new Error(`[Ray] SILENT-ZERO: segment ${CRAWL_HOUSE} — ${pagesFetched} lot-bearing page(s) fetched but 0 lots parsed this run (parse_errors=${HEALTH.parseErrors[CRAWL_HOUSE] || 0}) — refusing to write; the last-good segment rides`);
+      }
+      // WALLED: nothing was read because the site's bot wall answered every page. Same refusal, its own name — a
+      // segment rewritten from a night that saw no lot would settle every live lot as vanished.
+      if (parsedFresh === 0 && existingLots.length > 0 && (HEALTH.challenged[CRAWL_HOUSE] || 0) > 0) {
+        throw new Error(`[Ray] WALLED: segment ${CRAWL_HOUSE} — ${wallReason(CRAWL_HOUSE, 0)} — refusing to write; the last-good segment rides`);
       }
     }
     // Tightened 0.5 → 0.7: a house shrinking >30% overnight is a crawler/source
