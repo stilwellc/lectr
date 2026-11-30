@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
+import { LazyMotion, domAnimation } from 'framer-motion';
 import Link from 'next/link';
 import type { MarketData, DemandByMarket, HedonicHorizon, SubMarketRead } from '../../hooks/useRayData';
 import type { RealizedByMarket } from '../../hooks/useRayData';
@@ -34,9 +35,12 @@ import { makerHref } from '../../lib/entity/retired';
    1Y/3Y/5Y/ALL toggle's *idea* but makes each window an honest claim
    rather than a slice of a demand line.
 
-   Row click = the market pill click (the same in-place setMarket swap),
-   so the tape is also a picker — the pills above stay as the primary
-   toggle because they scope the whole page, not just the hero.
+   Nov 30 2026 — THE TILES. The tape was seven tall rows that outweighed
+   the call on a desk and ran a screen and a half on a phone. The same
+   reads now print as compact tiles (name, one figure, its instrument,
+   one line saying what the figure is): two across on a phone, four on a
+   desk. A market tile re-scopes the page (the same setMarket swap as the
+   switch above); a sub-market tile opens its dossier.
    ============================================================ */
 
 const HORIZON_PREF = ['5Y', '3Y', '1Y'] as const; // the house rule: longest CI-resolved horizon (verified.ts)
@@ -207,11 +211,9 @@ function demandFig(v: number): { text: string; dir: 'up' | 'down' | undefined; w
   return { text: fmtPct(v), dir: v > 0 ? 'up' : 'down', word: v > 0 ? 'over estimate' : 'under estimate' };
 }
 
-/** (r8, QA3 N8) a demand read's OWN n: the estimated sales in its trailing
- *  12-month window, and the quarter that window ends ("n 203 · Q3") — never
- *  the vertical's all-time corpus beside a one-window figure. Short: it
- *  shares the row with the sparkline; the full reading rides the title. */
-const demandN = (r: { qN: number; q: string }) => `n ${fmtInt(r.qN)} · ${r.q.replace(/^\d{4} /, '')}`;
+/** (r8, QA3 N8) a demand read's OWN n, in words: the estimated sales in its
+ *  trailing 12-month window and the quarter that window ends — never the
+ *  vertical's all-time corpus beside a one-window figure. */
 const demandNTitle = (r: { qN: number; q: string }) =>
   `Median hammer over estimate across the ${fmtInt(r.qN)} estimated ${r.qN === 1 ? 'sale' : 'sales'} of the 12 months to the end of ${r.q}`;
 
@@ -229,271 +231,142 @@ const tagShortFor = (read: TapeRowData['read']): string => {
   return read.kind === 'demand' ? 'Demand read' : 'Descriptive';
 };
 
-/** the lead read — the row the monument enthrones. Certified beats measured
-    beats descriptive, so as more verticals clear the CI bar the monument
-    upgrades itself; today it is Art's certified 5Y. Scoped, it is that
-    vertical's own strongest read. */
-export function pickLead(
-  market: MarketData | null,
-  demandAll: DemandByMarket,
-  realized: RealizedByMarket,
-  scope?: Market,
-): TapeRowData | null {
-  const rows = resolveTape(market, demandAll, realized);
-  if (scope && scope !== 'all') return rows.find((r) => r.key === scope) ?? null;
-  return rows[0] ?? null;
-}
-
-/** THE MONUMENT — the hero's focal object. The big demand-median numeral is
-    gone (it was one number wearing the whole market); its place is taken by
-    the product's signature instrument at display scale: the strongest honest
-    read, drawn as the full CI beam with its bounds, or the demand line where
-    nothing certifies. Clicking it scopes to that market, like any tape row. */
-export function TapeMonument({ row, play }: { row: TapeRowData; play: boolean }) {
-  const { setMarket } = useMarket();
-  const r = row.read;
-  return (
-    <button type="button" className={styles.mtMon} data-play={play ? 'true' : undefined}
-      data-dir={r.kind === 'index' ? (r.changePct >= 0 ? 'up' : 'down') : r.kind === 'demand' ? demandFig(r.now).dir : undefined}
-      onClick={() => setMarket(row.key)}
-      aria-label={`${row.label} — open the ${row.label} lander`}>
-      {/* the certificate row — the ledger's dotted leader carries the horizon
-          to the edge (a first-class read, not a mid-sentence aside) */}
-      <span className={styles.mtMonKicker}>
-        <span>
-          {r.kind === 'index'
-            ? (r.method === 'repeat-sale' ? 'Certified · repeat-sale' : r.method === 'composite' ? 'Certified · composite' : 'Certified · hedonic')
-            : r.kind === 'demand' ? 'Measured · demand' : 'Descriptive · typical'}
-        </span>
-        <i className={styles.mtMonLead} aria-hidden />
-        {r.kind === 'index' && <em className={styles.mtMonHorizon}>{r.horizon}</em>}
-      </span>
-      <span className={styles.mtMonMarket}>{row.label}</span>
-      {r.kind === 'index' && (
-        <>
-          <span className={`${styles.mtMonFigure} ${styles.pctData}`} data-dir={r.changePct >= 0 ? 'up' : 'down'}>
-            {fmtPct(r.changePct)}
-          </span>
-          <span className={styles.mtMonBeam}><CIBeam lo={r.ciLo} hi={r.ciHi} point={r.changePct}
-            dir={r.changePct >= 0 ? 'up' : 'down'} play={play} large /></span>
-          {/* the meta footer — basis left, sample right, the micro-ledger voice */}
-          <span className={styles.mtMonMeta}>
-            <span>
-              {r.method === 'repeat-sale'
-                ? `Same ${row.key === 'sports' || row.key === 'tcg' ? 'card' : row.key === 'watches' ? 'reference' : 'edition'} resold`
-                : r.method === 'composite' ? 'Hedonic composite' : 'Hedonic index'}
-            </span>
-            <span>
-              {r.method === 'repeat-sale'
-                ? `${fmtInt(r.n)} pairs${r.scope ? ` · ${r.scope}` : ''}`
-                : `${fmtInt(row.lots)} lots`}
-            </span>
-          </span>
-        </>
-      )}
-      {r.kind === 'demand' && (
-        <>
-          <span
-            className={demandFig(r.now).dir ? `${styles.mtMonFigure} ${styles.pctData}` : `${styles.mtMonFigure} ${styles.mtMonFlat}`}
-            data-dir={demandFig(r.now).dir}
-          >
-            {demandFig(r.now).text}
-          </span>
-          <span className={styles.mtMonBeam}>{r.series.length >= 2 && <DemandLine series={r.series} dir={demandFig(r.now).dir} />}</span>
-          <span className={styles.mtMonMeta}>
-            <span>Demand · sold {demandFig(r.now).word}</span>
-            <span title={demandNTitle(r)}>{demandN(r)}</span>
-          </span>
-        </>
-      )}
-      {r.kind === 'descriptive' && (
-        <>
-          <span className={styles.mtMonFigure}>{fmtMoneyCompact(r.typicalUsd)}</span>
-          <span className={styles.mtMonMeta}>
-            <span>Typical at hammer</span>
-            <span>{fmtInt(row.lots)} lots</span>
-          </span>
-        </>
-      )}
-    </button>
-  );
-}
-
-/** the all-markets stage: one row per vertical, one honest read each */
-export function MarketTape({ market, demandAll, realized, play, omit }: {
-  market: MarketData | null;
-  demandAll: DemandByMarket;
-  realized: RealizedByMarket;
-  play: boolean;
-  /** the vertical the monument already shows — never printed twice */
-  omit?: Market;
-}) {
-  const { setMarket } = useMarket();
-  const rows = useMemo(
-    () => resolveTape(market, demandAll, realized).filter((r) => r.key !== omit),
-    [market, demandAll, realized, omit]);
-  if (!rows.length) return null;
-  return (
-    <div className={styles.mtTape} data-play={play ? 'true' : undefined}>
-      {rows.map((r, i) => (
-        <button
-          key={r.key} type="button" className={styles.mtRow}
-          onClick={() => setMarket(r.key)}
-        >
-          <span className={styles.mtLabelBlock}>
-            <span className={styles.mtLabel}>{r.label}</span>
-            <span className={styles.mtTag}>
-              <span className={styles.mtTagFull}>{tagFor(r.read)}</span>
-              <span className={styles.mtTagShort}>{tagShortFor(r.read)}</span>
-            </span>
-          </span>
-          <span className={styles.mtInstrument} aria-hidden>
-            {r.read.kind === 'index' && (
-              <CIBeam mini lo={r.read.ciLo} hi={r.read.ciHi} point={r.read.changePct}
-                dir={r.read.changePct >= 0 ? 'up' : 'down'} play={play} delay={i * 0.08} />
-            )}
-            {r.read.kind === 'demand' && r.read.series.length >= 2 && <DemandLine mini series={r.read.series} dir={demandFig(r.read.now).dir} />}
-            {/* descriptive series draw NEUTRAL — delta ink is for certified/
-                measured reads; a typical-$ drift earns no green/red */}
-            {r.read.kind === 'descriptive' && (r.read.series.length >= 2
-              ? <DemandLine mini series={r.read.series} />
-              : <span className={styles.mtAbstain}>—</span>)}
-          </span>
-          <span className={styles.mtRight}>
-            {r.read.kind === 'index' && (
-              <>
-                <span className={`${styles.mtFigure} ${styles.pctData}`} data-dir={r.read.changePct >= 0 ? 'up' : 'down'}>
-                  <span className={styles.tri} data-dir={r.read.changePct >= 0 ? 'up' : 'down'} aria-hidden />
-                  {fmtPct(r.read.changePct)}<span className={styles.mtHz}>{r.read.horizon}</span>
-                </span>
-                <span className={styles.mtSub}>
-                  CI {fmtCI(r.read.ciLo)} to {fmtCI(r.read.ciHi)} · {r.read.method === 'repeat-sale' ? `${fmtInt(r.read.n)} pairs` : `${fmtInt(r.lots)} lots`}
-                </span>
-              </>
-            )}
-            {r.read.kind === 'demand' && (
-              <>
-                {demandFig(r.read.now).dir ? (
-                  <span className={`${styles.mtFigure} ${styles.pctData}`} data-dir={demandFig(r.read.now).dir}>
-                    <span className={styles.tri} data-dir={demandFig(r.read.now).dir} aria-hidden />
-                    {demandFig(r.read.now).text}<span className={styles.mtHz} aria-hidden />
-                  </span>
-                ) : (
-                  <span className={`${styles.mtFigure} ${styles.mtFlat}`}>
-                    {demandFig(r.read.now).text}<span className={styles.mtHz} aria-hidden />
-                  </span>
-                )}
-                <span className={styles.mtSub} title={demandNTitle(r.read)}>
-                  {demandFig(r.read.now).dir ? `${demandFig(r.read.now).word} · ` : 'median sale · '}{demandN(r.read)}
-                </span>
-              </>
-            )}
-            {r.read.kind === 'descriptive' && (
-              <>
-                <span className={styles.mtFigure}>Typical {fmtMoneyCompact(r.read.typicalUsd)}<span className={styles.mtHz} aria-hidden /></span>
-                <span className={styles.mtSub}>at hammer · {fmtInt(r.lots)} lots</span>
-              </>
-            )}
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** THE SUB TAPE — the scoped stage. Pick a market and the board becomes its
-    sub-markets in the 02 grammar: watch families, card eras, art kinds — each
-    with the strongest honest read its data supports. Same rank as the 02
-    resolver (certified by |move|, then demand by strength, then descriptive
-    by size); rows link to the dossier the 02 rows link to. The full board
-    lives in "The markets" below — this is the front row, not a replacement. */
-/* Art and Design lead with their MAKERS (Picasso, Warhol / Eames, Nakashima) —
-   the names ARE those markets. The structural drills (kinds, families, eras)
-   stay for watches, sports, science, culture, where the sub-market is the
-   recognizable unit. Collin's call, Aug 6. The pick itself lives in
-   verified.ts (subFrontRow) so "The markets" plate below can leave out the
-   rows this front row already shows. */
-
 function subHref(r: SubMarketRead): string {
   return r.slug.includes(':') ? `/sub/${r.slug.replace(':', '/')}` : makerHref(r.slug);
 }
 
-const subTag = (r: SubMarketRead): string =>
-  r.readType === 'index' ? (r.indexMethod === 'repeat-sale' ? 'Repeat-sale index' : 'Hedonic index')
-  : r.readType === 'demand' ? 'Demand read' : 'Descriptive';
-const subTagShort = (r: SubMarketRead): string =>
-  r.readType === 'index' ? (r.indexMethod === 'repeat-sale' ? 'Repeat-sale' : 'Hedonic')
-  : r.readType === 'demand' ? 'Demand read' : 'Descriptive';
+/** what a tile prints: one figure (signed and coloured only when it is a
+ *  certified or measured move), its instrument, and one line of basis */
+interface TileFace {
+  fig: string;
+  dir?: 'up' | 'down';
+  /** the horizon of an index figure ("1Y") */
+  hz?: string;
+  /** one short line: what the figure is */
+  cap: string;
+  /** the long form of the basis, on hover / long-press */
+  title?: string;
+  spark: ReactNode;
+}
 
-export function SubTape({ market, activeKey, play }: {
+function Tile({ label, face, children }: { label: string; face: TileFace; children?: ReactNode }) {
+  return (
+    <>
+      <span className={styles.mkName}>{label}</span>
+      <span className={styles.mkMid}>
+        <span className={styles.mkFig} data-dir={face.dir}>
+          {face.fig}{face.hz && <span className={styles.mkHz}>{face.hz}</span>}
+        </span>
+        <span className={styles.mkSpark} aria-hidden>{face.spark}</span>
+      </span>
+      <span className={styles.mkCap} title={face.title}>{face.cap}</span>
+      {children}
+    </>
+  );
+}
+
+function marketFace(r: TapeRowData, play: boolean, i: number): TileFace {
+  const read = r.read;
+  if (read.kind === 'index') {
+    const dir = read.changePct >= 0 ? 'up' : 'down';
+    return {
+      fig: fmtPct(read.changePct), dir, hz: read.horizon,
+      cap: tagShortFor(read),
+      title: `${tagFor(read)} · 95% confidence range ${fmtCI(read.ciLo)} to ${fmtCI(read.ciHi)} · ${read.method === 'repeat-sale' ? `${fmtInt(read.n)} pairs` : `${fmtInt(r.lots)} lots`}`,
+      spark: <CIBeam mini lo={read.ciLo} hi={read.ciHi} point={read.changePct} dir={dir} play={play} delay={i * 0.05} />,
+    };
+  }
+  if (read.kind === 'demand') {
+    const f = demandFig(read.now);
+    return {
+      fig: f.text, dir: f.dir,
+      cap: f.dir ? `Sold ${f.word}` : 'Median sale',
+      title: demandNTitle(read),
+      spark: read.series.length >= 2 ? <DemandLine mini series={read.series} dir={f.dir} /> : null,
+    };
+  }
+  return {
+    fig: fmtMoneyCompact(read.typicalUsd),
+    cap: 'Typical at hammer',
+    title: `Median price at hammer · ${fmtInt(r.lots)} lots`,
+    // a typical-$ drift earns no green/red: the line draws neutral
+    spark: read.series.length >= 2 ? <DemandLine mini series={read.series} /> : null,
+  };
+}
+
+function subFace(r: SubMarketRead, play: boolean, i: number): TileFace {
+  const idx = r.readType === 'index' ? r.index : null;
+  if (idx && idx.changePct != null) {
+    const dir = idx.changePct >= 0 ? 'up' : 'down';
+    const lo = idx.ciLoPct ?? idx.changePct, hi = idx.ciHiPct ?? idx.changePct;
+    return {
+      fig: fmtPct(idx.changePct), dir, hz: idx.horizon || undefined,
+      cap: r.indexMethod === 'repeat-sale' ? 'Repeat-sale' : 'Hedonic',
+      title: `${r.indexMethod === 'repeat-sale' ? 'Repeat-sale index' : 'Hedonic index'} · 95% confidence range ${fmtCI(lo)} to ${fmtCI(hi)} · ${indexVolume(r)}`,
+      spark: <CIBeam mini lo={lo} hi={hi} point={idx.changePct} dir={dir} play={play} delay={i * 0.05} />,
+    };
+  }
+  if (r.readType === 'demand') {
+    const f = demandFig(r.demandNow ?? 0);
+    const series = (r.demandSeries ?? []) as { period: string; value: number }[];
+    return {
+      fig: f.text, dir: f.dir,
+      cap: f.dir ? `Sold ${f.word}` : 'Median sale',
+      title: r.lots ? `Median hammer over estimate · ${fmtInt(r.lots)} lots` : undefined,
+      spark: series.length >= 2 ? <DemandLine mini series={series} dir={f.dir} /> : null,
+    };
+  }
+  return {
+    fig: r.typicalUsd ? fmtMoneyCompact(r.typicalUsd) : `${fmtInt(r.lots ?? 0)}`,
+    cap: r.typicalUsd ? 'Typical at hammer' : 'lots on file',
+    title: `${r.record?.usd ? `Record ${fmtMoneyCompact(r.record.usd)} · ` : ''}${fmtInt(r.lots ?? 0)} lots`,
+    spark: null,
+  };
+}
+
+/** the tile that closes an odd grid: a door, never a blank cell */
+function DoorTile({ href, name, what }: { href: string; name: string; what: string }) {
+  return (
+    <Link href={href} className={`${styles.mkTile} ${styles.mkDoor}`}>
+      <span className={styles.mkName}>{name}</span>
+      <span className={styles.mkCap}>{what}</span>
+    </Link>
+  );
+}
+
+/** THE MARKETS AT A GLANCE — the seven verticals (total view) or the scoped
+ *  market's leading sub-markets, one honest read each. */
+export function MarketTiles({ market, demandAll, realized, activeKey, play, door }: {
   market: MarketData | null;
+  demandAll: DemandByMarket;
+  realized: RealizedByMarket;
   activeKey: Market;
   play: boolean;
+  /** the closing door tile (makers) */
+  door: { href: string; name: string; what: string };
 }) {
-  const rows = useMemo(() => subFrontRow(market, activeKey), [market, activeKey]);
-  if (!rows.length) return null;
+  const { setMarket } = useMarket();
+  const rows = useMemo(() => (activeKey === 'all' ? resolveTape(market, demandAll, realized) : []), [market, demandAll, realized, activeKey]);
+  const subs = useMemo(() => subFrontRow(market, activeKey), [market, activeKey]);
+  const n = activeKey === 'all' ? rows.length : subs.length;
+  if (!n) return null;
   return (
-    <div className={styles.mtTape} data-play={play ? 'true' : undefined}>
-      {rows.map((r, i) => {
-        const idx = r.readType === 'index' ? r.index : null;
-        return (
-          <Link key={r.slug} href={subHref(r)} className={styles.mtRow}>
-            <span className={styles.mtLabelBlock}>
-              <span className={styles.mtLabel}>{r.label}</span>
-              <span className={styles.mtTag}>
-                <span className={styles.mtTagFull}>{subTag(r)}</span>
-                <span className={styles.mtTagShort}>{subTagShort(r)}</span>
-              </span>
-            </span>
-            <span className={styles.mtInstrument} aria-hidden>
-              {idx && idx.changePct != null && (
-                <CIBeam mini lo={idx.ciLoPct ?? idx.changePct} hi={idx.ciHiPct ?? idx.changePct}
-                  point={idx.changePct} dir={idx.changePct >= 0 ? 'up' : 'down'} play={play} delay={i * 0.08} />
-              )}
-              {!idx && r.readType === 'demand' && (r.demandSeries?.length ?? 0) >= 2 && (
-                <DemandLine mini series={r.demandSeries as { period: string; value: number }[]} dir={demandFig(r.demandNow ?? 0).dir} />
-              )}
-              {!idx && r.readType !== 'demand' && <span className={styles.mtAbstain}>—</span>}
-            </span>
-            <span className={styles.mtRight}>
-              {idx && idx.changePct != null && (
-                <>
-                  <span className={`${styles.mtFigure} ${styles.pctData}`} data-dir={idx.changePct >= 0 ? 'up' : 'down'}>
-                    <span className={styles.tri} data-dir={idx.changePct >= 0 ? 'up' : 'down'} aria-hidden />
-                    {fmtPct(idx.changePct)}<span className={styles.mtHz}>{idx.horizon || ''}</span>
-                  </span>
-                  <span className={styles.mtSub}>
-                    CI {fmtCI(idx.ciLoPct ?? idx.changePct)} to {fmtCI(idx.ciHiPct ?? idx.changePct)} · {indexVolume(r)}
-                  </span>
-                </>
-              )}
-              {!idx && r.readType === 'demand' && (
-                <>
-                  {demandFig(r.demandNow ?? 0).dir ? (
-                    <span className={`${styles.mtFigure} ${styles.pctData}`} data-dir={demandFig(r.demandNow ?? 0).dir}>
-                      <span className={styles.tri} data-dir={demandFig(r.demandNow ?? 0).dir} aria-hidden />
-                      {demandFig(r.demandNow ?? 0).text}<span className={styles.mtHz} aria-hidden />
-                    </span>
-                  ) : (
-                    <span className={`${styles.mtFigure} ${styles.mtFlat}`}>
-                      {demandFig(r.demandNow ?? 0).text}<span className={styles.mtHz} aria-hidden />
-                    </span>
-                  )}
-                  <span className={styles.mtSub}>
-                    {demandFig(r.demandNow ?? 0).dir ? demandFig(r.demandNow ?? 0).word : 'median sale'}{r.lots ? ` · ${fmtInt(r.lots)} lots` : ''}
-                  </span>
-                </>
-              )}
-              {!idx && r.readType !== 'demand' && (
-                <>
-                  <span className={styles.mtFigure}>{r.typicalUsd ? `Typical ${fmtMoneyCompact(r.typicalUsd)}` : '—'}<span className={styles.mtHz} aria-hidden /></span>
-                  <span className={styles.mtSub}>{r.record?.usd ? `record ${fmtMoneyCompact(r.record.usd)} · ` : ''}{fmtInt(r.lots ?? 0)} lots</span>
-                </>
-              )}
-            </span>
-          </Link>
-        );
-      })}
-    </div>
+    <LazyMotion features={domAnimation} strict>
+      <div className={styles.mkGrid} data-n={n + 1}>
+        {activeKey === 'all'
+          ? rows.map((r, i) => (
+            <button key={r.key} type="button" className={styles.mkTile} onClick={() => setMarket(r.key)}
+              aria-label={`${r.label}: open the ${r.label} page`}>
+              <Tile label={r.label} face={marketFace(r, play, i)} />
+            </button>
+          ))
+          : subs.map((r, i) => (
+            <Link key={r.slug} href={subHref(r)} className={styles.mkTile}>
+              <Tile label={r.label} face={subFace(r, play, i)} />
+            </Link>
+          ))}
+        <DoorTile {...door} />
+      </div>
+    </LazyMotion>
   );
 }

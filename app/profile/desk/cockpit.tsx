@@ -36,22 +36,37 @@
  *               fill them (watch a lot, tonight's closers, the engine's
  *               record); no "What fills these" fold
  *
- * The strip: one tiny bar per day for the next 14, the reader's rows closing
+ * THE DASHBOARD (Nov 30 2026, the upgrade): the four cells are CARDS now —
+ * Needs you (the lead: its count and its facts as chips), Next hammer (the
+ * lot's photo on a plate, the clock, My max against the live bid, the
+ * decision line), then Watching and Your calls as two compact tiles. The
+ * 14-day strip is THE WEEK RIBBON: a chip per day with its count, today
+ * marked; a tap selects the day and its closes print as lot cells under the
+ * ribbon (the week's own rows — planWeek), with the door to the day in Your
+ * week. A cold desk (nothing watched, picked or followed) shows what the
+ * desk reads instead of empty cells: lots the engine flags on the block now,
+ * as photo cards, and the three taps that start a desk. Every figure is the
+ * same one the cells printed; nothing is derived here.
+ *
+ * The strip (now the ribbon): one chip per day for the next 14, the reader's rows closing
  * that day (the week's day — the reader's day for a timed close); today
  * marked; tap → #week. Phone: cells stack, strip stays, weekday letters stay.
  */
-import { Thumb } from './thumb';
-import React, { useMemo } from 'react';
+import { Plate } from './thumb';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import CloseClock from '../../components/CloseClock';
 import DecisionLine from '../../components/DecisionLine';
-import { formatEstimate } from '../../components/LotCard';
+import { formatEstimate, signalWords } from '../../components/LotCard';
 import { displayMakerOf } from '../../lib/maker-subjects';
-import { fmtFace } from '../../lib/lot-face';
+import { fmtFace, liveBidUsd, liveSignalOf, lotFace } from '../../lib/lot-face';
+import { imageOf } from '../../lib/house-images';
+import { closeMsOf } from '../../lib/priority';
 import { craftTitle, fmtSignedPct, localToday } from '../../utils';
 import { onBlockOf } from '../../lib/live-pool';
 import { closeDays, hammerWord, needsYouOf } from './derive';
 import { useDesk, useDeskInternals } from './provider';
+import { useMyMax, overMax as bidPastMax, myMaxText } from './mymax';
 import { jump } from '../rail';
 import { mountedSections, overMaxN } from './sections';
 import { dayLabel, hammerStrip, picksLiveOf, streakOf, stripCaption } from './cockpit-logic';
@@ -59,85 +74,86 @@ import { closingNowOf, planWeek, localDayOf, type WeekRow } from '../week/week';
 import { gradeDesk, EDGE_HIT_PCT } from '../edge/edge';
 import type { AuctionLot } from '../../types';
 
-const lamp = (v: number) => (v > 0 ? 'var(--color-up)' : v < 0 ? 'var(--color-down-text)' : 'var(--color-fg)');
+const KIND_WORD: Record<WeekRow['kind'], string> = { watch: 'your watch', pick: 'a pick', name: 'your name' };
+/** how many flagged lots the cold desk shows, and how many closes a ribbon day opens on */
+const SHOWCASE_N = 8;
+const DAY_OPEN = 4;
 
-function Cell({ k, v, note, body, href, tone, tap, lead, children }: {
-  k: string; v: React.ReactNode; note?: React.ReactNode; body: React.ReactNode; href?: string;
-  /** THE LEAD (Nov 30): the cell that answers "what needs me today" — first in
-   *  the row, wider, its figure at the system's lead size (styles/rooms.css) */
-  lead?: boolean;
-  /** the value's ink — a signed read only (lamp law) */
-  tone?: string;
-  /** a cold cell IS its tap: the value is the action's words, not a figure */
-  tap?: boolean;
-  children?: React.ReactNode;
-}) {
-  const inner = (
-    <>
-      <span className="ck-ccell-k">{k}</span>
-      <span className={tap ? 'ck-ccell-v ck-ccell-tap' : 'ck-ccell-v'} style={tone ? { color: tone } : undefined}>{v}{note != null && <small>{note}</small>}</span>
-      <span className="ck-ccell-b">{body}</span>
-      {children}
-    </>
-  );
-  const ld = lead || undefined;
-  return href
-    ? (href.startsWith('#')
-        ? <a className="ck-ccell" data-lead={ld} href={href} onClick={e => { e.preventDefault(); jump(href.slice(1)); }}>{inner}</a>
-        : <Link className="ck-ccell" data-lead={ld} href={href}>{inner}</Link>)
-    : <div className="ck-ccell" data-lead={ld}>{inner}</div>;
+/** a card on the dashboard: a link when it has somewhere to go (an in-page
+ *  room through jump(), a route through next/link), else a plain block */
+function Card({ href, className, label, children }: { href?: string; className: string; label?: string; children: React.ReactNode }) {
+  if (!href) return <div className={className} aria-label={label}>{children}</div>;
+  return href.startsWith('#')
+    ? <a className={className} href={href} aria-label={label} onClick={e => { e.preventDefault(); jump(href.slice(1)); }}>{children}</a>
+    : <Link className={className} href={href} aria-label={label}>{children}</Link>;
 }
 
-/** the lot line a Next-hammer cell prints: who · title, the estimate / house under it.
- *  (Oct 29) on a desk the line is the cell's one block — a 40px photo, the
- *  title on one line, the estimate · house on one line — so the cell stands
- *  as tall as its neighbours; `tip` (the scope words) rides in the title's
- *  tooltip, never dropped */
-function LotLine({ lot, phone = false, tip }: { lot: AuctionLot; phone?: boolean; tip?: string }) {
+/** who · title, without the name printed twice */
+function lotWords(lot: AuctionLot): { title: string; meta: string } {
   const name = displayMakerOf(lot)?.name ?? null;
   const craft = craftTitle(lot.title, lot.auctionHouse);
-  // (pass 7) a title that already carries the name ("1929 Thomas Edison, Henry
-  // Ford…") doesn't print it twice — the one line keeps its words for the lot
   const who = name && !craft.toLowerCase().includes(name.toLowerCase()) ? name : null;
-  const est = formatEstimate(lot);
-  const sub = [est, lot.auctionHouse].filter(Boolean).join(' · ');
-  const title = `${who ? `${who} · ` : ''}${craft}`;
-  // a phone prints the FIGURE first and lets the title take two lines — a
-  // single ellipsized line cut the estimate, not the noise (R2 f)
-  // the lot's photo leads its lines (the command center shows what it counts down to)
-  const ph = <Thumb src={lot.imageUrl} label={lot.title} size={phone ? 48 : 40} />;
-  return phone ? (
-    <span className="ck-lotline ck-ph" style={{ '--ph': '48px' } as React.CSSProperties}>
-      {ph}
-      {sub && <span className="ck-ccell-sub">{sub}</span>}
-      <span className="ck-ccell-lot">{title}</span>
-    </span>
-  ) : (
-    <span className="ck-lotline ck-ph" style={{ '--ph': '40px' } as React.CSSProperties} title={[title, sub, tip].filter(Boolean).join(' — ')}>
-      {ph}
-      <span className="ck-ccell-lot">{title}</span>
-      {sub && <span className="ck-ccell-sub">{sub}</span>}
-    </span>
+  return { title: `${who ? `${who} · ` : ''}${craft}`, meta: [formatEstimate(lot), lot.auctionHouse].filter(Boolean).join(' · ') };
+}
+
+/** NEXT HAMMER — the lot the desk counts down to: its photo, the clock, the
+ *  one line of who/what, then the reader's own ceiling against the live bid
+ *  (green with room, red once the bid has passed it) and the decision line */
+function NextCard({ lot, kind, days, scope }: { lot: AuctionLot; kind: WeekRow['kind']; days: number; scope: string }) {
+  const max = useMyMax(lot.id);
+  const w = lotWords(lot);
+  const bid = liveBidUsd(lot);
+  const maxWords = myMaxText(lot, max);
+  const past = bidPastMax(lot, max);
+  const timedToday = days === 0 && !!lot.saleDateTime;
+  return (
+    <Link className="dh-card dh-next" href={`/lot?id=${encodeURIComponent(lot.id)}`} title={[w.title, w.meta, scope].filter(Boolean).join(' — ')}>
+      <Plate src={imageOf(lot)} label={lot.title} className="dh-next-photo" />
+      <span className="dh-next-main">
+        <span className="dh-k">Next hammer · {KIND_WORD[kind]}</span>
+        <span className="dh-fig dh-next-clock">
+          {timedToday
+            ? <CloseClock iso={lot.saleDateTime} windowHours={24} />
+            : <>{hammerWord(days)}{lot.saleDateTime ? <small><CloseClock iso={lot.saleDateTime} windowHours={48} /></small> : null}</>}
+        </span>
+        <span className="dh-next-title">{w.title}</span>
+        {w.meta && <span className="dh-sub">{w.meta}</span>}
+      </span>
+      <span className="dh-next-foot">
+        {bid != null && <span className="dh-pair"><i>Bid now</i><b>{fmtFace(bid)}</b></span>}
+        {maxWords && <span className={past ? 'lx-signal is-bad' : 'lx-signal is-good'}>{maxWords}</span>}
+        <DecisionLine lot={lot} estimate={false} when={false} abstain="quiet" className="dh-decision" />
+      </span>
+    </Link>
   );
 }
 
-const KIND_WORD: Record<WeekRow['kind'], string> = { watch: 'your watch', pick: 'a pick', name: 'your name' };
-
-/** the strip's caption at phone width: "8 watches · 24 picks · next today" (the full words ride in the title) */
-function shortCaption(strip: readonly { n: number; watches: number; picks: number; names: number; today: boolean; day: string }[]): string {
-  const w = strip.reduce((s, d) => s + d.watches, 0), p = strip.reduce((s, d) => s + d.picks, 0), n = strip.reduce((s, d) => s + d.names, 0);
-  const first = strip.find(d => d.n > 0);
-  const when = !first ? '' : first.today ? 'today' : strip.indexOf(first) === 1 ? 'tomorrow' : dayLabel(first.day).split(',')[0];
-  // "1 name" for a sale of one of your names — the one line at 390 ends on a word
-  const parts = [w ? `${w} ${w === 1 ? 'watch' : 'watches'}` : null, p ? `${p} ${p === 1 ? 'pick' : 'picks'}` : null, n ? `${n} ${n === 1 ? 'name' : 'names'}` : null].filter(Boolean);
-  return `${parts.join(' · ')}${when ? ` · next ${when}` : ''}`;
+/** a flagged lot as a photo card (the cold desk's showcase) */
+function ShowCard({ lot }: { lot: AuctionLot }) {
+  const call = lotFace(lot).call;
+  const w = lotWords(lot);
+  return (
+    <Link className="dh-show" href={`/lot?id=${encodeURIComponent(lot.id)}`}>
+      <Plate src={imageOf(lot)} label={lot.title} ratio="4 / 3" />
+      {call && <span className="lx-signal is-good dh-show-call">{signalWords(call.text, call.label)}</span>}
+      <span className="dh-show-t">{w.title}</span>
+      {w.meta && <span className="dh-sub">{w.meta}</span>}
+    </Link>
+  );
 }
+
+const dayParts = (day: string) => {
+  const d = new Date(`${day}T12:00:00`);
+  return { dow: d.toLocaleDateString('en-US', { weekday: 'short' }), num: d.getDate() };
+};
 
 export default function Cockpit() {
   const { desk } = useDesk();
   const i = useDeskInternals();
   const { upcoming, summary, record, deskView } = i;
   const todayKey = localToday();
+  // the ribbon's selected day (null: the first day with a close)
+  const [picked, setPicked] = useState<string | null>(null);
   // THE WEEK's rows — the one source the strip, Your week and (via X2) the
   // Today band count; the return loop's closing picks join the picks
   const plan = useMemo(() => {
@@ -155,11 +171,34 @@ export default function Cockpit() {
   const live = deskView;
   const cold = !live && plan.rows.length === 0 && picksLive === 0 && desk.closingPicks.length === 0;
   const picksOnly = !live && !cold;
+  // THE COLD DESK'S SHOWCASE: lots the engine reads under their comps (the
+  // build's own flag — liveSignalOf — at high confidence), with a photo,
+  // closing soonest first. Real lots on the block; nothing is invented.
+  const showcase = useMemo(() => {
+    if (!cold) return [];
+    const hits: { l: AuctionLot; ms: number }[] = [];
+    for (const l of onBlockOf(desk.book, todayKey, desk.now)) {
+      const sig = liveSignalOf(l);
+      if (!sig || sig.label !== 'Below Market' || !imageOf(l)) continue;
+      const conf = lotFace(l).call?.confidence;
+      if (conf !== 'high' && conf !== 'very-high') continue;
+      hits.push({ l, ms: closeMsOf(l) ?? Infinity });
+    }
+    // one lot a maker (a sale of forty prints by one name is one card, not the row)
+    const seen = new Set<string>();
+    const out: AuctionLot[] = [];
+    for (const h of hits.sort((a, b) => a.ms - b.ms)) {
+      const who = displayMakerOf(h.l)?.name ?? h.l.artist ?? h.l.id;
+      if (seen.has(who)) continue;
+      seen.add(who); out.push(h.l);
+      if (out.length >= SHOWCASE_N) break;
+    }
+    return out;
+  }, [cold, desk.book, desk.now, todayKey]);
   const strip = useMemo(
     () => hammerStrip(plan.rows.map(r => ({ day: r.day, est: r.estMid ?? 0, kind: r.kind })), todayKey),
     [plan, todayKey],
   );
-  const max = Math.max(1, ...strip.map(d => d.n));
   const total = strip.reduce((s, d) => s + d.n, 0);
   const streak = record ? streakOf(record.series) : null;
   // YOUR CALLS graded — Edge's own read (edge.ts), never a copy
@@ -237,185 +276,172 @@ export default function Cockpit() {
   // picks. A cold desk has no figure to lead with: its three cells are taps.
   const leadIs: 'needs' | 'next' | null = cold ? null : showNeeds ? 'needs' : 'next';
 
-  // 1 · WATCHING — the lots on the block and what they add to
-  const watchingCell = cold ? (
-          <Cell k="Watching" tap v={<>Watch a lot <span aria-hidden>›</span></>} href="#for-you"
-            body="Bookmark any lot on lectr — the picks under For you have the button — and its estimate counts here to the hammer, with the engine’s read beside it." />
-        ) : picksOnly ? (
-          <Cell k="Watching" v="0" note="watched" href="#for-you"
-            body={<>
-              <span>{picksLive} {picksLive === 1 ? 'pick' : 'picks'} live <span aria-hidden>→</span> For you</span>
-              {plan.nameRows > 0 && <span>{plan.nameRows} {plan.nameRows === 1 ? 'sale' : 'sales'} of your names this fortnight</span>}
-            </>} />
-        ) : summary.totalEst > 0 ? (
-          // the headline prints the total; the cell leads with the count and
-          // carries the total's basis (never the same figure twice at cell scale)
-          <Cell k="Watching"
-            v={upcoming.length.toLocaleString()}
-            note={upcoming.length === 1 ? 'live lot' : 'live lots'}
-            // (pass 6) one fact a line (the body is a grid of lines): a line never
-            // opens on a "·" and never ends on one — the basis, the coverage, the flags
-            body={<>
-              <span>{fmtFace(summary.totalEst)} at estimate midpoint</span>
-              <span>{summary.priced} of {upcoming.length} priced{summary.oneSided > 0 && <> · {summary.oneSided} from one bound, not summed</>}</span>
-              {summary.flagged > 0 && <span><b style={{ color: 'var(--color-up)' }}>{summary.flagged} below market</b></span>}
-            </>}
-            href="#watching" />
-        ) : (
-          <Cell k="Watching"
-            v={upcoming.length > 0 ? upcoming.length.toLocaleString() : <span className="ck-ccell-vword">None live</span>}
-            note={upcoming.length > 0 ? (upcoming.length === 1 ? 'live lot' : 'live lots') : null}
-            body={upcoming.length === 0
-              ? 'Nothing live on the block — your settled watches are judged under Your record.'
-              : <><span>{upcoming.length === 1 ? 'no two-sided estimate' : 'no two-sided estimates to sum'}</span>{summary.flagged > 0 && <span><b style={{ color: 'var(--color-up)' }}>{summary.flagged} below market</b></span>}</>}
-            href={upcoming.length > 0 ? '#watching' : undefined} />
-        );
+  // ── the cards' words (every figure is the provider's, the week's or edge's) ──
+  const watchingFig = upcoming.length > 0 ? upcoming.length.toLocaleString() : picksOnly ? picksLive.toLocaleString() : null;
+  const watchingUnit = upcoming.length > 0 ? (upcoming.length === 1 ? 'live lot' : 'live lots') : picksOnly ? (picksLive === 1 ? 'pick live' : 'picks live') : null;
+  const watchingLine = upcoming.length > 0
+    ? (summary.totalEst > 0
+        ? `${fmtFace(summary.totalEst)} at estimate midpoint · ${summary.priced} of ${upcoming.length} priced`
+        : (upcoming.length === 1 ? 'no two-sided estimate' : 'no two-sided estimates to sum'))
+    : picksOnly
+      ? (plan.nameRows > 0 ? `nothing watched · ${plan.nameRows} ${plan.nameRows === 1 ? 'sale' : 'sales'} of your names` : 'nothing watched yet')
+      : 'Nothing live on the block.';
+  const watchingTip = summary.totalEst > 0 && summary.oneSided > 0 ? `${summary.oneSided} from one bound, not summed` : undefined;
 
-  // 2 · NEXT HAMMER — the soonest closing watch (else pick / your name), counting down
-  const nextCell = cold ? (
-          <Cell k="Next hammer" tap v={<>Tonight&rsquo;s closers <span aria-hidden>›</span></>} href="/value?sort=closing"
-            body="Your soonest closing watch counts down here, with the engine’s max bid and the gap to its projected close. Until you watch one: what closes on the block tonight." />
-        ) : (
-          <Cell k="Next hammer" lead={leadIs === 'next'}
-            // (pass 6) a phone's cell prints the time alone — "10:00 PM · in 4h 0m"
-            // overflowed the 90px cell into Needs you; the countdown rides the
-            // next-lot line under the cells (ck-cockpit-next). A day word wraps.
-            v={next
-              ? (nextDays === 0 && next.saleDateTime
-                  ? <><span className="ck-ccell-vwide"><CloseClock iso={next.saleDateTime} windowHours={24} /></span><span className="ck-ccell-vphone"><CloseClock iso={next.saleDateTime} windowHours={24} tail={false} /></span></>
-                  : <span className="ck-ccell-vword">{hammerWord(nextDays)}</span>)
-              : <span className="ck-ccell-vword">None scheduled</span>}
-            note={next
-              ? <>{nextKind && nextKind !== 'watch' ? KIND_WORD[nextKind] : 'your watch'}{!(nextDays === 0 && next.saleDateTime) && next.saleDateTime ? <span className="ck-ccell-clock"><CloseClock iso={next.saleDateTime} windowHours={48} /></span> : null}</>
-              : null}
-            // (Oct 29) the scope line prints only when the lot is NOT the reader's
-            // own next watched hammer (a pick, a name's sale); for a watch it rides
-            // in the lot line's tooltip with what else closes tonight — the cell
-            // keeps the others' height and no fact is dropped (Today prints tonight)
-            body={next
-              ? <>
-                  <LotLine lot={next} tip={nextKind === 'watch' ? `your next watched hammer${scopeLine}` : undefined} />
-                  {nextKind !== 'watch' && (
-                    <span className="ck-ccell-scope">{nextKind === 'pick' ? 'nothing watched — your soonest pick' : 'nothing watched — the soonest sale of one of your names'}{scopeLine}</span>
-                  )}
-                </>
-              : 'No watch is on a hammer clock right now.'}
-            href={next ? `/lot?id=${encodeURIComponent(next.id)}` : undefined}>
-            {next && <DecisionLine lot={next} estimate={false} when={false} abstain="quiet" className="ck-ccell-decision" />}
-          </Cell>
-        );
+  const calls = edge && edge.n > 0
+    ? {
+        k: 'Your calls', href: '#edge', tone: undefined as string | undefined,
+        fig: edge.all.medianMiss != null ? fmtSignedPct(Math.round(edge.all.medianMiss)) : edge.n.toLocaleString(),
+        unit: edge.all.medianMiss != null ? 'typical miss' : (edge.n === 1 ? 'call graded' : 'calls graded'),
+        line: `${hits} of ${edge.n} within ±${EDGE_HIT_PCT}%`,
+        tip: edge.all.medianMiss != null
+          ? (Math.round(edge.all.medianMiss) === 0 ? 'hammers landed on your calls' : `hammers ran ${edge.all.medianMiss > 0 ? 'above' : 'below'} your calls`)
+          : undefined,
+        run: edge.streak.current >= 2 ? `${edge.streak.current} hits in a row${edge.streak.provisional > 0 ? ` (${edge.streak.provisional} provisional)` : ''}` : null,
+      }
+    : record && record.med != null
+      ? {
+          k: 'Record', href: '#record', tone: Math.round(record.med) > 0 ? 'is-good' : Math.round(record.med) < 0 ? 'is-bad' : undefined,
+          fig: fmtSignedPct(Math.round(record.med)), unit: 'vs estimate, median',
+          line: `${record.n} ${record.n === 1 ? 'watch' : 'watches'} judged, all-in`,
+          tip: 'no call of yours graded yet',
+          run: streak ? `${streak.n} ${streak.dir === 'beat' ? 'beat' : 'missed'} in a row` : null,
+        }
+      : {
+          k: 'Your calls', href: desk.saved.length > 0 ? '#edge' : undefined, tone: undefined as string | undefined,
+          fig: null, unit: null,
+          line: desk.saved.length > 0 ? 'Grades once a watch settles.' : 'Graded as your watches settle.',
+          tip: 'A call grades once a watch settles with a published price against an estimate.', run: null,
+        };
 
-  // 3 · NEEDS YOU — what waits on the reader, counted once, with its home
-  const needsCell = !cold && showNeeds ? (
-          <Cell k="Needs you" lead
-            // nothing waiting is said in words, never a bare 0
-            v={needs > 0 ? needs.toLocaleString() : <span className="ck-ccell-vword">All clear</span>}
-            note={needs > 0 ? 'waiting on you today' : null}
-            body={needsFacts.length
-              ? needsFacts.map(f => <span key={f.text} className={f.bad ? 'is-bad' : undefined}>{f.text}</span>)
-              : 'No bid past your max, nothing of yours closing today, no result waiting on you.'}
-            href={needs > 0 ? needsHref : undefined} />
-        ) : null;
-
-  // 4 · YOUR EDGE — your calls graded (edge.ts); else the settled record, named as such
-  const callsCell = cold ? (
-          <Cell k="Your calls" tap v={<>The engine&rsquo;s record <span aria-hidden>›</span></>} href="/receipts"
-            body="Every watch that settles is judged against its estimate — your eye, measured, call by call. Until then: how the engine’s own calls have done." />
-        ) : edge && edge.n > 0 ? (
-          <Cell k="Your calls"
-            v={edge.all.medianMiss != null ? fmtSignedPct(Math.round(edge.all.medianMiss)) : edge.n.toLocaleString()}
-            // a miss is distance from your call, not a gain — ink, never the lamp
-            tone={undefined}
-            note={edge.all.medianMiss != null
-              ? (Math.round(edge.all.medianMiss) === 0 ? 'typical miss — hammers landed on your calls'
-                : `typical miss — hammers ran ${edge.all.medianMiss > 0 ? 'above' : 'below'} your calls`)
-              : (edge.n === 1 ? 'call graded' : 'calls graded')}
-            body={<>
-              <span>{edge.n} {edge.n === 1 ? 'call' : 'calls'} graded against the hammer</span>
-              <span>{hits} of {edge.n} within ±{EDGE_HIT_PCT}%{edge.streak.current >= 2 && <> · <b style={{ color: 'var(--color-up)' }}>{edge.streak.current} hits in a row</b>{edge.streak.provisional > 0 && <> ({edge.streak.provisional} provisional)</>}</>}</span>
-            </>}
-            href="#edge" />
-        ) : record && record.med != null ? (
-          <Cell k="Record"
-            v={fmtSignedPct(Math.round(record.med))}
-            tone={lamp(Math.round(record.med))}
-            note="vs estimate, median"
-            body={<>
-              <span>{record.n} {record.n === 1 ? 'watch' : 'watches'} judged, all-in{streak && <> · <b>{streak.n} {streak.dir === 'beat' ? 'beat' : 'missed'} in a row</b></>}</span>
-              <span>no call of yours graded yet</span>
-            </>}
-            href="#record" />
-        ) : (
-          <Cell k="Your calls" v={<span className="ck-ccell-vword">None settled yet</span>}
-            body={desk.saved.length > 0
-              ? 'Grades once a watch settles with a published price against an estimate.'
-              : 'Every watch that settles is judged against its estimate — your eye, measured, call by call.'}
-            href={desk.saved.length > 0 ? '#edge' : undefined} />
-        );
+  // THE WEEK RIBBON: the day the reader picked, else the first day with a close, else today
+  const firstBusy = strip.find(d => d.n > 0)?.day ?? todayKey;
+  const sel = picked && strip.some(d => d.day === picked) ? picked : firstBusy;
+  const selDay = strip.find(d => d.day === sel);
+  const selAll = plan.rows.filter(r => r.day === sel).sort((a, b) => a.closeMs - b.closeMs);
+  const selRows = selAll.slice(0, DAY_OPEN);
+  const selLabel = selDay?.today ? 'Today' : dayLabel(sel);
 
   return (
-    <div className="ck-cockpit" data-cold={cold || undefined} data-live={picksOnly ? 'picks' : undefined} aria-label="Your desk at a glance">
-      <div className="ck-ccells" data-n={nCells} data-lead={leadIs ?? undefined}>
-        {/* the lead first, then the order a collector reads: what closes next,
-            what is on the block, how the calls have done */}
-        {leadIs === 'needs' ? <>{needsCell}{nextCell}{watchingCell}{callsCell}</>
-          : leadIs === 'next' ? <>{nextCell}{watchingCell}{callsCell}</>
-          : <>{watchingCell}{nextCell}{callsCell}</>}
-      </div>
-
-      {/* phone: the lead's facts ride as one line under the folded cells (the
-          cell bodies are hidden at 390 — the count alone said too little) */}
-      {needs > 0 && needsFacts.length > 0 && (
-        <a className="dkx-needsline" href={needsHref} onClick={e => { e.preventDefault(); jump(needsHref.slice(1)); }}>
-          {needsFacts.map((f, n) => <span key={f.text} className={f.bad ? 'is-bad' : undefined}>{n > 0 ? ' · ' : ''}{f.text}</span>)}
-          <span aria-hidden> →</span>
-        </a>
-      )}
-
-      {/* phone (≤639): the cells fold to one row of label · figure; the
-          Next-hammer lot and its decision line ride as one line under them
-          on Today (CSS hides this ≥640 and past Today) */}
-      {next && (
-        <Link className="ck-cockpit-next" href={`/lot?id=${encodeURIComponent(next.id)}`}>
-          <LotLine lot={next} phone />
-          {(scopeLine || nextKind !== 'watch' || (nextDays === 0 && next.saleDateTime)) && (
-            <span className="ck-ccell-scope">
-              {nextKind === 'watch' ? 'next watched hammer' : nextKind === 'pick' ? 'a pick — nothing watched' : 'one of your names — nothing watched'}
-              {/* the countdown the phone's cell dropped */}
-              {nextDays === 0 && next.saleDateTime && <> · <CloseClock iso={next.saleDateTime} windowHours={24} clock={false} /></>}
-              {scopeLine}
-            </span>
+    <div className="ck-cockpit dh" data-cold={cold || undefined} data-live={picksOnly ? 'picks' : undefined} aria-label="Your desk at a glance">
+      {cold ? (
+        <>
+          {/* THE COLD DESK: what the desk reads, shown — lots the engine flags
+              on the block right now (the taps that start a desk are the hello's
+              two pills and the Rooms grid's cards) */}
+          {showcase.length > 0 && (
+            <div className="dh-showcase">
+              <div className="dh-row-head">
+                <span className="dh-row-h">Flagged on the block now</span>
+                <Link href="/value" className="dh-row-more">All flagged lots <span aria-hidden>→</span></Link>
+              </div>
+              <div className="dh-scroller" role="group" aria-label="Lots the engine reads under their comps, closing soonest first">
+                {showcase.map(l => <ShowCard key={l.id} lot={l} />)}
+              </div>
+            </div>
           )}
-          <DecisionLine lot={next} estimate={false} when={false} abstain="quiet" className="ck-ccell-decision" />
-        </Link>
+        </>
+      ) : (
+        <div className="dh-today" data-lead={leadIs ?? undefined} data-n={nCells}>
+          {/* 1 · NEEDS YOU — what waits on the reader, counted once */}
+          {showNeeds && (
+            <Card className="dh-card dh-needs" href={needs > 0 ? needsHref : undefined}>
+              <span className="dh-k">Needs you</span>
+              {needs > 0
+                ? <span className="dh-fig dh-fig-lead">{needs.toLocaleString()}<small>waiting on you today</small></span>
+                : <span className="dh-fig dh-fig-word">All clear</span>}
+              {needsFacts.length > 0
+                ? <span className="dh-chips">{needsFacts.map(f => <span key={f.text} className={f.bad ? 'lx-signal is-bad' : 'dh-chip'}>{f.text}</span>)}</span>
+                : <span className="dh-sub">No bid past your max, nothing closing today, no result waiting.</span>}
+            </Card>
+          )}
+
+          {/* 2 · NEXT HAMMER — the soonest closing watch (else pick / your name) */}
+          {next && nextKind
+            ? <NextCard lot={next} kind={nextKind} days={nextDays}
+                scope={nextKind === 'watch' ? `your next watched hammer${scopeLine}` : `${nextKind === 'pick' ? 'nothing watched — your soonest pick' : 'nothing watched — the soonest sale of one of your names'}${scopeLine}`} />
+            : (
+              <div className="dh-card dh-next" data-empty="">
+                <span className="dh-next-main">
+                  <span className="dh-k">Next hammer</span>
+                  <span className="dh-fig dh-fig-word">None scheduled</span>
+                  <span className="dh-sub">No watch is on a hammer clock right now.</span>
+                </span>
+              </div>
+            )}
+
+          {/* 3 · WATCHING and 4 · YOUR CALLS — two compact tiles */}
+          <div className="dh-tiles">
+            <Card className="dh-card dh-tile" href={upcoming.length > 0 ? '#watching' : picksOnly ? '#for-you' : undefined}>
+              <span className="dh-k">Watching</span>
+              {watchingFig
+                ? <span className="dh-fig">{watchingFig}<small>{watchingUnit}</small></span>
+                : <span className="dh-fig dh-fig-word">None live</span>}
+              <span className="dh-sub" title={watchingTip}>{watchingLine}</span>
+              {summary.flagged > 0 && <span className="lx-signal is-good">{summary.flagged} below market</span>}
+            </Card>
+            <Card className="dh-card dh-tile" href={calls.href}>
+              <span className="dh-k">{calls.k}</span>
+              {calls.fig
+                ? <span className={calls.tone ? `dh-fig ${calls.tone}` : 'dh-fig'} title={calls.tip}>{calls.fig}<small>{calls.unit}</small></span>
+                : <span className="dh-fig dh-fig-word">None settled yet</span>}
+              <span className="dh-sub" title={calls.fig ? undefined : calls.tip}>{calls.line}</span>
+              {calls.run && <span className="dh-chip">{calls.run}</span>}
+            </Card>
+          </div>
+        </div>
       )}
 
-      {/* THE 14-DAY HAMMER STRIP — the week's rows: watches bold, picks and your
-          names light. Each bar is a tap on its day; the caption opens the week */}
-      <div className="ck-hstrip" data-empty={total === 0 || undefined}>
-        <span className="ck-hstrip-bars" role="group" aria-label="The next 14 days, a bar per day">
-          {strip.map(d => {
-            const words = `${d.today ? 'Today' : dayLabel(d.day)} · ${d.n ? `${d.n} closing${d.watches !== d.n ? ` (${d.watches} ${d.watches === 1 ? 'watch' : 'watches'}, ${d.n - d.watches} ${d.picks && !d.names ? 'picks' : d.names && !d.picks ? 'of your names' : 'picks / your names'})` : ''}${d.est > 0 ? ` · ${fmtFace(d.est)} at estimate midpoint` : ''}` : 'nothing closing'}`;
-            return (
-              <button key={d.day} type="button" className="ck-hbar" disabled={total === 0} onClick={() => dayTarget(d.day)}
-                data-today={d.today || undefined} data-n={d.n || undefined} data-w={d.watches || undefined} data-mix={(d.watches > 0 && d.watches < d.n) || undefined}
-                title={words} aria-label={`${words} — open the day in your week`}>
-                <i aria-hidden style={{ height: d.n ? `${Math.max(14, Math.round((d.n / max) * 100))}%` : undefined }}>
-                  {d.n > 0 && d.watches > 0 && d.watches < d.n && <u style={{ height: `${Math.round((d.watches / d.n) * 100)}%` }} />}
-                </i>
-                <b aria-hidden>{d.dow}</b>
+      {/* THE WEEK RIBBON — the next 14 days, a chip per day (the week's rows:
+          watches, picks, your names' sales); the selected day's closes under it */}
+      {!cold && (
+        <div className="dh-week" data-empty={total === 0 || undefined}>
+          <div className="dh-row-head">
+            <span className="dh-row-h">Next 14 days</span>
+            <button type="button" className="dh-row-more" onClick={stripTarget} disabled={total === 0}
+              title={total ? stripCaption(strip) : undefined}
+              aria-label={`${stripCaption(strip)} — ${total ? 'open your week' : 'nothing to open yet'}`}>
+              {total === 0 ? 'Nothing of yours closes' : <>Your week <span aria-hidden>→</span></>}
+            </button>
+          </div>
+          <div className="dh-days" role="tablist" aria-label="The next 14 days, a chip per day">
+            {strip.map(d => {
+              const dp = dayParts(d.day);
+              const words = `${d.today ? 'Today' : dayLabel(d.day)} · ${d.n ? `${d.n} closing${d.watches !== d.n ? ` (${d.watches} ${d.watches === 1 ? 'watch' : 'watches'}, ${d.n - d.watches} ${d.picks && !d.names ? 'picks' : d.names && !d.picks ? 'of your names' : 'picks / your names'})` : ''}${d.est > 0 ? ` · ${fmtFace(d.est)} at estimate midpoint` : ''}` : 'nothing closing'}`;
+              return (
+                <button key={d.day} type="button" role="tab" className="dh-day" aria-selected={d.day === sel} onClick={() => setPicked(d.day)}
+                  data-today={d.today || undefined} data-n={d.n || undefined} data-w={d.watches || undefined} title={words} aria-label={words}>
+                  <span className="dh-day-dow">{d.today ? 'Today' : dp.dow}</span>
+                  <span className="dh-day-num">{dp.num}</span>
+                  <span className="dh-day-n">{d.n > 0 ? d.n : ''}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="dh-daylist" role="tabpanel" aria-label={selLabel}>
+            {selRows.length === 0
+              ? <p className="dh-daynone">Nothing of yours closes {selDay?.today ? 'today' : selLabel}.</p>
+              : selRows.map(r => {
+                  const w = lotWords(r.lot);
+                  return (
+                    <Link key={`${r.kind}-${r.lot.id}`} className="dh-cell" href={`/lot?id=${encodeURIComponent(r.lot.id)}`}>
+                      <Plate src={imageOf(r.lot)} label={r.lot.title} px={200} className="dh-cell-photo" />
+                      <span className="dh-cell-main">
+                        <span className="dh-cell-t">{w.title}</span>
+                        <span className="dh-sub">{KIND_WORD[r.kind]}{w.meta ? ` · ${w.meta}` : ''}</span>
+                      </span>
+                      <span className="dh-cell-when" data-kind={r.kind}>{r.timed ? new Date(r.closeMs).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'time TBC'}</span>
+                    </Link>
+                  );
+                })}
+            {selAll.length > 0 && (
+              <button type="button" className="dh-daymore" onClick={() => dayTarget(sel)}>
+                {selAll.length > selRows.length ? `+${selAll.length - selRows.length} more · ` : ''}Open {selLabel} in your week <span aria-hidden>→</span>
               </button>
-            );
-          })}
-        </span>
-        <button type="button" className="ck-hstrip-cap" onClick={stripTarget} disabled={total === 0}
-          aria-label={`${stripCaption(strip)} — ${total ? 'open your week' : 'nothing to open yet'}`}>
-          <span className="kicker">Next 14 days</span>
-          <span className="ck-hstrip-long" title={total ? stripCaption(strip) : undefined}>{total === 0 ? (cold ? 'your watched lots land here, day by day' : 'nothing of yours closes in the next 14 days') : stripCaption(strip)}</span>
-          {/* the phone's one line: the counts and the next day, nothing cut mid-word */}
-          {total > 0 && <span className="ck-hstrip-short" aria-hidden>{shortCaption(strip)}</span>}
-        </button>
-      </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

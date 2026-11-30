@@ -22,7 +22,7 @@
   --tt-muted: #8a8f98;                   /* Linear text-tertiary — the signature grey */
   --tt-faint: #878d97;                   /* lifted from #62666d — tiny text must READ (Aug 25) */
   --tt-hair: rgba(255, 255, 255, 0.06);  /* Linear border-primary, as alpha */
-  --tt-hair-2: rgba(255, 255, 255, 0.10);/* Linear border-secondary, as alpha */
+  --tt-hair-2: rgba(255, 255, 255, 0.10);
   /* literal, never var(--self) — a custom property referencing itself is a
      cycle and computes INVALID, silently bleaching every up/down figure */
   --color-up: #57be87;
@@ -44,7 +44,7 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: none; /* ground blobs retired */
+  background: none;
 }
 .grain {
   position: fixed;
@@ -54,18 +54,6 @@
   opacity: 0.028;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 160px 160px;
-}
-
-/* shared kicker — mono label voice */
-.sectionKicker {
-  display: block;
-  font-family: var(--font-inter), sans-serif;
-  font-size: var(--text-label);
-  font-weight: 500;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--tt-muted);
-  margin-bottom: 12px;
 }
 
 
@@ -80,203 +68,6 @@
   padding: 0 var(--gutter) 80px;
 }
 
-/* THE OBSERVATORY — desktop hero. The chart is the STAGE (a full-width,
-   unboxed landscape), the type sits above it top-left, the side metrics run
-   as a hairline ledger RAIL top-right, and the verified movers close the
-   composition as a ticker band under the landscape. */
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(272px, 23vw, 336px);
-  grid-template-areas:
-    "head  rail"
-    "stage stage"
-    "movers movers";
-  column-gap: clamp(56px, 7vw, 120px);
-  row-gap: 0;
-  align-items: end;
-  padding: clamp(24px, 3.2vw, 40px) 0 28px;
-}
-.heroHead { grid-area: head; min-width: 0; align-self: end; }
-
-/* ── the metrics rail: right-hand ledger, label left · value right, hairlines ── */
-.heroRail {
-  grid-area: rail;
-  min-width: 0;
-  align-self: end;
-  display: flex;
-  flex-direction: column;
-}
-/* ══ THE PULSE BOARD ══ "Right now" as the lander's heartbeat — a bento of
-   live blocks (Block's geometry), ticker-settling numerals + a breathing LIVE
-   dot (Robinhood's data-as-protagonist), hairline surfaces and staggered
-   micro-motion (Linear's precision). One accent rule holds: butter belongs to
-   the single actionable block; everything else stays in the neutral register. */
-.pulse { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.pulseHead { display: flex; align-items: center; padding: 0 2px; }
-/* the leader — the ledger's dotted rule carries the title to the edge */
-.pulseRule { flex: 1; margin-left: 12px; border: none; border-top: 1px solid var(--tt-hair); }
-.pulseTitle {
-  font-family: var(--font-inter), sans-serif; font-size: 13px; font-weight: 450;
-  letter-spacing: 0; color: var(--tt-secondary);
-}
-/* slim rows, one grammar: words left, instrument right — no dead space */
-.pulseGrid { display: flex; flex-direction: column; gap: 0; }
-.pulseBlock {
-  /* de-bento (Aug 25): a ROW on a hairline, not a boxed tile.
-     North star: the market-open figures read as a spec LEDGER — dotted
-     hairlines between label/value rows (.ns-ledger-row grammar). */
-  position: relative; display: flex; flex-direction: row; align-items: center;
-  justify-content: space-between; gap: 12px;
-  min-width: 0; padding: 12px 2px; overflow: hidden;
-  border: 0; border-bottom: 1px dotted var(--tt-hair-2);
-  background: none;
-  transition: background 140ms var(--ease-signature, ease);
-}
-.pulseBlock:hover { background: var(--lw-03, rgba(255, 255, 255, 0.03)); }
-.pulseCellText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-/* today's call: a row of the board that is a link to the flagged lot. Green is good (the owner's rule): the gap is
-   how far under its comparables the lot is priced. */
-.pulseCall { text-decoration: none; color: inherit; cursor: pointer; padding: 12px; align-items: center; }
-.pulseCall .pulseLabel { color: var(--tt-primary, var(--color-fg)); overflow: hidden; text-overflow: ellipsis; }
-.pulseCall .pulseSub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.pulseCallGap {
-  display: inline-flex; flex-direction: column; align-items: flex-end; flex: none; margin-left: 12px;
-  font-family: var(--font-mono), monospace; font-size: 22px; font-weight: 500; line-height: 1; letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums; color: var(--color-up);
-}
-.pulseCallGap em { font-family: var(--font-inter), sans-serif; font-style: normal; font-size: 10.5px; font-weight: 400; letter-spacing: 0.02em; color: var(--tt-muted); margin-top: 5px; }
-.heroRecord { color: var(--tt-secondary, var(--color-text-secondary)); }
-/* the lead cell hosts the paddle — same quiet stock as its siblings; the
-   OBJECT carries the warmth (one-accent discipline) */
-.pulseBlock[data-lead='true'] { padding: 12px; }
-.pulseLabel {
-  display: inline-flex; align-items: center; gap: 7px;
-  font-family: var(--font-inter), sans-serif; font-size: 13px;
-  letter-spacing: 0; color: var(--tt-muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.pulseValLead {
-  flex: none;
-  font-family: var(--font-inter), sans-serif;
-  font-size: 24px; font-weight: 600;
-  letter-spacing: -0.02em; line-height: 1; color: var(--tt-fg, #ffffff);
-  font-variant-numeric: tabular-nums; /* the room count YIELDS to the certified read (Robinhood: the market figure wins) */
-}
-/* (the paddle object retired in the unification pass — one numeral grammar
-   across the column: plain, tabular, hierarchy by size and ink alone) */
-.pulseValLead[data-zero='true'] { color: var(--tt-faint); }
-.pulseVal {
-  display: flex; align-items: baseline; gap: 6px;
-  font-family: var(--font-inter), sans-serif; font-size: 24px; font-weight: 600;
-  letter-spacing: -0.02em; line-height: 1; color: var(--tt-fg, #ffffff);
-  font-variant-numeric: tabular-nums;
-}
-.pulseUnit {
-  font-style: normal; font-family: var(--font-inter), sans-serif;
-  font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tt-muted, #8a8f98);
-}
-.pulseDir { font-style: normal; font-size: 10px; }
-.pulseDir[data-dir='up'] { color: var(--color-up, #57be87); }
-.pulseDir[data-dir='down'] { color: var(--color-down, #cc6a5c); }
-.pulseSub { font-family: var(--font-inter), sans-serif; font-size: 10.5px; letter-spacing: 0.02em; color: var(--tt-muted, #8a8f98); }
-/* the one action on the board — a dark host cell holding the butter object:
-   the LOT TAG. The paddle is the bidder's object; the tag is the lot's — the
-   marker the engine hangs on every flagged lot. Same craft register: solid
-   warm body, machined bevel, printed rule, punched eyelet with a string arc,
-   letterpressed count, a tilt mirroring the paddle's. */
-.pulseAction {
-  position: relative; display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; padding: 12px 2px; cursor: pointer; overflow: hidden;
-  border: 0; border-bottom: 1px dotted var(--ba-28, rgba(232, 218, 182, 0.28));
-  background: none;
-  transition: border-color 200ms var(--ease-signature, ease), background 200ms var(--ease-signature, ease);
-}
-.pulseAction:hover {
-  border-bottom-color: var(--ba-5, rgba(232, 218, 182, 0.5));
-  background: var(--lw-03, rgba(255, 255, 255, 0.03));
-}
-.pulseAction:active .pulseTag { transform: translateY(0) scale(0.98); }
-.pulseAction:focus-visible { outline: 2px solid var(--ba-7, rgba(232, 218, 182, 0.7)); outline-offset: 2px; }
-.pulseAction .pulseLabel { color: var(--ba-72, rgba(232, 218, 182, 0.72)); }
-/* (the ticket object retired with the paddle — the action speaks through
-   butter INK on the same plain numeral, and the cell's butter hairline) */
-.pulseTag { flex: none; display: flex; align-items: center; }
-.pulseTagGhost .pulseTagVal { color: var(--ba-35, rgba(232, 218, 182, 0.35)); }
-.pulseTagVal {
-  font-family: var(--font-inter), sans-serif; font-size: 24px; font-weight: 600;
-  letter-spacing: -0.02em; line-height: 1; color: var(--tt-butter);
-  font-variant-numeric: tabular-nums; white-space: nowrap;
-}
-/* the tag swings in as the paddle raises — mirrored entrances */
-.pulse[data-play='true'] .pulseTag {
-  animation: tagSwing 0.9s 0.65s var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)) backwards;
-}
-@keyframes tagSwing {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* closing next — the departures line under the board (label above, chips
-   flowing left — both shells) */
-.pulseTicker {
-  display: flex; flex-direction: column; align-items: stretch; gap: 10px;
-  padding: 2px 0 0;
-}
-.pulseTicker .pulseHead { padding: 0 2px; }
-.pulseTickerChips { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.pulseChip {
-  display: inline-flex; align-items: baseline; gap: 6px;
-  font-family: var(--font-inter), sans-serif; font-size: 11px; color: var(--tt-fg, #ffffff);
-  padding: 6px 11px; white-space: nowrap;
-  border: 1px solid var(--lw-07, rgba(255, 255, 255, 0.07)); border-radius: 999px;
-  background: var(--lw-028, rgba(255, 255, 255, 0.028));
-}
-.pulseChip em {
-  font-style: normal; font-family: var(--font-mono-data), monospace;
-  font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tt-muted);
-}
-.pulseChip[data-tonight='true'] { border-color: var(--lw-16, rgba(255, 255, 255, 0.16)); }
-.pulseChip[data-tonight='true'] em { color: var(--tt-secondary); }
-/* desktop rail: the ticker rides between the board and the search */
-.heroRail .pulseTicker { margin-top: 10px; }
-/* ── PHONE SHELL ── the pair is ON THE BLOCK (left) + BELOW MARKET (right);
-   value trend is a desktop read (hidden here). Compact cells: label top,
-   instrument tucked low — no dead space. The departures line closes the card
-   AFTER the search. */
-.mRightNow .pulseGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
-.mRightNow .pulseGrid > * { grid-column: 1 / -1; order: 3; }
-.mRightNow .pulseBlock[data-lead='true'] { grid-column: auto; order: 1; }
-.mRightNow .pulseGrid > [data-below='true'] { grid-column: auto; order: 2; }
-.mRightNow .pulseBlock[data-lead='true'],
-.mRightNow .pulseGrid > [data-below='true'] {
-  flex-direction: row; align-items: center; justify-content: space-between;
-  gap: 8px; padding: 10px 2px;
-}
-.mRightNow .pulseBlock[data-lead='true'] .pulseLabel,
-.mRightNow .pulseGrid > [data-below='true'] .pulseLabel {
-  font-size: 10px; letter-spacing: 0.05em; white-space: normal; line-height: 1.35;
-}
-/* the labels already say it — captions are dead weight at thumb scale */
-.mRightNow .pulseBlock[data-lead='true'] .pulseSub,
-.mRightNow .pulseGrid > [data-below='true'] .pulseSub { display: none; }
-.mRightNow .pulseValLead { font-size: 22px; }
-.mRightNow .pulseGrid > [data-below='true'] .pulseTagVal { font-size: 22px; }
-.mRightNow .pulseGrid > [data-below='true'] .pulseVal { font-size: 24px; flex: none; }
-
-/* entrance choreography — the blocks settle in sequence on fresh arrival */
-.pulse[data-play='true'] .pulseGrid > *:nth-child(1) { animation: pulseSettle 0.7s 0.18s var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)) backwards; }
-.pulse[data-play='true'] .pulseGrid > *:nth-child(2) { animation: pulseSettle 0.7s 0.26s var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)) backwards; }
-.pulse[data-play='true'] .pulseGrid > *:nth-child(3) { animation: pulseSettle 0.7s 0.34s var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)) backwards; }
-.pulse[data-play='true'] .pulseGrid > *:nth-child(4) { animation: pulseSettle 0.7s 0.42s var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)) backwards; }
-.pulse[data-play='true'] .pulseTicker { animation: pulseSettle 0.7s 0.78s var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)) backwards; }
-@keyframes pulseSettle { from { opacity: 0; transform: translateY(10px); } }
-
-@media (prefers-reduced-motion: reduce) {
-  .pulse[data-play='true'] .pulseGrid > *, .pulse[data-play='true'] .pulseTicker { animation: none; }
-  .pulse[data-play='true'] .pulseTag { animation: none; }
-  .pulseAction:hover .pulseTag { transform: none; }
-}
-
 /* ── THE %-REGISTER ── percent-CHANGE figures (and only those) speak in the
    mono data face. Prices, counts, and labels stay Inter. This is the one
    surviving voice of the old terminal register, scoped to deltas. */
@@ -284,309 +75,24 @@
   font-family: var(--font-mono-data), monospace !important;
   letter-spacing: -0.01em;
 }
-/* the ⌘K row closes the rail — same ledger grammar, butter on hover */
-.railCmd {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 4px 2px;
-  border-top: 1px solid var(--tt-hair);
-  border-left: none; border-right: none; border-bottom: none;
-  background: none;
-  cursor: pointer;
-  transition: opacity 200ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1));
-  opacity: 0.86;
-}
-.railCmd:hover { opacity: 1; }
-.railCmd:focus-visible { outline: 2px solid var(--ba-7, rgba(232, 218, 182, 0.7)); outline-offset: 2px; }
-.railCmd { justify-content: center; }
-.railCmd .cmdLabel { flex: none; text-align: center; }
-
-/* ── the stage: the chart owns the full hero width, no box around it ── */
-.heroStage {
-  grid-area: stage;
-  min-width: 0;
-  margin-top: clamp(18px, 2.2vw, 28px);
-}
-.stageMeta {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 20px;
-  font-family: var(--font-inter), sans-serif;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--tt-faint);
-  padding-bottom: 10px;
-}
-
-
-.heroNumberRow {
-  display: flex;
-  align-items: flex-end;
-  gap: 16px;
-  margin-bottom: 14px;
-}
-.heroNumber {
-  font-family: var(--font-inter), sans-serif;
-  font-weight: 500;
-  /* sized so the FULL stage (chart + movers band) lands pre-scroll */
-  font-size: clamp(56px, 6.6vw, 92px);
-  line-height: 0.88;
-  letter-spacing: -0.03em;
-  color: var(--tt-fg);
-}
-
-
-/* hero sparkline fallback — when a market has no rebased index/demand yet */
-.heroSparkFallback {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 20px 0 12px;
-}
-.heroSparkFallback .chartCardTag {
-  font-family: var(--font-inter), sans-serif;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--tt-faint);
-}
-
-
-/* the ⌘K command CTA */
-.cmdPillFull {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 18px;
-  border-radius: 999px;
-  border: 1px solid var(--tt-hair-2);
-  background: var(--lw-05, rgba(255, 255, 255, 0.05));
-  color: var(--tt-secondary);
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 14px;
-  cursor: pointer;
-  transition:
-    border-color 200ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)),
-    background 200ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)),
-    transform 200ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1));
-}
-.cmdPillFull:hover {
-  border-color: var(--lw-14, rgba(255, 255, 255, 0.14));
-  background: var(--lw-07, rgba(255, 255, 255, 0.07));
-}
-.cmdPillFull:focus-visible {
-  outline: 2px solid var(--ba-7, rgba(232, 218, 182, 0.7));
-  outline-offset: 3px;
-}
-/* keycap jewelry — a real key: mono glyph, shaded bottom edge, pressed face */
-.kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 5px;
-  border: 1px solid var(--lw-12, rgba(255, 255, 255, 0.12));
-  border-bottom-color: rgba(0, 0, 0, 0.5);
-  background: var(--lw-06, rgba(255, 255, 255, 0.06));
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.3);
-  font-family: var(--font-mono-data), monospace;
-  font-size: 11px;
-  color: var(--tt-secondary);
-}
-.cmdLabel {
-  font-variant-numeric: tabular-nums;
-}
-.cmdArrow {
-  margin-left: 4px;
-  color: var(--tt-faint);
-  font-family: var(--font-inter), sans-serif;
-}
-
-/* the chart card */
-
-
-.chartCardTag {
-  color: var(--tt-faint);
-}
 
 
 /* the feed section */
 .feedSection { margin-top: clamp(44px, 6vw, calc(var(--sect-t) + var(--sect-b) - var(--space-4))); }
-/* NORTH STAR (Aug 29): section heads carry authority through LIGHTNESS —
-   Inter 330, bigger, tighter. The serif display voice retired from heads. */
-.feedTitle {
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-weight: 330;
-  font-size: clamp(30px, 3.4vw, 44px);
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-  color: var(--tt-fg);
-  margin: 0;
-}
 
 /* the functional sold record band — inset with breathing room */
 .recordBandWrap { margin-top: clamp(40px, 5vw, 64px); }
 
-/* footer */
-
-
-/* ══════════════════════════════════════════════════════════
-   RESPONSIVE — the single composition re-authored down the
-   breakpoints (the working page is one tree; the Terminal
-   grammar folds cleanly rather than swapping to a squished
-   mobile). <900 / <768 / <640 all tuned.
-   ══════════════════════════════════════════════════════════ */
-/* ══════════════════════════════════════════════════════════════
-   MOBILE HERO — its own scene (rendered only when isMobile). A
-   compact "index card" trading-app tile: refined number, deltas
-   inline, the CHART as the hero visual. NOT the desktop slab.
-   ══════════════════════════════════════════════════════════════ */
-.mHero { display: flex; flex-direction: column; gap: 14px; padding: 12px 0 6px; }
-.mHeroHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-
-
-
-
-.mHeroChart { margin: 0 -4px; }
-.mHeroTag {
-  font-family: var(--font-inter), sans-serif; font-size: 10px;
-  letter-spacing: 0.1em; text-transform: uppercase; color: var(--tt-faint); margin-top: 6px;
-}
-/* ── THE MOBILE "RIGHT NOW" PANEL — the desktop pulse card, phone-native:
-   a contained Linear card holding the 3-up metric tiles and the search. ── */
-.mRightNow {
-  /* blocks are the surface — wrapper shell retired Aug 22 */
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 2px 0 0;
-}
-
-.mStat {
-  /* Linear matte tile: flat cool surface, one fine border, near-white figure */
-  display: flex; flex-direction: column; gap: 6px; min-width: 0; text-align: left;
-  border: 1px solid var(--lw-08, rgba(255, 255, 255, 0.08)); border-radius: 11px; padding: 12px 11px;
-  background: var(--lw-04, rgba(255, 255, 255, 0.04));
-  box-shadow: none;
-}
-button.mStat { cursor: pointer; font: inherit; transition: background 140ms var(--ease-signature, ease), border-color 140ms var(--ease-signature, ease); }
-button.mStat:focus-visible { outline: 2px solid var(--ba-6, rgba(232, 218, 182, 0.6)); outline-offset: 2px; }
-button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
-/* the one butter accent — the actionable below-market tile */
-.mStat[data-accent='true'] {
-  border-color: var(--ba-3, rgba(232, 218, 182, 0.3));
-  background: var(--ba-05, rgba(232, 218, 182, 0.05));
-}
-.mStatVal { font-family: var(--font-inter), sans-serif; font-size: 21px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; color: var(--tt-fg, #f7f8f8); }
-.mStat[data-accent='true'] .mStatVal { color: var(--tt-butter); }
-.mStatLabel {
-  /* tracking eased so the longest label ("Below market ↗") still fits the
-     3-up tiles on a 390px screen; cool Linear grey */
-  font-family: var(--font-inter), sans-serif; font-size: 10px; letter-spacing: 0.02em;
-  text-transform: uppercase; color: var(--tt-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-/* mobile search — THE COMMAND BAR. It must never read as the action bar's
-   sibling: butter belongs to below-market. FLAT (Aug 22): matte fill, one
-   hairline — the glint/glow jewelry retired with the desktop bar's. */
-.mHero .cmdPillFull {
-  position: relative;
-  width: 100%;
-  justify-content: center;
-  gap: 10px;
-  padding: 14px 18px;
-  background: var(--lw-06, rgba(255, 255, 255, 0.06));
-  border: 1px solid var(--lw-10, rgba(255, 255, 255, 0.10));
-  border-radius: 999px;
-  box-shadow: none;
-  color: var(--tt-fg);
-}
-.mHero .cmdPillFull .railMark { color: var(--tt-muted); }
-.mHero .cmdPillFull .cmdLabel { color: var(--tt-fg); font-weight: 500; }
-.mHero .cmdPillFull .cmdArrow {
-  margin-left: auto;
-  color: var(--tt-secondary);
-  background: var(--lw-06, rgba(255, 255, 255, 0.06));
-  border: 1px solid var(--lw-12, rgba(255, 255, 255, 0.12));
-  border-radius: 5px;
-  padding: 1px 6px;
-}
-.mHero .cmdPillFull:active { background: var(--lw-05, rgba(255, 255, 255, 0.05)); }
-/* the phone ledger rules cool, like every other hairline on the view */
-@media (max-width: 700px) {
-  .mHero .mtRow, .mtStage .mtRow { border-bottom: 1px solid var(--lw-06, rgba(255, 255, 255, 0.06)); }
-  .mHero .mtRow:last-child, .mtStage .mtRow:last-child { border-bottom: 0; }
-}
-
-/* ── RETURN HERO — ROI number coloring + the horizon toggle ── */
-
-
-.tfToggle {
-  display: inline-flex; gap: 3px; padding: 3px;
-  border: 1px solid var(--tt-hair-2); border-radius: 999px; background: rgba(0, 0, 0, 0.22);
-}
-.tfChip {
-  font-family: var(--font-inter), sans-serif; font-size: 11.5px; letter-spacing: 0.04em;
-  padding: 5px 11px; border-radius: 999px; border: none; background: none; color: var(--tt-muted);
-  cursor: pointer; transition: background 180ms var(--ease-signature, cubic-bezier(0.23,1,0.32,1)), color 180ms;
-}
-.tfChip:hover { color: var(--tt-fg); }
-.tfChip[data-on='true'] { background: var(--ba-12, rgba(232, 218, 182, 0.12)); color: var(--tt-butter); }
-.tfChip:focus-visible { outline: 2px solid var(--ba-6, rgba(232, 218, 182, 0.6)); outline-offset: 1px; }
-
-/* mobile return card */
-
-.mHeroReturnPer {
-  font-family: var(--font-inter), sans-serif; font-size: 11.5px; letter-spacing: 0.05em;
-  text-transform: uppercase; color: var(--tt-faint); padding-bottom: 8px;
-}
-.mHero .tfToggle { margin: 2px 0 12px; }
-
 /* desktop return head */
-.heroTopRow { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
-
-.heroReturnPer {
-  font-family: var(--font-inter), sans-serif; font-size: 13.5px; letter-spacing: 0.04em;
-  text-transform: uppercase; color: var(--tt-faint); padding-bottom: 16px;
-}
-.hero .tfToggle { margin-top: 14px; }
 
 @media (max-width: 900px) {
   .deskShell {
     padding: 0 var(--gutter) 64px;
   }
-  .hero {
-    grid-template-columns: 1fr;
-    /* number leads → stage (the value prop) → the rail → movers. No prose wall. */
-    grid-template-areas: "head" "stage" "rail" "movers";
-    row-gap: 20px;
-    padding: 20px 0 16px;
-    align-items: stretch;
-  }
-  .heroHead { align-self: stretch; }
-  .heroStage { margin-top: 4px; }
-  .heroRail { align-self: stretch; }
-  
-  
-  .heroNumber { font-size: clamp(64px, 20vw, 104px); }
-  .heroNumberRow { gap: 16px; margin-bottom: 0; }
 }
 
 
 @media (max-width: 560px) {
-  .heroNumber { font-size: clamp(56px, 22vw, 88px); }
-  .heroNumberRow { flex-wrap: wrap; align-items: baseline; }
-  
-  
-  
-
-  /* STANDARD MOBILE GUTTER — the deskShell already insets everything 16px; the
-     contained cards then added their own padding on top (content landed at
-     ~31–34px, narrower than the 16px feed). Full-bleed the cards to the screen
-     edge so their inner content sits at the same 16px as everything else. */
       /* the ledger's inner wrapper carries an inline clamp(18px…30px) pad — pull it
      back to the standard gutter so its content lines up with the feed. */
   
@@ -597,25 +103,6 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
     border-right: 0;
   }
 }
-
-
-/* ══════════════════════════════════════════════════════════════
-   REUSED-BAND DARK SKIN — scoped to .terminal-shell only.
-   These are GLOBAL components (app/components/*) shared by the real
-   homepage; we NEVER edit them or globals.css. Instead we re-flip the
-   paper token ramp back to the Terminal's dark grammar INSIDE the
-   terminal root, so the ledger band and the
-   SettlementSlip — all of which read from --paper-* + currentColor —
-   inherit vellum-black surfaces, hairline rules, butter numerals, and
-   mono/tabular data with zero global collision.
-
-   The paper components set their own color tokens via .ray-band /
-   .ray-paper; we out-specify them by prefixing
-   with the terminal root and re-pointing every paper token at a dark
-   value. currentColor (used for the certificate double-rules)
-   follows `color`, so re-setting color to the fg
-   ink recolors every drawn stroke too.
-   ══════════════════════════════════════════════════════════════ */
 /* TWO-TONE BY DESIGN: the paper "certificate" cards (the ledger, the
    sold-record band) KEEP their warm beige —
    a deliberate second colour that breaks up the dark terminal scroll and
@@ -658,17 +145,6 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   align-items: start;
 }
 
-/* ══════════════════════════════════════════════════════════════════════
-   CATEGORY / CARD EMBLEMS — Terminal-only.
-   The barometer certificate already carries a small drawn gauge in its
-   block; give the OTHER two beige certificates the same treatment — one
-   crisp jeweler's line-emblem tucked in a top corner, related to the
-   card's content. Ink at reduced opacity so it reads as an accent that
-   never competes with the numerals. Authored as inline SVG data-URIs
-   (static-export safe, no deps). Scoped under .root — the shared global
-   band components are untouched everywhere else.
-   ══════════════════════════════════════════════════════════════════════ */
-
 /* THE LEDGER emblem is injected inline in the eyebrow (see page.tsx /
    CardEmblem) so it sits robustly beside the label at every breakpoint.
 
@@ -699,270 +175,13 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
    glyph default (0.62) so the little illustrations read cleanly on the
    dark row, while staying secondary to the label */
 .root :global(.ray-pill-emblem) { opacity: 0.78; }
-
-/* record rows link out to the sale — the title is the affordance */
-
-
-/* ── honest pricing: demand headline + verified movers ────────────────── */
-
-/* the headline is a LEVEL (demand / typical price), not a gain — read it in
-   high-contrast cream, never green/red, so it never implies a return */
-.roiNeutral { color: var(--tt-fg); }
-
-.heroExplainLine {
-  margin-top: 6px;
-  font-family: var(--font-inter), sans-serif;
-  font-size: 11.5px;
-  letter-spacing: 0.02em;
-  color: var(--tt-muted);
-}
-
-/* the Last-quarter momentum stat still tints by direction */
-
-
-/* verified-movers strip (in the hero meta column) */
-
-
-/* movers board: verified-maker additions */
-
-
-/* ── ghost logos + chart glow ── */
-
-/* --- TASK 1: colored directional drop-shadow under the charts --- */
-/* The chart content must sit above the glow. chartWrap already sizes the plot;
-   we make it a positioning + stacking context so the absolute glow tucks behind. */
-
-
-/* explicit greens/reds (not var(--color-up), which can resolve empty under some
-   theme scopes) so the cast shadow always reads its direction. */
-
-
-/* ── ROI × demand divergence flag on the hero stat tile ── */
-
-
-/* (the pill glass-optics isolation box retired with the Exchange Rail,
-   Aug 2026 — the rail styles itself in globals.css) */
-
-/* ── sub-market board "show more" ── */
-
-
-/* ── TONIGHT'S WALL (kept from the design program) ── */
-.wall { min-width: 0; margin-top: 22px; }
-/* the wall's head speaks the split grammar (.ns-split supplies the grid) */
-.wallHead {
-  margin-bottom: 28px;
-}
-/* plate index — 01–05 mono jewelry, echoing the masthead's inventory tag */
-.wallIdx {
-  font-family: var(--font-mono-data), monospace;
-  font-size: 10px;
-  line-height: 12px;
-  letter-spacing: 0.18em;
-  color: var(--tt-faint);
-}
-
-.wallRow {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 20px 14px;
-}
-.wallPlate {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  background: none;
-  cursor: pointer;
-  text-align: left;
-  color: inherit;
-  font: inherit;
-}
-.wallPlate:focus-visible { outline: 2px solid var(--ba-7, rgba(232, 218, 182, 0.7)); outline-offset: 3px; }
-/* THE MUSEUM MAT — a lit gallery frame, not a felt swatch: warm light pools
-   from the top of the mat, the base falls into shade, an inner bevel gives
-   the frame thickness, and the object casts a real contact shadow onto it. */
-.wallMat {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 150px;
-  padding: 14px;
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--lw-03, rgba(255, 255, 255, 0.03));
-  border: 1px solid var(--lw-08, rgba(255, 255, 255, 0.08));
-  box-shadow: none;
-  transform-origin: 50% 100%;
-  transition:
-    transform 260ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)),
-    box-shadow 260ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)),
-    border-color 260ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1));
-}
-/* the vitrine glass front — a fixed 105° glare on the EXACT axis of the
-   active pill's specular sweep four hundred pixels above: one lamp, one
-   room. On hover the reflection lags the frame — that lag is the glass. */
-.wallMat::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(105deg, rgba(255, 252, 245, 0.075) 0%, rgba(255, 252, 245, 0.02) 30%, transparent 48%);
-  pointer-events: none;
-  transition: transform 320ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1));
-}
-.wallPlate:hover .wallMat::after { transform: translateX(8px); }
-.wallMat img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain; /* never crop artwork */
-  display: block;
-}
-/* frame-lift: the visitor takes the frame off the wall — the mat rises, its
-   shadow deepens, the object's contact shadow stretches. The label stays. */
-.wallPlate:hover .wallMat {
-  border-color: var(--ba-28, rgba(232, 218, 182, 0.28));
-}
-.wallPlate:hover .wallMaker { color: var(--tt-butter); }
-/* the verdict ring — quieter than it was, still LIGHT: a 1.5px filament and
-   one tight skirt. Green stays a real below-market flag; five plates must
-   never read as five lamps. */
-.wallPlate[data-tone='up'] .wallMat {
-  border-color: rgba(87, 190, 135, 0.6);
-  box-shadow: none;
-}
-.wallPlate[data-tone='up']:hover .wallMat {
-  border-color: rgba(87, 190, 135, 0.85);
-  box-shadow: none;
-}
-/* the ignite — a filament striking: overshoot at 60%, settling to the exact
-   static ring. (This keyframe was referenced for months and never defined —
-   the mobile rings had never actually animated.) */
-@keyframes ttRingIgnite {
-  0% { border-color: rgba(87, 190, 135, 0); }
-  60% { border-color: rgba(87, 190, 135, 1); }
-  100% { border-color: rgba(87, 190, 135, 0.6); }
-}
-/* desktop: rings ignite after their plates land */
-@media (prefers-reduced-motion: no-preference) {
-  .wall[data-anim='true'][data-seen='true'] .wallPlate[data-tone='up'] .wallMat {
-    animation: ttRingIgnite 340ms var(--ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
-    animation-delay: calc(660ms + var(--wall-i, 0) * 80ms);
-  }
-}
-/* museum wall-text: index · maker · fact, quiet tiers under the frame */
-.wallMeta { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 4px 2px 0; }
-.wallMaker {
-  font-family: var(--font-inter), sans-serif;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--tt-fg);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color 180ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1));
-}
-.wallEst {
-  font-family: var(--font-inter), sans-serif;
-  font-size: 11px;
-  color: var(--tt-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* the call tag — a stamped chip, same press as the masthead serial */
-.wallCallTag {
-  font-style: normal;
-  margin-left: 6px;
-  color: var(--tt-butter);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-size: 10px; /* the 10px floor (de-slop law 2) — was 8.5px */
-  padding: 1px 5px 0;
-  border: 1px solid var(--ba-35, rgba(232, 218, 182, 0.35));
-  border-radius: 3px;
-}
-.wallSignal {
-  font-family: var(--font-inter), sans-serif;
-  font-size: 10px;
-  color: var(--color-up);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* entrance: plates hang as the reader ARRIVES (data-seen is scroll-driven on
-   both variants now) — 80ms stagger, never spent below the fold */
-.wall[data-anim='true'] .wallPlate { opacity: 0; }
-.wall[data-anim='true'][data-seen='true'] .wallPlate {
-  animation: ttWallRise 520ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
-  animation-delay: calc(var(--wall-base, 0ms) + var(--wall-i, 0) * 80ms);
-}
 /* reduced motion: the wall is simply hung — no rise, no ignite, full opacity
    (ttWallRise had NO reduced-motion path; under seen-gating plates would
    have rested invisible) */
-@media (prefers-reduced-motion: reduce) {
-  .wall[data-anim='true'] .wallPlate,
-  .wallStrip[data-anim='true'] .wallPlate {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
-  .wall[data-anim='true'] .wallPlate[data-tone='up'] .wallMat,
-  .wallStrip[data-anim='true'] .wallPlate[data-tone='up'] .wallMat {
-    animation: none;
-  }
-}
 @keyframes ttWallRise {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: none; }
 }
-
-/* the mobile strip — horizontal snap scroll under the hero card */
-.wallStrip { min-width: 0; margin: 2px 0 0; }
-
-
-.wallStrip .wallRow {
-  display: flex;
-  gap: 14px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: var(--gutter, 16px);
-  scrollbar-width: none;
-  padding-bottom: 4px;
-  margin-inline: calc(-1 * var(--gutter, 16px));
-  padding-inline: var(--gutter, 16px);
-}
-.wallStrip .wallRow::-webkit-scrollbar { display: none; }
-/* walking the gallery: ~2.1 frames at 390px — the partial third frame is
-   the walk-on cue */
-.wallStrip .wallPlate {
-  flex: 0 0 auto;
-  width: 176px;
-  scroll-snap-align: start;
-}
-.wallStrip .wallMat { height: 158px; padding: 12px; }
-/* plates rise as the strip enters view; rings light left→right */
-.wallStrip[data-anim='true'] .wallPlate {
-  opacity: 0;
-  transform: translateY(12px);
-}
-.wallStrip[data-anim='true'][data-seen='true'] .wallPlate {
-  animation: ttWallRise 520ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
-  animation-delay: calc(var(--wall-i, 0) * 80ms);
-}
-.wallStrip[data-anim='true'][data-seen='true'] .wallPlate[data-tone='up'] .wallMat {
-  /* the filament strikes after its plate has landed — same pop curve as desktop */
-  animation: ttRingIgnite 340ms var(--ease-pop, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
-  animation-delay: calc(600ms + var(--wall-i, 0) * 60ms);
-}
-
-/* (the M11 serif-head size overrides retired with the north-star pass —
-   .feedTitle is authored once, above) */
-.feedTitle em { font-style: normal; color: inherit; }
 
 /* ═══════════════ THE FIVE-ROOM SYSTEM (home redesign) ═══════════════
    Material logic: DARK = the live market · PAPER = certified proof.
@@ -989,53 +208,6 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   padding-inline: var(--gutter);
   min-width: 0;
 }
-/* the certified footer sentence — printed once, on the paper */
-
-
-/* room header grammar — every room introduces itself the same way:
-   a quiet sentence-case kicker over one LIGHT Inter headline (north star) */
-.roomTitle {
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-weight: 330;
-  font-size: clamp(28px, 3vw, 40px);
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-.roomTitle em { font-style: normal; color: inherit; }
-.roomPaper .roomTitle { color: var(--paper-ink, #1C1712); }
-.roomPaper .roomTitle em { color: var(--paper-ink, #1C1712); }
-.roomSub {
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--tt-muted);
-  margin: 0 0 clamp(24px, 3vw, 36px);
-  max-width: 58ch;
-}
-.roomPaper .roomSub { color: var(--paper-muted, #5A5240); }
-
-/* ── the board, printed on paper (ink swaps; layout unchanged) ── */
-
-
-/* ═══ TWO-FACE TYPOGRAPHY — the label grammar (no caps gimmick, no tracking) ═══
-   Labels: Inter 12/600, sentence case, muted. Values: Inter, tabular figures.
-   Fraunces speaks only in room titles and select display moments. */
-.sectionKicker,
-.heroExplainLine,
-.heroReturnPer,
-.railLabel,
-.stageMeta,
-.sectionKicker { font-size: 13px; color: var(--tt-muted); margin-bottom: 10px; }
-.heroExplainLine { font-size: 14px; font-weight: 500; color: var(--tt-muted); }
-.heroReturnPer { font-size: 13px; font-weight: 500; color: var(--tt-faint); }
-.railLabel { font-size: 12.5px; color: var(--tt-muted); }
-.stageMeta { font-size: 12.5px; font-weight: 500; color: var(--tt-faint); }
-.mStatLabel { font-size: 12px; color: var(--tt-muted); }
-.mStatVal { font-variant-numeric: tabular-nums; }
-
-
-.heroNumber { font-variant-numeric: tabular-nums; letter-spacing: -0.035em; font-weight: 650; }
-.tfChip { letter-spacing: 0.02em; }
 
 
 /* ── THE RECORD room: the board printed on paper; the settlement slip loses
@@ -1051,38 +223,6 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
 .deskShell > :last-child .roomPaper { margin-bottom: 0; }
 
 
-/* the method tag — a quiet tinted pill naming the read's certification */
-
-
-/* the drawn data — CI band / demand series */
-
-
-/* descriptive fallback — the record, printed */
-
-
-/* size grammar */
-
-
-/* the INK flagship — the dark market speaking inside the paper room */
-
-
-/* the 3-up stat chips regained a third tile (Yearly ROI) — the label fit
-   math from the type audit assumed weight 500; the de-caps grammar bumped
-   it to 600 and "Below market ↗" clips again. Restore the fit. */
-
-/* ════ THE CATALOGUE GRAMMAR (north star, supersedes the poster pass) —
-   heads sit LEFT on the page axis in the split grammar: kicker over a
-   light headline, purpose copy in the right column (.ns-split). ════ */
-.roomTitle,
-.feedTitle {
-  text-align: left;
-}
-.roomSub {
-  text-align: left;
-  margin-inline: 0;
-}
-
-
 /* content rides above room-level scenography */
 .roomInner { position: relative; z-index: 1; }
 
@@ -1096,38 +236,6 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
 .roomA {
   position: relative;
   padding: clamp(44px, 5.5vw, 68px) 0 clamp(36px, 4.5vw, 56px);
-}
-
-/* ── the altar ── */
-.altar { position: relative; text-align: center; z-index: 1; }
-.eyebrow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 11px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--paper-muted, #5A5240);
-}
-.eyebrowMark { height: 22px; width: auto; opacity: 0.92; }
-.altarHead {
-  font-family: var(--font-serif-display), serif;
-  font-weight: 620;
-  font-size: clamp(28px, 3.4vw, 48px);
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  color: var(--paper-ink, #1C1712);
-  margin: 14px 0 0;
-}
-.altarHead em { font-style: normal; color: inherit; }
-.altarSub {
-  font-size: clamp(14px, 1.1vw, 16px);
-  line-height: 1.5;
-  color: var(--paper-muted, #5A5240);
-  max-width: 620px;
-  margin: 12px auto 0;
 }
 
 /* ── the monument: fixed zone; the figure stamps in whole ── */
@@ -1227,8 +335,6 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
 }
 .demandLineMini { width: 160px; }
 .demandLineMini .demandSvg { height: 36px; }
-
-/* ── the tape: full-bleed broadsheet rows ── */
 /* the tape — two columns on desktop, first half of the list left, rest right */
 .tape {
   display: grid;
@@ -1346,40 +452,9 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
 }
 .tapeMore:hover { color: var(--paper-ink, #1C1712); }
 
-/* ── the receipts ── */
-
-.seal { width: 96px; margin: 0 auto; }
-.seal svg {
-  width: 100%;
-  height: auto;
-  display: block;
-  transform: rotate(-8deg);
-  stroke: var(--pa-6, rgba(28, 23, 18, 0.6));
-  stroke-width: 1;
-  fill: none;
-}
-.sealTick { stroke: var(--pa-6, rgba(28, 23, 18, 0.6)); stroke-width: 1; }
-
-
-.roomPill {
-  display: inline-block;
-  margin-top: 40px;
-  background: var(--paper-ink, #1C1712);
-  color: var(--paper, #E2D9C4);
-  font-size: 15px;
-  font-weight: 500;
-  padding: 14px 28px;
-  border-radius: 999px;
-  text-decoration: none;
-}
-.roomPill:hover { background: #000; }
-
 /* ── Room A mobile ── */
 @media (max-width: 900px) {
   .roomA { padding: 34px 0 42px; }
-  .eyebrowMark { height: 18px; }
-  .altarHead { font-size: clamp(28px, 8vw, 34px); line-height: 1.1; }
-  .altarSub { font-size: 13.5px; margin: 10px 24px 0; }
   
   .monFigure { font-size: clamp(56px, 17vw, 72px); }
   .monHorizon { font-size: 16px; }
@@ -1405,14 +480,7 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   .tapeFigure { font-size: 15px; }
   .tapeFigureDesc { font-size: 13px; white-space: normal; }
   .tapeSub { font-size: 11px; }
-  
-  .roomPill { display: block; margin: 32px 24px 0; text-align: center; padding: 16px; }
-  .seal { width: 72px; }
 }
-
-/* ════════════════════════════════════════════════════════════════
-   PLATE & TAPE — ROOM B · "The record board"
-   ════════════════════════════════════════════════════════════════ */
 
 
 /* the settlement room — the slip IS the room's content, centered with
@@ -1445,23 +513,6 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   .slipRoom { padding-block: 18px 22px; }
 }
 
-/* THE SECOND SCORE LINE — the same engraved groove that opens the hero under
-   the masthead closes it here: shadow lip over catch-light lip, centred and
-   edge-faded under the one lamp. The hero is a single milled plate, scored
-   at its top and bottom edges; below this line, the gallery begins. */
-.wallSeparator {
-  position: relative;
-  /* tightened Aug 22 — the old clamp was sized against the masthead-era
-     hero; with the board opening directly the seam reads at half depth */
-  margin-top: clamp(28px, 3.2vw, 48px);
-  padding-top: clamp(26px, 3vw, 44px);
-}
-/* (the engraved groove retired with the north-star pass — the section now
-   opens on the global .ns-plate registration rule + crop marks) */
-@media (max-width: 900px) {
-  .wallSeparator { margin-top: 36px; padding-top: 34px; }
-}
-
 /* ════ THE VALUE ENGINE — chapter grammar for Room A ════ */
 .chapter {
   display: flex;
@@ -1476,8 +527,6 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   color: var(--paper-muted, #5A5240);
 }
 .chapter b { color: var(--tape-mut, #8A7440); font-weight: 700; }
-/* the chapter's constructed section glyph — sits in the gold accent, quiet */
-.chapterGlyph { flex: none; color: var(--tape-mut, #8A7440); opacity: 0.85; }
 /* the sub-market row's parent-market tag — a quiet leading glyph on the label */
 .tapeGlyph {
   display: inline-flex;
@@ -1493,127 +542,6 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   width: min(110px, 12vw);
   border-top: 2px dotted var(--pa-32, rgba(28, 23, 18, 0.32));
   margin: 0 10px;
-}
-
-
-/* ── 03 · THE RECEIPT — the backtest as a thermal slip ── */
-.rcptWrap { display: flex; justify-content: center; }
-.rcpt {
-  position: relative;
-  width: min(400px, 88vw);
-  background: #FFFFFF;
-  padding: 26px 24px 24px;
-  font-family: var(--font-mono-data), monospace;
-  color: var(--paper-ink, #1C1712);
-  box-shadow: 0 18px 34px -20px rgba(28, 23, 18, 0.5);
-}
-/* perforated tear edges */
-.rcpt::before,
-.rcpt::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 10px;
-  background-image:
-    linear-gradient(-45deg, transparent 7px, var(--paper-card, #FAF5E8) 0),
-    linear-gradient(45deg, transparent 7px, var(--paper-card, #FAF5E8) 0);
-  background-position: left bottom;
-  background-repeat: repeat-x;
-  background-size: 14px 10px;
-}
-.rcpt::before { top: -9px; }
-.rcpt::after { bottom: -9px; transform: scaleY(-1); }
-.rcptHead {
-  text-align: center;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-}
-.rcptSub {
-  text-align: center;
-  font-size: 10px;
-  letter-spacing: 0.05em;
-  color: var(--pa-6, rgba(28, 23, 18, 0.6));
-  margin-top: 5px;
-}
-.rcptRule { border-top: 1px dashed var(--pa-35, rgba(28, 23, 18, 0.35)); margin: 12px 0; }
-.rcptRow {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 3.5px 0;
-  font-size: 12px;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
-}
-.rcptDots { flex: 1; border-bottom: 2px dotted var(--pa-4, rgba(28, 23, 18, 0.4)); transform: translateY(-3px); }
-.rcptUp { color: var(--tape-up, #1e7a4d); font-weight: 700; }
-.rcptDown { color: var(--tape-down, #a03d2e); font-weight: 700; }
-.rcptTotal { font-weight: 700; font-size: 13px; }
-.rcptMeta {
-  text-align: center;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--pa-55, rgba(28, 23, 18, 0.55));
-  margin-top: 4px;
-}
-.rcptBarcode {
-  height: 34px;
-  margin: 12px 18px 4px;
-  background: repeating-linear-gradient(
-    90deg,
-    #1C1712 0 2px, transparent 2px 5px,
-    #1C1712 5px 6px, transparent 6px 9px,
-    #1C1712 9px 12px, transparent 12px 14px
-  );
-  opacity: 0.85;
-}
-.rcptNo {
-  text-align: center;
-  font-size: 10px;
-  letter-spacing: 0.25em;
-  color: var(--pa-6, rgba(28, 23, 18, 0.6));
-}
-.rcptLink {
-  display: block;
-  text-align: center;
-  margin-top: 14px;
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--paper-ink, #1C1712);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-/* the seal, pressed as a red ink stamp over the totals */
-.rcptStamp {
-  position: absolute;
-  left: 10px;
-  bottom: 58px;
-  width: 92px;
-  transform: rotate(-14deg);
-  opacity: 0.5;
-  pointer-events: none;
-}
-.rcptStamp .seal { width: 92px; }
-.rcptStamp .seal svg { stroke: var(--tape-down, #a03d2e); transform: none; }
-.rcptStamp .sealTick { stroke: var(--tape-down, #a03d2e); }
-
-@media (max-width: 900px) {
-  
-  /* image left, the text stack right — grid so the flat children flow */
-  
-  
-  
-  
-  
-  
-  .rcptStamp { bottom: 64px; width: 76px; }
-  .rcptStamp .seal { width: 76px; }
 }
 
 /* ════ 01 · THE ENGINE HERO — one lot, the engine demonstrated ════
@@ -1723,7 +651,7 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   margin-top: 10px;
   font-size: 11px;
   line-height: 1.5;
-  color: var(--pa-5, rgba(28, 23, 18, 0.68)); /* AA on cream (was 0.5 = 3.2:1) */
+  color: var(--pa-5, rgba(28, 23, 18, 0.68));
 }
 .ehCta {
   margin-top: auto;
@@ -1830,53 +758,12 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
 }
 .legendFill { fill: var(--pa-6, rgba(28, 23, 18, 0.6)); stroke: none; }
 
-/* ════ THE MARKET CHART, redrawn — the hero's instrument ════ */
-
 
 /* the engine chapter's CTA — under the hero, centered */
 .engineCtaRow { text-align: center; margin-top: 18px; }
-.engineCtaRow .roomPill { margin-top: 0; }
 @media (max-width: 900px) {
   .engineCtaRow { margin-top: 14px; padding: 0 24px; }
-  .engineCtaRow .roomPill { display: block; margin: 0; }
 }
-
-
-/* ── HERO LAYERS: the curated sub-market lines + their legend ─────────── */
-
-.layerChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
-.layerChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
-  border: 2px dotted color-mix(in srgb, var(--tt-fg, #E8EAED) 14%, transparent);
-  border-radius: 999px;
-  background: none;
-  color: var(--tt-fg, #E8EAED);
-  font-family: var(--font-inter), sans-serif;
-  font-size: 11.5px;
-  cursor: pointer;
-  transition: border-color 0.2s ease, opacity 0.2s ease;
-  opacity: 0.85;
-}
-.layerChip:hover { border-color: color-mix(in srgb, var(--tt-fg, #E8EAED) 34%, transparent); opacity: 1; }
-.layerChip[data-on='true'] { border-color: color-mix(in srgb, var(--tt-fg, #E8EAED) 55%, transparent); opacity: 1; }
-.layerChipDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  align-self: center;
-  flex: none;
-}
-.layerChipVal { font-variant-numeric: tabular-nums; font-size: 11px; color: var(--tt-faint, #7A8087); }
-.layerChipVal[data-dir='up'] { color: var(--tt-up, #2FBF71); }
-.layerChipVal[data-dir='down'] { color: var(--tt-down, #E5484D); }
 
 
 /* ── HERO INSTRUMENT (Aug 2026 rebuild): neutral ink, no glow ─────────── */
@@ -1953,27 +840,6 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
 .hcReadoutVal { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--color-fg, #E8EAED); }
 .hcReadoutRow[data-anchor='true'] .hcReadoutName { color: var(--color-fg, #E8EAED); font-weight: 550; }
 .hcReadoutRow[data-anchor='true'] .hcReadoutVal { font-weight: 600; }
-/* mobile: chips become a snap-scroll rail */
-.layerChipsScroll {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 8px;
-  margin-top: 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: 2px;
-}
-.layerChipsScroll::-webkit-scrollbar { display: none; }
-.layerChipsScroll .layerChip { flex: none; }
-
-
-/* #6 · auction-night — closing-today tag on wall plates (butter attention) */
-.wallCloses {
-  display: block; margin-top: 2px;
-  font-size: 10.5px; letter-spacing: 0.02em;
-  color: var(--tt-butter, #e8dab6);
-}
 
 /* Reserved height for the settlement room while the phase-2 corpus is still in
    flight (see the note at .slipRoom's placeholder in TerminalHome). Matches the
@@ -1981,7 +847,7 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
    child while pending, so `.slipRoom:empty` still collapses when a market
    genuinely resolves to nothing. */
 .slipHold {
-  min-height: 279px; /* measured: the settled 390px slip (wrap = band, no margin) */
+  min-height: 279px;
 }
 /* 210px measured on the settled desktop slip (1440×900). An over-reservation
    is not free: the room shrinks to the real height when the slip mounts, which
@@ -1990,614 +856,8 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   .slipHold { min-height: 210px; }
 }
 
-/* ══ THE MARKET TAPE — the hero's stage in the 02 board's grammar,
-   re-inked for the dark side. Rows are claims: label + honesty tag,
-   an instrument (CI beam / demand line / abstain), figure + sub. ══ */
-.mtStage { margin-top: clamp(14px, 1.6vw, 20px); }
-.mtTape, .mtLadder { display: grid; grid-template-columns: 1fr; }
-.mtRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr);
-  gap: 0 22px;
-  align-items: center;
-  min-height: 64px;
-  padding: 10px 2px;
-  border: 0;
-  border-bottom: 1px solid var(--tt-hair);
-  background: none;
-  text-align: left;
-  width: 100%;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-.mtRow:last-child { border-bottom: 0; }
-.mtRow:hover { background: var(--ba-04, rgba(232, 218, 182, 0.04)); }
-.mtRow[data-static='true'] { cursor: default; }
-.mtRow[data-static='true']:hover { background: none; }
-.mtLabelBlock { display: grid; gap: 3px; min-width: 0; }
-.mtLabel {
-  font-size: clamp(15px, 1.25vw, 17px);
-  font-weight: 550;
-  letter-spacing: -0.01em;
-  color: var(--tt-fg);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.mtTag {
-  font-size: 10px; font-weight: 600;
-  letter-spacing: 0.12em; text-transform: uppercase;
-  color: var(--tt-faint);
-  /* a kicker is ONE line — wrapped microcaps read scrappy; tight widths
-     truncate honestly instead */
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  max-width: 100%; display: block;
-}
-.mtInstrument { width: 104px; }
-/* the paper instruments ship fixed widths (beamMini/demandLineMini: 160px) —
-   wider than this cell, so sparks ran into the figures. The cell is the law. */
-.mtInstrument > * { width: 100% !important; }
-.mtAbstain { color: var(--tt-faint); font-size: 15px; display: block; text-align: center; }
-.mtRight { display: grid; gap: 3px; justify-items: end; justify-self: end; text-align: right; }
-.mtFigure {
-  font-size: clamp(15px, 1.35vw, 19px);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  color: var(--tt-fg);
-}
-.mtFigure[data-dir='up'] { color: var(--color-up); }
-.mtFigure[data-dir='down'] { color: var(--color-down); }
-.mtSub { font-size: 12px; color: var(--tt-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mtReason { font-size: 12.5px; line-height: 1.45; color: var(--tt-muted); max-width: 34ch; text-align: right; }
-.mtLadderEmpty {
-  padding: 18px 2px;
-  font-size: 13.5px; line-height: 1.6; color: var(--tt-muted); max-width: 52ch;
-  border-bottom: 1px solid var(--tt-hair);
-}
-/* the scoped single-series spark — trend context, one line, one metric */
-.mtSpark { padding: 16px 2px 4px; display: grid; gap: 6px; }
-.mtSpark svg { width: 100%; height: auto; }
-.mtSparkTag { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--tt-faint); }
-
-/* re-ink the reused paper instruments for the dark stage. The components are
-   the SAME ones the 02 board renders (SubMarketBoard's CIBeam/DemandLine) —
-   only the ink changes, so the grammar stays identical across surfaces. */
-.mtHero .beamRule, .mHero .beamRule { stroke: rgba(237, 230, 218, 0.75); }
-.mtHero .beamZero, .mHero .beamZero { stroke: rgba(237, 230, 218, 0.28); }
-.mtHero .beamDiamond::before, .mHero .beamDiamond::before { background: var(--tt-butter); }
-.mtHero .beamLabel, .mHero .beamLabel { color: var(--tt-faint); }
-.mtHero .beamEnds, .mHero .beamEnds { color: var(--tt-muted); }
-.mtHero .demandPath, .mHero .demandPath { stroke: var(--tt-secondary); }
-.mtHero .demandBase, .mHero .demandBase { stroke: rgba(154, 143, 125, 0.5); }
-.mtHero .demandDot, .mHero .demandDot { fill: var(--tt-butter); stroke: var(--tt-butter); }
-/* the CI beam reads direction too — a hedonic/repeat-sale move IS a market
-   move, so its interval and point estimate carry the same green-up/red-down
-   ink the demand sparklines do, rather than a flat butter that made the
-   certified rows look inert beside the coloured descriptive ones. Butter
-   stays the fallback for a genuinely flat read (no data-dir). Same colours
-   and same surfaces (hero row, monument, stage) as the demand direction ink. */
-.mtHero [data-dir='up'] .beamRule,
-.mHero [data-dir='up'] .beamRule,
-.mtMon[data-dir='up'] .beamRule { stroke: rgba(87, 190, 135, 0.9); }
-.mtHero [data-dir='down'] .beamRule,
-.mHero [data-dir='down'] .beamRule,
-.mtMon[data-dir='down'] .beamRule { stroke: rgba(204, 106, 92, 0.9); }
-.mtHero [data-dir='up'] .beamDiamond::before,
-.mHero [data-dir='up'] .beamDiamond::before,
-.mtMon[data-dir='up'] .beamDiamond::before { background: var(--color-up, #57BE87); }
-.mtHero [data-dir='down'] .beamDiamond::before,
-.mHero [data-dir='down'] .beamDiamond::before,
-.mtMon[data-dir='down'] .beamDiamond::before { background: var(--color-down, #CC6A5C); }
-/* direction ink — the sparklines read green up / red down like every other
-   figure on the page. Both the row spark (demandLineMini) and the monument
-   line (demandLine) carry it, across the hero, the sub-tape and the plate. */
-.mtHero [data-dir='up'] .demandPath,
-.mHero [data-dir='up'] .demandPath,
-.mtStage [data-dir='up'] .demandPath,
-.mtMon [data-dir='up'] .demandPath { stroke: var(--color-up, #57BE87) !important; }
-.mtHero [data-dir='down'] .demandPath,
-.mHero [data-dir='down'] .demandPath,
-.mtStage [data-dir='down'] .demandPath,
-.mtMon [data-dir='down'] .demandPath { stroke: var(--color-down, #CC6A5C) !important; }
-.mtHero [data-dir='up'] .demandDot,
-.mHero [data-dir='up'] .demandDot,
-.mtStage [data-dir='up'] .demandDot,
-.mtMon [data-dir='up'] .demandDot { fill: var(--color-up, #57BE87) !important; stroke: var(--color-up, #57BE87) !important; }
-.mtHero [data-dir='down'] .demandDot,
-.mHero [data-dir='down'] .demandDot,
-.mtStage [data-dir='down'] .demandDot,
-.mtMon [data-dir='down'] .demandDot { fill: var(--color-down, #CC6A5C) !important; stroke: var(--color-down, #CC6A5C) !important; }
-.mtHero .demandEnds, .mHero .demandEnds { color: var(--tt-faint); }
-
-@media (max-width: 700px) {
-  .mtRow { grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); gap: 0 14px; min-height: 58px; }
-  .mtInstrument { width: 72px; }
-  .mtReason { max-width: 24ch; font-size: 11.5px; }
-}
-
-
-/* ══ THE BOARD AND THE MONUMENT — the hero without a numeral wearing the
-   whole market. Masthead line, then two columns: the tape reading down the
-   left like a departures board; the signature instrument enthroned top-right
-   at display scale with the functional rail beneath it. ══ */
-.mtHero {
-  padding: 16px 0 clamp(12px, 1.4vw, 18px);
-  /* THE FIRST SCREEN IS THE BOARD (Collin, Aug 22): the hero fills the
-     viewport below nav+rail so Tonight's wall always starts under the fold —
-     the departures-board rows are built to stretch evenly into their frame,
-     so the slack becomes row breathing, not void. Capped for tall monitors. */
-  display: flex;
-  flex-direction: column;
-  min-height: min(calc(100vh - 185px), 860px);
-  min-height: min(calc(100dvh - 185px), 860px);
-}
-.mtHero > * { flex: none; }
-.mtHero .mtBoard { flex: 1; }
-/* (the masthead line + engraved groove + serial retired Aug 22 2026 — the
-   Exchange Rail above is the orientation; the board opens directly) */
-.mtBoard {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(350px, 30vw, 448px);
-  gap: 0 clamp(32px, 3.5vw, 56px);
-  /* stretch: the board fills the monument column's height, rows sharing it
-     equally — a departures board fills its frame */
-  align-items: stretch;
-}
-.mtBoardMain { min-width: 0; display: grid; }
-.mtBoardMain .mtTape { height: 100%; grid-auto-rows: 1fr; align-items: stretch; }
-/* board rows: taller, figures louder — this is the show now. THE MACHINED
-   BOARD pass: type on shared 4px-rhythm baselines, the luminance split
-   (figures are the lit facts, labels are furniture), the instrument cell
-   equal to its grid column, and hairlines that dim down the board as the
-   lamp's light falls off. */
-.mtHero .mtRow { min-height: clamp(50px, 6vh, 60px); grid-template-columns: minmax(0, 1fr) 116px auto; column-gap: 24px; }
-.mtHero .mtLabel { font-size: 16px; line-height: 20px; font-weight: 570; letter-spacing: -0.011em; color: rgba(237, 230, 218, 0.87); }
-.mtHero .mtTag { font-size: 10px; line-height: 12px; font-weight: 600; letter-spacing: 0.12em; }
-.mtHero .mtLabelBlock { gap: 4px; }
-.mtHero .mtFigure { font-size: 17px; line-height: 20px; font-weight: 620; color: var(--paper-card, #F2EDE3); }
-.mtHero .mtFigure[data-dir='up'] { color: var(--color-up); }
-.mtHero .mtFigure[data-dir='down'] { color: var(--color-down); }
-.mtHero .mtSub { font-size: 11.5px; line-height: 16px; }
-.mtHero .mtRight { gap: 4px; padding-right: 2px; }
-.mtHero .mtInstrument { width: 116px; }
-/* THE NUMERAL SPINE — the horizon rides in a reserved mono slot AFTER the
-   percentage (horizon-less rows render the empty spacer), so every figure's
-   last digit lands on ONE shared vertical datum, top row to bottom. */
-.mtHz {
-  display: inline-block;
-  min-width: 36px;
-  margin-left: 8px;
-  text-align: right;
-  font-family: var(--font-mono-data), monospace;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  color: var(--tt-faint);
-  vertical-align: 1px;
-}
-/* falling light: the board's hairlines dim toward its base */
-.mtBoardMain .mtRow { border-bottom-color: var(--lw-10, rgba(255, 255, 255, 0.10)); }
-.mtBoardMain .mtRow:nth-child(n+3) { border-bottom-color: var(--lw-08, rgba(255, 255, 255, 0.08)); }
-.mtBoardMain .mtRow:nth-child(n+5) { border-bottom-color: var(--lw-06, rgba(255, 255, 255, 0.06)); }
-/* hover answers with light, not paint: a wash that decays from the pen-tick
-   spine at the left margin. Data rows never squash — only glass gels. */
-.mtHero .mtRow:hover {
-  /* Linear row hover: a flat, even neutral fill — no warm wash, no accent
-     spine. Quiet and precise. */
-  background: var(--lw-03, rgba(255, 255, 255, 0.03));
-  box-shadow: none;
-}
-.mtHero .mtRow:focus-visible {
-  outline: none;
-  /* a REAL ring: 2px full ink, inset (the row clips overflow, so an
-     outline would be cut) — the old 1px at ~25% alpha was invisible */
-  box-shadow: inset 0 0 0 2px var(--color-fg);
-  background: var(--lw-03, rgba(255, 255, 255, 0.03));
-}
-.mtSide {
-  /* the instrument column centers against the tape — the conduit
-     circuitry retired Aug 29; the cream cell stands on its own */
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: clamp(18px, 2vw, 26px);
-  min-width: 0;
-}
-.mtSide > * { flex: none; }
-
-/* tag variants: full on desktop, short on the phone's two-line tracker */
-.mtTagShort { display: none; }
-.mtTagFull { display: inline; }
-
-/* ── THE FEED CONDUIT — the wire from the selector to the instrument ── */
-.mtConduit {
-  flex: 1 1 0;
-  min-height: 28px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-}
-.mtConduitLine {
-  width: 1px;
-  flex: 1 1 0;
-  min-height: 8px;
-}
-.mtConduitTop .mtConduitLine {
-  background: linear-gradient(180deg, var(--lw-04, rgba(255, 255, 255, 0.04)), var(--lw-10, rgba(255, 255, 255, 0.10)));
-}
-.mtConduitBottom .mtConduitLine {
-  background: linear-gradient(180deg, var(--lw-10, rgba(255, 255, 255, 0.10)), var(--lw-04, rgba(255, 255, 255, 0.04)));
-}
-.mtConduitNode {
-  flex: none;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--tt-faint);
-}
-.mtConduitTag {
-  flex: none;
-  margin: 7px 0;
-  font-family: var(--font-mono-data), monospace;
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--tt-faint);
-  white-space: nowrap;
-}
-/* the phone scene has its own rhythm — conduits are a desktop instrument */
-@media (max-width: 899px) {
-  .mtConduit { display: none; }
-}
-/* the 02 board's .beam ships width:min(440px,82vw) — wider than this column —
-   and .heroRail still carries grid-area:rail from the old hero grid, which
-   detonates auto-placement inside this one. Neutralise both locally. */
-.mtMon .beam { width: 100%; margin-top: 6px; }
-/* beamLarge's paper-monument bounds run 34px in market red/green — at hero
-   scale that shouts over the figure. The BOUNDS are context, the point
-   estimate is the claim: quiet mono, one size. */
-.mtMon .beamLarge { width: 100%; }
-.mtMon .beamLarge .beam { margin-top: 0; }
-.mtMon .beamLarge .beamLabel { display: none; }  /* the sub caption already names the read */
-.mtMon .beamLarge .beamStage { height: 16px; }
-.mtMon .beamLarge .beamEnds { margin-top: 5px; font-size: 12px; font-weight: 500; color: var(--tt-muted) !important; }
-/* flat fallback; the [data-dir] rules above re-ink it green/red on a signed read */
-.mtMon .beamLarge .beamRule { stroke: rgba(237, 230, 218, 0.75); }
-.mtMon .beamLarge .beamDiamond::before { background: var(--tt-butter); }
-.mtMon[data-dir='up'] .beamLarge .beamRule { stroke: rgba(87, 190, 135, 0.9); }
-.mtMon[data-dir='down'] .beamLarge .beamRule { stroke: rgba(204, 106, 92, 0.9); }
-.mtMon[data-dir='up'] .beamLarge .beamDiamond::before { background: var(--color-up, #57BE87); }
-.mtMon[data-dir='down'] .beamLarge .beamDiamond::before { background: var(--color-down, #CC6A5C); }
-.mtSide .heroRail {
-  grid-area: auto;
-  align-self: stretch;
-  /* the instrument rail rides a quiet cream cell (Collin: the cell
-     grammar, NOT the color one) — the conduits drop into the plate */
-  background: var(--color-bg-deep);
-  border-radius: 20px;
-  padding: clamp(22px, 2.3vw, 30px);
-}
-.mtSide .heroRail[data-under-monument='true'] { border-top: none; margin-top: clamp(10px, 1.2vw, 16px); }
-/* Total-market view has no monument, so the rail is the whole right column.
-   space-between left the three rows floating with voids between their own
-   hairlines — worse than the top-packed void it replaced. Instead the CELLS
-   share the column: each stat row flexes to an equal band with its line
-   centred between hairlines, like the departures-board rows opposite; the
-   search pill keeps its natural height at the bottom. Scoped-market views
-   stay packed under the monument. */
-
-/* the monument — the strongest honest read as the focal object. Unboxed,
-   like everything on the desk; the beam IS the composition. */
-.mtMon {
-  display: grid; gap: 4px; justify-items: start; text-align: left;
-  background: none; border: 0; padding: 0; margin: 0;
-  font: inherit; color: inherit; cursor: pointer; width: 100%;
-}
-.mtMon:hover .mtMonMarket { color: var(--tt-fg, #ffffff); }
-.mtMonKicker {
-  display: flex; align-items: center; width: 100%;
-  font-size: 10px; font-weight: 600; letter-spacing: 0.12em;
-  text-transform: uppercase; color: var(--tt-faint);
-}
-/* the certificate leader — the same solid hairline the pulse header wears */
-.mtMonLead { flex: 1; margin: 0 10px; border: none; border-top: 1px solid var(--tt-hair); }
-.mtMonHorizon {
-  font-style: normal; font-family: var(--font-mono-data), monospace;
-  font-size: 10px; letter-spacing: 0.14em; color: var(--tt-muted);
-}
-.mtMonMarket {
-  font-family: var(--font-serif-display), serif;
-  font-weight: 620; letter-spacing: -0.025em; line-height: 1;
-  font-size: clamp(22px, 1.9vw, 28px);
-  color: var(--tt-fg, #ffffff);
-  transition: color 0.15s ease;
-}
-.mtMonFigure {
-  font-size: clamp(30px, 2.8vw, 40px); font-weight: 650;
-  letter-spacing: -0.02em; line-height: 1;
-  font-variant-numeric: tabular-nums;
-  margin-top: 2px;
-}
-.mtMonFigure[data-dir='up'] { color: var(--color-up); }
-.mtMonFigure[data-dir='down'] { color: var(--color-down); }
-.mtMonBeam { width: 100%; margin-top: 6px; }
-/* the demand line (design/culture/science monuments) must fill the card like
-   the CI beam does — the global mobile cap min(260px,80vw) left it stopping
-   short of the right edge, which read as a broken chart */
-.mtMonBeam .demandLine { width: 100% !important; margin-top: 0 !important; }
-.mtMonSub { font-size: 12.5px; color: var(--tt-muted); font-variant-numeric: tabular-nums; }
-/* the meta footer — a rule-topped two-slot ledger row: basis left, sample
-   right. Data presented as a record, not a sentence. */
-.mtMonMeta {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
-  width: 100%; margin-top: 8px; padding-top: 8px;
-  border-top: 1px solid var(--tt-hair);
-  font-family: var(--font-inter), sans-serif;
-  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
-  color: var(--tt-faint); font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.mtMonMeta > span:last-child { color: var(--tt-muted); overflow: hidden; text-overflow: ellipsis; }
-
-@media (max-width: 700px) {
-  .mtMon { justify-items: start; }
-  .mtMonMarket { font-size: 30px; }
-  .mtMonFigure { font-size: 34px; }
-  .mtMonBeam { max-width: none; }
-}
-
-/* ══ hero polish pass: choreography, response, one rule language ══ */
-
-/* rows ARRIVE — a departures board flips in sequence. CSS-only stagger,
-   gated on data-play (a cached back-nav renders resolved, same contract as
-   the framer entrances), silenced for reduced motion. */
-@keyframes mtRowIn {
-  from { opacity: 0; transform: translateY(9px); }
-  to { opacity: 1; transform: none; }
-}
-.mtTape[data-play='true'] .mtRow {
-  opacity: 0;
-  animation: mtRowIn 0.5s cubic-bezier(0.23, 1, 0.32, 1) forwards;
-}
-.mtTape[data-play='true'] .mtRow:nth-child(1) { animation-delay: 0.16s; }
-.mtTape[data-play='true'] .mtRow:nth-child(2) { animation-delay: 0.24s; }
-.mtTape[data-play='true'] .mtRow:nth-child(3) { animation-delay: 0.32s; }
-.mtTape[data-play='true'] .mtRow:nth-child(4) { animation-delay: 0.40s; }
-.mtTape[data-play='true'] .mtRow:nth-child(5) { animation-delay: 0.48s; }
-.mtTape[data-play='true'] .mtRow:nth-child(6) { animation-delay: 0.56s; }
-
-/* the monument STAGES — kicker, name, figure, then the beam's own draw-in
-   lands last (CIBeam delays 0.3/0.8s internally, completing the sequence) */
-.mtMon[data-play='true'] > * { opacity: 0; animation: mtRowIn 0.55s cubic-bezier(0.23, 1, 0.32, 1) forwards; }
-.mtMon[data-play='true'] > *:nth-child(1) { animation-delay: 0.10s; }
-.mtMon[data-play='true'] > *:nth-child(2) { animation-delay: 0.18s; }
-.mtMon[data-play='true'] > *:nth-child(3) { animation-delay: 0.30s; }
-.mtMon[data-play='true'] > *:nth-child(4) { animation-delay: 0.42s; }
-.mtMon[data-play='true'] > *:nth-child(5) { animation-delay: 0.52s; }
-@media (prefers-reduced-motion: reduce) {
-  .mtTape[data-play='true'] .mtRow, .mtMon[data-play='true'] > * { animation: none; opacity: 1; }
-}
-
-/* rows RESPOND like the monument — the label answers in butter */
-.mtRow:hover .mtLabel { color: var(--tt-fg); }
-.mtRow[data-static='true']:hover .mtLabel { color: var(--tt-fg); }
-
-/* ONE rule language: the rail under the monument was still drawing the old
-   hero's dotted hairlines beside the board's solid ones */
-/* the ledger's hairlines obey the lamp — this column is lit from its left
-   (toward page centre), so each score line decays rightward */
-/* rail hover speaks the tape's language: the pen-tick spine + decaying wash */
-.railGo { display: inline-block; transition: transform 180ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)); }
-/* a butter figure is a sign, not a lamp — only the pill emits */
-/* the ledger settles beneath the monument's final beat — opacity only,
-   layout occupied from paint */
-@media (prefers-reduced-motion: no-preference) {
-  .mtHero[data-play='true'] .heroRail > * {
-    opacity: 0;
-    animation: mtRowIn 450ms var(--ease-signature, cubic-bezier(0.23, 1, 0.32, 1)) forwards;
-  }
-  .mtHero[data-play='true'] .heroRail > *:nth-child(1) { animation-delay: 0.68s; }
-  .mtHero[data-play='true'] .heroRail > *:nth-child(2) { animation-delay: 0.75s; }
-  .mtHero[data-play='true'] .heroRail > *:nth-child(3) { animation-delay: 0.82s; }
-  .mtHero[data-play='true'] .heroRail .railCmd { animation-delay: 1.02s; }
-}
-
-/* mobile: the monument joins the ledger — no card chrome, one frame */
-.mtMonWrapM { padding: 12px 2px 18px; border-bottom: 1px solid var(--tt-hair-2); }
-
-/* ══ hero POP pass — the page's own theater, finally spoken here.
-   Devices lifted verbatim from the house inventory: the pills' etched
-   butter ghosts, the wall's plate-lift and verdict light, the numeral
-   text-glow, the one-lit-element discipline (the monument is the view's
-   lit object; rows answer only on hover). ══ */
-
-/* rows wear their market's illustration like the switcher pills do */
-.mtRow { position: relative; overflow: hidden; isolation: isolate; }
-
-/* matte law: delta figures print, they don't radiate (glows retired Aug 22) */
-
-/* THE MONUMENT PLATE — the view's single lit object. Warm mat ground, the
-   standard plate lift, one quiet gold pool, the market's ghost bleeding off
-   the right edge, and the figure throwing its direction light. */
-.mtMon {
-  position: relative; overflow: hidden; isolation: isolate;
-  background: #14110d;
-  border: 1px solid var(--ba-09, rgba(232, 218, 182, 0.09));
-  border-radius: 14px;
-  padding: clamp(12px, 1.2vw, 16px) clamp(14px, 1.5vw, 18px) clamp(12px, 1.2vw, 16px);
-  box-shadow: none;
-  transition: border-color 180ms var(--ease-signature, ease), transform 180ms var(--ease-signature, ease);
-}
-.mtMon:hover { border-color: var(--lw-14, rgba(255, 255, 255, 0.14)); }
-.mtMon .mtMonKicker { color: var(--tt-faint); }
-
-/* the rail joins the plate ground so the side column reads as one furniture
-   piece: plate above, ledger below, one seam */
-.mtSide .heroRail[data-under-monument='true'] {
-  border-top: none; margin-top: clamp(2px, 0.4vw, 6px);
-}
-.mtSide .heroRail .railCmd { margin-top: 7px; }
-
-/* mobile: the plate treatment carries — the monument is the scene's opener,
-   and the whole scene compresses toward one screen */
-@media (max-width: 700px) {
-  .mtMonWrapM { padding: 6px 0 8px; border-bottom: none; }
-  .mtMonGhost { width: 64%; right: -8%; }
-  .mtMon { position: relative; padding: 12px 14px; gap: 2px; }
-  .mtMonMarket { font-size: 21px; }
-  .mtMonFigure { font-size: 26px; }
-  .mtMonSub { font-size: 10.5px; margin-top: 2px; }
-  /* the read-type label rides the top-right corner; the market name leads
-     the card from the top-left */
-  .mtMonKicker {
-    position: absolute; top: 13px; right: 14px;
-    font-size: 10px; max-width: 48%; text-align: right; line-height: 1.3;
-  }
-  .mtMonBeam { margin-top: 4px; }
-  .mtMon .beamLarge .beamStage { height: 14px; }
-  .mtMon .beamLarge .beamEnds { margin-top: 4px; font-size: 10.5px; }
-  .mtStage { margin-top: 6px; }
-  /* ── THE TWO-LINE TRACKER (Collin, Aug 24): one squeezed line truncated
-     every kicker ("REPEAT-SALE INDEX…") and read congested at 390px. Each
-     market now breathes on two lines — name and figure lead, then method ·
-     spark · read below with real room. display:contents dissolves the two
-     wrapper blocks so the grid can place all five leaves itself. ── */
-  .mtRow {
-    min-height: 0;
-    padding: 13px 2px;
-    display: grid;
-    /* COLUMNS ARE THE LAW: the read column is FIXED so the instrument sits
-       in the same x-position on every row (an auto column let each row's
-       read width shove the sparks around — nothing lined up) */
-    grid-template-columns: minmax(0, 1fr) 72px 158px;
-    /* two MACHINED lines: row 1 is a text baseline (label ↔ figure), row 2 is
-       the instrument band — min 24px, grows only for a wrapped scope tag */
-    grid-template-rows: auto minmax(24px, auto);
-    grid-template-areas:
-      'label label fig'
-      'tag   inst  sub';
-    row-gap: 7px;
-    column-gap: 10px;
-  }
-  .mtLabelBlock, .mtRight { display: contents; }
-  .mtLabel { grid-area: label; align-self: baseline; font-size: 15px; line-height: 20px; }
-  .mtFigure { grid-area: fig; justify-self: end; align-self: baseline; font-size: 16px; line-height: 20px; }
-  /* the scope suffix (· POKÉMON) is an honesty claim — it WRAPS, never clips */
-  .mtTag {
-    grid-area: tag; align-self: center;
-    font-size: 10.5px; line-height: 1.35;
-    white-space: normal; overflow: visible; text-overflow: clip;
-  }
-  .mtTagFull { display: none; }
-  .mtTagShort { display: inline; }
-  .mtInstrument { grid-area: inst; width: 72px; align-self: center; }
-  /* the paper instruments are 36px tall by default — cap them to the band so
-     they sit ON the line instead of hanging below it */
-  .mtInstrument .beamMini .beamStage { height: 20px; }
-  .mtInstrument .demandLineMini .demandSvg { height: 20px; }
-  .mtInstrument > * { display: block; }
-  .mtRight { text-align: right; }
-  .mtSub { grid-area: sub; justify-self: end; align-self: center; font-size: 11px; line-height: 1.3; text-align: right; }
-  /* the figure is signed and inked — the triangle is noise at this scale */
-  .mtStage .tri, .mHero .tri { display: none; }
-  /* THE NUMERAL SPINE holds on the phone too: the horizon rides a fixed
-     slot (empty on demand rows) so every figure's last digit shares one
-     vertical datum down the board */
-  .mtHz { min-width: 17px; margin-left: 6px; font-size: 10px; }
-  /* the RIGHT NOW pair: equal-height tiles, labels lock to two centered
-     lines max, numerals share the baseline */
-  .mRightNow .pulseBlock[data-lead='true'],
-  .mRightNow .pulseGrid > [data-below='true'] { min-height: 56px; }
-  /* the action tile is a <button> — its UA centering broke label symmetry */
-  .mRightNow .pulseGrid > [data-below='true'] { text-align: left; }
-  .mRightNow .pulseGrid > [data-below='true'] .pulseLabel { text-align: left; }
-}
-
-/* ══ FROSTED LIQUID GLASS (Aug 6, the Robinhood pass) ══
-   Restraint is the treatment: three surfaces only — the market pills, the
-   monument plate, the search — each a translucent pane over the page's own
-   gold atmosphere. Nothing else changes material. */
-
-/* no local light pool: the page's fixed bgField supplies the atmosphere the
-   frost refracts. A hero-scoped gradient box painted a visible seam. */
-
 /* (the lamp-spill pool retired with every glow — the rail sits flat) */
 .switchStrip { position: relative; }
-
-/* the monument plate: the same pane, one register brighter */
-.mtMon {
-  /* Linear elevated surface: a flat cool translucent pane with a single fine
-     border and a 1px top-highlight — no glass dome, no warm pool. */
-  background: var(--lw-03, rgba(255, 255, 255, 0.03));
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border: 1px solid var(--lw-08, rgba(255, 255, 255, 0.08));
-  border-radius: 12px; /* the column's one tile radius */
-  box-shadow: none;
-}
-.mtMon:hover { border-color: var(--lw-14, rgba(255, 255, 255, 0.14)); background: var(--lw-045, rgba(255, 255, 255, 0.045)); }
-
-/* the search: a glass input, same family. The base .railCmd padding
-   (11px 2px 2px) belongs to the borderless ledger-row it once was — inside
-   a bordered glass box it crowded the left, right and bottom edges. A real
-   input insets its content evenly. */
-.mtSide .railCmd {
-  /* the primary action — a FLAT Linear command bar: matte fill, one hairline,
-     no gloss, no glint, no lift (the jewelry retired Aug 22; the rail's lamp
-     is the view's only light). Butter answers focus only. */
-  position: relative;
-  background: var(--lw-06, rgba(255, 255, 255, 0.06));
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border: 1px solid var(--lw-10, rgba(255, 255, 255, 0.10));
-  border-radius: 999px;
-  box-shadow: none;
-  padding: 13px 18px;
-  color: var(--tt-fg);
-  transition:
-    background 140ms var(--ease-signature, ease),
-    border-color 140ms var(--ease-signature, ease);
-}
-.mtSide .railCmd .cmdLabel { color: var(--tt-fg, #ffffff); font-weight: 500; font-size: 14px; }
-/* the return key reads as a real key — neutral, matching the ⌘/K keycaps */
-.mtSide .railCmd .cmdArrow {
-  color: var(--tt-secondary);
-  background: var(--lw-06, rgba(255, 255, 255, 0.06));
-  border: 1px solid var(--lw-12, rgba(255, 255, 255, 0.12));
-  border-radius: 5px;
-  padding: 1px 6px;
-  margin-left: 4px;
-  font-size: 12px;
-  line-height: 1.4;
-  box-shadow: none;
-}
-/* hover: flat brighten, nothing moves, nothing warms */
-.mtSide .railCmd:hover {
-  background: var(--lw-08, rgba(255, 255, 255, 0.08));
-  border-color: var(--lw-14, rgba(255, 255, 255, 0.14));
-}
-.mtSide .railCmd:active { background: var(--lw-05, rgba(255, 255, 255, 0.05)); }
-.mtSide .railCmd:focus-visible {
-  outline: none;
-  border-color: var(--ba-6, rgba(232, 218, 182, 0.6));
-  box-shadow: 0 0 0 3px var(--ba-18, rgba(232, 218, 182, 0.18)); /* focus ring only */
-}
-
-
-
-/* ══════════════════════════════════════════════════════════════════════
-   LINEAR DARK PASS (Aug 2026) — the non-beige canvas re-tuned toward
-   linear.app's language: a crisp, cool-clean near-black with a deliberate
-   top-glow, understated MATTE chips (Linear flattens where Apple-glass
-   domed), precise 1px hairlines (not receipt-dots), and a lift in type
-   contrast. The brand laws hold: warm ground, ONE butter lamp (the active
-   pill), green/red on signal only. This block sits last so it overrides
-   by source order; it only touches the INACTIVE surfaces — the lit plate,
-   its rim, halo and sweep are left exactly as authored.
-   ══════════════════════════════════════════════════════════════════════ */
 
 /* — atmosphere: Linear's field is a clean cool near-black touched by one
    restrained luminance at the top. A whisper of butter keeps the brand's warmth
@@ -2606,33 +866,12 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   background: none;
 }
 
-/* The inactive-pill matte-chip look now lives in the core .switchStrip block
-   above (the full liquid-glass rebuild). This block carries the rest of the
-   Linear hero pass: rail hairlines and type contrast on the cool ramp. */
-
-/* — the search row rules solid on the cool neutral border tone */
-.railCmd {
-  border-top-width: 1px;
-  border-top-style: solid;
-  border-top-color: var(--tt-hair-2);
-}
-
-/* — type contrast: Linear runs a sharp split — near-white primaries against
-   cool-grey secondaries. Values ride at text-primary, labels at text-tertiary. */
-.mtHero .mtLabel { color: var(--tt-fg, #f7f8f8); }
-/* (r7) a flat read (no direction — a demand median AT the estimate) rides
-   the label's ink, never the dark era's paper (invisible on eggshell) */
-.mtHero .mtFigure:not([data-dir]) { color: var(--tt-fg, #f7f8f8); }
-.mtSub { color: var(--tt-muted); }
-
-/* — the masthead title: crisp near-white, tight — Linear's heading voice */
-
 /* ══ THE NAV — Linear top bar (scoped to the lander: the nav sits INSIDE the
    terminal .root here, so these never touch the nav on other pages). Grey
    links that brighten to near-white, an understated translucent active chip,
    and a flat Linear search input — no warm elevated blocks, no glass. ══ */
 .root :global(.ray-nav-link) {
-  color: var(--tt-muted) !important;   /* Linear text-tertiary */
+  color: var(--tt-muted) !important;
   /* radius override removed (north star) — the global pill geometry wins */
   transition: color 140ms var(--ease-signature, ease), background 140ms var(--ease-signature, ease), box-shadow 140ms var(--ease-signature, ease) !important;
 }
@@ -2673,144 +912,9 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   box-shadow: none !important;
 }
 
-/* ══════════════════════════════════════════════════════════════════════
-   THE "RIGHT NOW" PANEL — the Total-market rail, re-authored as a contained
-   Linear market-pulse card (scoped to :not([data-under-monument]) so the
-   scoped-market rail under the monument keeps its compact ledger). A live
-   pulse gives it motion, the metrics ride at dashboard scale, and the one
-   butter accent stays on the single actionable read. Pure design — same
-   numbers, better instrument.
-   ══════════════════════════════════════════════════════════════════════ */
-.mtSide .heroRail:not([data-under-monument='true']) {
-  /* Aug 29: the cream CELL is the surface now — this legacy rule zeroed
-     the plate's padding (the wrapper-card retirement predates the cell) */
-  align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-/* the loupe on the search bar rides the muted tone */
-.railMark { flex: none; opacity: 0.8; }
-.mtSide .railCmd .railMark { color: var(--tt-muted); opacity: 1; margin-right: 2px; }
-
-/* — the metric cells: a BIG constructed mark flush-left, the label + number
-   stacked to its right (the Robinhood stat-row form). Each cell breathes to
-   fill the panel; hairlines seam them. */
-/* the mark as a design element — large, left, quiet secondary tone (metric
-   rows only; the search loupe in .railCmd keeps its small size) */
-
-/* — the search: the panel's footer action, pinned to the base */
-.mtSide .heroRail:not([data-under-monument='true']) .railCmd {
-  margin-top: 14px;
-}
-
-
-/* ══════════════════════════════════════════════════════════════════════
-   THE DISPLAY PASS (Aug 2026) — the lander lifted to the Linear/Robinhood/
-   Block bar. The layout holds; four levers move: SCALE (a true display
-   moment — the monument figure at quote scale, board figures a register
-   louder), ATMOSPHERE (one controlled light at the top, a direction-tinted
-   aura inside the monument), DEPTH (gradient washes under every sparkline,
-   fading hairlines, a lifted pane), LIFE (the live pulse dot, a glowing
-   point estimate). Sits last; overrides by source order.
-   ══════════════════════════════════════════════════════════════════════ */
-
-
-/* ── THE MONUMENT AT QUOTE SCALE — Robinhood's protagonist numeral ── */
-.mtSide .mtMon {
-  gap: 6px;
-  padding: clamp(16px, 1.6vw, 22px) clamp(16px, 1.7vw, 22px) clamp(14px, 1.5vw, 18px);
-  /* a lifted pane, not a flat tile: vertical luminance, top light, real drop */
-  background: linear-gradient(180deg, var(--lw-045, rgba(255, 255, 255, 0.045)), var(--lw-018, rgba(255, 255, 255, 0.018)));
-  border: 1px solid var(--lw-09, rgba(255, 255, 255, 0.09));
-  box-shadow: none;
-}
-.mtSide .mtMon:hover { border-color: var(--lw-15, rgba(255, 255, 255, 0.15)); }
-.mtSide .mtMonMarket { font-size: clamp(24px, 2vw, 31px); }
-.mtSide .mtMonFigure {
-  font-size: clamp(46px, 4.2vw, 64px);
-  font-weight: 640;
-  letter-spacing: -0.035em;
-  margin-top: 4px;
-}
-.mtSide .mtMonBeam { margin-top: 10px; }
-.mtSide .mtMon .beamLarge .beamStage { height: 22px; }
-.mtSide .mtMon .beamLarge .beamRule { stroke-width: 1.5; }
-.mtSide .mtMonMeta { margin-top: 12px; }
-
-/* ── THE BOARD, A REGISTER LOUDER — figures lead, labels serve ── */
-.mtHero .mtRow { min-height: clamp(54px, 6.5vh, 68px); }
-.mtHero .mtLabel { font-size: 17px; line-height: 22px; }
-.mtHero .mtFigure { font-size: 20px; line-height: 24px; letter-spacing: -0.015em; }
-.mtHero .mtSub { font-size: 12px; }
-.mtHero .mtInstrument .beamRule { stroke-width: 1.25; }
-/* hairlines that FADE at their ends — Linear's rule, not a full-bleed border */
-.mtBoardMain .mtRow {
-  border-bottom: 1px solid transparent;
-  border-image: linear-gradient(90deg,
-    var(--lw-02, rgba(255, 255, 255, 0.02)),
-    var(--lw-115, rgba(255, 255, 255, 0.115)) 12%,
-    var(--lw-115, rgba(255, 255, 255, 0.115)) 82%,
-    var(--lw-02, rgba(255, 255, 255, 0.02))) 1;
-}
-.mtBoardMain .mtRow:nth-child(n+3) {
-  border-image: linear-gradient(90deg,
-    var(--lw-015, rgba(255, 255, 255, 0.015)),
-    var(--lw-09, rgba(255, 255, 255, 0.09)) 12%,
-    var(--lw-09, rgba(255, 255, 255, 0.09)) 82%,
-    var(--lw-015, rgba(255, 255, 255, 0.015))) 1;
-}
-.mtBoardMain .mtRow:nth-child(n+5) {
-  border-image: linear-gradient(90deg,
-    var(--lw-01, rgba(255, 255, 255, 0.01)),
-    var(--lw-065, rgba(255, 255, 255, 0.065)) 12%,
-    var(--lw-065, rgba(255, 255, 255, 0.065)) 82%,
-    var(--lw-01, rgba(255, 255, 255, 0.01))) 1;
-}
-.mtBoardMain .mtRow:last-child { border-image: none; border-bottom: 0; }
-
 /* ── DEPTH UNDER EVERY LINE — the sparkline washes turn on (currentColor
    gates the gradient; paper boards never set a color, so they stay ink) ── */
 .demandSvg { color: transparent; }
-.mtHero .demandSvg, .mHero .demandSvg { color: rgba(237, 230, 218, 0.75); }
-.mtHero [data-dir='up'] .demandSvg, .mHero [data-dir='up'] .demandSvg,
-.mtMon[data-dir='up'] .demandSvg { color: var(--color-up, #57BE87); }
-.mtHero [data-dir='down'] .demandSvg, .mHero [data-dir='down'] .demandSvg,
-.mtMon[data-dir='down'] .demandSvg { color: var(--color-down, #CC6A5C); }
-/* row sparks get a lighter wash than the monument's — enough to read depth,
-   never a slab under a flat-high series */
-.mtHero .mtInstrument .demandFill, .mHero .mtInstrument .demandFill { opacity: 0.5; }
-
-/* ── LIFE: the live pulse — a breathing dot on the Right-now head ── */
-.pulseHead[data-live='true'] .pulseTitle { display: inline-flex; align-items: center; gap: 7px; }
-.pulseHead[data-live='true'] .pulseTitle::before {
-  content: '';
-  width: 5px; height: 5px; border-radius: 50%;
-  background: var(--color-up, #57be87);
-  animation: lectrLiveBreath 2.6s ease-in-out infinite;
-}
-@keyframes lectrLiveBreath {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pulseHead[data-live='true'] .pulseTitle::before { animation: none; }
-}
-
-/* the command bar wears its shortcut — a real keycap, right edge, Linear's
-   signature affordance on the primary command surface */
-.mtSide .railCmd { position: relative; }
-.cmdKbd {
-  position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
-  font-family: var(--font-inter), sans-serif; font-size: 11px; line-height: 1.4;
-  color: #a3a8b0; /* dark: AA through the bar's 0.86 opacity */
-  padding: 1px 6px;
-  border: 1px solid var(--lw-12, rgba(255, 255, 255, 0.12));
-  border-radius: 5px;
-  background: var(--lw-05, rgba(255, 255, 255, 0.05));
-}
-@media (max-width: 899px) { .cmdKbd { display: none; } }
 
 /* THE PORCELAIN — the Terminal homepage joins the light system */
 :global(html[data-lectr-light]) .root {
@@ -2828,182 +932,15 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   --color-down: #C13E2C;
 }
 
-/* THE CATALOGUE — pen-weight display numerals on paper (light only) */
-:global(html[data-lectr-light]) .pulseValLead { font-weight: 430; }
-:global(html[data-lectr-light]) .cmdKbd { color: var(--tt-muted); }
-:global(html[data-lectr-light]) .mStatVal { font-weight: 430; }
-
 /* LAB DISCIPLINE — light: grid rules become solid whisper-hairlines,
    ticks a step quieter (the matplotlib voice; dotted texture is the
    terminal's, not the page's) */
 :global(html[data-lectr-light]) .hcRule { stroke: rgba(28, 25, 23, 0.06); stroke-dasharray: none; }
 :global(html[data-lectr-light]) .hcRuleZero { stroke: rgba(28, 25, 23, 0.22); }
 :global(html[data-lectr-light]) .hcTick { fill: #8E877D; }
-/* WCAG AA (Oct 6 2026): the phone tape's short tags + horizon slot read
-   3.5:1 in --tt-faint on the porcelain — a step deeper, same warm grey */
-:global(html[data-lectr-light]) .mtTagShort,
-:global(html[data-lectr-light]) .mtHz { color: #7A736A; }
-
-/* ══════════════════════════════════════════════════════════════════════
-   NORTH STAR (Aug 29) — the split-hero masthead + section-head organs.
-   Grammar comes from the global primitives (.ns-split/.ns-kicker); these
-   classes only size the type and space the blocks. Impact through
-   LIGHTNESS: display runs Inter 300, never 700. Tokens only — both modes.
-   ══════════════════════════════════════════════════════════════════════ */
-.nsMast { padding: clamp(16px, 2.2vw, 32px) 0 clamp(8px, 1.2vw, 16px); }
-/* the hero's right column rides the SAME column line as the Right-now
-   cell below it (the board's rail template) — one vertical seam */
-@media (min-width: 901px) {
-  .nsMast {
-    grid-template-columns: minmax(0, 1fr) clamp(350px, 30vw, 448px);
-    gap: 24px clamp(32px, 3.5vw, 56px);
-    /* headline top rides the pills' top line — the breath lives BELOW */
-    align-items: start;
-  }
-  .nsMast .nsMastHead { margin-top: -8px; /* optical: cap height meets pill top */ }
-}
-.nsMastHead {
-  margin: 0;
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-weight: 300;
-  font-size: clamp(36px, 4.4vw, 58px);
-  line-height: 1.06;
-  letter-spacing: -0.02em;
-  color: var(--tt-fg);
-}
-/* the north-star word reveal (§1.6 `text-reveal-word`) — framer drives the
-   opacity/scale/blur values inline; this class only shapes the box so the
-   transforms take (inline elements ignore transform) and each word scales
-   from its baseline, resolving upward, not from its middle. */
-.nsMastWord {
-  display: inline-block;
-  transform-origin: 50% 100%;
-}
-/* belt over the framer gate: a reduced-motion reader never sees a word in
-   flight, whatever inline values may land */
-@media (prefers-reduced-motion: reduce) {
-  .nsMastWord {
-    opacity: 1 !important;
-    transform: none !important;
-    filter: none !important;
-  }
-}
-
-.nsMastCtas {
-  display: flex;
-  flex-wrap: nowrap;   /* the two doors sit side by side, never stacked */
-  align-items: center;
-  gap: 10px;
-}
-.nsMastCtas > * {
-  flex: 1 1 0;
-  justify-content: center;
-  white-space: nowrap;
-  padding-left: 12px;
-  padding-right: 12px;
-}
-/* the narrowest phones only: the two nowrap labels' min-content widths can
-   exceed the rail — let the pair stack as two full-width thumb pills there
-   (flex-wrap only engages when they truly don't fit; ≥400px stays side-by-side) */
-@media (max-width: 399px) {
-  .nsMastCtas { flex-wrap: wrap; }
-}
-.nsMastThesis { margin: 16px 0 0; }
-.nsMastMark {
-  height: 22px;
-  width: auto;
-  display: inline-block;
-  vertical-align: -6px;
-  margin-right: 1px;
-}
-
-/* the engine room's intro head — outside the ink vault, on the page ground */
-.engineIntro { padding: clamp(28px, 3.4vw, 48px) 0 0; }
-.engineIntroHead {
-  margin: 0;
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-weight: 330;
-  font-size: clamp(30px, 3.4vw, 46px);
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-  color: var(--tt-fg);
-}
-/* the vault follows its intro closely — the room's own top margin stays,
-   trimmed a register so head and room read as one plate */
-.engineIntro + .roomPaper { margin-top: clamp(24px, 3vw, 40px); }
-
-/* ══ THE INSTRUMENT SET — the platform cells (north star cell grammar,
-   taken directly from the elevenlabs.io feature-cell grids). One room:
-   split head, then the CellGrid with the one forced-color call cell. ══ */
-.cellsSection { padding: clamp(36px, 4.2vw, 64px) 0 clamp(8px, 1.4vw, 18px); }
-.cellsHead { padding: 0 0 clamp(22px, 2.8vw, 36px); }
-/* Under two-column width the wide call cell must stand down: a span-2 item
-   in a one-track auto-fit grid forces an implicit column and overflows the
-   390px viewport. !important is deliberate — the span rides an inline style. */
-@media (max-width: 679px) {
-  .cellsGrid > * { grid-column: auto !important; }
-}
 
 /* the feed's head — kicker + light headline left, the next-hammer line right */
 .feedHead { padding: 10px 0 22px; }
-
-/* ── THE CREAM CELL INTERIOR (light) — the rail's instruments restyled for
-   the plate (Collin: the gray blob + mustard clashed). White ring-shadow
-   chips on cream (the cell-grammar chip voice), the below-market read in
-   the signal ink it actually is, hairlines in ink-alpha. Dark keeps its
-   own well voice untouched. ── */
-:global(html[data-lectr-light]) .mtSide .railCmd {
-  background: var(--panel, #fff);
-  border-color: transparent;
-  box-shadow: var(--ring-shadow);
-  opacity: 1;
-}
-:global(html[data-lectr-light]) .mtSide .railCmd:hover { background: #fdfcfc; }
-:global(html[data-lectr-light]) .pulseChip {
-  background: var(--panel, #fff);
-  border-color: transparent;
-  box-shadow: var(--ring-shadow);
-}
-:global(html[data-lectr-light]) .pulseAction { border-bottom-color: rgba(28, 25, 23, 0.22); }
-:global(html[data-lectr-light]) .pulseAction:hover { background: rgba(28, 25, 23, 0.03); border-bottom-color: rgba(28, 25, 23, 0.34); }
-:global(html[data-lectr-light]) .pulseAction:focus-visible { outline-color: var(--color-fg); }
-:global(html[data-lectr-light]) .pulseAction .pulseLabel { color: var(--color-text-muted); }
-:global(html[data-lectr-light]) .pulseTagVal { color: var(--color-up, #0F7C43); }
-:global(html[data-lectr-light]) .pulseTagGhost .pulseTagVal { color: var(--color-text-faint); }
-/* the phone Right-now rides the SAME quiet cream cell the desktop rail
-   wears (.mtSide .heroRail) — bare hairline rows + search floating on the
-   eggshell ground read as a collapsed desktop list, not a designed card.
-   Dark keeps its Aug 22 doctrine: blocks are the surface, no wrapper shell. */
-:global(html[data-lectr-light]) .mRightNow {
-  background: var(--color-bg-deep);
-  border-radius: 20px;
-  padding: 16px 16px 14px;
-}
-/* on cream the search speaks the cell-grammar chip voice (railCmd's own) */
-:global(html[data-lectr-light]) .mRightNow .cmdPillFull {
-  background: var(--panel, #fff);
-  border-color: transparent;
-  box-shadow: var(--ring-shadow);
-}
-:global(html[data-lectr-light]) .mRightNow .cmdPillFull:hover { background: #fdfcfc; }
-
-/* ══════════════════════════════════════════════════════════════════════
-   THE ONE-SHOT PASS (Nov 30 2026) — home + the seven market pages on the
-   shared layer (app/lectr-system.css). Sits last; overrides by source
-   order. What it does, in the owner's terms:
-     · the first screen shows the PRODUCT: today's call is the dominant card
-       of the right column (the first thing after the buttons on a phone);
-       the index rows stay but stop shouting
-     · no tracked-uppercase labels anywhere in the template; weights ≤ 600,
-       heads 300–350; no serif
-     · gold leaves the template (the lamp is green/red, good/bad for the
-       reader; a neutral figure is ink)
-     · one section form (.lx-sec-head), one vertical rhythm (.sec), one
-       registration rule per section (.ns-plate, container width)
-     · four EQUAL instrument cards; the record as a plain card
-   Where a rule below restyles an element that also wears an lx- class, the
-   selector carries two classes so it wins whichever file loads first.
-   ══════════════════════════════════════════════════════════════════════ */
 
 /* gold leaves the template: every use of the module's accent now reads as
    the secondary ink (flat beam diamonds, spark dots, hovers, focus rings) */
@@ -3017,182 +954,7 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
 .sec .roomPaper { margin-block: 0; }
 /* a market with nothing settled prints no empty room and no stray rule */
 .secSlip:has(.slipRoom:empty) { display: none; }
-.wall { margin-top: 0; }
-.wallStrip { margin: 0; }
-.sectionKicker, .eyebrow { font-size: var(--t-label, 13px); font-weight: 400; letter-spacing: 0; text-transform: none; }
 .roomPaper :global(.kicker) { font-weight: 400; }
-
-/* ── THE MASTHEAD ── */
-.nsMastHead { text-wrap: balance; }
-.nsMastThesis { font-size: var(--t-body, 15px); line-height: 1.6; color: var(--tt-secondary); }
-.heroRecord { color: var(--tt-secondary); }
-
-/* ── TODAY'S CALL — the first screen's dominant element ── */
-.callCard {
-  display: flex; flex-direction: column; gap: var(--s-4, 16px);
-  text-decoration: none; color: var(--tt-fg);
-  transition: border-color 0.18s ease;
-}
-.callCard:hover { border-color: var(--color-border-mid, var(--tt-hair-2)); }
-.callCard:focus-visible { outline: 2px solid var(--tt-fg); outline-offset: 2px; }
-.callTop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
-.callTop > * { min-width: 0; }
-.callWhen { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.callLot { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: var(--s-4, 16px); align-items: center; }
-.callThumb {
-  position: relative; width: 88px; height: 88px; overflow: hidden;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: var(--r-ctl, 10px); background: var(--color-bg-deep, rgba(28, 25, 23, 0.04));
-}
-/* the photograph covers the monogram; a dead image hides itself and leaves it */
-.callThumb img {
-  position: absolute; inset: 0; width: 100%; height: 100%; padding: 6px;
-  object-fit: contain; background: var(--color-bg-deep, #F5F3F1);
-}
-.callMono { font-size: 28px; font-weight: 300; line-height: 1; color: var(--tt-faint); user-select: none; }
-.callName { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.callWho { font-size: var(--t-body, 15px); font-weight: 500; line-height: 1.3; color: var(--tt-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.callWhat {
-  font-size: var(--t-ui, 14px); line-height: 1.4; color: var(--tt-secondary);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-/* green is good for the reader: the lot is priced UNDER where its comps sold */
-.callGap { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-.callGapFig {
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 56px; font-weight: 320; line-height: 0.95; letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums; color: var(--color-up);
-}
-.callGapWords { font-size: var(--t-sub, 19px); font-weight: 400; letter-spacing: -0.01em; color: var(--color-up); }
-.callFacts {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4, 16px);
-  padding-top: var(--s-4, 16px); border-top: 1px solid var(--tt-hair);
-}
-.callFact { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.callFactV { font-size: var(--t-sub, 19px); font-weight: 400; line-height: 1.2; letter-spacing: -0.01em; color: var(--tt-fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.callCta { align-self: flex-start; }
-.mHero .callCard { margin-top: var(--s-4, 16px); }
-@media (max-width: 700px) {
-  .callLot { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
-  .callThumb { width: 72px; height: 72px; }
-  .callGapFig { font-size: 48px; }
-  .callCta { align-self: stretch; }
-}
-
-/* ── THE BOARD (left column) — rows of claims, quieter than the call ── */
-.boardKicker { padding: 0 2px var(--s-3, 12px); border-bottom: 1px solid var(--tt-hair); }
-.mtBoardMain { display: flex; flex-direction: column; }
-.mtBoardMain .mtTape { flex: 1 1 auto; height: auto; }
-.mtLabel, .mtHero .mtLabel { font-weight: 450; }
-.mtHero .mtLabel { font-size: 16px; line-height: 22px; letter-spacing: -0.005em; }
-.mtFigure { font-weight: 500; }
-.mtHero .mtFigure { font-size: 17px; line-height: 22px; font-weight: 500; letter-spacing: -0.01em; }
-/* the method tag: one quiet sentence-case line (it was tracked microcaps) */
-.mtTag, .mtHero .mtTag { font-size: var(--t-cap, 12.5px); line-height: 1.35; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--tt-muted); }
-.mtHz { font-size: 11px; font-weight: 500; letter-spacing: 0; }
-/* a flat read says so in words at label size, never "0%" in display type */
-.mtFigure.mtFlat, .mtHero .mtFigure.mtFlat {
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: var(--t-label, 13px); font-weight: 400; letter-spacing: 0; color: var(--tt-muted);
-}
-.mtSub, .mtHero .mtSub { font-size: var(--t-cap, 12.5px); }
-.mtRow:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--tt-fg); }
-/* the board's foot: the search and the next closes, on one line */
-.boardFoot {
-  display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3, 12px) var(--s-5, 24px);
-  padding: var(--s-4, 16px) 2px 0; border-top: 1px solid var(--tt-hair);
-}
-.boardFoot .boardSearch { position: relative; gap: 8px; padding-right: 54px; color: var(--tt-fg); }
-.boardFoot .boardSearch .railMark { color: var(--tt-muted); opacity: 1; }
-.boardFoot .pulseTicker { flex-direction: row; align-items: center; gap: var(--s-3, 12px); padding: 0; min-width: 0; }
-.boardFoot .pulseTicker .pulseHead { padding: 0; }
-.boardFoot .pulseTicker .pulseRule { display: none; }
-
-/* ── THE RIGHT COLUMN ── the call, the market's own read, the live counts */
-.mtSide { justify-content: flex-start; gap: var(--s-4, 16px); }
-.mtSide .heroRail { border-radius: var(--r-card, 16px); padding: var(--s-5, 24px); }
-.mtSide .heroRail[data-under-monument='true'] { margin-top: 0; }
-.pulseHead[data-live='true'] .pulseTitle::before { display: none; } /* the breathing green dot was decoration wearing the lamp's colour */
-.pulseTitle { font-weight: 400; color: var(--tt-muted); }
-.pulseBlock[data-lead='true'] { padding: 12px 2px; }
-.pulseGrid > :last-child { border-bottom: 0; }
-.pulseValLead, .pulseVal, .pulseTagVal { font-size: 22px; font-weight: 400; letter-spacing: -0.02em; }
-:global(html[data-lectr-light]) .pulseValLead { font-weight: 400; }
-/* a count is a neutral figure: ink, not green and not gold */
-.pulseTagVal { color: var(--tt-fg); }
-:global(html[data-lectr-light]) .pulseTagVal { color: var(--tt-fg); }
-.pulseAction { border-bottom: 1px dotted var(--tt-hair-2); }
-.pulseAction:hover { border-bottom-color: var(--tt-hair-2); }
-.pulseAction .pulseLabel { color: var(--tt-muted); }
-.pulseAction:focus-visible { outline-color: var(--tt-fg); }
-.pulseUnit { font-size: 12px; letter-spacing: 0; text-transform: none; }
-.pulseSub { font-size: 12px; letter-spacing: 0; }
-.pulseChip { font-size: var(--t-cap, 12.5px); }
-.pulseChip em { font-family: var(--font-inter), sans-serif; font-size: 12px; letter-spacing: 0; text-transform: none; }
-/* phone: the live counts are one list (a lone half-width cell stood beside
-   nothing whenever a market had no flags) */
-.mRightNow .pulseGrid { display: flex; flex-direction: column; gap: 0; }
-.mRightNow .pulseGrid > * { order: 0; }
-.mRightNow .pulseBlock[data-lead='true'],
-.mRightNow .pulseGrid > [data-below='true'] { padding: 12px 2px; min-height: 0; }
-.mRightNow .pulseBlock[data-lead='true'] .pulseLabel,
-.mRightNow .pulseGrid > [data-below='true'] .pulseLabel { font-size: 13px; letter-spacing: 0; white-space: nowrap; }
-.mRightNow .pulseValLead,
-.mRightNow .pulseGrid > [data-below='true'] .pulseTagVal,
-.mRightNow .pulseGrid > [data-below='true'] .pulseVal { font-size: 22px; }
-:global(html[data-lectr-light]) .mRightNow { border-radius: var(--r-card, 16px); }
-@media (max-width: 700px) {
-  .mRightNow .pulseBlock[data-lead='true'],
-  .mRightNow .pulseGrid > [data-below='true'] { min-height: 44px; }
-}
-
-/* ── THE MONUMENT (a market page's lead read) — sentence-case labels, a
-   light figure, no serif ── */
-.mtMon, .mtSide .mtMon { border-radius: var(--r-card, 16px); }
-.mtMonKicker, .mtMon .mtMonKicker { font-size: var(--t-cap, 12.5px); font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--tt-muted); }
-.mtMonHorizon { font-size: 11px; letter-spacing: 0; }
-.mtMonMarket, .mtSide .mtMonMarket { font-family: var(--font-inter), system-ui, sans-serif; font-weight: 350; letter-spacing: -0.015em; }
-.mtMonFigure, .mtSide .mtMonFigure { font-weight: 320; letter-spacing: -0.03em; }
-.mtSide .mtMonFigure { font-size: 44px; }
-.mtMonFigure.mtMonFlat, .mtSide .mtMonFigure.mtMonFlat {
-  font-size: var(--t-sub, 19px); font-weight: 400; letter-spacing: -0.01em; line-height: 1.3; color: var(--tt-secondary);
-}
-.mtMonMeta { font-size: 12px; letter-spacing: 0; text-transform: none; }
-.mtSparkTag, .mtConduitTag { letter-spacing: 0; text-transform: none; }
-
-/* ── TONIGHT'S WALL ── */
-.wallRow { gap: var(--s-5, 24px) var(--s-4, 16px); }
-.wallMat { height: 168px; border-radius: var(--r-ctl, 10px); }
-.wallMat::after { display: none; } /* the painted glare did no job */
-.wallPlate:hover .wallMat { border-color: var(--tt-hair-2); }
-.wallPlate:hover .wallMaker { color: var(--tt-fg); }
-.wallPlate:focus-visible { outline-color: var(--tt-fg); }
-/* the call is said in WORDS on the card (.lx-signal), never by a bare
-   coloured ring round the photograph */
-.wallPlate[data-tone='up'] .wallMat { border-color: var(--lw-08, rgba(255, 255, 255, 0.08)); }
-.wallPlate[data-tone='up']:hover .wallMat { border-color: var(--tt-hair-2); }
-.wall[data-anim='true'][data-seen='true'] .wallPlate[data-tone='up'] .wallMat,
-.wallStrip[data-anim='true'][data-seen='true'] .wallPlate[data-tone='up'] .wallMat { animation: none; }
-.wallMeta { gap: 4px; padding: 6px 2px 0; }
-.wallMaker { font-size: var(--t-ui, 14px); font-weight: 500; letter-spacing: 0; }
-.wallTitle {
-  font-size: var(--t-data, 13px); line-height: 1.4; color: var(--tt-secondary);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.wallEst { font-size: var(--t-cap, 12.5px); }
-.wallMeta .wallSignal {
-  align-self: flex-start; max-width: 100%; margin-top: 4px; overflow: visible;
-  font-family: var(--font-inter), system-ui, sans-serif; font-size: var(--t-cap, 12.5px); color: var(--color-up);
-}
-/* "closes today" is a fact, not a signal: ink-3 (it was gold) */
-.wallCloses { margin-top: 2px; font-size: var(--t-cap, 12.5px); letter-spacing: 0; color: var(--tt-muted); }
-/* phone: two columns inside the page's 16px gutter; nothing runs off the edge */
-.wallStrip .wallRow {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5, 24px) var(--s-4, 16px);
-  overflow: visible; scroll-snap-type: none; margin-inline: 0; padding-inline: 0; padding-bottom: 0;
-}
-.wallStrip .wallPlate { width: auto; }
-.wallStrip .wallMat { height: 150px; }
 
 /* ── THE VALUE ENGINE ROOM ── */
 .roomA { padding: var(--s-7, 48px) 0; }
@@ -3283,27 +1045,7 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
 }
 .recordFoot p { margin: 0; max-width: 56ch; }
 
-/* ── THE INSTRUMENT SET — four equal cards ── */
-.sec .instCards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.instCard {
-  display: flex; flex-direction: column; gap: 6px;
-  text-decoration: none; color: var(--tt-fg); transition: border-color 0.18s ease;
-}
-.instCard:hover { border-color: var(--color-border-mid, var(--tt-hair-2)); }
-.instCard:focus-visible { outline: 2px solid var(--tt-fg); outline-offset: 2px; }
-.instCard :global(.lx-stat-v) { margin-top: var(--s-4, 16px); }
-.instBody { margin-top: var(--s-4, 16px); font-size: var(--t-ui, 14px); line-height: 1.5; color: var(--tt-secondary); }
-.instLink {
-  margin-top: auto; padding-top: var(--s-4, 16px);
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: var(--t-ui, 14px); font-weight: 450; color: var(--tt-fg);
-}
-.instCard:hover .instLink { text-decoration: underline; text-underline-offset: 3px; }
-
 /* ── NARROWER ── */
-@media (max-width: 1000px) {
-  .sec .instCards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 900px) {
   .roomA { padding: var(--s-6, 32px) 0; }
   .chapter { margin-top: var(--s-6, 32px); }
@@ -3320,6 +1062,299 @@ button.mStat:active { background: var(--lw-06, rgba(255, 255, 255, 0.06)); }
   .recordCard .recordStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .recordFoot :global(.lx-pill) { width: 100%; }
 }
-@media (max-width: 560px) {
-  .sec .instCards { grid-template-columns: 1fr; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   THE DAILY BRIEFING (Nov 30 2026) — the home and the seven market pages.
+   One head (the day, the sentence, three live figures; on a desk the
+   featured lot's photograph beside it), today's calls as image-forward
+   cards, what closes soon as a photo strip, the markets as compact tiles,
+   the record in one line. Role tokens only (--lx-*), so both grounds hold.
+   ══════════════════════════════════════════════════════════════════════ */
+.root { --bf-plate: #F4F3F0; }
+:global(html[data-lectr-light]) .root { --bf-plate: #FFFFFF; }
+
+/* ── the head ── */
+.bfHero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-6, 32px); padding-top: var(--s-6, 32px); }
+.bfHero[data-feature='true'] { grid-template-columns: minmax(0, 1fr) minmax(0, 500px); gap: clamp(32px, 5vw, 72px); align-items: center; }
+.bfHeroCopy { display: flex; flex-direction: column; min-width: 0; }
+.bfDate { margin: 0 0 var(--s-3, 12px); font-size: var(--t-ui, 14px); line-height: 1.3; color: var(--lx-ink-3); }
+.bfTitle {
+  margin: 0; font-family: var(--font-inter), system-ui, sans-serif; font-weight: 300;
+  font-size: clamp(38px, 4.3vw, 58px); line-height: 1.04; letter-spacing: -0.03em; color: var(--lx-ink); text-wrap: balance;
+}
+.bfHero:not([data-feature='true']) .bfTitle { max-width: 18ch; }
+.bfLede { margin: var(--s-4, 16px) 0 0; max-width: 46ch; font-size: var(--t-prose, 17px); line-height: 1.5; color: var(--lx-ink-2); }
+.bfMark { display: inline-block; height: 1.25em; width: auto; vertical-align: -0.28em; margin-right: 2px; }
+
+.bfStats {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: var(--s-6, 32px);
+  border: 1px solid var(--lx-line); border-radius: var(--r-card, 16px); background: var(--lx-raised); overflow: hidden;
+}
+.bfStat {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px 13px;
+  border: 0; border-left: 1px solid var(--lx-line); background: none; text-align: left; text-decoration: none;
+  font: inherit; color: inherit; cursor: pointer; transition: background 0.15s ease;
+}
+.bfStat:first-child { border-left: 0; }
+span.bfStat { cursor: default; }
+a.bfStat:hover, button.bfStat:hover { background: color-mix(in srgb, var(--lx-ink) 4%, transparent); }
+.bfStat:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: -2px; }
+.bfStatV {
+  font-size: 26px; font-weight: 330; line-height: 1.1; letter-spacing: -0.02em; color: var(--lx-ink);
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bfStatV:global(.is-good) { color: var(--lx-good); }
+.bfStatK { font-size: var(--t-cap, 12.5px); line-height: 1.3; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bfStat[data-below='true'] .bfStatK::after { content: none; }
+button.bfStat[data-below='true'] .bfStatK::after { content: ' \2192'; }
+
+.bfCtas { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px); margin-top: var(--s-5, 24px); }
+
+/* ── a section of the briefing: one title, one link, no rule ── */
+.bfSec { margin-top: var(--s-7, 48px); }
+.bfHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4, 16px); margin-bottom: var(--s-4, 16px); }
+.bfHead :global(.lx-h2) { font-size: 26px; line-height: 1.15; }
+.bfHeadNote { font-size: var(--t-ui, 14px); color: var(--lx-ink-3); white-space: nowrap; }
+.bfMore {
+  flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: var(--t-ui, 14px); color: var(--lx-ink-2); text-decoration: none; white-space: nowrap;
+}
+.bfMore::after { content: '\2192'; margin-left: 6px; transition: transform 0.18s ease; }
+.bfMore:hover { color: var(--lx-ink); }
+.bfMore:hover::after { transform: translateX(3px); }
+.bfMore:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 3px; border-radius: 4px; }
+.bfNone {
+  margin: 0; padding: 14px 16px; border-radius: var(--r-ctl, 10px); background: color-mix(in srgb, var(--lx-ink) 4%, transparent);
+  font-size: var(--t-body, 15px); line-height: 1.45; color: var(--lx-ink-2);
+}
+
+/* ── the photograph's plate: fixed aspect, never cropped ── */
+.bfPlate {
+  position: relative; display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 3 / 2;
+  border-radius: 12px; background: var(--bf-plate); overflow: hidden;
+}
+.bfPlate img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 14px; object-fit: contain; background: var(--bf-plate); }
+.bfMono { font-size: 22px; font-weight: 300; line-height: 1; color: color-mix(in srgb, #1C1917 30%, transparent); user-select: none; }
+.bfTag {
+  position: absolute; z-index: 1; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 450; line-height: 1; white-space: nowrap;
+}
+.bfTag { top: 10px; left: 10px; background: #1C1917; color: #FDFCFC; }
+
+/* ── today's calls ── */
+.bfCalls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4, 16px); }
+.bfCall {
+  display: flex; flex-direction: column; min-width: 0; padding: 8px 8px 0; border: 1px solid var(--lx-line); border-radius: var(--r-card, 16px);
+  background: var(--lx-raised); color: var(--lx-ink); text-decoration: none; transition: border-color 0.18s ease, transform 0.18s ease;
+}
+a.bfCall:hover { border-color: var(--color-border-mid, var(--lx-line)); transform: translateY(-2px); }
+.bfCall:focus-visible, .bfFeature:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+.bfBody { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 8px 14px; }
+.bfWhoRow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.bfWhen { flex: none; font-size: var(--t-cap, 12.5px); color: var(--lx-ink-3); white-space: nowrap; }
+.bfWho { min-width: 0; font-size: var(--t-body, 15px); font-weight: 500; line-height: 1.3; color: var(--lx-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bfWhat { font-size: var(--t-ui, 14px); line-height: 1.4; color: var(--lx-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* green is good for the reader: the lot is priced UNDER where its comps sold */
+.bfGap { margin-top: 8px; font-size: var(--t-body, 15px); line-height: 1; color: var(--lx-good); white-space: nowrap; }
+.bfGap b { margin-right: 3px; font-size: 28px; font-weight: 330; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.bfFacts { display: flex; gap: var(--s-5, 24px); margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--lx-line); }
+.bfFact { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bfFactK { font-size: var(--t-cap, 12.5px); line-height: 1.3; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bfFactV { font-family: var(--font-mono), monospace; font-size: var(--t-ui, 14px); line-height: 1.3; color: var(--lx-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── the desk's feature: the photograph large ── */
+.bfFeature {
+  display: flex; flex-direction: column; min-width: 0; padding: 10px 10px 0; border: 1px solid var(--lx-line); border-radius: 20px;
+  background: var(--lx-raised); color: var(--lx-ink); text-decoration: none; transition: border-color 0.18s ease;
+}
+a.bfFeature:hover { border-color: var(--color-border-mid, var(--lx-line)); }
+.bfFeature .bfPlate { aspect-ratio: 4 / 3; }
+.bfFeature .bfPlate img { padding: 20px; }
+.bfFeatureBody { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--s-5, 24px); align-items: center; padding: 16px 10px 16px; }
+.bfFeatureName { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bfFeatureName .bfWho { font-size: var(--t-sub, 19px); font-weight: 450; letter-spacing: -0.01em; }
+.bfHouse { font-size: var(--t-cap, 12.5px); color: var(--lx-ink-3); }
+.bfFeatureCall { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+.bfFeatureCall .bfGap { margin-top: 0; font-size: var(--t-prose, 17px); }
+.bfFeatureCall .bfGap b { font-size: 44px; font-weight: 300; }
+.bfFeatureBody .bfFacts { grid-column: 1 / -1; gap: var(--s-6, 32px); }
+.bfFeatureBody .bfFactV { font-size: var(--t-prose, 17px); }
+.bfFeature[data-skeleton='true'] .bfFeatureBody { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── closing soon: a strip of photographs ── */
+.bfStrip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-4, 16px); }
+.bfSoon {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer;
+  text-align: left; font: inherit; color: inherit;
+}
+.bfSoon[data-skeleton='true'] { cursor: default; gap: 8px; }
+.bfSoon:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 3px; border-radius: 12px; }
+.bfSoonPlate {
+  position: relative; display: block; width: 100%; aspect-ratio: 1; margin-bottom: 6px; border-radius: 12px; overflow: hidden;
+  background: var(--bf-plate); box-shadow: inset 0 0 0 1px var(--lx-line);
+}
+.bfSoonPlate img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 10px; object-fit: contain; transition: transform 0.25s ease; }
+.bfSoon:hover .bfSoonPlate img { transform: scale(1.03); }
+.bfSoonTitle {
+  font-size: var(--t-data, 13px); line-height: 1.38; color: var(--lx-ink);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.bfSoonMeta { font-size: var(--t-cap, 12.5px); line-height: 1.35; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bfSoon .bfSoonSignal { align-self: flex-start; max-width: 100%; margin-top: 4px; min-height: 24px; padding: 0 9px; font-size: 12px; }
+/* a wrapping row, so the closing door tile takes whatever the last row has
+   left (never a blank cell) */
+.mkGrid { --mk-cols: 4; --mk-gap: var(--s-3, 12px); display: flex; flex-wrap: wrap; gap: var(--mk-gap); }
+.mkGrid[data-n='6'] { --mk-cols: 3; }
+.mkTile {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 104px; padding: 14px 16px 13px;
+  flex: 0 0 calc((100% - (var(--mk-cols) - 1) * var(--mk-gap)) / var(--mk-cols));
+  border: 1px solid var(--lx-line); border-radius: var(--r-card, 16px); background: var(--lx-raised);
+  text-align: left; text-decoration: none; font: inherit; color: var(--lx-ink); cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.mkTile:hover { border-color: var(--color-border-mid, var(--lx-line)); background: color-mix(in srgb, var(--lx-ink) 2.5%, var(--lx-raised)); }
+.mkTile:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+.mkMid { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.mkName { min-width: 0; font-size: var(--t-body, 15px); font-weight: 450; line-height: 1.25; color: var(--lx-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mkFig { flex: none; font-size: 20px; font-weight: 350; line-height: 1.2; letter-spacing: -0.02em; color: var(--lx-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mkFig[data-dir='up'] { color: var(--lx-good); }
+.mkFig[data-dir='down'] { color: var(--lx-bad); }
+.mkHz { margin-left: 5px; font-size: 11.5px; font-weight: 400; letter-spacing: 0; color: var(--lx-ink-3); }
+.mkSpark { display: block; flex: 0 1 46%; height: 26px; min-width: 0; }
+.mkSpark > div { width: 100% !important; }
+.mkSpark :global(svg) { height: 26px !important; }
+.mkSpark .beamStage { height: 26px !important; }
+.mkCap { margin-top: auto; font-size: var(--t-cap, 12.5px); line-height: 1.3; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mkDoor { flex-grow: 1; justify-content: space-between; background: transparent; }
+.mkDoor .mkName::after { content: ' \2192'; color: var(--lx-ink-3); }
+
+/* ── the record, in one line ── */
+.bfRecord { margin-top: var(--s-7, 48px); }
+.bfRecordLink {
+  display: flex; align-items: center; gap: var(--s-5, 24px); padding: 16px 20px; border: 1px solid var(--lx-line); border-radius: var(--r-card, 16px);
+  background: var(--lx-raised); color: var(--lx-ink); text-decoration: none; transition: border-color 0.18s ease;
+}
+.bfRecordLink:hover { border-color: var(--color-border-mid, var(--lx-line)); }
+.bfRecordLink:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+.bfRecordFig { flex: none; font-size: 28px; font-weight: 330; line-height: 1; letter-spacing: -0.02em; color: var(--lx-good); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bfRecordText { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.bfRecordLead { font-size: var(--t-body, 15px); line-height: 1.4; color: var(--lx-ink); }
+.bfRecordBasis { font-size: var(--t-cap, 12.5px); line-height: 1.4; color: var(--lx-ink-3); }
+.bfRecordGo { flex: none; font-size: var(--t-ui, 14px); color: var(--lx-ink-2); white-space: nowrap; }
+.bfRecordGo::after { content: ' \2192'; }
+.bfPersonal { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0 4px; font-size: var(--t-ui, 14px); color: var(--lx-ink-2); text-decoration: underline; text-decoration-color: var(--lx-line); text-underline-offset: 4px; }
+.bfPersonal:hover { color: var(--lx-ink); }
+.bfPersonal::after { content: '\00a0\2192'; }
+
+/* ── the rest of the desk: four doors, one ledger ── */
+.bfDoors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--lx-line); border-radius: var(--r-card, 16px); background: var(--lx-raised); overflow: hidden; }
+.bfDoor { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 16px 18px; border-left: 1px solid var(--lx-line); color: var(--lx-ink); text-decoration: none; transition: background 0.15s ease; }
+.bfDoor:first-child { border-left: 0; }
+.bfDoor:hover { background: color-mix(in srgb, var(--lx-ink) 4%, transparent); }
+.bfDoor:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: -2px; }
+.bfDoorName { font-size: var(--t-body, 15px); font-weight: 450; line-height: 1.3; }
+.bfDoorName::after { content: ' \2192'; color: var(--lx-ink-3); }
+.bfDoorWhat { font-size: var(--t-cap, 12.5px); line-height: 1.4; color: var(--lx-ink-3); }
+.bfDoorWhat b { font-family: var(--font-mono), monospace; font-weight: 400; color: var(--lx-ink-2); font-variant-numeric: tabular-nums; }
+
+/* the board under the list prints its rows alone, on the page's own ground:
+   its paper tokens point at the role tokens (it was a tan certificate / a dark
+   vault). The tiles' instruments read the same set. */
+.roomA[data-bare='true'], .mkGrid {
+  --paper: var(--lx-ground); --paper-card: var(--lx-raised); --paper-mid: var(--lx-raised);
+  --paper-deep: color-mix(in srgb, var(--lx-ink) 4%, var(--lx-raised));
+  --paper-ink: var(--lx-ink); --paper-secondary: var(--lx-ink-2); --paper-muted: var(--lx-ink-3); --paper-faint: var(--lx-ink-3);
+  --paper-line: var(--lx-line); --seal-ink: var(--lx-ink-3);
+  --tape-up: var(--lx-good); --tape-down: var(--lx-bad); --tape-mut: var(--lx-ink-3);
+  --pa-05: color-mix(in srgb, var(--lx-ink) 4%, transparent); --pa-08: color-mix(in srgb, var(--lx-ink) 6%, transparent);
+  --pa-16: var(--lx-line); --pa-18: var(--lx-line); --pa-22: var(--lx-line); --pa-25: var(--lx-line);
+  --pa-3: color-mix(in srgb, var(--lx-ink) 22%, transparent); --pa-32: color-mix(in srgb, var(--lx-ink) 24%, transparent);
+  --pa-6: color-mix(in srgb, var(--lx-ink) 55%, transparent); --pa-8: color-mix(in srgb, var(--lx-ink) 75%, transparent);
+}
+.roomA[data-bare='true'] { padding: 0; }
+.roomA[data-bare='true'] .tape { margin-top: 0; }
+
+/* ── between a phone and a desk ── */
+@media (max-width: 1040px) {
+  .bfHero[data-feature='true'] { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .bfStrip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bfStrip > :nth-child(n+5) { display: none; }
+  .mkGrid, .mkGrid[data-n] { --mk-cols: 3; }
+  .bfDoors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bfDoor:nth-child(odd) { border-left: 0; }
+  .bfDoor:nth-child(n+3) { border-top: 1px solid var(--lx-line); }
+}
+
+/* ── THE PHONE: its own product ── */
+@media (max-width: 700px) {
+  .bfHero { gap: 0; padding-top: 14px; }
+  /* the day is the headline; the sentence is the quiet line under it */
+  .bfDate { margin: 0; font-size: 26px; font-weight: 320; line-height: 1.12; letter-spacing: -0.02em; color: var(--lx-ink); }
+  .bfTitle, .bfHero:not([data-feature='true']) .bfTitle {
+    max-width: none; margin-top: 6px; font-size: 14.5px; font-weight: 400; line-height: 1.4; letter-spacing: 0; color: var(--lx-ink-3);
+    text-wrap: pretty;
+  }
+  .bfStats { margin-top: 14px; border-radius: 14px; }
+  .bfStat { min-height: 62px; padding: 11px 12px 10px; justify-content: center; }
+  .bfStatV { font-size: 20px; }
+  .bfStatV[data-words='true'] { font-size: 17px; line-height: 1.3; letter-spacing: -0.01em; }
+  .bfStatK { font-size: 12px; }
+
+  .bfSec, .bfRecord { margin-top: 26px; }
+  .bfHead { margin-bottom: 12px; }
+  .bfHead :global(.lx-h2) { font-size: 21px !important; }
+  .bfMore { min-height: 44px; margin-block: -12px; }
+
+  /* a swipe row that bleeds to the screen's edges; the next card peeks */
+  .bfCalls, .bfStrip {
+    display: flex; gap: 12px; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter);
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter);
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .bfCalls::-webkit-scrollbar, .bfStrip::-webkit-scrollbar { display: none; }
+  .bfCall { flex: 0 0 min(80vw, 320px); scroll-snap-align: start; }
+  .bfCalls[data-n='1'] .bfCall { flex-basis: 100%; }
+  a.bfCall:hover { transform: none; }
+  .bfBody { padding: 11px 6px 13px; }
+  .bfGap b { font-size: 26px; }
+  .bfStrip > :nth-child(n+5) { display: flex; }
+  .bfSoon { flex: 0 0 148px; scroll-snap-align: start; }
+
+  .mkGrid, .mkGrid[data-n] { --mk-cols: 2; --mk-gap: 10px; }
+  .mkTile { min-height: 96px; padding: 12px 12px 11px; border-radius: 14px; gap: 5px; }
+  .mkName { font-size: 14.5px; }
+  .mkFig { font-size: 18px; }
+  .mkSpark, .mkSpark :global(svg) { height: 22px !important; }
+  .mkDoor { flex-direction: row; align-items: center; min-height: 52px; }
+  .mkDoor .mkCap { margin-top: 0; }
+
+  .bfRecordLink { flex-wrap: wrap; gap: 6px 14px; padding: 14px 16px; border-radius: 14px; }
+  .bfRecordText { flex: 1 1 60%; }
+  .bfRecordLead { font-size: 14.5px; }
+  .bfRecordGo { display: none; }
+  .bfRecordFig { font-size: 24px; }
+
+  .bfDoors { grid-template-columns: 1fr; border-radius: 14px; }
+  .bfDoor { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 52px; padding: 15px 16px; border-left: 0; }
+  .bfDoor:nth-child(n+2) { border-top: 1px solid var(--lx-line); }
+  .bfDoorName { flex: none; }
+  .bfDoorWhat { min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (prefers-reduced-motion: reduce) {
+  a.bfCall:hover { transform: none; }
+  .bfSoon:hover .bfSoonPlate img { transform: none; }
+}
+
+/* the market switch on the door: on a phone its pills run to the screen's edges */
+@media (max-width: 899px) {
+  .switchStrip :global(.ray-rail.lx-rail[role][data-variant]) { margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); }
+}
+/* the live book's head: a title and one fact on a line */
+.feedHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4, 16px); margin-bottom: var(--s-4, 16px); }
+.feedHead :global(.lx-h2) { flex: none; font-size: 26px; line-height: 1.15; white-space: nowrap; }
+.feedHead p { margin: 0; font-size: var(--t-ui, 14px); color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@media (max-width: 700px) {
+  .feedHead { margin-bottom: 8px; }
+  .feedHead :global(.lx-h2) { font-size: 21px !important; }
+  .feedHead p { font-size: 13px; }
 }

@@ -76,6 +76,9 @@ interface Props {
   hero?: EngineHeroData | null;
   /** open a showcased lot in the comparables modal */
   onOpenLot?: (lot: AuctionLot) => void;
+  /** the page's own section head already names the board: print the rows
+   *  alone (no chapter title, no legend paragraph) */
+  bare?: boolean;
 }
 
 const demandStrength = (r: SubMarketRead) => r.demandNow ?? -Infinity;
@@ -557,7 +560,7 @@ function TapeRow({ r, active, onPick }: { r: SubMarketRead; active: boolean; onP
 
 export default function SubMarketBoard({
   market, activeKey, variant = 'desktop', paper = false, receipts = null,
-  hero, onOpenLot,
+  hero, onOpenLot, bare = false,
 }: Props) {
   const reduce = useReducedMotion();
   const [ref] = useInView<HTMLDivElement>();
@@ -591,7 +594,8 @@ export default function SubMarketBoard({
     [allRows, market, activeKey],
   );
 
-  const CAP = 8;
+  // a phone gets a shorter board: the rest is one tap away behind "Show more"
+  const CAP = variant === 'mobile' ? 5 : 8;
   const [expanded, setExpanded] = useState(false);
   // the pop-up read: tapping a row opens its full instrument (the CI beam /
   // demand series at monument scale) in an overlay — the tape stays compact,
@@ -650,7 +654,7 @@ export default function SubMarketBoard({
       : capped;
     return (
       <LazyMotion features={domAnimation} strict>
-        <div className={styles.roomA} ref={ref}>
+        <div className={styles.roomA} data-bare={bare ? 'true' : undefined} ref={ref}>
           {/* the altar moved OUTSIDE the vault (north star, Aug 29): the intro
               head now speaks in the split grammar on the page ground above
               this room — see TerminalHome's engineIntro. */}
@@ -670,7 +674,7 @@ export default function SubMarketBoard({
               full instrument in a pop-up read card. Chapters renumber when
               the engine has no call to showcase (no orphaned "02" after a
               missing "01"). ── */}
-          <Chapter
+          {!bare && <Chapter
             label="The markets"
             note={<>
               {/* the cross-market enumeration is true only at full scope — a
@@ -688,7 +692,7 @@ export default function SubMarketBoard({
               </svg>{' '}
               demand against estimate. Tap any row for the full instrument.
             </>}
-          />
+          />}
 
           {(() => {
             const left = shown.slice(0, Math.ceil(shown.length / 2));

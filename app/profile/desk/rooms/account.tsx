@@ -25,11 +25,11 @@ export function meta(): SectionMeta | null { return null; }
 function Row({ id, label, children, note }: { id?: string; label: string; children: React.ReactNode; note?: React.ReactNode }) {
   return (
     <div className="ck-acct-row" id={id}>
-      <span className="ck-acct-k">{label}</span>
-      <div className="ck-acct-v">
-        <div className="ck-acct-line">{children}</div>
+      <div className="dh-set-words">
+        <span className="ck-acct-k">{label}</span>
         {note && <p className="ck-acct-note">{note}</p>}
       </div>
+      <div className="ck-acct-line">{children}</div>
     </div>
   );
 }
@@ -48,28 +48,28 @@ export default function AccountStrip(_p: SectionProps) {
   const { auth, signedOutView } = useDeskInternals();
   const { authEnabled, user, signInWithGoogle, signOut } = auth;
   const signedIn = authEnabled && !!user;
+  // (Nov 30, the upgrade) a settings list: one short line of who, then a row
+  // per setting — its name, ONE line of what it does, its control on the right
   const identity = signedIn
-    ? <>Signed in as <b>{user!.email || 'you'}</b> — your saves, follows, record and collection sync to your account.</>
-    : signedOutView
-      ? <>Not signed in. Your follows, interests and what this device learned are kept in this browser; sign in to keep your desk everywhere and get the Daily Desk.</>
-      : authEnabled
-        ? <>Kept on this device. Sign in to keep your saves, follows, record and collection on every device.</>
-        : <>Kept on this device.</>;
+    ? <>Signed in as <b>{user!.email || 'you'}</b>. Your desk syncs to your account.</>
+    : authEnabled
+      ? <>Kept on this device. Sign in to keep your desk everywhere.</>
+      : <>Kept on this device.</>;
   return (
-    <section id="account" className="rail ck-account" aria-label="Account">
+    <section id="account" className="rail ck-account dh-account" aria-label="Account" data-out={signedOutView || undefined}>
       <RoomHead level={3} title="Account" sub={identity} />
-      <div className="ck-acct">
+      <div className="ck-acct dh-set">
         <DailyDeskRow />
-        <Row label="This device" note="Follows, interests, hidden picks and what you open on lectr are kept in this browser and tune your picks. Never uploaded.">
+        <Row label="This device" note="Follows, interests and hidden picks stay in this browser. Never uploaded.">
           <a href="#on-device" className="ck-acct-quiet">Clear on-device signals</a>
         </Row>
         {/* notifications for this device — renders nothing until push is configured */}
         <PushOptIn />
-        <Row label={signedIn ? 'Session' : 'Sign in'}>
+        <Row label={signedIn ? 'Session' : 'Sign in'} note={signedIn ? undefined : authEnabled ? 'Free, one tap. Your follows and saves carry over.' : undefined}>
           {signedIn
-            ? <button type="button" className="lx-pill" onClick={() => signOut()}>Sign out</button>
+            ? <button type="button" className="lx-pill lx-pill--sm" onClick={() => signOut()}>Sign out</button>
             : authEnabled
-              ? <button type="button" className="lx-pill" onClick={() => signInWithGoogle()}>Sign in with Google</button>
+              ? <button type="button" className="lx-pill lx-pill--sm" onClick={() => signInWithGoogle()}>Sign in with Google</button>
               : <span className="ck-acct-muted">Accounts aren&rsquo;t on in this build.</span>}
         </Row>
       </div>
@@ -92,8 +92,8 @@ function DailyDeskRow() {
   const on = state === 'on';
   const live = preview || !!user;
   return (
-    <Row id="daily-desk" label="Daily Desk"
-      note={<>A morning paper of your desk at 7 AM ET — what needs you, every live watch, your week, new for you, the picks, your names, the market.{!live && auth.authEnabled ? <> It is sent to your account&rsquo;s email, so it needs you signed in.</> : null}</>}>
+    <Row id="daily-desk" label="Daily Desk email"
+      note={<>Your desk as a morning email, 7 AM ET.{!live && auth.authEnabled ? <> Needs you signed in.</> : null}</>}>
       {live ? (
         <>
           <Switch on={on} busy={busy} disabled={busy} label="Email me the Daily Desk" onChange={v => set(v)} />
@@ -102,7 +102,7 @@ function DailyDeskRow() {
       ) : auth.authEnabled ? (
         // signed out: a dead switch reading "Sign in to turn it on" looked
         // broken — the row's control is the sign-in itself
-        <button type="button" className="lx-pill" onClick={() => auth.signInWithGoogle()}>Sign in to get the Daily Desk</button>
+        <button type="button" className="lx-pill lx-pill--sm" onClick={() => auth.signInWithGoogle()}>Sign in to get it</button>
       ) : (
         <span className="ck-acct-muted">Accounts aren&rsquo;t on in this build.</span>
       )}

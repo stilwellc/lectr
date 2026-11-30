@@ -1,23 +1,21 @@
 'use client';
 
-import { useState, useMemo, useInsertionEffect, memo, type ReactNode } from 'react';
+import { useState, useMemo, memo, type ReactNode } from 'react';
 import Link from 'next/link';
 import CloseClock from './CloseClock';
 import { AuctionLot } from '../types';
 import { labelLineOf } from '../lib/lot-labels';
 import { displayMakerOf } from '../lib/maker-subjects';
 import { usePlayerDossiers } from '../lib/use-player-dossiers';
-import { closeDayOf, houseColors, formatDate, craftTitle, formatPrice, httpsImg, sizedImg, localToday, isClosedPending } from '../utils';
+import { closeDayOf, formatDate, craftTitle, formatPrice, httpsImg, sizedImg, localToday, isClosedPending } from '../utils';
 import ComparableModal from './ComparableModalLazy';
 import { useBackClose } from '../lib/use-lot-modal';
-import Flick from './Flick';
 import { FORM_LABEL, signalMagnitude } from '../lib/comps';
 import { safeHref } from '../lib/safe-href';
 import { cardCompsHammer } from '../lib/verdict';
 import { lotFace, fmtFace, liveSignalOf } from '../lib/lot-face';
 import { makerHref } from '../lib/entity/retired';
 import { formatEstimate } from '../lib/estimate-text';
-import { addLotToCalendar } from '../lib/remind';
 
 // stable empty-array identity — a fresh `[]` default each render would defeat
 // the buySignal useMemo and the memo() wrapper below.
@@ -72,45 +70,62 @@ export function confidenceMeter(c?: string): { dots: string; word: string } {
   }
 }
 
-// The card's static CSS, injected into <head> exactly once — the home grid
-// mounts 48+ cards (and remounts them all on every feedKey rekey), so a
-// per-instance <style> multiplies into dozens of identical nodes and repeats
-// the style recalc each time. useInsertionEffect runs before paint, so the
-// first card still lays out at the right height with no flash.
-const LOT_CARD_STYLE_ID = 'ray-lot-card-style';
-const LOT_CARD_CSS = `
-  .ray-lot-img { height: 200px; }
-  .ray-lot-img img {
-    opacity: 0;
-    transition: opacity 400ms var(--ease-signature);
-  }
-  .ray-lot-img img[data-loaded=true] { opacity: 1; }
-  /* hotlink-blocked or dead images stay invisible — the serif
-     initial sits in flow behind and reads instead */
-  .ray-lot-img img[data-error=true] { opacity: 0; }
-  .ray-save-btn:hover { opacity: 0.85; }
-  .ray-lot-card .ray-save-btn { width: 32px; height: 32px; }
-  .ray-lot-maker { position: relative; z-index: 2; }
-  .ray-lot-maker:hover { text-decoration: underline; }
-  /* the call: the system chip with words, then its basis in one quiet line */
-  .ray-lot-sig { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; margin-bottom: 8px; }
-  .ray-lot-sig-ctx { font-size: var(--t-cap, 12.5px); line-height: 1.4; color: var(--color-text-muted); }
-  @media (max-width: 900px) {
-    /* compact mobile card: shorter image, 44px touch target on save */
-    .ray-lot-img { height: 140px; }
-    .ray-lot-card .ray-save-btn { width: 44px; height: 44px; }
-  }
-`;
-function useLotCardStyles() {
-  useInsertionEffect(() => {
-    if (document.getElementById(LOT_CARD_STYLE_ID)) return;
-    const el = document.createElement('style');
-    el.id = LOT_CARD_STYLE_ID;
-    el.textContent = LOT_CARD_CSS;
-    document.head.appendChild(el);
-  }, []);
+/** THE CARD'S CLOSE, in two words: "Today", "Tomorrow", "In 4d", else the
+ *  day ("Dec 18"). Calendar days on the reader's own clock (closeDayOf is the
+ *  reader's true hammer day — the one the table and the windows count on). */
+export function closeWord(lot: AuctionLot): string | null {
+  const day = closeDayOf(lot);
+  if (!day || !/^\d{4}-\d{2}-\d{2}/.test(day)) return null;
+  const today = localToday();
+  const d = Math.round((Date.parse(`${day.slice(0, 10)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  if (!Number.isFinite(d)) return null;
+  if (d <= 0) return 'Today';
+  if (d === 1) return 'Tomorrow';
+  if (d <= 21) return `In ${d}d`;
+  return formatDate(day, day.slice(0, 4) === today.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+/** The save mark — one bookmark, drawn once (cards, rows, the table). */
+export function SaveGlyph({ on }: { on: boolean }) {
+  return (
+    <svg width="12" height="14" viewBox="0 0 12 14" fill="none" aria-hidden="true">
+      <path
+        d="M1.6 1.3h8.8v11.2L6 9.6l-4.4 2.9V1.3Z"
+        fill={on ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** THE CARD'S LOADING FACE (lectr-system .lx-skel): the same plate and three
+ *  lines, shimmering — a grid waiting on its lots holds its shape. */
+export function LotCardSkeleton() {
+  return (
+    <div className="lx-lotcard lx-lotcard-skel" aria-hidden="true">
+      <div className="lx-plate lx-skel" />
+      <div className="lx-lotcard-body">
+        <span className="lx-skel lx-skel-line" style={{ width: '86%' }} />
+        <span className="lx-skel lx-skel-line" style={{ width: '58%' }} />
+        <span className="lx-skel lx-skel-line" style={{ width: '40%', marginTop: 6 }} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * LotCard — THE photo card (Nov 30 rebuild). One face at every width:
+ *   the plate   a square white ground, the photo set inside it whole
+ *               (contain), the save button on its corner (44px of tap);
+ *   the call    the system chip, in words, when the engine made one;
+ *   the title   up to two lines, in ink;
+ *   one line    the maker (a link to its book) and the house;
+ *   the foot    the price in mono on the left, the close on the right.
+ * A lot with no photo wears the same card over a quiet monogram, so a grid
+ * never breaks into rows. Styles: globals.css (the upgrade block, .lx-lotcard).
+ */
 function LotCard({
   lot,
   showArtist: showArtistProp = false,
@@ -137,19 +152,13 @@ function LotCard({
   /** (N2) a pick's decision line (components/DecisionLine) — rides under
    *  the note, in the stacked row's price-line type */
   decision?: ReactNode;
-  /** (Oct 11) a pick card: a collection lot's pseudo-maker ("Autographs",
-   *  "Entertainment & Icons") gives way to its subject, or the maker slot is
-   *  left out — never a category printed as a maker (maker-subjects.displayMakerOf).
-   *  (Oct 11) every card does this now; the prop is accepted and ignored */
+  /** accepted and ignored: every card gives a pseudo-maker's slot to the
+   *  lot's subject (maker-subjects.displayMakerOf) */
   subjectMaker?: boolean;
 }) {
-  useLotCardStyles();
   const [modalOpen, setModalOpen] = useState(false);
-  const [reminded, setReminded] = useState(false);
-  // hotlink-blocked/dead images flip the card into the compact row layout —
-  // a 140-200px well showing a monogram letter is burned space, not a photo
+  // a hotlink-blocked or dead image leaves the plate on its quiet monogram
   const [imgFailed, setImgFailed] = useState(false);
-  const color = houseColors[lot.auctionHouse] || 'var(--color-text-secondary)';
 
   // firstSeen ships from the crawler diff — read defensively: older data
   // files (and lots crawled before the stamp existed) don't carry it.
@@ -162,43 +171,29 @@ function LotCard({
     firstSeen && lastCrawl && crawlIsFresh(lastCrawl) && firstSeen.slice(0, 10) === lastCrawl.slice(0, 10)
   );
 
-  function handleAddToCalendar(e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    // one handler for every Remind me (app/lib/remind) — a malformed
-    // saleDate mints no file and never throws
-    if (!addLotToCalendar(lot)) return;
-    // brief confirmation so the user knows the .ics fired (esp. desktop download)
-    setReminded(true);
-    setTimeout(() => setReminded(false), 2500);
-  }
   // the clean sub + facet badges ("PSA 10 · Rookie", "Apollo · Signed · Flown") — app/lib/lot-labels
   const catLabel = useMemo(() => labelLineOf(lot), [lot]);
   const isUpcoming = lot.status === 'upcoming';
   // A concluded lot that never sold — bought_in (failed to meet reserve) or an
   // unresolved result. It must NOT speak formatEstimate() in the price slot
-  // (a stale range reads as a live ask) nor a bare date in the meta. Mirrors
-  // LotPage's "bought in" wording.
+  // (a stale range reads as a live ask) nor a bare date in the meta.
   const isNoSale = lot.status === 'bought_in' || lot.status === 'unknown-result';
 
   // A resultsPending lot with a PAST sale date must not speak in the future
-  // tense ("hammers Jul 7" on a Jul 17 page) or offer a reminder for an
-  // auction that already happened. "Today" is the crawl day — the data's
-  // clock — falling back to the client clock when no crawl stamp is passed.
+  // tense. "Today" is the crawl day — the data's clock — falling back to the
+  // client clock when no crawl stamp is passed.
   const todayIso = (lastCrawl || new Date().toISOString()).slice(0, 10);
   const isPastPending = isUpcoming && !!lot.resultsPending && !!lot.saleDate && (lot.saleDate.slice(0, 10) < todayIso || isClosedPending(lot));
 
-  // "Pablo Picasso / Pablo Picasso" — when the crafted title IS the maker
-  // label and the maker line already renders, the title says nothing twice.
   // pseudo-makers ("Sports Cards", "Pokémon") give way to the card's player / Pokémon (app/lib/lot-labels)
   usePlayerDossiers();
-  // (Oct 11) every card now: makerLineOf itself gives a pseudo-maker's slot to
-  // the subject (app/lib/lot-labels); the `subjectMaker` prop is now the default
   const maker = !lot.artist ? null : displayMakerOf(lot);
   // no name to print (a pseudo-maker with no subject) → the title takes the head
   const showArtist = showArtistProp && !!maker;
   const makerLabel = maker ? maker.name : '';
   const titleText = craftTitle(lot.title, lot.auctionHouse);
+  // "Pablo Picasso / Pablo Picasso" — when the crafted title IS the maker
+  // label, the name prints once (as the title) and the meta line is the house
   const titleDupesMaker = showArtist && !!lot.artist && titleText === makerLabel;
 
   const buySignal = useMemo(() => {
@@ -206,36 +201,15 @@ function LotCard({
     return lotSignal(lot, allLots);
   }, [lot, allLots, isUpcoming]);
 
-  // The desktop verdict ring around the photo — same tiers as the mobile
-  // feed rows: comp signal, then the engine's value read, then the bid read.
-  const cardTone = useMemo<'up' | 'down' | undefined>(() => {
-    if (!isUpcoming) return undefined;
-    if (buySignal) return buySignal.label === 'Below Market' ? 'up' : 'down';
-    const vs = lot.value?.signal?.label;
-    if (vs === 'below comparable market') return 'up';
-    if (vs === 'above comparable market') return 'down';
-    const vb = lot.value?.vsBid?.label;
-    if (vb === 'below recent comps') return 'up';
-    if (vb === 'above recent comps') return 'down';
-    return undefined;
-  }, [buySignal, lot, isUpcoming]);
-
   // The realized band precomputed at build time (soldCompBand over the full
-  // corpus). It rides on the lot like `signal` does, so the card grid never
-  // has to touch the 10MB sold-archive. It carries NO label and NO pct — it is
-  // descriptive only, and never lights the red/green call row.
+  // corpus). It carries NO label and NO pct — it is descriptive only, and
+  // never lights the red/green call.
   const soldComp = lot.soldComp ?? null;
 
-  // Goldin sports CARDS carry a live bid but NO house estimate. build-market §3
-  // simulates a value from past sales of that EXACT card (else that player's
-  // cards) and stamps it as value.basis === 'card-comp' — a comp value, never
-  // the hedonic engine's signal (value.signal is always null on these). Show it
-  // as a secondary "comps ~$Y" read under the bid, tinted by the vs-bid call
-  // (the photo glow ring already fires from value.vsBid via cardTone). Non-card
-  // engine values (basis 'hedonic'/absent) are untouched — they render through
-  // buySignal / LotValueBlock as before.
-  // (Oct 6 2026, wave 3) the figure is the comps' HAMMER — the bid under it
-  // is a hammer bid (verdict.cardCompsHammer: one basis, one source)
+  // Goldin sports CARDS carry a live bid but NO house estimate: a comp value
+  // from past sales of that exact card (else that player's cards), tinted by
+  // the vs-bid read. The figure is the comps' HAMMER (verdict.cardCompsHammer:
+  // one basis, one source).
   const cardCompsHammerUsd = isUpcoming ? cardCompsHammer(lot) : null;
   const cardComp =
     isUpcoming && lot.value && cardCompsHammerUsd != null
@@ -251,446 +225,149 @@ function LotCard({
         }
       : null;
 
-  // Stretched primary action — keeps save/remind as sibling controls, not
-  // descendants. Shared by both faces (photo card / compact row).
+  // Stretched primary action — keeps save as a sibling control, not a
+  // descendant.
   const primaryAction = isUpcoming ? (
     <button
+      className="lx-lotcard-open"
       onClick={() => setModalOpen(true)}
       aria-label={`View comparable sales for ${lot.title}`}
-      style={{
-        position: 'absolute',
-        inset: 0,
-        zIndex: 1,
-        background: 'transparent',
-        border: 'none',
-        padding: 0,
-        cursor: 'pointer',
-        borderRadius: 'var(--r-card)',
-      }}
     />
   ) : safeHref(lot.url) ? (
     <a
+      className="lx-lotcard-open"
       href={safeHref(lot.url)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`View ${lot.title} at ${lot.auctionHouse}`}
-      style={{
-        position: 'absolute',
-        inset: 0,
-        zIndex: 1,
-        borderRadius: 'var(--r-card)',
-      }}
     />
   ) : null; // faulted URL: the card still reads, it just isn't a dead link
 
-  // No photograph (or the house hotlink-blocked it) → the card renders as a
-  // COMPACT ROW: no image well, title/maker/est/signal in ~72px. Photographed
-  // lots keep the full card.
   const noImage = !lot.imageUrl || imgFailed;
+  // the call's basis: one quiet sentence behind the chip (title), never three lines under it
+  const callBasis = buySignal
+    ? `${buySignal.kind === 'edition'
+        ? `${buySignal.basis} sales of this edition`
+        : `Comps median vs ask · ${buySignal.basis} ${(buySignal.form ? (FORM_LABEL as Record<string, string>)[buySignal.form] : null) || 'comps'}`} · ${confidenceMeter(buySignal.confidence).word} confidence`
+    : undefined;
+  const when = isPastPending ? 'result pending' : isNoSale ? null : isUpcoming ? closeWord(lot) : formatDate(closeDayOf(lot));
 
-  const rowContent = (
-    <div className="ray-lot-card glass glass-quiet glass-noblur" style={{
-      overflow: 'hidden',
-      cursor: 'pointer',
-      height: '100%',
-      display: 'flex',
-      alignItems: 'center',
-      gap: 12,
-      padding: '12px 16px',
-      minHeight: 72,
-      minWidth: 0, // when the card is itself a grid item (expanded runs)
-    }}>
-      {primaryAction}
-      <div style={{ flex: 1, minWidth: 0, zIndex: 'auto' }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-          {showArtist && lot.artist && (
-            <Link
-              href={maker?.href ?? makerHref(lot.artist)}
-              className="ray-lot-maker"
-              onClick={e => e.stopPropagation()}
-              style={{ fontSize: 14, letterSpacing: '-0.01em', color: 'var(--color-fg)', fontWeight: 500, textDecoration: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}
-            >
-              {makerLabel}
-            </Link>
+  return (
+    <>
+      <div className="ray-lot-card ray-card-compact lx-lotcard" data-noimg={noImage || undefined}>
+        {primaryAction}
+        <div className="ray-lot-img lx-plate" data-loading={!noImage || undefined}>
+          {/* the monogram: the plate's face while the photo loads, and the
+              permanent one when it never arrives (houses hotlink-block) */}
+          <span className="lx-plate-mono" aria-hidden="true">{(lot.title || '?').charAt(0)}</span>
+          {lot.imageUrl && !imgFailed && (
+            <img
+              // a square plate in a 170–330px column: 640 is 2x the widest
+              src={sizedImg(httpsImg(lot.imageUrl), 640)}
+              alt={lot.title}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              // cache hits never fire onLoad/onError — check complete at
+              // attach; complete with zero naturalWidth is a cached failure
+              ref={(el) => {
+                if (!el || !el.complete) return;
+                if (el.naturalWidth > 0) {
+                  el.setAttribute('data-loaded', 'true');
+                  el.parentElement?.removeAttribute('data-loading');
+                } else {
+                  setImgFailed(true);
+                }
+              }}
+              onLoad={(e) => { e.currentTarget.setAttribute('data-loaded', 'true'); e.currentTarget.parentElement?.removeAttribute('data-loading'); }}
+              onError={() => setImgFailed(true)}
+            />
           )}
-          {!titleDupesMaker && (
-            <span className="ray-lot-title" style={{
-              fontFamily: 'var(--font-sans), sans-serif',
-              fontSize: showArtist ? 13 : 14,
-              fontWeight: showArtist ? 400 : 500,
-              color: showArtist ? 'var(--color-text-secondary)' : 'var(--color-fg)',
-              letterSpacing: '-0.01em',
-              lineHeight: 1.4,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              minWidth: 0,
-            }}>
-              {titleText}
+          {/* the close, on the plate's corner: "In 4d", "Today · 7:15 PM" */}
+          {when && (
+            <span className="lx-lotcard-when" data-soon={when === 'Today' || undefined}>
+              {when}
+              {isUpcoming && !isPastPending && lot.saleDateTime && <CloseClock iso={lot.saleDateTime} windowHours={24} tail={false} prefix=" · " />}
             </span>
           )}
-        </div>
-        <div style={{ fontSize: 12.5, color: 'var(--color-text-muted)', letterSpacing: 0, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {isNewToday && <span className="ray-newchip" style={{ marginRight: 6 }}>New today</span>}
-          {lot.auctionHouse}
-          {catLabel ? ` · ${catLabel}` : ''}
-          {isPastPending
-            ? ` · hammered ${formatDate(closeDayOf(lot))} · result pending`
-            : isNoSale
-            ? ` · bought in`
-            : <> · {isUpcoming ? 'hammers ' : ''}{formatDate(closeDayOf(lot))}{isUpcoming && lot.saleDateTime && <CloseClock iso={lot.saleDateTime} windowHours={24} prefix=" · " />}{isUpcoming && lot.overlayAt && <> · <LiveStamp iso={lot.overlayAt} /></>}</>}
-          {/* the compact face carries the note on its meta line */}
-          {note && <> · {onNote ? (
+          {/* freshness, on the lot itself: shown only on the day it first appeared */}
+          {isNewToday && <span className="ray-newchip lx-lotcard-new">New today</span>}
+          {onToggleSave && (
             <button
-              type="button"
-              onClick={e => { e.preventDefault(); e.stopPropagation(); onNote(); }}
-              style={{ position: 'relative', zIndex: 2, background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', letterSpacing: 'inherit', cursor: 'pointer' }}
+              className="ray-save-btn lx-lotcard-save"
+              data-on={saved || undefined}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleSave(lot.id, lot); }}
+              aria-label={saved ? 'Remove from saved' : 'Save lot'}
+              aria-pressed={saved}
+              data-lx-tip={saved ? 'Saved' : 'Save lot'}
+              data-lx-tip-side="left"
             >
-              {note}
+              <span><SaveGlyph on={saved} /></span>
             </button>
-          ) : note}</>}
+          )}
         </div>
-        {decision}
-      </div>
-      <div style={{ flexShrink: 0, textAlign: 'right', zIndex: 'auto' }}>
-        {buySignal && (
-          // (Nov 30) the call is the system chip, with words, above the price
-          <span className={`lx-signal ${buySignal.label === 'Below Market' ? 'is-good' : 'is-bad'}`} style={{ marginBottom: 4 }}>
-            {signalWords(lotFace(lot).call?.text ?? signalMagnitude(buySignal.label, buySignal.pct), buySignal.label)}
-          </span>
-        )}
-        {cardComp && (
-          <div
-            style={{
-              fontSize: 12,
-              letterSpacing: '-0.01em',
-              color:
-                cardComp.tone === 'up'
-                  ? 'var(--color-up)'
-                  : cardComp.tone === 'down'
-                  ? 'var(--color-down-text)'
-                  : 'var(--color-text-muted)',
-              fontWeight: 600,
-            }}
-          >
-            {cardComp.conf === 'low' ? 'player cards ~' : 'comps ~'}{fmtFace(cardComp.value)}
-          </div>
-        )}
-        <span className="ray-lot-est" style={{ display: 'block' }}>{isNoSale ? 'Bought in' : formatEstimate(lot)}</span>
-        {isUpcoming && lot.bidVelocity && lot.bidVelocity.delta > 0 && (
-          <span className="ray-lot-bidvel" title={`${lot.bidVelocity.delta} ${lot.bidVelocity.delta === 1 ? 'bid' : 'bids'} added in the last ${Math.round(lot.bidVelocity.hours)}h`}>+{lot.bidVelocity.delta} {lot.bidVelocity.delta === 1 ? 'bid' : 'bids'} · {Math.round(lot.bidVelocity.hours)}h</span>
-        )}
-      </div>
-      {onToggleSave && (
-        <button
-          className="ray-save-btn"
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleSave(lot.id, lot); }}
-          style={{
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: saved ? 'var(--color-fg)' : 'var(--color-bg-elevated)',
-            border: 'none',
-            borderRadius: 'var(--r-pill)',
-            cursor: 'pointer',
-            padding: 0,
-            zIndex: 2,
-          }}
-          aria-label={saved ? 'Remove from saved' : 'Save lot'}
-          data-lx-tip={saved ? 'Saved' : 'Save lot'}
-          data-lx-tip-side="left"
-        >
-          <svg width="12" height="14" viewBox="0 0 12 14" fill="none" aria-hidden="true">
-            <path
-              d="M1 1.5C1 1.22386 1.22386 1 1.5 1H10.5C10.7761 1 11 1.22386 11 1.5V12.5C11 12.6894 10.8862 12.8625 10.7096 12.9472C10.533 13.0319 10.3239 13.0136 10.1646 12.8994L6 9.91421L1.83541 12.8994C1.67614 13.0136 1.46698 13.0319 1.29037 12.9472C1.11377 12.8625 1 12.6894 1 12.5V1.5Z"
-              fill={saved ? 'var(--color-bg)' : 'var(--color-text-faint)'}
-              stroke={saved ? 'var(--color-bg)' : 'var(--color-text-faint)'}
-              strokeWidth="0.8"
-            />
-          </svg>
-        </button>
-      )}
-    </div>
-  );
 
-  const cardContent = (
-    <div className="ray-lot-card ray-card-compact glass glass-quiet glass-noblur" style={{
-      overflow: 'hidden',
-      cursor: 'pointer',
-      height: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-    }}>
-      {primaryAction}
-      {/* zIndex auto keeps the stretched link (z1) clickable above this
-          content while save/remind buttons (z2) stay above the link —
-          overrides the .glass > * z-index:2 rule. */}
-      <div className="ray-lot-img" data-tone={cardTone} style={{
-        position: 'relative',
-        zIndex: 'auto',
-        width: '100%',
-        background: `linear-gradient(135deg, var(--color-bg-elevated) 0%, var(--color-bg) 100%)`,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-        {/* the matted plate — the honest fallback while the image loads,
-            and the permanent face when it never arrives (many houses
-            hotlink-block via CORP/ORB). The img paints over it. */}
-        <div
-          className="ray-lot-plate"
-          aria-hidden={lot.imageUrl ? 'true' : undefined}
-          style={{ '--plate-ink': color } as React.CSSProperties}
-        >
-          <span className="ray-lot-plate-letter">{lot.title.charAt(0)}</span>
-          <span className="ray-lot-plate-rule" />
-        </div>
-        {lot.imageUrl && (
-          <img
-            // .ray-lot-img is a full-bleed 200 px-tall well in a ~290–420 px
-            // grid column (140 px tall on mobile). object-fit: cover on a
-            // square master needs the COLUMN width, so 640 ≈ 2× the widest
-            // real column — not a thumbnail size.
-            src={sizedImg(httpsImg(lot.imageUrl), 640)}
-            alt={lot.title}
-            // the grid mounts 48 cards a page — lazy-load so below-fold house
-            // photography doesn't race the phase-2 data stream at first paint
-            loading="lazy"
-            decoding="async"
-            // cache hits never fire onLoad/onError — check complete at
-            // attach; complete with zero naturalWidth is a cached failure.
-            // A failure flips the whole card into the compact row layout.
-            ref={(el) => {
-              if (!el || !el.complete) return;
-              if (el.naturalWidth > 0) {
-                el.setAttribute('data-loaded', 'true');
-              } else {
-                setImgFailed(true);
-              }
-            }}
-            onLoad={(e) => e.currentTarget.setAttribute('data-loaded', 'true')}
-            onError={() => setImgFailed(true)}
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-          />
-        )}
-        {/* freshness, on the lot itself: stamped by the crawler diff, shown
-            only on the day it first appeared */}
-        {isNewToday && (
-          <span className="ray-newchip" style={{ position: 'absolute', top: 6, left: 6, zIndex: 2 }}>
-            New today
-          </span>
-        )}
-        {/* the old corner pill died in the committee review — the signal row
-            below leads with the number itself, once, unmissably */}
-        {onToggleSave && (
-          <button
-            className="ray-save-btn"
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleSave(lot.id, lot); }}
-            style={{
-              position: 'absolute',
-              top: 6,
-              right: 6,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: saved ? 'var(--color-fg)' : 'rgba(0,0,0,0.5)',
-              border: 'none',
-              borderRadius: 'var(--r-pill)',
-              cursor: 'pointer',
-              padding: 0,
-              zIndex: 2,
-            }}
-            aria-label={saved ? 'Remove from saved' : 'Save lot'}
-            data-lx-tip={saved ? 'Saved' : 'Save lot'}
-            data-lx-tip-side="left"
-          >
-            <svg width="12" height="14" viewBox="0 0 12 14" fill="none" aria-hidden="true">
-              <path
-                d="M1 1.5C1 1.22386 1.22386 1 1.5 1H10.5C10.7761 1 11 1.22386 11 1.5V12.5C11 12.6894 10.8862 12.8625 10.7096 12.9472C10.533 13.0319 10.3239 13.0136 10.1646 12.8994L6 9.91421L1.83541 12.8994C1.67614 13.0136 1.46698 13.0319 1.29037 12.9472C1.11377 12.8625 1 12.6894 1 12.5V1.5Z"
-                // the unsaved disc is always dark (rgba 0,0,0,.5): the glyph is white on it in both modes
-                fill={saved ? 'var(--color-bg)' : '#fff'}
-                stroke={saved ? 'var(--color-bg)' : '#fff'}
-                strokeWidth="0.8"
-              />
-            </svg>
-          </button>
-        )}
-      </div>
-
-      <div style={{ padding: '13px 2px 4px', flex: 1, display: 'flex', flexDirection: 'column', zIndex: 'auto' }}>
-
-        {showArtist && lot.artist && (
-          <div style={{ marginBottom: 2 }}>
-            {/* the maker's own book — an internal link, above the stretched
-                card action (the house URL stays on the card's primary action
-                only, never on the name) */}
-            <Link
-              href={maker?.href ?? makerHref(lot.artist)}
-              className="ray-lot-maker"
-              onClick={e => e.stopPropagation()}
-              style={{
-                fontSize: 15,
-                letterSpacing: '-0.01em',
-                color: 'var(--color-fg)',
-                fontWeight: 500,
-                textDecoration: 'none',
-              }}
-            >
-              {makerLabel}
-            </Link>
-          </div>
-        )}
-        {!titleDupesMaker && (
-          <h3 className="ray-lot-title" style={{
-            fontFamily: 'var(--font-sans), sans-serif',
-            fontSize: showArtist ? 14 : 15,
-            fontWeight: showArtist ? 400 : 500,
-            color: showArtist ? 'var(--color-text-secondary)' : 'var(--color-fg)',
-            letterSpacing: '-0.01em',
-            margin: '0 0 3px',
-            lineHeight: 1.4,
-            flex: 1,
-          }}>
-            {titleText}
-          </h3>
-        )}
-        <div style={{ fontSize: 12.5, color: 'var(--color-text-muted)', letterSpacing: 0, marginBottom: 10 }}>
-          {lot.auctionHouse}
-          {catLabel ? ` · ${catLabel}` : ''}
-          {isPastPending
-            ? ` · hammered ${formatDate(closeDayOf(lot))} · result pending`
-            : isNoSale
-            ? ` · bought in`
-            : <> · {isUpcoming ? 'hammers ' : ''}{formatDate(closeDayOf(lot))}{isUpcoming && lot.saleDateTime && <CloseClock iso={lot.saleDateTime} windowHours={24} prefix=" · " />}{isUpcoming && lot.overlayAt && <> · <LiveStamp iso={lot.overlayAt} /></>}</>}
-        </div>
-        {note && (
-          <div style={{ fontSize: 12.5, color: 'var(--color-text-muted)', letterSpacing: 0, marginTop: -4, marginBottom: 10, ...(onNote ? { position: 'relative' as const, zIndex: 2 } : null) }}>
-            {onNote ? (
-              <button
-                type="button"
-                onClick={e => { e.preventDefault(); e.stopPropagation(); onNote(); }}
-                style={{ background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', letterSpacing: 'inherit', textAlign: 'left', cursor: 'pointer' }}
-              >
-                {note}
-              </button>
-            ) : note}
-          </div>
-        )}
-        {decision && <div style={{ marginTop: note ? -6 : -4, marginBottom: 10 }}>{decision}</div>}
-        <div style={{ marginTop: 'auto' }}>
-          {/* The intelligence leads — the number IS the card's rank. */}
+        <div className="lx-lotcard-body">
+          {/* The intelligence leads: the call, in words. */}
           {buySignal && (
-            // (Nov 30) the system chip, in words; its basis and confidence
-            // in one quiet line under it (the dots are spelled out)
-            <div className="ray-lot-sig">
-              <span className={`lx-signal ${buySignal.label === 'Below Market' ? 'is-good' : 'is-bad'}`}>
-                {signalWords(lotFace(lot).call?.text ?? signalMagnitude(buySignal.label, buySignal.pct), buySignal.label)}
-              </span>
-              <span className="ray-lot-sig-ctx">
-                {buySignal.kind === 'edition'
-                  ? <>{buySignal.basis} sales of this edition</>
-                  : <>comps median vs ask · {buySignal.basis} {(buySignal.form ? (FORM_LABEL as Record<string, string>)[buySignal.form] : null) || 'comps'}</>}
-                {' · '}{confidenceMeter(buySignal.confidence).word} confidence
-              </span>
+            <span className={`lx-signal ${buySignal.label === 'Below Market' ? 'is-good' : 'is-bad'}`} title={callBasis}>
+              {signalWords(lotFace(lot).call?.text ?? signalMagnitude(buySignal.label, buySignal.pct), buySignal.label)}
+            </span>
+          )}
+          <h3 className="ray-lot-title">{titleText}</h3>
+          <div className="lx-lotcard-meta">
+            {showArtist && lot.artist && !titleDupesMaker && (
+              <>
+                {/* the maker's own book — an internal link, above the stretched card action */}
+                <Link
+                  href={maker?.href ?? makerHref(lot.artist)}
+                  className="ray-lot-maker"
+                  onClick={e => e.stopPropagation()}
+                >
+                  {makerLabel}
+                </Link>
+                {' · '}
+              </>
+            )}
+            {lot.auctionHouse}
+            {catLabel && (!showArtist || titleDupesMaker) ? ` · ${catLabel}` : ''}
+            {isUpcoming && lot.overlayAt && <> · <LiveStamp iso={lot.overlayAt} /></>}
+          </div>
+          {note && (
+            <div className="lx-lotcard-note">
+              {onNote ? (
+                <button type="button" onClick={e => { e.preventDefault(); e.stopPropagation(); onNote(); }}>
+                  {note}
+                </button>
+              ) : note}
             </div>
           )}
-          {/* Goldin sports/science lots carry no estimate and no signal — no
-              red/green call is possible or honest. When a realized band exists
-              (>=3 comparable sold), show it as a NEUTRAL row: a description of
-              what similar objects have fetched, never a directional call. */}
-          {isUpcoming && !buySignal && soldComp && soldComp.n >= 3 && (
+          {decision && <div className="lx-lotcard-decision">{decision}</div>}
+          {/* a lot with no call: what similar objects fetched, as ONE neutral
+              line (never a directional read) */}
+          {isUpcoming && !buySignal && !cardComp && soldComp && soldComp.n >= 3 && (
             <div
-              className="ray-comprow"
-              style={{
-                display: 'flex',
-                alignItems: 'baseline',
-                flexWrap: 'wrap',
-                gap: 6,
-                fontSize: 12.5,
-                letterSpacing: '-0.01em',
-                color: 'var(--color-text-muted)',
-                marginBottom: 6,
-              }}
+              className="lx-lotcard-read"
+              title={`Similar sold ${formatPrice(soldComp.low)}–${formatPrice(soldComp.high)} · ${confidenceMeter(soldComp.confidence).word} confidence`}
             >
-              <span>
-                Similar sold {formatPrice(soldComp.low)}–{formatPrice(soldComp.high)} · median {formatPrice(soldComp.median)} · {soldComp.n} sales
-              </span>
-              <span
-                style={{ color: 'var(--color-text-faint)', letterSpacing: '0.06em' }}
-                title={`${confidenceMeter(soldComp.confidence).word} confidence`}
-                aria-label={`${confidenceMeter(soldComp.confidence).word} confidence`}
-              >
-                {confidenceMeter(soldComp.confidence).dots}
-              </span>
+              Similar sold ~{formatPrice(soldComp.median)} · {soldComp.n} sales
             </div>
           )}
-          {/* bid-only card: the simulated comp value as a secondary read, tinted
-              by the vs-bid call (up = bid below comps, down = above). */}
+          {/* bid-only card: the comp value as a secondary read, tinted by the
+              vs-bid call (up = bid below comps, down = above) */}
           {cardComp && (
-            <div
-              data-tone={cardComp.tone}
-              style={{
-                fontSize: 12.5,
-                letterSpacing: '-0.01em',
-                marginBottom: 6,
-                color:
-                  cardComp.tone === 'up'
-                    ? 'var(--color-up)'
-                    : cardComp.tone === 'down'
-                    ? 'var(--color-down-text)'
-                    : 'var(--color-text-muted)',
-                fontWeight: 600,
-              }}
-            >
-              {cardComp.conf === 'low' ? 'player cards ~' : 'comps ~'}{fmtFace(cardComp.value)}
-              <span style={{ color: 'var(--color-text-faint)', fontWeight: 400, letterSpacing: '0.06em', marginLeft: 6 }}>
-                {confidenceMeter(cardComp.conf).dots}
-              </span>
+            <div className="lx-lotcard-read" data-tone={cardComp.tone} title={`${confidenceMeter(cardComp.conf).word} confidence`}>
+              {cardComp.conf === 'low' ? 'Player cards ~' : 'Comps ~'}{fmtFace(cardComp.value)}
             </div>
           )}
-          <span className="ray-lot-est">{isNoSale ? 'Bought in' : formatEstimate(lot)}</span>
+          <div className="lx-lotcard-foot">
+            <span className="ray-lot-est">{isNoSale ? 'Bought in' : formatEstimate(lot)}</span>
+          </div>
           {isUpcoming && lot.bidVelocity && lot.bidVelocity.delta > 0 && (
             <span className="ray-lot-bidvel" title={`${lot.bidVelocity.delta} ${lot.bidVelocity.delta === 1 ? 'bid' : 'bids'} added in the last ${Math.round(lot.bidVelocity.hours)}h`}>+{lot.bidVelocity.delta} {lot.bidVelocity.delta === 1 ? 'bid' : 'bids'} · {Math.round(lot.bidVelocity.hours)}h</span>
           )}
         </div>
-
-        {isUpcoming && (
-          <div className="ray-lot-footer">
-            {/* no reminder for a hammer that already fell */}
-            {!isPastPending && (
-            <button
-              onClick={handleAddToCalendar}
-              className="ray-lot-remind"
-              aria-label={`Add ${lot.title} auction to calendar`}
-            >
-              {reminded ? (
-                <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                  <path d="M2.5 7.5l3 3 6-7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-                </svg>
-              ) : (
-                <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                  <rect x="1" y="2" width="12" height="11" rx="2" stroke="currentColor" strokeWidth="1.25" fill="none"/>
-                  <line x1="4" y1="1" x2="4" y2="4" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round"/>
-                  <line x1="10" y1="1" x2="10" y2="4" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round"/>
-                  <line x1="1" y1="6" x2="13" y2="6" stroke="currentColor" strokeWidth="1.25"/>
-                </svg>
-              )}
-              {reminded ? 'Added to calendar' : 'Remind me'}
-            </button>
-            )}
-            <span className="ray-lot-comps" aria-hidden="true" style={isPastPending ? { marginLeft: 'auto' } : undefined}>
-              Comps <Flick size={10} />
-            </span>
-          </div>
-        )}
       </div>
-    </div>
-  );
-
-  return (
-    <>
-      {noImage ? rowContent : cardContent}
       {modalOpen && (
         <BackClosableModal
           lot={lot}

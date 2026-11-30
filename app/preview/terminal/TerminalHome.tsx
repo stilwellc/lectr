@@ -20,6 +20,8 @@
 import React, { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { MARKETS, ROSTER, marketArtists, type Market } from '../../constants';
+import { briefOf, CallsRow, RecordLine, DeskLinks, type BriefLot } from './Briefing';
+import { MarketTiles } from './MarketTape';
 import { useMarket } from '../../lib/market';
 import { useRayDataFirst, useHouseBaselines, useSoldArchive, retryArchiveLoad, triggerFullLoad, retryFullLoad } from '../../hooks/useRayData';
 import { usePathname } from 'next/navigation';
@@ -27,11 +29,10 @@ import { fsKeyOf } from '../../lib/first-screen';
 import { loadPageStats, type PageStats } from '../../lib/page-data';
 import { signalCallOf } from '../../lib/account';
 import { useSavedLots } from '../../hooks/useSavedLots';
-import { closeDayOf, formatDate, formatPrice, getUpcomingCounts, craftTitle, fmtSignedPct, localToday, trueSaleDay, isLiveUpcoming, isClosedPending, overEstimatePct, httpsImg, sizedImg } from '../../utils';
+import { closeDayOf, formatDate, formatPrice, getUpcomingCounts, fmtSignedPct, localToday, trueSaleDay, isLiveUpcoming, isClosedPending, overEstimatePct } from '../../utils';
 import ArtistNav from '../../components/ArtistNav';
 import { lotSignal } from '../../components/LotCard';
 import { dealScore } from '../../lib/comps';
-import { lotFace } from '../../lib/lot-face';
 import ComparableModal from '../../components/ComparableModalLazy';
 import type { AuctionLot } from '../../types';
 import PastResults from '../../components/PastResults';
@@ -41,7 +42,6 @@ import MarketSwitch from '../../components/MarketSwitch';
 import { FeedFilters, FEED_DEFAULTS, FEED_PARAM_KEYS, feedFromParams, feedToParams } from '../../components/FeedToolbar';
 import { useUrlState, useLastVisit, memoryOf, restoreParams, readFeedMemory, writeFeedMemory } from '../../lib/feed-filters';
 import { closeIsTimed } from '../../lib/house-tz';
-import { makerLineOf } from '../../lib/lot-labels';
 import { recordCoverage, RECORD_MIN_N } from '../../lib/record-lead';
 import { usePlayerDossiers } from '../../lib/use-player-dossiers';
 import { useFollows } from '../../lib/follows';
@@ -50,7 +50,6 @@ import { useTaste } from '../../lib/use-recs';
 import { Colophon, daysWord, pickCall } from '../../components/Terminal';
 import Flick from '../../components/Flick';
 import Greeting from '../../components/Greeting';
-import { OPEN_CK_EVENT } from '../../components/CommandK';
 import LotBrowser, { belowSignalOf } from '../../components/LotBrowser';
 import { useLotModal } from '../../lib/use-lot-modal';
 import { useBackScroll } from '../../lib/use-back-scroll';
@@ -59,7 +58,7 @@ import { staleHouse } from '../../components/home/matters';
 // Terminal design assets (the DESIGN win)
 import IndexHero from './IndexHero';
 import SubMarketBoard from './SubMarketBoard';
-import TonightsWall, { type WallItem, gapMultiple } from './TonightsWall';
+import TonightsWall, { type WallItem } from './TonightsWall';
 import { useMediaQuery, useMounted } from './hooks';
 import FirstPaintIsland, { useFirstPaint, useFirstPaintShown } from '../../components/FirstPaint';
 import styles from './style.module.css';
@@ -132,22 +131,11 @@ function Phase2Sentinel() {
   return <div ref={ref} aria-hidden style={{ height: 1 }} />;
 }
 
-// The dead ⌘K → the real CommandK palette.
-function openCommandK() {
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(OPEN_CK_EVENT));
-}
-
 // A lot's TRUE sale day (saleDateTime over crawl-day saleDate) now lives in
 // app/utils.ts as `trueSaleDay`, shared with isLiveUpcoming so the feed, the
 // nav counts, /value and /[artist] all judge liveness on the same day string.
 // The feed itself (table / cards / phone rows, folds, pagination) lives in
 // components/LotBrowser — shared with the maker pages.
-
-// The instrument set's honest platform counts — static, from the same
-// constants every page already trusts ('all' is the anchor, not a vertical).
-// ROSTER splits named makers from category pseudo-artists: "54 makers" was
-// counting 22 categories as people.
-const VERTICAL_COUNT = MARKETS.length - 1;
 
 export default function TerminalHomePage() {
   return <TerminalHome />;
@@ -391,42 +379,17 @@ function TerminalHome() {
   // what the record covers (markets, years), counted from the record itself — the lede and the record card print the
   // same scope beside the same figure
   const recordCov = useMemo(() => recordCoverage(backtest as Parameters<typeof recordCoverage>[0]), [backtest]);
-  const heroRecordLine = useMemo(() => {
+  const record = useMemo(() => {
     const F = backtest?.flagged, U = backtest?.unflagged;
     if (!F || !U || F.hammerMedianPct == null || U.hammerMedianPct == null || !(F.n >= RECORD_MIN_N)) return null;
     const edge = Math.round(F.hammerMedianPct - U.hammerMedianPct);
     if (!(edge > 0)) return null;
     const cov = recordCov;
-    return `Its flagged lots have hammered ${edge} points above unflagged ones (${F.n.toLocaleString()} calls${cov.markets && cov.partial ? `, ${cov.markets}` : ''}${cov.years ? `, ${cov.years[0]}–${cov.years[1]}` : ''}).`;
-  }, [backtest, recordCov]);
-
-  // THE CALL CARD's facts — the first screen's dominant element. One lot, one number: the magnitude, the comps median
-  // and its basis line are lib/lot-face's (the lot page's own); the ask says which ask it is.
-  const heroCall = useMemo(() => {
-    if (!todaysCall) return null;
-    const lot = todaysCall.lot;
-    const face = lotFace(lot);
-    const hasEst = !!(lot.estimateLow || lot.estimateHigh);
-    const lo = lot.estimateLow || lot.estimateHigh || 0;
-    const hi = lot.estimateHigh || lot.estimateLow || 0;
-    const ask = hasEst
-      ? (formatPrice(lo) === formatPrice(hi) ? formatPrice(lo) : `${formatPrice(lo)}–${formatPrice(hi)}`)
-      : lot.currentBid ? formatPrice(lot.currentBid) : null;
-    const mag = face.call && face.call.label === 'Below Market' ? face.call.text : gapMultiple(todaysCall.pct);
-    const day = daysWord(closeDayOf(lot));
     return {
-      href: `/lot/${lot.id}`,
-      who: makerLineOf(lot).name || lot.auctionHouse || 'A flagged lot',
-      what: craftTitle(lot.title, lot.auctionHouse),
-      gap: mag.replace(/^[+−-]/, ''),
-      img: lot.imageUrl ? sizedImg(httpsImg(lot.imageUrl), 400) ?? null : null,
-      ask,
-      askLabel: hasEst ? 'Estimate' : 'Current bid',
-      comps: face.comps ? face.comps.text : null,
-      compsSub: face.comps ? face.comps.sub : null,
-      when: [lot.auctionHouse, /^(today|tomorrow|in )/.test(day) ? `closes ${day}` : null].filter(Boolean).join(' · ') || null,
+      edge,
+      basis: `${F.n.toLocaleString()} calls replayed${cov.markets && cov.partial ? `, ${cov.markets}` : ''}${cov.years ? `, ${cov.years[0]}–${cov.years[1]}` : ''}`,
     };
-  }, [todaysCall]);
+  }, [backtest, recordCov]);
 
   // TONIGHT'S WALL — lots that genuinely hammer within 48 hours (the audit
   // caught a "tonight" wall hanging lots 25 days out). Flagged-with-image
@@ -463,42 +426,55 @@ function TerminalHome() {
       call: l.id === callId,
     }));
   }, [upcoming, belowIds, belowSignal, todaysCall]);
-  const wallEl = wallItems.length >= 3 ? (
-    <TonightsWall
-      items={wallItems}
-      onOpen={setTableLot}
-      variant={mounted && isMobile ? 'mobile' : 'desktop'}
-      play={!fromCache}
-    />
-  ) : null;
-
-
-  // The Value Engine's chapter-01 hero: ONE lot — the best flag on the book
-  // by THE ONE FLAGGED RANKING (dealScore: calibrated odds first, then the
-  // capped gap — never confidence+pct, which is a second ranking).
-  // Prefers a high-confidence lot not already hanging on Tonight's Wall
-  // (confidence is a GATE here, not the sort); falls back to the absolute
-  // best when no high-confidence flag exists off the wall.
-  const engineHero = useMemo(() => {
-    const CONF: Record<string, number> = { 'very-high': 3, high: 2, medium: 1, low: 0 };
-    const wallSet = new Set(wallItems.map(w => w.lot.id));
+  // TODAY'S CALLS — the briefing's lead. The call itself (pickCall, above)
+  // first, then the live book's other flagged lots by THE ONE FLAGGED
+  // RANKING (dealScore: calibrated odds first, then the capped gap — the
+  // order /value and the feed's flagged view print). Photographed and
+  // ACTIONABLE only: live by the true sale day and, when the close time is
+  // known, the clock not yet run out.
+  const calls = useMemo<BriefLot[]>(() => {
+    const out: BriefLot[] = [];
+    const seen = new Set<string>();
+    if (todaysCall) { out.push(briefOf(todaysCall.lot, todaysCall.pct)); seen.add(todaysCall.lot.id); }
+    // a first-screen slice proves the call and nothing about the rest of the
+    // book: the row holds its other places until the book lands
+    if (partial) return out;
     const cands = upcoming
-      .filter(l => l.imageUrl && belowIds.has(l.id)
-        // the engine's showcase must be ACTIONABLE: live by the true sale day
-        // AND, when the close time is known, the clock not yet run out (a
-        // timed lot that closed earlier today slips day-level guards)
+      .filter(l => l.imageUrl && belowIds.has(l.id) && !seen.has(l.id)
         && isLiveUpcoming(l) && !l.resultsPending
         && (!l.saleDateTime || Date.parse(l.saleDateTime) > Date.now()))
       .map(l => ({ lot: l, signal: lotSignal(l, allLots) }))
       .filter((x): x is { lot: AuctionLot; signal: NonNullable<ReturnType<typeof lotSignal>> } =>
         !!x.signal && x.signal.label === 'Below Market')
       .sort((a, b) => dealScore(b.lot, b.signal.pct) - dealScore(a.lot, a.signal.pct));
-    // (Nov 30) never the lot the first screen already carries as today's call — the same lot twice on one page
-    const callId = todaysCall?.lot.id;
-    const rest = cands.filter(x => x.lot.id !== callId);
-    const offWall = rest.find(x => !wallSet.has(x.lot.id) && CONF[x.signal.confidence || 'low'] >= 2);
-    return offWall ?? rest[0] ?? null;
-  }, [upcoming, belowIds, allLots, wallItems, todaysCall]);
+    for (const x of cands) { if (out.length >= 7) break; out.push(briefOf(x.lot, x.signal.pct)); }
+    return out;
+  }, [upcoming, belowIds, allLots, todaysCall, partial]);
+
+  // CLOSING SOON — the 48-hour window when it holds three photographed lots
+  // the calls row is not already showing; else the market's NEXT closes,
+  // named as such (never a "soon" strip padded with next month).
+  const closing = useMemo(() => {
+    const inCalls = new Set(calls.map(c => c.id));
+    const soon = wallItems.filter(w => !inCalls.has(w.lot.id));
+    if (soon.length >= 3) return { items: soon, title: 'Closing soon', note: 'The next 48 hours' as string | null };
+    if (wallItems.length >= 3) return { items: wallItems, title: 'Closing soon', note: 'The next 48 hours' as string | null };
+    const pct = belowSignal.pct;
+    const next = upcoming
+      .filter(l => l.imageUrl && !l.resultsPending && !inCalls.has(l.id))
+      .slice(0, 14)
+      .map<WallItem>(l => ({ lot: l, flagged: belowIds.has(l.id), pct: pct.get(l.id) }));
+    return { items: next, title: 'Closing next', note: null as string | null };
+  }, [calls, wallItems, upcoming, belowIds, belowSignal]);
+
+  // the desk's featured lot: today's call, or (a market with no call) the
+  // lot that closes next — the hero is never an empty column
+  const feature = useMemo<{ item: BriefLot; label: string } | null>(() => {
+    if (calls[0]) return { item: calls[0], label: 'Today\u2019s call' };
+    if (partial) return null;
+    const l = closing.items[0]?.lot;
+    return l ? { item: briefOf(l), label: 'Closing next' } : null;
+  }, [calls, closing, partial]);
 
 
   // every reader-made change is remembered; a folded note's group search is not
@@ -665,36 +641,87 @@ function TerminalHome() {
   // below-market count for the hero stat (scoped to the live book)
   const belowMktCount = belowIds.size;
 
+  // the reader's day in words — the briefing's dateline (a first-paint step
+  // reads its pinned clock; the day turning ends that step's window)
+  const dateLine = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const phone = mounted && isMobile;
+
   // the first screen's body — what replaces the loading line (and, at build,
   // the one thing a first-paint step prints)
   const body = (
         <RayEntrance animate={!fromCache && !fpShown}>
           <div className={styles.deskShell}>
 
-            {/* ══ HERO — the market-scoped index glyph + chart draw-in ══ */}
+            {/* ══ THE BRIEFING — what a collector opening lectr each morning
+                wants, in order: the day and the live counts, today's calls,
+                what closes soon, the markets at a glance, the record in one
+                line. Then the live book. (Nov 30 2026: it was a headline, a
+                card, a paragraph, a "Right now" panel and seven index rows —
+                the second lot sat four phone screens down.) ══ */}
             <IndexHero
               activeKey={activeKey}
-              marketLabel={activeKey === 'all' ? 'Total market' : marketMeta.label}
-              market={marketData}
-              demand={demand[activeKey]}
-              demandAll={demand}
-              realized={realized}
-              bidComp={bidComp[activeKey]}
+              dateLine={dateLine}
               totalLots={totalLots}
-              belowMkt={belowMktCount}
-              onOpenBelow={openBelowLens}
-              onCommand={openCommandK}
-              appreciation={appreciation}
               onBlock={onBlockLots.length}
-              play={!fromCache && !fpShown}
-              isMobile={mounted && isMobile}
-              serial={lastCrawl}
-              closingNext={partial ? undefined : closingNext}
+              belowMkt={belowMktCount}
               countsPending={partial}
-              onPersonalize={tasteReady && !hasSignals ? openForYou : undefined}
-              call={heroCall}
-              recordLine={heroRecordLine}
+              onOpenBelow={openBelowLens}
+              closingNext={partial ? undefined : closingNext}
+              isMobile={phone}
+              feature={feature?.item ?? null}
+              featureLabel={feature?.label}
+              featurePending={partial}
             />
+
+            {/* the reader's saved lots — small, personal, first */}
+            {watchStripEl}
+
+            <CallsRow
+              items={calls}
+              pending={partial}
+              total={belowMktCount}
+              onOpenAll={openBelowLens}
+              title={!phone && calls.length > 1 ? 'More calls today' : 'Today\u2019s calls'}
+              noneLine={activeKey === 'all'
+                ? 'No lot on the block is flagged under its comps today. What closes next is below.'
+                : `Nothing in ${marketMeta.label} is flagged under its comps today. What closes next is below.`}
+              skip={phone ? 0 : 1}
+              cap={phone ? 7 : 3}
+            />
+
+            <TonightsWall
+              items={!phone && feature && !calls[0] ? closing.items.filter(w => w.lot.id !== feature.item.id) : closing.items}
+              onOpen={setTableLot}
+              variant={phone ? 'mobile' : 'desktop'}
+              title={closing.title}
+              note={closing.note}
+              pending={partial}
+            />
+
+            {marketData && (
+              <section className={styles.bfSec} aria-label="Markets">
+                <div className={styles.bfHead}>
+                  <h2 className="lx-h2">{activeKey === 'all' ? 'The markets' : `Inside ${marketMeta.label}`}</h2>
+                  <Link href={activeKey === 'all' ? '/analytics' : `/analytics/${activeKey}`} className={styles.bfMore}>Research</Link>
+                </div>
+                <MarketTiles
+                  market={marketData}
+                  demandAll={demand}
+                  realized={realized}
+                  activeKey={activeKey}
+                  play={!fromCache && !fpShown}
+                  door={{ href: '/makers', name: 'All makers', what: `${ROSTER.makers.toLocaleString()} dossiers` }}
+                />
+              </section>
+            )}
+
+            {record && (
+              <RecordLine
+                edge={record.edge}
+                basis={record.basis}
+                onPersonalize={tasteReady && !hasSignals ? openForYou : undefined}
+              />
+            )}
 
             {/* Oct 8: the feed opens right under the hero — the shortlist
                 ("What matters") is the first thing a reader triages, not
@@ -704,18 +731,13 @@ function TerminalHome() {
                 matters) — a remembered or linked view waits for the book */}
             {partial && !viewIsDefault ? <RayLoading /> : upcoming.length > 0 && (
               <section id="on-the-block" className={`${styles.sec} ${styles.feedSection} ns-plate`}>
-                <div className={`lx-sec-head ${styles.secHead}`}>
-                  <div>
-                    <span className="lx-kicker">The live book</span>
-                    <h2 className="lx-h2">On the block</h2>
-                    {partial ? (
-                      <p className="lx-sec-note">Next hammer: —</p>
-                    ) : nextHammer && (
-                      <p className="lx-sec-note">
-                        Next hammer: {nextHammer.word} · {nextHammer.lot.auctionHouse}
-                      </p>
-                    )}
-                  </div>
+                <div className={styles.feedHead}>
+                  <h2 className="lx-h2">On the block</h2>
+                  {partial ? (
+                    <p>Next hammer: —</p>
+                  ) : nextHammer && (
+                    <p>Next hammer {nextHammer.word} · {nextHammer.lot.auctionHouse}</p>
+                  )}
                 </div>
 
                 <LotBrowser
@@ -751,112 +773,35 @@ function TerminalHome() {
 
             {partial && <RayLoading />}
             {!partial && (<>
-            {/* ══ TONIGHT'S WALL — the photographed front row (kept). The
-                section opens on a registration plate (north-star frame). ══ */}
-            {wallEl && <div className={`${styles.sec} ${styles.wallSeparator} ns-plate`}>{wallEl}</div>}
-
-            {/* ══ ROOM · THE VERIFIED BOARD — every certified read, on paper.
-                The movers ARE the board's top rows (one table, no duplicate
-                strip); the record sentence prints ONCE as the room's footer.
-                NORTH STAR: the engine's intro head lives OUT HERE on the page
-                ground in the split grammar; the vault below stays the one
-                dark room. ══ */}
+            {/* ══ EVERY SUB-MARKET — the full board of reads, under the list
+                (the briefing's tiles are its front row). Tap a row for the
+                full instrument. ══ */}
             {marketData?.subMarkets && (
               <div className={`${styles.sec} ns-plate`}>
-                <div className={`lx-sec-head ${styles.secHead}`}>
-                  <div>
-                    <span className="lx-kicker">The value engine</span>
-                    <h2 className="lx-h2">We find what the room misprices.</h2>
-                    <p className="lx-sec-note">
-                      Live lots flagged under their comparables, the market reads behind them, and the replayed record.
-                    </p>
-                  </div>
+                <div className={styles.feedHead}>
+                  <h2 className="lx-h2">The full board</h2>
+                  <p>Tap a row for the full instrument</p>
                 </div>
-              <section className={styles.roomPaper}>
-                <div className={styles.roomInner}>
-                  <SubMarketBoard
-                    market={marketData}
-                    activeKey={activeKey}
-                    variant={mounted && isMobile ? 'mobile' : 'desktop'}
-                    paper
-                    receipts={backtest ? {
-                      flaggedPct: backtest.flagged.medianPerfPct,
-                      unflaggedPct: backtest.unflagged.medianPerfPct,
-                      flaggedHammerPct: backtest.flagged.hammerMedianPct ?? null,
-                      unflaggedHammerPct: backtest.unflagged.hammerMedianPct ?? null,
-                      n: backtest.flagged.n,
-                      asOf: marketData?.generatedAt?.slice(0, 10) ?? null,
-                      markets: recordCov.markets && recordCov.partial ? recordCov.markets : null,
-                      years: recordCov.years,
-                    } : null}
-                    hero={engineHero}
-                    onOpenLot={setTableLot}
-                  />
-                </div>
-              </section>
+                <SubMarketBoard
+                  market={marketData}
+                  activeKey={activeKey}
+                  variant={phone ? 'mobile' : 'desktop'}
+                  paper
+                  bare
+                  onOpenLot={setTableLot}
+                />
               </div>
             )}
 
-            {/* ══ ROOM · THE INSTRUMENT SET — the desk's four surfaces as four
-                EQUAL cards (the system's .lx-cards): a kicker, one figure
-                with what it counts, one sentence, one link. (Nov 30 2026:
-                one large colour tile over four unequal wells was a bento,
-                and the large tile printed a lot count under the label
-                "Today's call"; today's call now leads the first screen.) ══ */}
-            <section className={`${styles.sec} ns-plate`}>
-              <div className={`lx-sec-head ${styles.secHead}`}>
-                <div>
-                  <span className="lx-kicker">The instrument set</span>
-                  <h2 className="lx-h2">One desk, four instruments.</h2>
-                  <p className="lx-sec-note">Every number on this page is made in one of these rooms.</p>
-                </div>
-              </div>
-              <div className={`lx-cards ${styles.instCards}`}>
-                <Link href="/value" className={`lx-card ${styles.instCard}`}>
-                  <span className="lx-kicker">The value engine</span>
-                  <span className="lx-stat-v">{belowMktCount > 0 ? belowMktCount.toLocaleString() : '1.3×'}</span>
-                  <span className="lx-stat-s">
-                    {belowMktCount > 0
-                      ? `${belowMktCount === 1 ? 'lot' : 'lots'} flagged under ${belowMktCount === 1 ? 'its' : 'their'} comparables on tonight\u2019s book`
-                      : 'comps over ask: where a lot becomes a flag. None on this book tonight'}
-                  </span>
-                  <span className={styles.instBody}>Live asks priced against where their comparables actually sold.</span>
-                  <span className={styles.instLink}>Open the value desk <Flick size={10} /></span>
-                </Link>
-                <Link href="/analytics" className={`lx-card ${styles.instCard}`}>
-                  <span className="lx-kicker">The record</span>
-                  <span className="lx-stat-v">{backtest?.flagged?.n ? backtest.flagged.n.toLocaleString() : '—'}</span>
-                  <span className="lx-stat-s">
-                    {backtest?.flagged?.n
-                      ? `flagged calls replayed${recordCov.years ? `, ${recordCov.years[0]}–${recordCov.years[1]}` : ''}`
-                      : 'the replay has not loaded'}
-                  </span>
-                  <span className={styles.instBody}>Every flagged call replayed against the hammer that followed.</span>
-                  <span className={styles.instLink}>See the record <Flick size={10} /></span>
-                </Link>
-                <Link href="/makers" className={`lx-card ${styles.instCard}`}>
-                  <span className="lx-kicker">The makers ledger</span>
-                  <span className="lx-stat-v">{ROSTER.makers.toLocaleString()}</span>
-                  <span className="lx-stat-s">makers, with {ROSTER.categories} categories across {VERTICAL_COUNT} markets</span>
-                  <span className={styles.instBody}>Sale history, live coverage and market reads, one dossier per name.</span>
-                  <span className={styles.instLink}>Browse the makers <Flick size={10} /></span>
-                </Link>
-                <Link href="/profile" className={`lx-card ${styles.instCard}`}>
-                  <span className="lx-kicker">Your desk</span>
-                  <span className="lx-stat-v">{savedIds.length.toLocaleString()}</span>
-                  <span className="lx-stat-s">{savedIds.length === 1 ? 'lot on your desk' : 'lots on your desk'}</span>
-                  <span className={styles.instBody}>
-                    {savedIds.length > 0
-                      ? 'What moved since you saved it, the next hammers, and your own record.'
-                      : 'Save any lot and it reports here: what moved, and when it hammers.'}
-                  </span>
-                  <span className={styles.instLink}>Open your desk <Flick size={10} /></span>
-                </Link>
-              </div>
-            </section>
-
-            {/* the watchlist strip — the reader's saved lots (small, personal) */}
-            {watchStripEl}
+            {/* ══ THE REST OF THE DESK — four doors in one compact ledger ══ */}
+            <div className={styles.sec}>
+              <DeskLinks rows={[
+                { href: '/value', name: 'The value desk', fig: belowMktCount > 0 ? belowMktCount.toLocaleString() : '0', what: belowMktCount === 1 ? 'flagged lot' : 'flagged lots' },
+                { href: '/analytics', name: 'The record', fig: backtest?.flagged?.n ? backtest.flagged.n.toLocaleString() : '—', what: 'calls replayed' },
+                { href: '/makers', name: 'The makers ledger', fig: ROSTER.makers.toLocaleString(), what: `makers, ${ROSTER.categories} categories` },
+                { href: '/profile', name: 'Your desk', fig: savedIds.length.toLocaleString(), what: savedIds.length === 1 ? 'lot saved' : 'lots saved' },
+              ]} />
+            </div>
 
             {/* ══ MARKET-LEVEL EMPTY STATE — a thin vertical (e.g. watches)
                 can gate off the wall, the board AND the feed at once, leaving
@@ -864,7 +809,7 @@ function TerminalHome() {
                 thin-vertical pattern: a short honest line + the two live
                 surfaces this market always has. Only shows when all three
                 body sections are absent. ══ */}
-            {upcoming.length === 0 && !wallEl && !marketData?.subMarkets && (
+            {upcoming.length === 0 && !marketData?.subMarkets && (
               <section className={`${styles.sec} ${styles.feedSection} ns-plate`}>
                 <div className="ray-enter" style={{ textAlign: 'center', padding: '40px 20px 60px' }}>
                   <p style={{ fontSize: 15.5, lineHeight: 1.6, marginBottom: 8, color: 'var(--tt-muted)' }}>

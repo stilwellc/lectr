@@ -71,11 +71,11 @@ export default function PushOptIn() {
   switch (state) {
     case 'on':
       line = <><span className="ck-acct-word">On for this device</span>
-        <button type="button" className="lx-pill" disabled={busy} onClick={turnOff}>Turn off</button></>;
+        <button type="button" className="lx-pill lx-pill--sm" disabled={busy} onClick={turnOff}>Turn off</button></>;
       break;
     case 'off':
       line = <><span className="ck-acct-word">Off for this device</span>
-        <button type="button" className="lx-pill" disabled={busy} onClick={turnOn}>{busy ? 'Asking your browser…' : 'Turn on notifications'}</button></>;
+        <button type="button" className="lx-pill lx-pill--sm" disabled={busy} onClick={turnOn}>{busy ? 'Asking your browser…' : 'Turn on'}</button></>;
       break;
     case 'ios-install':
       line = <span className="ck-acct-word">Add lectr to your Home Screen first</span>;
@@ -100,11 +100,11 @@ export default function PushOptIn() {
 function LedgerRow({ children, note }: { children: React.ReactNode; note?: React.ReactNode }) {
   return (
     <div className="ck-acct-row">
-      <span className="ck-acct-k">Notifications</span>
-      <div className="ck-acct-v">
-        <div className="ck-acct-line">{children}</div>
+      <div className="dh-set-words">
+        <span className="ck-acct-k">Notifications</span>
         {note && <p className="ck-acct-note">{note}</p>}
       </div>
+      <div className="ck-acct-line">{children}</div>
     </div>
   );
 }

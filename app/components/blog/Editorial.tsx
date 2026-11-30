@@ -1,108 +1,189 @@
 import FigCap from '../FigCap';
 
-/* ── THE EDITORIAL LAYER (blog-scoped) — NORTH STAR magazine grammar
-   (docs/NORTHSTAR_UI.md): feature notes open on a designed initial and
-   carry one lifted sentence between paragraphs. No serif, no new fonts,
-   no new colors — the drop cap is Inter at low weight seated on the
-   cream cell-chip plate, the pull is light and tight behind a 2px ink
-   rule. Injected via __html per the blog index's convention (raw-text
-   <style> children with quotes break hydration on prerendered pages). ── */
+/* ── THE NOTE (blog-scoped) — the reading page, phone first (Dec 2026 upgrade).
+   One column on a 640px measure. A note opens on its title, a one-line byline
+   (market chip · published · figures as of) and its dek; then the quarter's
+   four figures as one card (2-up on a phone), the lot of the quarter as a
+   photo plate, and the prose. On a phone the prose sections fold under their
+   own headings (the first is open), a table reads as stacked label: value
+   cards, the lot list carries a thumbnail per lot and shows five until asked,
+   and the method footnote sits behind a disclosure. Nothing is deleted — a
+   long note is a short page with doors.
+   No serif, no drop cap, no tracked labels; role tokens only, so the dark
+   archive reads the same. Injected via __html per the blog convention
+   (raw-text <style> children with quotes break hydration on prerendered pages). ── */
 const EDITORIAL_CSS = `
-/* THE DROP CAP — the first letter of the note's FIRST paragraph (and only
-   that one) as a large light initial on a cream plate with a 1px hairline.
-   Impact through lightness: weight 320, never bold, never serif. A quarterly
-   note's first paragraph is its lot-of-the-quarter paragraph; a note without
-   that plate opens on its lede paragraph. */
-.lectr-dropcap::first-letter,
-.nt-art:not(.nt-art--plate) .nt-lede::first-letter{
-  float:left;
-  font-family:var(--font-sans),sans-serif;
-  font-weight:320;
-  font-size:58px;
-  line-height:1;
-  letter-spacing:-0.02em;
-  color:var(--color-fg);
-  background:var(--color-bg-deep);
-  border:1px solid var(--hairline);
-  border-radius:10px;
-  padding:10px 14px 12px;
-  margin:5px 14px 0 0;
-}
-/* THE PULL — one existing sentence, lifted verbatim between paragraphs:
-   Inter 330, tight leading, a 2px ink left rule. Ink only — the lamp
-   stays with the market. */
-.lectr-pull{
-  margin:30px 0 28px;
-  padding:2px 0 2px 22px;
-  border-left:2px solid var(--color-fg);
-  font-family:var(--font-sans),sans-serif;
-  font-size:clamp(21px,2.4vw,25px);
-  font-weight:330;
-  letter-spacing:-0.018em;
-  line-height:1.32;
-  color:var(--color-fg);
-}
-/* THE NOTE (Nov 30 2026, the one-shot pass) — one reading column for every
-   note, built from the shared layer's tokens (app/lectr-system.css): prose
-   17px/1.55 on a 640px measure (about 70 characters), in-note heads 28px at
-   weight 350, stats as the system stat cell, figures as the system figure,
-   tables as the system table. A phone keeps 16px gutters and reads a lot
-   table as stacked rows (title, then house and price), never a side scroll. */
+.nt-page{padding-top:28px;padding-bottom:72px}
 .nt-wrap{max-width:688px;margin:0 auto;padding:0 24px}
-.nt-head{margin-bottom:var(--s-5)}
-.nt-head .lx-kicker{margin-bottom:var(--s-3)}
-.nt-head .lx-kicker a{color:inherit;text-decoration:none}
-.nt-head .lx-kicker a:hover{color:var(--color-fg)}
-.nt-head .lx-h2{margin-bottom:var(--s-4)}
-.nt-byline{margin:0 0 var(--s-4)}
-.nt-byline .k,.nt-byline .v{display:block}
-.nt-byline .s{display:block;margin-top:2px;font-size:var(--t-cap);line-height:1.4;color:var(--color-text-muted);max-width:26ch}
-.nt-p{font-size:var(--t-prose);line-height:1.55;color:var(--color-text-secondary);margin:0 0 var(--s-4)}
-.nt-h2{font-family:var(--font-sans),sans-serif;font-size:28px;font-weight:350;letter-spacing:-0.02em;line-height:1.15;color:var(--color-fg);margin:var(--s-7) 0 14px;text-wrap:balance}
-.nt-fig{margin-top:var(--s-5);margin-bottom:var(--s-6)}
-.nt-stats{padding:var(--s-5) 0;border-top:1px solid var(--lx-line);border-bottom:1px solid var(--lx-line)}
-.nt-plate{margin:var(--s-6) 0 var(--s-6)}
-.nt-plate-frame{border-radius:var(--r-card);overflow:hidden;border:1px solid var(--lx-line);background:var(--color-bg-elevated);display:flex;align-items:center;justify-content:center;min-height:220px;max-height:460px;margin-bottom:var(--s-4)}
-.nt-plate-frame img{width:100%;max-height:460px;object-fit:contain;display:block;padding:18px}
-.nt-plate .nt-p{margin-bottom:0}
-/* a link from a note to live data: ink, a visible mid-grey underline, the flick */
-.nt-link{color:var(--color-fg);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--color-fg) 45%,transparent)}
-.nt-link:hover{text-decoration-color:var(--color-fg)}
-.nt-link svg{color:var(--color-text-muted)}
-.nt-table{margin:var(--s-1) 0 var(--s-2)}
-.nt-table thead th{white-space:normal;vertical-align:bottom}
-.nt-table th:first-child,.nt-table td:first-child{padding-left:0}
-.nt-table th:last-child,.nt-table td:last-child{padding-right:0}
-.nt-table .sub .nt-link{color:var(--color-text-secondary)}
-.nt-foot{font-size:var(--t-cap);line-height:1.6;color:var(--color-text-muted);margin:var(--s-6) 0 0;border-top:1px solid var(--lx-line);padding-top:14px}
-.nt-back{margin:var(--s-5) 0 0}
-@media (min-width:641px){
-  .nt-stats{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:var(--s-5)}
-}
-@media (max-width:640px){
-  .nt-wrap{padding:0 16px}
-  .nt-h2{font-size:24px;margin-top:var(--s-6)}
-  .nt-plate-frame{min-height:180px}
-  .nt-table--lots thead{display:none}
-  .nt-table--lots,.nt-table--lots tbody{display:block}
-  .nt-table--lots tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--lx-line)}
-  .nt-table--lots tbody tr:last-child{border-bottom:0}
-  .nt-table--lots tbody td{display:block;padding:0;border:0}
-  .nt-table--lots tbody td:first-child{grid-column:1 / -1}
-  .nt-table--lots tbody td:nth-child(2){font-size:var(--t-cap);color:var(--color-text-muted)}
-}
-/* FIG. duality — FigCap is light-mode furniture (it renders nothing in
-   dark), so every plate that adopts the numbered folio keeps a plain
-   twin carrying the same words for the dark archive. */
+
+/* the head */
+.nt-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 var(--s-3)}
+.nt-top .lx-chip{min-height:28px;padding:0 12px;cursor:default;color:var(--lx-ink)}
+.nt-crumb{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:13px;line-height:1;color:var(--lx-ink-3);text-decoration:none}
+.nt-crumb:hover{color:var(--lx-ink)}
+.nt-title{margin:0;font-family:var(--font-sans),sans-serif;font-size:40px;font-weight:320;letter-spacing:-0.025em;line-height:1.08;color:var(--lx-ink);text-wrap:balance}
+.nt-by{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:var(--s-4) 0 0;font-size:13px;line-height:1.4;color:var(--lx-ink-3);font-variant-numeric:tabular-nums}
+.nt-by-i{white-space:nowrap}
+.nt-by-i::before{content:'·';margin-right:8px;opacity:.6}
+.nt-dek{margin:var(--s-5) 0 0;font-size:19px;font-weight:350;line-height:1.5;letter-spacing:-0.005em;color:var(--lx-ink)}
+
+/* the four figures — one card, hairline cells */
+.nt-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:var(--s-6) 0 0;border:1px solid var(--lx-line);border-radius:var(--r-card);background:var(--lx-raised);overflow:hidden}
+.nt-stats .lx-stat{padding:16px 16px 15px;gap:5px;border-left:1px solid var(--lx-line)}
+.nt-stats .lx-stat:first-child{border-left:0}
+.nt-stats .lx-stat-k{font-size:12.5px}
+.nt-stats .lx-stat-v{font-family:var(--font-mono),monospace;font-size:22px !important;font-weight:400;letter-spacing:-0.035em;line-height:1.1}
+.nt-stats .lx-stat-s{font-size:12.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nt-cap{margin:10px 2px 0;font-size:12.5px;line-height:1.45;color:var(--lx-ink-3)}
+
+/* the lot of the quarter — a photo plate with one caption row */
+.nt-plate{margin:var(--s-6) 0 var(--s-5)}
+.nt-plate-frame{position:relative;aspect-ratio:3 / 2;border-radius:var(--r-card);overflow:hidden;border:1px solid var(--lx-line);background:#fff}
+.nt-plate-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:22px;display:block}
+.nt-plate-frame:not(:has(img)){display:none}
+.nt-plate-cap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:baseline;margin:12px 2px 0}
+.nt-plate-t{margin:0;font-family:var(--font-sans),sans-serif;font-size:16px;font-weight:450;letter-spacing:-0.005em;line-height:1.3;color:var(--lx-ink)}
+.nt-plate-v{font-family:var(--font-mono),monospace;font-size:19px;letter-spacing:-0.03em;color:var(--lx-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.nt-plate-m{grid-column:1 / -1;margin:0;font-size:12.5px;line-height:1.45;color:var(--lx-ink-3)}
+
+/* prose */
+.nt-art{margin-top:var(--s-6)}
+.nt-p{font-size:17px;line-height:1.62;color:var(--lx-ink-2);margin:0 0 var(--s-4)}
+.nt-p em{font-style:italic}
+.nt-b{color:var(--lx-ink);font-weight:600}
+.nt-code{font-family:var(--font-mono),ui-monospace,monospace;font-size:.82em;color:var(--lx-ink);overflow-wrap:anywhere}
+.nt-h2{font-family:var(--font-sans),sans-serif;font-size:26px;font-weight:350;letter-spacing:-0.02em;line-height:1.18;color:var(--lx-ink);margin:var(--s-7) 0 14px;text-wrap:balance}
+.nt-sec-btn{all:unset;display:block;box-sizing:border-box;width:100%}
+.nt-sec-ico,.nt-secs-bar{display:none}
+.nt-link{color:var(--lx-ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--lx-ink) 40%,transparent)}
+.nt-link:hover{text-decoration-color:var(--lx-ink)}
+.nt-link svg{color:var(--lx-ink-3)}
+
+/* THE PULL — one existing sentence, lifted verbatim: light, behind an ink rule */
+.lectr-pull{margin:28px 0;padding:2px 0 2px 20px;border-left:2px solid var(--lx-ink);font-family:var(--font-sans),sans-serif;font-size:23px;font-weight:330;letter-spacing:-0.018em;line-height:1.32;color:var(--lx-ink)}
+
+/* the lot list — thumbnail, title, one line of meta, the price on the right */
+.nt-lots{list-style:none;margin:0;padding:0;border-top:1px solid var(--lx-line)}
+.nt-lot{display:grid;grid-template-columns:56px minmax(0,1fr) auto;column-gap:14px;row-gap:3px;align-items:center;min-height:56px;padding:12px 0;border-bottom:1px solid var(--lx-line)}
+.nt-lot-ph{grid-row:1 / span 2;position:relative;display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:10px;border:1px solid var(--lx-line);background:var(--lx-raised);overflow:hidden;font-size:15px;font-weight:400;color:var(--lx-ink-3);text-decoration:none}
+.nt-lot-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:4px;background:#fff}
+.nt-lot-t{grid-column:2;align-self:end;font-size:15px;line-height:1.35;color:var(--lx-ink);text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nt-lot-t:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.nt-lot-m{grid-column:2;align-self:start;font-size:12.5px;line-height:1.4;color:var(--lx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nt-lot-m a{color:var(--lx-ink-2);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:var(--lx-line)}
+.nt-lot-v{grid-column:3;grid-row:1 / span 2;font-family:var(--font-mono),monospace;font-size:14px;letter-spacing:-0.02em;color:var(--lx-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.nt-more .nt-lots{border-top:0}
+
+/* a disclosure — a pill that opens what sits under it */
+.nt-more>summary{list-style:none;display:inline-flex;align-items:center;gap:8px;min-height:40px;margin-top:14px;padding:0 16px;border:1px solid var(--color-border-mid,var(--lx-line));border-radius:var(--r-pill);background:var(--lx-raised);font-size:14px;font-weight:450;line-height:1;color:var(--lx-ink);cursor:pointer;user-select:none}
+.nt-more>summary::-webkit-details-marker{display:none}
+.nt-more>summary::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.6}
+.nt-more[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
+.nt-more>summary:focus-visible{outline:2px solid var(--lx-ink);outline-offset:2px}
+.nt-more--swap[open]>summary{display:none}
+.nt-more--quiet>summary{min-height:32px;margin-top:8px;padding:0;border:0;background:none;font-size:12.5px;font-weight:400;color:var(--lx-ink-3)}
+.nt-foot{margin:12px 0 0;font-size:13px;line-height:1.6;color:var(--lx-ink-3)}
+
+/* movers — a maker, its count, the measured figure on the right */
+.nt-mv-head{display:flex;justify-content:space-between;gap:16px;margin:0;padding:0 0 10px;font-size:12.5px;color:var(--lx-ink-3);border-bottom:1px solid var(--lx-line)}
+.nt-mvs{list-style:none;margin:0;padding:0}
+.nt-mv{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:52px;padding:8px 0;border-bottom:1px solid var(--lx-line)}
+.nt-mv-n{font-size:15px;line-height:1.3;color:var(--lx-ink)}
+.nt-mv-s{display:block;margin-top:2px;font-size:12.5px;color:var(--lx-ink-3);font-variant-numeric:tabular-nums}
+.nt-mv-v{font-family:var(--font-mono),monospace;font-size:15px;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;color:var(--lx-ink)}
+.nt-mv-v.is-good{color:var(--lx-good)}
+.nt-mv-v.is-bad{color:var(--lx-bad)}
+
+/* a table — a card on a desk; on a phone every row is its own small card of
+   label: value pairs (never three squeezed columns, never a side scroll) */
+.nt-tbl-wrap{margin:8px 0 22px;border:1px solid var(--lx-line);border-radius:var(--r-card);background:var(--lx-raised);overflow:hidden}
+.nt-tbl{width:100%;border-collapse:collapse;font-size:14.5px;line-height:1.45}
+.nt-tbl th{padding:12px 16px;text-align:left;font-size:12.5px;font-weight:400;color:var(--lx-ink-3);border-bottom:1px solid var(--lx-line)}
+.nt-tbl td{padding:12px 16px;vertical-align:top;color:var(--lx-ink-2);border-bottom:1px solid var(--lx-line)}
+.nt-tbl td:first-child{color:var(--lx-ink)}
+.nt-tbl tbody tr:last-child td{border-bottom:0}
+.nt-tbl .num{text-align:right;font-family:var(--font-mono),monospace;font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--lx-ink)}
+.nt-tbl .is-good{color:var(--lx-good)}
+.nt-tbl .is-bad{color:var(--lx-bad)}
+
+/* display math — mono on the raised ground; it scrolls inside its own card */
+.nt-formula{margin:18px 0 22px}
+.nt-formula-box{border:1px solid var(--lx-line);border-radius:var(--r-card);background:var(--lx-raised);padding:16px 18px;overflow-x:auto}
+.nt-formula-box pre{margin:0 auto;width:fit-content;font-family:var(--font-mono),ui-monospace,monospace;font-size:13px;line-height:1.9;color:var(--lx-ink);white-space:pre}
+
+/* the end of a note — where to go next */
+.nt-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin:var(--s-5) 0 0}
+.nt-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:var(--s-7) 0 0;padding-top:var(--s-5);border-top:1px solid var(--lx-line)}
+.nt-nav-a{display:flex;flex-direction:column;gap:8px;min-height:44px;padding:16px;border:1px solid var(--lx-line);border-radius:var(--r-card);background:var(--lx-raised);text-decoration:none;color:inherit;transition:border-color .18s ease}
+.nt-nav-a:hover{border-color:var(--color-border-mid,var(--lx-ink-3))}
+.nt-nav-a:focus-visible{outline:2px solid var(--lx-ink);outline-offset:2px}
+.nt-nav-a--next{text-align:right;align-items:flex-end}
+.nt-nav-k{font-size:12.5px;line-height:1;color:var(--lx-ink-3)}
+.nt-nav-t{font-size:15.5px;line-height:1.3;letter-spacing:-0.005em;color:var(--lx-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nt-back{margin:var(--s-4) 0 0}
+
+/* FIG. duality — kept for any plate that still uses the numbered folio */
 html[data-lectr-light] .lectr-fig-dark{display:none}
-/* mobile — the initial drops to two lines tall, the pull runs full width */
-@media (max-width:768px){
-  .lectr-dropcap::first-letter,.nt-art:not(.nt-art--plate) .nt-lede::first-letter{font-size:36px;padding:6px 10px 8px;margin:4px 10px 0 0;border-radius:8px}
-  .lectr-pull{margin:26px 0 24px;padding-left:16px;font-size:20px}
+
+@media (max-width:640px){
+  /* ~80px of clear ground under the page for the phone tab bar */
+  .nt-page{padding-top:16px;padding-bottom:64px}
+  .nt-wrap{padding:0 16px}
+  .nt-title{font-size:26px;line-height:1.14;letter-spacing:-0.02em}
+  .nt-by{margin-top:12px}
+  .nt-dek{margin-top:var(--s-4);font-size:16px;line-height:1.5}
+  .nt-stats{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:var(--s-5)}
+  .nt-stats .lx-stat{padding:14px 14px 13px}
+  .nt-stats .lx-stat:nth-child(odd){border-left:0}
+  .nt-stats .lx-stat:nth-child(n+3){border-top:1px solid var(--lx-line)}
+  .nt-stats .lx-stat-v{font-size:20px !important}
+  .nt-plate{margin:var(--s-5) 0 var(--s-4)}
+  .nt-plate-frame{aspect-ratio:4 / 3}
+  .nt-plate-frame img{padding:16px}
+  .nt-plate-t{font-size:15.5px}
+  .nt-plate-v{font-size:17px}
+  .nt-art{margin-top:var(--s-5)}
+  .nt-p{font-size:16px;line-height:1.6}
+  .lectr-pull{margin:22px 0;padding-left:16px;font-size:19px}
+
+  /* the sections fold: a heading is a 56px row with a plus; its prose opens under it */
+  .nt-secs{margin:var(--s-5) 0 0}
+  .nt-secs-bar{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:13px;color:var(--lx-ink-3);border-bottom:1px solid var(--lx-line)}
+  .nt-secs-all{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;min-height:44px;padding:0 2px;font-size:13px;color:var(--lx-ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:var(--color-border-mid,var(--lx-line));cursor:pointer}
+  .nt-sec{border-bottom:1px solid var(--lx-line)}
+  .nt-sec .nt-h2{margin:0;font-size:18px;font-weight:400;letter-spacing:-0.012em;line-height:1.25;text-wrap:pretty}
+  .nt-sec-btn{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:12px 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .nt-sec-btn:focus-visible{outline:2px solid var(--lx-ink);outline-offset:2px;border-radius:6px}
+  .nt-sec-ico{display:block;position:relative;flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--color-border-mid,var(--lx-line))}
+  .nt-sec-ico::before,.nt-sec-ico::after{content:'';position:absolute;left:50%;top:50%;width:10px;height:1.5px;margin:-0.75px 0 0 -5px;background:var(--lx-ink);transition:transform .18s ease}
+  .nt-sec-ico::after{transform:rotate(90deg)}
+  .nt-sec[data-open] .nt-sec-ico::after{transform:rotate(0deg)}
+  .nt-sec:not([data-open]) .nt-sec-body{display:none}
+  .nt-sec-body{padding:2px 0 10px}
+  .nt-after{margin-top:var(--s-6)}
+  .nt-after .nt-h2{font-size:21px;margin:var(--s-6) 0 12px}
+
+  .nt-tbl-wrap{margin:6px 0 18px}
+  .nt-tbl,.nt-tbl tbody,.nt-tbl tr,.nt-tbl td{display:block}
+  .nt-tbl thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .nt-tbl tr{padding:13px 14px 12px;border-bottom:1px solid var(--lx-line)}
+  .nt-tbl tbody tr:last-child{border-bottom:0}
+  .nt-tbl td{padding:0;border:0}
+  .nt-tbl td:first-child{margin-bottom:7px;font-size:15px;font-weight:500;line-height:1.35}
+  .nt-tbl td:not(:first-child){display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;padding:3px 0;font-size:14px;line-height:1.45;text-align:left;white-space:normal}
+  .nt-tbl td:not(:first-child)::before{content:attr(data-label);font-family:var(--font-sans),sans-serif;font-size:12.5px;line-height:1.6;letter-spacing:0;color:var(--lx-ink-3)}
+  .nt-tbl td.num:not(:first-child){grid-template-columns:minmax(0,1fr) auto}
+  .nt-tbl--pair td:not(:first-child){display:block}
+  .nt-tbl--pair td:not(:first-child)::before{content:none}
+  .nt-formula-box{padding:14px}
+  .nt-formula-box pre{font-size:12px;line-height:1.8;margin:0}
+
+  .nt-nav{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:var(--s-6)}
+  .nt-nav-a--next{text-align:left;align-items:flex-start}
 }
 `;
 
-/** One <style> per feature page — the engine post and QuarterInsight both mount it. */
+/** One <style> per note page — the engine post and QuarterInsight both mount it. */
 export function EditorialStyle() {
   return <style dangerouslySetInnerHTML={{ __html: EDITORIAL_CSS }} />;
 }

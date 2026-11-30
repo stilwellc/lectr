@@ -10,7 +10,9 @@
  *     gap in the line, never a bridge
  *   · money on a log scale once the highest reading is more than twenty times
  *     the lowest (a $100K year no longer flattens six $1K years onto zero)
- *   · the reading under the pointer (or the latest one) printed above the plot
+ *   · the reading under the pointer (or the latest one) called out above the
+ *     plot: the figure large, its period and its n beside it
+ *   · on a phone the plot is 190px tall, whatever height was asked for
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatPrice } from '../../utils';
@@ -74,7 +76,7 @@ function scaleOf(points: ChartPoint[], unit: ChartUnit): Scale {
   return { lo, hi, ticks, log: false };
 }
 
-export default function DossierChart({ points, periods, unit = 'money', height = 220, label, nNoun = 'sales' }: {
+export default function DossierChart({ points, periods, unit = 'money', height: asked = 220, label, nNoun = 'sales' }: {
   points: ChartPoint[];
   /** the whole x-axis, in order; a period with no point is left as a gap. Default: the points' own periods */
   periods?: string[];
@@ -105,7 +107,8 @@ export default function DossierChart({ points, periods, unit = 'money', height =
 
   if (!drawn) return null;
   const phone = width > 0 && width < 520;
-  const padL = phone ? 46 : 56, padR = 10, padT = 10, padB = 26;
+  const height = phone ? Math.min(asked, 190) : asked;
+  const padL = phone ? 44 : 56, padR = 10, padT = 10, padB = 26;
   const plotW = Math.max(1, width - padL - padR), plotH = Math.max(1, height - padT - padB);
   const xAt = (i: number) => padL + (axis.length > 1 ? (i / (axis.length - 1)) * plotW : plotW / 2);
   const yAt = (v: number) => {
@@ -132,13 +135,12 @@ export default function DossierChart({ points, periods, unit = 'money', height =
   const band = axis.length > 1 ? plotW / (axis.length - 1) : plotW;
 
   return (
-    <div ref={wrap} className="nsp-plot" style={{ minHeight: height + 24 }}>
+    <div ref={wrap} className="nsp-plot">
       {width > 0 && shown ? (
         <>
           <div className="nsp-plot-read" aria-hidden>
-            <span>{shown.p.period}</span>
             <b>{fmtValue(shown.p.value, unit)}</b>
-            {shown.p.n != null ? <span>{shown.p.n.toLocaleString('en-US')} {nNoun}</span> : null}
+            <span>{unit === 'count' ? `${nNoun} · ${shown.p.period}` : `${shown.p.period}${shown.p.n != null ? ` · ${shown.p.n.toLocaleString('en-US')} ${nNoun}` : ''}`}</span>
           </div>
           <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}
             onMouseLeave={() => setHover(null)} style={{ display: 'block', overflow: 'visible' }}>

@@ -24,7 +24,7 @@ import React, { useMemo } from 'react';
 import type { MarketData, SubMarketRead } from '../../hooks/useRayData';
 import HeroChart, { HeroLine } from '../../preview/terminal/HeroChart';
 import { LAYER_PALETTE } from '../../lib/heroLayers';
-import { FigHead, marketName } from './parts';
+import { ChartCard, usePhone } from './parts';
 import { signedPct, dirOf } from '../../lib/signed';
 
 type DrillRow = SubMarketRead & { parent: string };
@@ -45,6 +45,8 @@ interface Curated {
   method: string;
   /** the figure's one sentence: what the lines measure */
   says: string;
+  /** the same, short, for the card */
+  short: string;
   /** what the y-axis is, for the note under the plot */
   axis: string;
   legend: LegendRow[];
@@ -100,6 +102,7 @@ function eraChart(md: MarketData, forAll: boolean): Curated | null {
     anchor: line(rebased[0], ANCHOR_INK),
     layers: rebased.slice(1).map((x, i) => line(x, LAYER_PALETTE[i % LAYER_PALETTE.length])),
     method: `card era indexes · repeat-sale, rebased to ${commonStart}`,
+    short: `Card prices by era since ${commonStart}, from the same card selling twice.`,
     says: `Price change since ${commonStart} for cards of each era, from the same card selling twice (repeat-sale index, quarterly), on ${rebased.reduce((s, x) => s + x.row.lots, 0).toLocaleString()} lots.`,
     axis: `change since ${commonStart}, in percent; 0% is the starting level`,
     legend,
@@ -135,6 +138,7 @@ function demandChart(md: MarketData, scope: string, take: number, minLen: number
     anchor: line(rows[0], ANCHOR_INK),
     layers: rows.slice(1).map((r, i) => line(r, LAYER_PALETTE[i % LAYER_PALETTE.length])),
     method,
+    short: `Sales against estimate, quarter by quarter, for the ${rows.length} largest sub-markets.`,
     says: `How far sales ran over or under their estimates, quarter by quarter, for the ${rows.length} largest sub-markets with a long record, on ${rows.reduce((s, r) => s + r.lots, 0).toLocaleString()} lots.`,
     axis: 'percent against estimate; 0% is a sale at its estimate',
     legend,
@@ -169,6 +173,7 @@ function cultureChart(md: MarketData): Curated | null {
     anchor: line(rows[0], ANCHOR_INK),
     layers: rows.slice(1).map((r, i) => line(r, LAYER_PALETTE[i % LAYER_PALETTE.length])),
     method: '23-year typical price · yearly median · n-gated',
+    short: `The typical sale price each year in the ${rows.length} largest subject areas.`,
     says: `The typical (median) sale price each year for the ${rows.length} largest subject areas, on ${rows.reduce((s, r) => s + r.lots, 0).toLocaleString()} lots. Years with too few sales are left out.`,
     axis: 'median sale price, US dollars',
     legend,
@@ -203,6 +208,7 @@ function scienceChart(md: MarketData): Curated | null {
     anchor: line(rows[0], ANCHOR_INK),
     layers: rows.slice(1).map((r, i) => line(r, LAYER_PALETTE[i % LAYER_PALETTE.length])),
     method: 'sales volume · quarterly · counts, not prices',
+    short: `Lots sold per quarter in the ${rows.length} largest collections: counts, not prices.`,
     says: `Lots sold per quarter in the ${rows.length} largest collections, on ${rows.reduce((s, r) => s + r.lots, 0).toLocaleString()} lots. These are counts, not prices.`,
     axis: 'lots sold per quarter',
     legend,
@@ -228,15 +234,33 @@ export default function LongHorizon({ marketData, scope }: {
   /** the active MarketSwitch key */
   scope: string;
 }) {
+  const phone = usePhone();
   const curated = useMemo(() => (marketData ? curate(marketData, scope) : null), [marketData, scope]);
   if (!curated) return null;
 
   const isPct = curated.anchor.unit === 'pct';
   return (
-    <figure className="lx-figure">
-      <FigHead title={`The long view · ${marketName(scope)}`}>{curated.says}</FigHead>
+    <ChartCard
+      title="The long view"
+      says={curated.short}
+      how={(
+        <>
+          <p>{curated.says}</p>
+          <p>Y-axis: {curated.axis}. Basis: {curated.method}.{curated.caption ? ` ${curated.caption}` : ''}</p>
+          <ul className="an-how-list">
+            {curated.legend.map(l => (
+              <li key={l.key}>
+                <span>{l.label}</span>
+                <span className={l.dir === 'up' ? 'is-good' : l.dir === 'down' ? 'is-bad' : undefined}>{l.num}</span>
+                <span>{l.sub}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    >
       <div className="an-chart">
-        <HeroChart anchor={curated.anchor} layers={curated.layers} play height={300} compact hideLineLabels zeroNote="" />
+        <HeroChart anchor={curated.anchor} layers={curated.layers} play height={phone ? 220 : 240} compact hideLineLabels zeroNote="" />
       </div>
       {/* the key names the lines; each line's figure is in the ledger below
           (a count or a price the ledger does not carry stays beside its name) */}
@@ -244,14 +268,11 @@ export default function LongHorizon({ marketData, scope }: {
         {curated.legend.map(l => (
           <span key={l.key}>
             <i style={{ background: l.color }} aria-hidden />
-            {l.label}
+            <em>{l.label}</em>
             {!isPct ? <span className="v">{l.num}</span> : null}
           </span>
         ))}
       </div>
-      <p className="lx-figure-cap">
-        Y-axis: {curated.axis}.{curated.caption ? ` ${curated.caption}` : ''}
-      </p>
-    </figure>
+    </ChartCard>
   );
 }

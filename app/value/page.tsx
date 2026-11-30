@@ -3,9 +3,8 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { LazyMotion, domAnimation } from 'framer-motion';
 import type { AuctionLot } from '../types';
-import { ARTIST_LABEL, MARKETS, marketArtists } from '../constants';
+import { MARKETS, marketArtists } from '../constants';
 import { useMarket } from '../lib/market';
 import MarketSwitch from '../components/MarketSwitch';
 import { Colophon, pickCall, daysUntil } from '../components/Terminal';
@@ -18,32 +17,16 @@ import { useSavedLots } from '../hooks/useSavedLots';
 import ArtistNav from '../components/ArtistNav';
 import { lotSignal, formatEstimate, estimateOnly, confidenceMeter, LiveStamp } from '../components/LotCard';
 import ComparableModal from '../components/ComparableModalLazy';
-// The paper room's two recharts consumers stay OUT of the initial bundle
-// (dynamic, ssr:false, fixed-height fallbacks so the swap can never shift).
+// The record chart (recharts) stays OUT of the initial bundle (dynamic,
+// ssr:false, a fixed-height fallback so the swap can never shift).
 const RecordByYear = dynamic(() => import('../components/RecordByYear'), {
   ssr: false,
-  // 380px = the settled component's real flow height (section pad 30 + head
-  // ~48 + glass panel ~302) — a 300px reserve shifted the paper room ~75px
-  loading: () => <div style={{ height: 380, borderRadius: 12, opacity: 0.4 }} aria-hidden />,
+  loading: () => <div style={{ height: 300, borderRadius: 12, opacity: 0.4 }} aria-hidden />,
 });
-// The market-pulse index line rides the lander's hand-rolled instrument —
-// ssr:false because it measures its container with a ResizeObserver.
-const HeroChart = dynamic(() => import('../preview/terminal/HeroChart'), {
-  ssr: false,
-  loading: () => <div style={{ height: 120 }} aria-hidden />,
-});
-// The CI caliper — the signature instrument for any CI'd claim. Framer m.
-// components: every mount wraps in <LazyMotion features={domAnimation} strict>.
-import { CIBeam } from '../preview/terminal/CIBeam';
-import { useReducedMotion } from '../preview/terminal/hooks';
 import RayEntrance, { RayLoading } from '../components/RayEntrance';
 import FirstPaintIsland, { useFirstPaint, useFirstPaintShown } from '../components/FirstPaint';
 import CloseClock from '../components/CloseClock';
 import CountUp from '../components/CountUp';
-// THE CELL SYSTEM — the shared ElevenLabs cell grammar (cells.tsx +
-// globals.css "THE CELL SYSTEM"): figure cells for the reads room, the
-// forced-color cell classes re-plate the call. Never redefined here.
-import { CellGrid, FigureCell, FigGate, FigReplay, FigPools } from '../components/cells';
 import { closeDayOf, getUpcomingCounts, formatPrice, formatDate, craftTitle, httpsImg, sizedImg, fmtSignedPct, localToday, isOnBlock, trueSaleDay, toneOf } from '../utils';
 import { closeMs as closeAt } from '../lib/house-tz';
 import { dealScore, estUsdBand } from '../lib/comps';
@@ -98,89 +81,17 @@ const median = (nums: number[]): number => medianOr(nums, 0);
 /* ── ROOM 1c · THE STAT STRIP: the system stat cell (.lx-stat), one row.
    Each cell carries an id so the phone can keep the four that answer the
    page's question and drop the two the lanes below repeat. ── */
-interface Dial { id: string; k: string; v: React.ReactNode; sub: React.ReactNode; tone?: 'up' | 'down' }
+interface Dial { id: string; k: string; v: React.ReactNode; sub: React.ReactNode; tone?: 'up' | 'down'; title?: string }
 function DialStrip({ dials }: { dials: Dial[] }) {
   return (
     <div className="lx-stats vd-stats" role="list">
       {dials.map(d => (
-        <div key={d.id} className="lx-stat" role="listitem" data-k={d.id}>
+        <div key={d.id} className="lx-stat" role="listitem" data-k={d.id} title={d.title}>
           <span className="lx-stat-k">{d.k}</span>
           <span className={`lx-stat-v${d.tone === 'up' ? ' is-good' : d.tone === 'down' ? ' is-bad' : ''}`}>{d.v}</span>
           <span className="lx-stat-s">{d.sub}</span>
         </div>
       ))}
-    </div>
-  );
-}
-
-/* ── ROOM 1d · THE MARKET PULSE — the scoped market's index line + the
-   honesty-ladder read beneath it (repeat-sale → hedonic → demand →
-   coverage; the strongest read the data supports, its basis named). ── */
-type PulseRead =
-  | { kind: 'ci'; changePct: number; lo: number; hi: number; label: string }
-  | { kind: 'plain'; text: React.ReactNode };
-
-function MarketPulse({ ray, activeKey, activeLabel, play }: {
-  ray: ReturnType<typeof useRayDataFirst>;
-  activeKey: string;
-  activeLabel: string;
-  play: boolean;
-}) {
-  const reduce = useReducedMotion();
-  const series = ray.market?.markets?.[activeKey]?.index;
-  const read = useMemo<PulseRead | null>(() => {
-    const rs = ray.market?.repeatSale?.[activeKey];
-    const rs1 = rs?.horizons?.['1Y'];
-    if (rs && rs1?.publishable && rs1.changePct != null && rs1.ciLoPct != null && rs1.ciHiPct != null) {
-      return { kind: 'ci', changePct: rs1.changePct, lo: rs1.ciLoPct, hi: rs1.ciHiPct, label: `1Y · repeat-sale · ${(rs.nPairs || 0).toLocaleString()} pairs` };
-    }
-    const hd = ray.market?.hedonic?.[activeKey]?.horizons?.['1Y'];
-    if (hd && hd.changePct != null && hd.ciLoPct != null && hd.ciHiPct != null) {
-      return { kind: 'ci', changePct: hd.changePct, lo: hd.ciLoPct, hi: hd.ciHiPct, label: '1Y · hedonic index' };
-    }
-    const dm = ray.demand?.[activeKey];
-    if (dm?.length) {
-      const last = dm[dm.length - 1];
-      return { kind: 'plain', text: <>demand read <b style={{ color: 'var(--color-fg)' }}>{fmtSignedPct(Math.round(last.value))}</b> vs estimate · {last.date}</> };
-    }
-    const n = ray.market?.markets?.[activeKey]?.n;
-    if (n) return { kind: 'plain', text: <>{n.toLocaleString()} sold {activeLabel} lots read — no publishable index yet</> };
-    return null;
-  }, [ray.market, ray.demand, activeKey, activeLabel]);
-
-  const anchor = useMemo(() => series && series.length >= 4 ? {
-    key: 'idx',
-    label: `${activeLabel} index`,
-    color: 'var(--lw-45, rgba(255, 255, 255, 0.45))',
-    unit: 'count' as const,
-    points: series,
-  } : null, [series, activeLabel]);
-
-  if (!anchor && !read) return null;
-  return (
-    <div className="vd-pulse">
-      <span className="lx-kicker vd-pulse-head">Market pulse</span>
-      {anchor && <HeroChart anchor={anchor} height={120} compact hideTickLabels play={play} />}
-      {read && (
-        <div className="vd-pulse-read">
-          {read.kind === 'ci' ? (
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <span className="vd-pulse-fig" data-tone={toneOf(read.changePct)}>{fmtSignedPct(Math.round(read.changePct))}</span>
-                <span className="vd-pulse-beam">
-                  <LazyMotion features={domAnimation} strict>
-                    <CIBeam lo={read.lo} hi={read.hi} point={read.changePct} dir={read.changePct >= 0 ? 'up' : 'down'} mini play={play && !reduce} />
-                  </LazyMotion>
-                </span>
-                <span className="vd-pulse-sub" style={{ flex: 'none' }}>95% CI {fmtSignedPct(Math.round(read.lo))} to {fmtSignedPct(Math.round(read.hi))}</span>
-              </span>
-              <span className="vd-pulse-sub" style={{ display: 'block', marginTop: 4, whiteSpace: 'normal' }}>{read.label}</span>
-            </span>
-          ) : (
-            <span className="vd-pulse-sub" style={{ whiteSpace: 'normal' }}>{read.text}</span>
-          )}
-        </div>
-      )}
     </div>
   );
 }
@@ -321,8 +232,8 @@ function GapAnnex({ rows, total, measured, validated, receipts, activeKey, play,
           <span className="ray-value-row-thumb" aria-hidden style={{ position: 'relative' }}>
             <span className="vd-thumb-letter">{(makerLineOf(lot).name || craftTitle(lot.title, lot.auctionHouse)).charAt(0)}</span>
             {lot.imageUrl && (
-              <img src={sizedImg(httpsImg(lot.imageUrl), 120)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+              <img src={sizedImg(httpsImg(lot.imageUrl), 240)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }}
                 onError={e => e.currentTarget.remove()} />
             )}
           </span>
@@ -347,11 +258,10 @@ function GapAnnex({ rows, total, measured, validated, receipts, activeKey, play,
               ? <span className="vd-breathe" style={{ color: 'var(--color-fg)', fontWeight: 600 }}><CloseClock iso={lot.saleDateTime} windowHours={24} /></span>
               : formatDate(closeDayOf(lot))}
           </span>
-          {/* mobile stack */}
+          {/* the phone's call and its one line */}
           <span className="vd-lane-mob">
-            <span className="vd-cell-strong" style={{ display: 'block' }}>−{Math.round(g.depth * 100)}% under floor</span>
-            <span style={{ display: 'block' }}>{formatPrice(g.allIn)} all-in proj → floor {formatPrice(g.floor)}</span>
-            <span style={{ display: 'block' }}>closes {formatDate(closeDayOf(lot))}</span>
+            <span className="lx-signal">{Math.round(g.depth * 100)}% under floor</span>
+            <span className="vd-lane-mobline">proj. {formatPrice(g.allIn)} all-in · floor {formatPrice(g.floor)} · closes {shortDate(closeDayOf(lot))}</span>
           </span>
         </div>
         {/* THE EVIDENCE — the row's whole case, interrogated in place */}
@@ -408,7 +318,7 @@ function GapAnnex({ rows, total, measured, validated, receipts, activeKey, play,
     );
   };
   return (
-    <section id="gap" className="rail ray-enter vd-annex vd-room ns-plate vd-sec" style={{ '--enter-delay': '80ms' } as React.CSSProperties}>
+    <section id="gap" className="rail ray-enter vd-annex vd-room vd-sec" style={{ '--enter-delay': '80ms' } as React.CSSProperties}>
       <LaneHead
         name="The Gap"
         count={wireAll.length + formingAll.length}
@@ -492,7 +402,7 @@ function SleepersAnnex({ rows, total, queued, receipts, activeLabel, play, isSav
   if (!rows.length && !total && !queued) return null;
   const rec = receipts?.record?.quiet;
   return (
-    <section id="sleepers" className="rail ray-enter vd-annex vd-room ns-plate vd-sec" style={{ '--enter-delay': '100ms' } as React.CSSProperties}>
+    <section id="sleepers" className="rail ray-enter vd-annex vd-room vd-sec" style={{ '--enter-delay': '100ms' } as React.CSSProperties}>
       <LaneHead
         name="The Sleepers"
         count={rows.length}
@@ -537,8 +447,8 @@ function SleepersAnnex({ rows, total, queued, receipts, activeLabel, play, isSav
                   <span className="ray-value-row-thumb" aria-hidden style={{ position: 'relative' }}>
                     <span className="vd-thumb-letter">{(makerLineOf(lot).name || craftTitle(lot.title, lot.auctionHouse)).charAt(0)}</span>
                     {lot.imageUrl && (
-                      <img src={sizedImg(httpsImg(lot.imageUrl), 120)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
-                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                      <img src={sizedImg(httpsImg(lot.imageUrl), 240)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }}
                         onError={e => e.currentTarget.remove()} />
                     )}
                   </span>
@@ -557,11 +467,10 @@ function SleepersAnnex({ rows, total, queued, receipts, activeLabel, play, isSav
                       ? <span className="vd-breathe" style={{ color: 'var(--color-fg)', fontWeight: 600 }}><CloseClock iso={lot.saleDateTime} windowHours={24} /></span>
                       : formatDate(q.closes)}
                   </span>
-                  {/* phone stack: short lines, so the title keeps the room */}
+                  {/* the phone's figure and its one line */}
                   <span className="vd-lane-mob">
-                    <span className="vd-cell-strong" style={{ display: 'block' }}>{FACE_LABEL.value} {val}</span>
-                    <span style={{ display: 'block' }}>{q.estMid ? `${est} est.` : '0 bids'}</span>
-                    <span style={{ display: 'block' }}>{q.estMid ? '0 bids · ' : ''}{formatDate(q.closes).replace(/, \d{4}$/, '')}</span>
+                    <span className="lx-signal">{FACE_LABEL.value} {val}</span>
+                    <span className="vd-lane-mobline">{q.estMid ? `est. ${est} · ` : ''}0 bids · closes {shortDate(q.closes)}</span>
                   </span>
                 </div>
                 <div className="vd-lane-detail">
@@ -632,59 +541,6 @@ function SleepersAnnex({ rows, total, queued, receipts, activeLabel, play, isSav
   );
 }
 
-/* ── ROOM 3b · WHERE THEY LANDED: the outcome distribution as paired share
-   bars. Each group is normalized to its own n (raw counts would draw the
-   larger group taller in every bin). The head says what is measured and on
-   how many lots, and that this set is wider than the headline record's. ── */
-function OutcomeDistribution({ backtest }: { backtest: Backtest }) {
-  const dist = (backtest as Backtest & { distribution?: { bins: { label: string; flagged: number; unflagged: number }[] } }).distribution;
-  if (!dist?.bins?.length) return null;
-  const fN = dist.bins.reduce((a, b) => a + b.flagged, 0);
-  const uN = dist.bins.reduce((a, b) => a + b.unflagged, 0);
-  if (fN < 500 || uN < 500) return null;
-  const rows = dist.bins.map(b => ({ label: b.label, f: b.flagged / fN, u: b.unflagged / uN }));
-  const max = Math.max(...rows.flatMap(r => [r.f, r.u]));
-  const headN = backtest.flagged.n;
-  return (
-    <section className="rail ray-enter vd-fig">
-      <figure className="lx-figure">
-        <div className="lx-figure-head">
-          <h3 className="lx-h3">Where they landed</h3>
-          <p>
-            The share of each group by result against the estimate midpoint, all-in.
-            Every flag that sold, at every house: n = {fN.toLocaleString()} flagged, {uN.toLocaleString()} unflagged
-            {fN !== headN ? <> (a wider set than the headline record, n = {headN.toLocaleString()}, which counts only houses that also publish what did not sell)</> : null}.
-          </p>
-        </div>
-        <div className="vd-fig-card">
-          <div className="vd-dist" role="group" aria-label="Outcome distribution: flagged vs unflagged share by result bucket">
-            {rows.map(r => (
-              <div key={r.label} className="vd-dist-col">
-                <div className="vd-dist-bars" aria-hidden>
-                  <span className="vd-dist-bar vd-dist-bar-f" style={{ height: `${Math.round((r.f / max) * 100)}%` }} />
-                  <span className="vd-dist-bar vd-dist-bar-u" style={{ height: `${Math.round((r.u / max) * 100)}%` }} />
-                </div>
-                <span className="vd-dist-pcts">
-                  <b>{Math.round(r.f * 100)}%</b> · {Math.round(r.u * 100)}%
-                </span>
-                <span className="vd-dist-label">{r.label}</span>
-              </div>
-            ))}
-          </div>
-          <div className="vd-dist-legend">
-            <span><span className="vd-dist-key vd-dist-bar-f" />flagged</span>
-            <span><span className="vd-dist-key vd-dist-bar-u" />unflagged</span>
-          </div>
-        </div>
-        <p className="lx-figure-cap">
-          The flagged bars sit further right: that is the edge, shown as a spread rather than one median.
-          New closes are added nightly and the whole history is replayed weekly.
-        </p>
-      </figure>
-    </section>
-  );
-}
-
 /* ── THE GAP IN ONE UNIT. A flag is a lot whose comps cleared above its ask;
    every surface on this page prints that as the multiple (comps over ask),
    never "+95%" on one row and "3.5×" on the next. Same cap as
@@ -748,25 +604,26 @@ function DeskCall({ call, saved, onToggleSave, onSeeComps }: {
   const closesToday = dU != null && dU <= 0;
   return (
     <div className="lx-card vd-call">
-      {lot.imageUrl && imgOk && (
-        <span className="vd-call-img">
-          <img src={sizedImg(httpsImg(lot.imageUrl), 480)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
+      <span className="vd-call-img" aria-hidden={!(lot.imageUrl && imgOk) || undefined}>
+        <span className="vd-thumb-letter">{(maker || title).charAt(0)}</span>
+        {lot.imageUrl && imgOk && (
+          <img src={sizedImg(httpsImg(lot.imageUrl), 640)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
             onError={() => setImgOk(false)} />
-        </span>
-      )}
+        )}
+      </span>
       <div className="vd-call-main">
-        <span className="lx-kicker">Today&rsquo;s call · {confidenceMeter(signal!.confidence).word} confidence</span>
+        <span className="lx-kicker vd-call-kicker">Today&rsquo;s call · {confidenceMeter(signal!.confidence).word} confidence</span>
         <h2 className="vd-call-title">
           {maker && !title.toLowerCase().includes(maker.toLowerCase()) ? <>{maker} · </> : null}{title}
         </h2>
-        <p className="vd-call-gap">
+        <p className="vd-call-gap" title="Comparable sales cleared at that multiple of the ask">
           <b>{gapMultiple(Math.round(signal!.pct))}</b>
-          <span>under comps: comparable sales cleared at that multiple of the ask</span>
+          <span>under comps</span>
         </p>
         <dl className="vd-call-facts">
           <div>
-            <dt>Ask</dt>
-            <dd>{lot.estimateLow || lot.estimateHigh ? `${estimateOnly(lot)} est.` : formatEstimate(lot)}</dd>
+            <dt>Estimate</dt>
+            <dd>{lot.estimateLow || lot.estimateHigh ? estimateOnly(lot) : formatEstimate(lot)}</dd>
           </div>
           <div>
             <dt>{FACE_LABEL.comps}</dt>
@@ -777,7 +634,7 @@ function DeskCall({ call, saved, onToggleSave, onSeeComps }: {
             <dd>
               {closesToday
                 ? <>today{lot.saleDateTime && <> · <CloseClock iso={lot.saleDateTime} windowHours={24} /></>}</>
-                : formatDate(day)}
+                : shortDate(day)}
               {lot.auctionHouse ? <> <i>{lot.auctionHouse}</i></> : null}
             </dd>
           </div>
@@ -785,7 +642,7 @@ function DeskCall({ call, saved, onToggleSave, onSeeComps }: {
         <div className="vd-call-ctas">
           <button type="button" className="lx-pill lx-pill--ink" onClick={() => onSeeComps(lot)}>See the comps</button>
           <Link className="lx-pill" href={`/lot?id=${encodeURIComponent(lot.id)}`}>Open the lot</Link>
-          <button type="button" className="lx-chip" data-save-btn aria-pressed={saved} onClick={() => onToggleSave(lot.id, lot)}>
+          <button type="button" className="lx-pill vd-call-save" data-save-btn aria-pressed={saved} onClick={() => onToggleSave(lot.id, lot)}>
             {saved ? 'Saved' : 'Save'}
           </button>
         </div>
@@ -1321,20 +1178,22 @@ function ValueDesk() {
   }, [backtest]);
   const marketName = activeKey === 'all' ? 'all markets' : (MARKETS.find(m => m.key === activeKey)?.label || activeLabel);
 
-  // the stat strip — the flags, their median gap, the two other lanes, the
-  // next hammer, the record, the coverage. A cell with nothing to say in this
-  // scope is left out (never a dash over another scope's count).
+  // the stat strip — the flags, their median gap, the record, the next
+  // hammer, the coverage. A cell with nothing to say in this scope is left
+  // out (never a dash over another scope's count). ONE short line under each
+  // figure; the full basis rides the cell's title.
   const dials = useMemo<Dial[]>(() => {
     const out: Dial[] = [
       {
         id: 'flags',
-        k: activeKey === 'all' ? 'Flags live' : `Flags live in ${marketName}`,
+        k: 'Flags live',
         v: <CountUp to={deals.length} format={v => Math.round(v).toLocaleString()} animate={!fromCache} />,
         sub: hasFlags
-          ? <>of {partial ? '—' : liveLots.length.toLocaleString()} live lots in the book</>
+          ? <>of {partial ? '—' : liveLots.length.toLocaleString()} live</>
           : allDeals.length > 0
-            ? <>{allDeals.length.toLocaleString()} live across all markets</>
-            : <>no lot clears the 1.3× bar today</>,
+            ? <>{allDeals.length.toLocaleString()} elsewhere</>
+            : <>none clears the 1.3× bar</>,
+        title: `Live lots in ${marketName} whose comps median clears the estimate by at least 1.3×`,
       },
     ];
     if (hasFlags) {
@@ -1343,18 +1202,32 @@ function ValueDesk() {
         k: 'Median gap',
         v: gapMultiple(Math.round(summary.medianGap)),
         tone: 'up',
-        sub: 'under comps: the comps median over the ask',
+        sub: 'under comps',
+        title: 'Under comps: the comps median over the ask, the median across the live flags',
       });
     }
-    {
-      const gw = gapRows.filter(r => r.g.shelf === 'wire').length;
-      const gf = gapRows.length - gw;
-      if (gw + gf > 0 || sleeperRows.length > 0 || sleeperQueue > 0) {
+    if (backtest) {
+      // lib/record-lead decides WHETHER this scope has a record (a market
+      // with no replayed flags prints none) and, where the replay published
+      // this market's own median, that scoped figure with its own label
+      const lead = recordLead(backtest as Parameters<typeof recordLead>[0], recordScope(activeKey));
+      if (lead && lead.scope) {
         out.push({
-          id: 'lanes',
-          k: 'The gap · sleepers',
-          v: <>{gw + gf} · {sleeperRows.length}</>,
-          sub: <>{gw} at the wire{gf > 0 ? <> · {gf} forming</> : null} · {sleeperRows.length > 0 ? <>{sleeperRows.length} asleep, closing inside 7 days</> : <>{sleeperQueue} queued</>}</>,
+          id: 'record',
+          k: `The ${marketName} record`,
+          v: fmtSignedPct(lead.pct),
+          tone: lead.pct > 0 ? 'up' : lead.pct < 0 ? 'down' : undefined,
+          sub: <>{lead.sub}</>,
+          title: lead.sub,
+        });
+      } else if (lead && rec) {
+        out.push({
+          id: 'record',
+          k: 'The record',
+          v: ptsText(rec.edge),
+          tone: rec.edge > 0 ? 'up' : rec.edge < 0 ? 'down' : undefined,
+          sub: <>{rec.ham ? 'hammer' : 'all-in'} · n&nbsp;{backtest.flagged.n.toLocaleString()}</>,
+          title: `The edge ${rec.ham ? 'at the hammer' : 'all-in'}: flagged against unflagged lots, median vs estimate · n ${backtest.flagged.n.toLocaleString()}${rec.scope ? ` · ${rec.scope}` : ''}`,
         });
       }
     }
@@ -1374,43 +1247,62 @@ function ValueDesk() {
         sub: nextHammer.auctionHouse,
       });
     }
-    if (backtest) {
-      // lib/record-lead decides WHETHER this scope has a record (a market
-      // with no replayed flags prints none) and, where the replay published
-      // this market's own median, that scoped figure with its own label
-      const lead = recordLead(backtest as Parameters<typeof recordLead>[0], recordScope(activeKey));
-      if (lead && lead.scope) {
-        out.push({
-          id: 'record',
-          k: `The ${marketName} record`,
-          v: fmtSignedPct(lead.pct),
-          tone: lead.pct > 0 ? 'up' : lead.pct < 0 ? 'down' : undefined,
-          sub: <>{lead.sub}</>,
-        });
-      } else if (lead && rec) {
-        out.push({
-          id: 'record',
-          k: 'The record',
-          v: ptsText(rec.edge),
-          tone: rec.edge > 0 ? 'up' : rec.edge < 0 ? 'down' : undefined,
-          sub: <>{rec.ham ? 'at the hammer' : 'all-in'}, flagged vs unflagged · n&nbsp;{backtest.flagged.n.toLocaleString()}{rec.scope ? <> · {rec.scope}</> : null}</>,
-        });
-      }
-    }
     if (coverage) {
       out.push({
         id: 'coverage',
         k: 'Coverage',
         v: <CountUp to={coverage} format={v => compactCount(Math.round(v))} animate={!fromCache} />,
-        sub: <>sold {activeLabel} lots read</>,
+        sub: <>sold lots read</>,
+        title: `Sold ${activeLabel} lots the engine has read`,
       });
     }
     return out;
-  }, [deals.length, hasFlags, allDeals.length, liveLots.length, summary.medianGap, nextHammer, backtest, rec, coverage, activeKey, activeLabel, marketName, fromCache, gapRows, sleeperRows.length, sleeperQueue, partial]);
+  }, [deals.length, hasFlags, allDeals.length, liveLots.length, summary.medianGap, nextHammer, backtest, rec, coverage, activeKey, activeLabel, marketName, fromCache, partial]);
 
-  // ONE FLAG ROW (the scoped board's and the all-markets fallback's). The
-  // gap leads: one unit (the multiple), with its words. ONE LOT, ONE NUMBER
-  // (r8): the comps figure is lib/lot-face's — the modal's, the lot page's.
+  // ── THE LANES AS TABS: one board, three lanes (the Flags; the Gap and the
+  // Sleepers when they have anything to say in this scope). /value#gap and
+  // /value#sleepers open their lane.
+  const [lane, setLane] = useState<'flags' | 'gap' | 'sleepers'>('flags');
+  useEffect(() => {
+    const h = window.location.hash.slice(1);
+    if (h === 'gap' || h === 'sleepers') setLane(h);
+  }, []);
+  const gapAvail = !partial && (gapRows.length > 0 || gapPool.length > 0);
+  const slpAvail = sleeperRows.length > 0 || sleeperQueue > 0;
+  const laneShown = lane === 'gap' && gapAvail ? 'gap' : lane === 'sleepers' && slpAvail ? 'sleepers' : 'flags';
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  // the closing-window chips' counts: the flags that pass every OTHER filter, per window
+  const winCounts = useMemo(() => {
+    const opts = { prevVisitDay, baselines };
+    const base: TriageFilters = { ...triage, win: null };
+    const out: Record<string, number> = { all: 0 };
+    for (const w of WINDOWS) out[w.key] = 0;
+    for (const d of deals) {
+      if (!passesTriage(d.lot, base, opts)) continue;
+      out.all++;
+      for (const w of WINDOWS) if (passesTriage(d.lot, { ...base, win: w.key }, opts)) out[w.key]++;
+    }
+    return out;
+  }, [deals, triage, prevVisitDay, baselines]);
+  // the filters behind the "Filters" chip (everything but the closing window)
+  const moreFilters = (triage.cat ? 1 : 0) + (triage.house ? 1 : 0) + (triage.minUsd || triage.maxUsd ? 1 : 0) + (triage.newOnly ? 1 : 0) + triage.fx.length;
+  // "Closing next" reads as an agenda: today, this week, later
+  const closeGroupOf = (lot: AuctionLot): 'today' | 'week' | 'later' => {
+    const dU = daysUntil(trueSaleDay(lot) || lot.saleDate);
+    return dU == null || dU > 7 ? 'later' : dU <= 0 ? 'today' : 'week';
+  };
+  const closeGroupN = useMemo(() => {
+    const n = { today: 0, week: 0, later: 0 };
+    for (const d of boardDeals) n[closeGroupOf(d.lot)]++;
+    return n;
+  }, [boardDeals]);
+  const GROUP_WORDS = { today: 'Closing today', week: 'This week', later: 'Later' } as const;
+
+  // ONE FLAG CELL (the scoped board's and the all-markets fallback's): the
+  // photo on a plate, the title, the green call in words, the estimate
+  // against the comps, the close. ONE LOT, ONE NUMBER (r8): the comps figure
+  // is lib/lot-face's — the modal's, the lot page's.
   const flagRow = (d: (typeof deals)[number], i: number) => {
     const conf = d.lot.value?.signal ? null : (d.lot.signal?.confidence ?? d.signal?.confidence);
     const face = lotFace(d.lot);
@@ -1425,8 +1317,16 @@ function ValueDesk() {
     const ms = iso ? Date.parse(iso) - Date.now() : null;
     const clock = iso && ms != null && ms > 0 && ms < 24 * 3600e3;
     const estText = (d.lot.estimateLow || d.lot.estimateHigh) ? `est. ${estimateOnly(d.lot)}` : formatEstimate(d.lot);
+    const group = sortMode === 'closing' && !crossMode ? closeGroupOf(d.lot) : null;
+    const prevGroup = group && i > 0 ? closeGroupOf(boardDeals[i - 1].lot) : null;
     return (
-      <div key={d.lot.id} className="ray-value-rowwrap ray-enter-card" data-flip-id={d.lot.id}
+      <React.Fragment key={d.lot.id}>
+      {group && group !== prevGroup && (
+        <div className="vd-group" role="presentation">
+          <span>{GROUP_WORDS[group]}</span><i>{closeGroupN[group].toLocaleString()}</i>
+        </div>
+      )}
+      <div className="ray-value-rowwrap ray-enter-card" data-flip-id={d.lot.id}
         style={{ '--enter-delay': `${Math.min(i, 8) * 40}ms` } as React.CSSProperties}>
         <button
           type="button"
@@ -1435,22 +1335,23 @@ function ValueDesk() {
           onClick={() => setModalLot(d.lot)}
           aria-haspopup="dialog"
         >
-          {/* Thumbnail — monogram plate always behind, photo overlays;
+          {/* The plate — a quiet monogram always behind, the photo over it;
               on a hotlink-block the plate shows through, never a gap */}
           <span className="ray-value-row-thumb" aria-hidden="true" style={{ position: 'relative' }}>
             <span className="vd-thumb-letter">{(maker || title).charAt(0)}</span>
             {d.lot.imageUrl && (
-              <img src={sizedImg(httpsImg(d.lot.imageUrl), 120)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+              <img src={sizedImg(httpsImg(d.lot.imageUrl), 240)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }}
                 onError={e => e.currentTarget.remove()} />
             )}
           </span>
           <span className="vd-row-main">
+            {/* desktop: the maker in ink, the work under it; a lot with no maker leads with the work, its label under it */}
             <span className="ray-value-row-maker" style={{ display: 'block' }}>
-              {maker}
-              <LabelSuffix lot={d.lot} />
+              {maker || title}
+              {maker ? <LabelSuffix lot={d.lot} /> : null}
             </span>
-            <span className="ray-value-row-title" style={{ display: 'block' }}>{title}</span>
+            <span className="ray-value-row-title" style={{ display: 'block' }}>{maker ? title : (labelLineOf(d.lot) || d.lot.auctionHouse)}</span>
             {/* the phone's title: the work, led by its maker where the title does not name them */}
             <span className="vd-row-mobtitle">
               {maker && !title.toLowerCase().includes(maker.toLowerCase()) ? `${maker} · ` : ''}{title}
@@ -1459,17 +1360,22 @@ function ValueDesk() {
             {myMaxOf(d.lot.id) != null && (
               <span className="vd-row-max">{myMaxText(d.lot, myMaxOf(d.lot.id))}</span>
             )}
-            {/* the phone's one line: the gap in words, the estimate, the close */}
+            {/* the phone's one line of meta: the estimate against the comps */}
             <span className="vd-row-mobline">
-              <b>{gap} under comps</b> · {estText} ·{' '}
-              {today
-                ? <>closes {iso && new Date(iso).getHours() >= 17 ? 'tonight' : 'today'}</>
-                : <>{past ? 'hammered' : 'closes'} {shortDate(day)}</>}
+              {estText}{face.comps ? <> · comps {face.comps.text}</> : null}
+            </span>
+            {/* the phone's foot: the call as a green chip, the close on the right */}
+            <span className="vd-row-mobfoot">
+              <span className="lx-signal is-good">{gap} under comps</span>
+              <span className="vd-row-mobclose" data-soon={today || undefined}>
+                {today
+                  ? <>closes {iso && new Date(iso).getHours() >= 17 ? 'tonight' : 'today'}</>
+                  : <>{past ? 'hammered' : 'closes'} {shortDate(day)}</>}
+              </span>
             </span>
           </span>
-          <span className="ray-value-cell ray-value-cell-num vd-gapcell">
-            <b>{gap}</b>
-            <i>under comps</i>
+          <span className="ray-value-cell vd-gapcell">
+            <span className="lx-signal is-good">{gap} under comps</span>
           </span>
           <span className="ray-value-cell ray-value-cell-num ray-value-cell-est">{estimateOnly(d.lot)}</span>
           <span className="ray-value-cell ray-value-cell-num">
@@ -1488,7 +1394,7 @@ function ValueDesk() {
             <b>
               {clock
                 ? <span className="vd-breathe"><CloseClock iso={iso!} windowHours={24} /></span>
-                : formatDate(day)}
+                : shortDate(day)}
             </b>
             <i>{d.lot.auctionHouse}</i>
           </span>
@@ -1511,15 +1417,21 @@ function ValueDesk() {
           aria-pressed={isSaved(d.lot.id)}
         >
           <span className="ray-value-save-glyph">
-            <svg width="10" height="12" viewBox="0 0 12 14" fill="none" aria-hidden="true">
-              <path d="M1 1.5C1 1.22386 1.22386 1 1.5 1H10.5C10.7761 1 11 1.22386 11 1.5V12.5C11 12.6894 10.8862 12.8625 10.7096 12.9472C10.533 13.0319 10.3239 13.0136 10.1646 12.8994L6 9.91421L1.83541 12.8994C1.67614 13.0136 1.46698 13.0319 1.29037 12.9472C1.11377 12.8625 1 12.6894 1 12.5V1.5Z"
-                fill={isSaved(d.lot.id) ? 'var(--color-bg)' : 'var(--color-text-faint)'} />
+            <svg width="11" height="13" viewBox="0 0 12 14" fill="none" aria-hidden="true">
+              <path d="M1.6 1.6h8.8v10.6L6 9.1l-4.4 3.1V1.6Z"
+                stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round"
+                fill={isSaved(d.lot.id) ? 'currentColor' : 'none'} />
             </svg>
           </span>
         </button>
       </div>
+      </React.Fragment>
     );
   };
+
+  const orderWords = crossMode || sortMode === 'priority'
+    ? 'what matters most: size, measured edge, evidence, closing time'
+    : sortMode === 'odds' ? 'calibrated odds; the deepest gap breaks ties' : 'the soonest hammer';
 
   // the desk's first screen — what replaces the loading line (and, at
   // build, the one thing a first-paint step prints)
@@ -1527,45 +1439,31 @@ function ValueDesk() {
         <RayEntrance animate={!fromCache}>
           <div className="rail ray-enter" style={{ paddingTop: 'var(--space-4)' }}><MarketSwitch compact /></div>
 
-
-          {/* ════ ROOM 1 · THE FIRST SCREEN: one statement, one line, the stat
-              strip. (The line no longer repeats the strip's first two cells.) ════ */}
+          {/* ════ THE HEADER: the title, one line, the key figures. ════ */}
           <section id="desk" className="rail ray-enter vd-room vd-top">
-            <div className="vd-cockpit">
-              <div className="vd-cockpit-main">
-                <h1 className="lx-h1 vd-h1">
-                  {hasFlags
-                    ? <>Priced under where the {activeLabel === 'collectible' ? 'market' : `${activeLabel} market`} clears.</>
-                    : <>No {activeLabel === 'collectible' ? 'lot' : `${activeLabel} lot`.replace(/^watches lot$/, 'watch').replace(/^sports lot$/, 'sports lot')} clears the bar today.</>}
-                </h1>
+            <div className="vd-head">
+              <div className="vd-head-words">
+                <h1 className="lx-h1 vd-h1">The value desk</h1>
                 <p className="lx-lede vd-lede">
                   {hasFlags
-                    ? <>
-                        Live lots whose comparable sales cleared well above the ask.{' '}
-                        {formatPrice(summary.totalEst)} at estimate across {summary.artists} {summary.artists === 1 ? 'maker' : 'makers'}
-                        {summary.soonest && <>, first hammer {formatDate(trueSaleDay(summary.soonest.lot))}</>}.
-                      </>
-                    : partial
-                      ? <>The engine abstains rather than force a thin call.</>
-                      : <>
-                          The engine abstains rather than force a thin call:{' '}
-                          {appraisedCount > 0
-                            ? <>{appraisedCount.toLocaleString()} live lots read here, none flagged</>
-                            : <>{liveLots.length.toLocaleString()} live lots here, none read yet</>}
-                          {nextHammer && <>, next hammer {formatDate(trueSaleDay(nextHammer))}</>}.
-                        </>}
+                    ? <>Live lots priced under where the {activeLabel === 'collectible' ? 'market' : `${activeLabel} market`} clears.</>
+                    : crossMode
+                      ? <>No {marketName} flags today. Showing the {allDeals.length.toLocaleString()} live across all markets.</>
+                      : partial
+                        ? <>The engine abstains rather than force a thin call.</>
+                        : <>
+                            No {activeLabel === 'collectible' ? 'lot' : `${activeLabel} lot`} clears the bar today:{' '}
+                            {appraisedCount > 0
+                              ? <>{appraisedCount.toLocaleString()} live lots read, none flagged</>
+                              : <>{liveLots.length.toLocaleString()} live lots here, none read yet</>}
+                            {nextHammer && <>, next hammer {shortDate(trueSaleDay(nextHammer))}</>}.
+                          </>}
                 </p>
               </div>
-              <div className="vd-cockpit-pulse">
-                <MarketPulse ray={ray} activeKey={activeKey} activeLabel={activeLabel} play={!fromCache} />
-              </div>
-              <div className="vd-dials-wrap">
-                <DialStrip dials={dials} />
-              </div>
+              <DialStrip dials={dials} />
             </div>
           </section>
 
-          {/* ════ ROOM 2 · THE BOARD ════ */}
           {/* phase-2 failed: the ledger stands on the precomputed stamps —
               say what's missing instead of blanking the page */}
           {fullError && (
@@ -1576,78 +1474,127 @@ function ValueDesk() {
             </div>
           )}
 
-          {/* the triage row leads the lanes (Oct 9 r6): it narrows the call,
-              the Flags, the Gap and the Sleepers — so it sits above all four,
-              on the phone's first screen instead of four screens down */}
-          <div id="narrow" className="rail ray-enter vd-room vd-narrow">
-            <TriageBar
-              lots={flagLots}
-              cats={activeKey === 'all' ? undefined : MARKET_CATS[activeKey]}
-              filters={triage}
-              onChange={setTriage}
-              prevVisitDay={prevVisitDay}
-              baselines={baselines}
-              shown={dealsView.length}
-              total={deals.length}
-              label="Narrow the lanes"
-            />
-          </div>
-
-          {/* TODAY'S CALL, compact (DeskCall): pickCall's lot, lot-face's
-              figures; the ledger sits behind "See the comps" */}
-          {callShown && call && (
-            <section id="call" className="rail ray-enter vd-room vd-callsec" style={{ '--enter-delay': '40ms' } as React.CSSProperties}>
-              <DeskCall
-                key={call.lot.id}
-                call={call}
-                saved={isSaved(call.lot.id)}
-                onToggleSave={toggle}
-                onSeeComps={l => setModalLot(l)}
-              />
-            </section>
+          {/* ════ THE BOARD: the lanes as tabs, one sticky chip row (the closing
+              window, the order, the filters), then the lots. ════ */}
+          <div className="vd-desk">
+          {(gapAvail || slpAvail) && (
+            <div className="rail ray-enter vd-tabs-wrap">
+              <div className="lx-tabs" role="tablist" aria-label="Lanes">
+                <button type="button" role="tab" className="lx-tab" aria-selected={laneShown === 'flags'} onClick={() => setLane('flags')}>
+                  Flags <i>{(crossMode ? allDeals.length : dealsView.length).toLocaleString()}</i>
+                </button>
+                {gapAvail && (
+                  <button type="button" role="tab" className="lx-tab" aria-selected={laneShown === 'gap'} onClick={() => setLane('gap')}>
+                    The Gap <i>{gapRowsView.length.toLocaleString()}</i>
+                  </button>
+                )}
+                {slpAvail && (
+                  <button type="button" role="tab" className="lx-tab" aria-selected={laneShown === 'sleepers'} onClick={() => setLane('sleepers')}>
+                    Sleepers <i>{sleeperRowsView.length.toLocaleString()}</i>
+                  </button>
+                )}
+              </div>
+            </div>
           )}
 
-          <section id="flags" className="ray-value-section rail vd-room vd-flags">
-            <div className="ray-enter">
-              <LaneHead
-                name={crossMode ? 'The Flags, all markets' : 'The Flags'}
-                count={crossMode ? allDeals.length : dealsView.length}
-                play={!fromCache}
-                tag={crossMode
-                  ? <>Live lots priced under their comps, in every market. Ordered by what matters most: size, measured edge, evidence, closing time.</>
-                  : sortMode === 'priority'
-                    ? <>Live lots priced under their comps. Ordered by what matters most: size, measured edge, evidence, closing time.</>
-                    : sortMode === 'odds'
-                      ? <>Live lots priced under their comps. Ordered by calibrated odds; the deepest gap breaks ties.</>
-                      : <>Live lots priced under their comps. Ordered by the soonest hammer.</>}
-                help={
-                  <>Each row is a live lot whose <Term k="comps">comps median</Term> clears its
-                  estimate by at least 1.3×; the gap is that multiple. <Term k="odds">Odds</Term> are the share of
-                  historical calls at that ratio which beat the high estimate. Click a row for the full comps case;
-                  j/k walk the rows, s saves.</>
-                }
-                right={crossMode ? undefined : (
-                  <span className="vd-sort" role="group" aria-label="Board order">
-                    <button type="button" className="lx-chip" aria-pressed={sortMode === 'priority'} onClick={() => setSortMode('priority')}>Matters most</button>
-                    <button type="button" className="lx-chip" aria-pressed={sortMode === 'odds'} onClick={() => setSortMode('odds')}>Odds</button>
-                    <button type="button" className="lx-chip" aria-pressed={sortMode === 'closing'} onClick={() => setSortMode('closing')}>Closing next</button>
+          {!crossMode && hasFlags && (
+            <div id="narrow" className="vd-bar vd-room">
+              <div className="rail vd-bar-in">
+                <div className="vd-chips">
+                  <span className="vd-chipgroup" role="group" aria-label="Closing window">
+                    <button type="button" className="lx-chip" aria-pressed={!triage.win} onClick={() => setTriage(t => ({ ...t, win: null }))}>
+                      All{laneShown === 'flags' ? <> <i>{winCounts.all.toLocaleString()}</i></> : null}
+                    </button>
+                    {WINDOWS.map(w => (
+                      <button key={w.key} type="button" className="lx-chip" aria-pressed={triage.win === w.key}
+                        onClick={() => setTriage(t => ({ ...t, win: t.win === w.key ? null : w.key }))}>
+                        <span className="vd-w-long">{w.label}</span><span className="vd-w-short">{w.key === '48h' ? '48h' : w.key === 'week' ? 'Week' : w.label}</span>{laneShown === 'flags' ? <> <i>{(winCounts[w.key] ?? 0).toLocaleString()}</i></> : null}
+                      </button>
+                    ))}
                   </span>
-                )}
+                  <span className="vd-chips-sep" aria-hidden="true" />
+                  {laneShown === 'flags' && (
+                    <>
+                      <span className="vd-sort vd-chipgroup" role="group" aria-label="Board order">
+                        <button type="button" className="lx-chip" aria-pressed={sortMode === 'priority'} onClick={() => setSortMode('priority')}>Matters most</button>
+                        <button type="button" className="lx-chip" aria-pressed={sortMode === 'odds'} onClick={() => setSortMode('odds')}>Odds</button>
+                        <button type="button" className="lx-chip" aria-pressed={sortMode === 'closing'} onClick={() => setSortMode('closing')}>Closing next</button>
+                      </span>
+                      <select className="lx-chip vd-sortsel" aria-label="Board order" value={sortMode}
+                        onChange={e => setSortMode(e.target.value as BoardOrder)}>
+                        <option value="priority">Sort: matters most</option>
+                        <option value="odds">Sort: odds</option>
+                        <option value="closing">Sort: closing next</option>
+                      </select>
+                    </>
+                  )}
+                  <button type="button" className="lx-chip vd-filterbtn" aria-expanded={filtersOpen} data-on={moreFilters > 0 || undefined}
+                    onClick={() => setFiltersOpen(v => !v)}>
+                    Filters{moreFilters > 0 ? <i>{moreFilters}</i> : null}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          {!crossMode && hasFlags && filtersOpen && (
+            <div className="rail vd-filters">
+              <TriageBar
+                lots={flagLots}
+                cats={activeKey === 'all' ? undefined : MARKET_CATS[activeKey]}
+                filters={triage}
+                onChange={setTriage}
+                prevVisitDay={prevVisitDay}
+                baselines={baselines}
+                shown={dealsView.length}
+                total={deals.length}
+                label="Narrow the lanes"
               />
             </div>
-            {crossMode && (
-              <div className="vd-cross ray-enter">
-                <p className="lx-note">No flags in {marketName} today. These are the {allDeals.length.toLocaleString()} live across all markets.</p>
-                {/* /value bare resolves to the STORED market, so the switch
-                    goes through setMarket (pushStates the bare path, flips storage) */}
-                <button type="button" className="lx-pill lx-pill--sm" onClick={() => setMarket('all')}>Switch to all markets</button>
+          )}
+
+          {laneShown === 'flags' && (
+          <section id="flags" className="ray-value-section rail vd-room vd-flags">
+            {/* TODAY'S CALL — the first, larger card (DeskCall): pickCall's
+                lot, lot-face's figures; the ledger sits behind "See the comps" */}
+            {callShown && call && (
+              <div id="call" className="ray-enter vd-room vd-callsec" style={{ '--enter-delay': '40ms' } as React.CSSProperties}>
+                <DeskCall
+                  key={call.lot.id}
+                  call={call}
+                  saved={isSaved(call.lot.id)}
+                  onToggleSave={toggle}
+                  onSeeComps={l => setModalLot(l)}
+                />
               </div>
             )}
-            <div ref={boardRef} className="glass glass-quiet ray-enter vd-board" style={{ overflow: 'clip' }}>
+
+            {(hasFlags || crossMode) && boardDeals.length > 0 && (
+              <div className="vd-board-head ray-enter">
+                <p>
+                  <b>{boardDeals.length.toLocaleString()}</b> {callShown ? 'more ' : ''}{boardDeals.length === 1 ? 'flag' : 'flags'}{crossMode ? ', all markets' : ''}
+                  {isTriageActive(triage) && !crossMode ? <> of {deals.length.toLocaleString()}</> : null}
+                  <span className="vd-board-order"> · by {orderWords}</span>
+                </p>
+                {/* /value bare resolves to the STORED market, so the switch
+                    goes through setMarket (pushStates the bare path, flips storage) */}
+                {crossMode
+                  ? <button type="button" className="vd-helpbtn" onClick={() => setMarket('all')}>Switch to all markets</button>
+                  : <button type="button" className="vd-helpbtn" aria-expanded={helpOpen} onClick={() => setHelpOpen(v => !v)}>How to read</button>}
+              </div>
+            )}
+            {helpOpen && (
+              <div className="lx-note vd-lane-help">
+                Each row is a live lot whose <Term k="comps">comps median</Term> clears its
+                estimate by at least 1.3×; the gap is that multiple. <Term k="odds">Odds</Term> are the share of
+                historical calls at that ratio which beat the high estimate. Tap a row for the full comps case;
+                j/k walk the rows, s saves.
+              </div>
+            )}
+            <div ref={boardRef} className="ray-enter vd-board">
               <div className="ray-value-head" aria-hidden="true">
                 <span />
                 <span className="kicker">Lot</span>
-                <span className="kicker" style={{ textAlign: 'right' }}>Gap</span>
+                <span className="kicker">The call</span>
                 <span className="kicker" style={{ textAlign: 'right' }}>Estimate</span>
                 <span className="kicker" style={{ textAlign: 'right' }}>Comps median</span>
                 <span className="kicker" style={{ textAlign: 'right' }}>Odds{uniformOdds != null && <> {uniformOdds}%</>}</span>
@@ -1702,279 +1649,205 @@ function ValueDesk() {
             {boardDeals.length > shown && (
               <div className="ray-enter vd-more">
                 <button type="button" className="lx-pill" onClick={() => setShown(s => s + ROWS_PAGE)}>
-                  Show {Math.min(ROWS_PAGE, boardDeals.length - shown)} more of {(boardDeals.length - shown).toLocaleString()}
+                  Show {Math.min(ROWS_PAGE, boardDeals.length - shown)} more
+                  <i>{shown.toLocaleString()} of {boardDeals.length.toLocaleString()}</i>
                 </button>
               </div>
             )}
           </section>
+          )}
 
-          {/* ── ROOM 2c · THE GAP ── (its measurable inventory counts the whole
-              live book: the lane waits for it) */}
-          {!partial && <GapAnnex rows={gapRowsView} total={gapRows.length} measured={gapMeasured} validated={gapValidated} receipts={receipts} activeKey={activeKey} play={!ray.fromCache} isSaved={isSaved} onToggleSave={toggle} />}
+          {/* ── THE GAP ── (its measurable inventory counts the whole live
+              book: the lane waits for it) */}
+          {laneShown === 'gap' && <GapAnnex rows={gapRowsView} total={gapRows.length} measured={gapMeasured} validated={gapValidated} receipts={receipts} activeKey={activeKey} play={!ray.fromCache} isSaved={isSaved} onToggleSave={toggle} />}
 
-          {/* ── ROOM 2d · THE SLEEPERS ── */}
-          <SleepersAnnex rows={sleeperRowsView} total={sleeperRows.length} queued={sleeperQueue} receipts={receipts} activeLabel={activeLabel} play={!fromCache} isSaved={isSaved} onToggleSave={toggle} />
+          {/* ── THE SLEEPERS ── */}
+          {laneShown === 'sleepers' && <SleepersAnnex rows={sleeperRowsView} total={sleeperRows.length} queued={sleeperQueue} receipts={receipts} activeLabel={activeLabel} play={!fromCache} isSaved={isSaved} onToggleSave={toggle} />}
+
+          </div>
 
           {partial && <RayLoading />}
           {!partial && (<>
-          {/* ════ HOW THE DESK READS (Oct 9 r6: after the lanes — the explainer
-              no longer stands between a reader and the board) — the cell grammar: split
-              head (quiet kicker, light headline) over three patent-figure
-              cells, one per lane. Copy states each lane's real gates
-              (pickCall/comps ladder, lanes.ts) in the lanes' own words. No
-              thresholds invented, no new signal labels. ════ */}
-          <section id="reads" className="rail ray-enter vd-room ns-plate vd-reads vd-sec" style={{ '--enter-delay': '20ms' } as React.CSSProperties}>
-            <div className="ns-split">
-              <div>
-                <span className="lx-kicker">Three lanes, one question each</span>
-                <h2 className="lx-h2">How the desk reads</h2>
-              </div>
-              <p>
-                Every claim on this desk belongs to one lane. Each lane asks one question,
-                prints one statistic, and keeps its own record — the Flags on the certified
-                replay, the Gap and the Sleepers accruing theirs on the forward tape. When
-                the data runs thin, a lane abstains out loud.
-              </p>
-            </div>
-            <CellGrid min={250} className="vd-reads-grid">
-              <FigureCell
-                figure={<FigGate />}
-                label="The Flags"
-                body={<>Live lots whose comps median clears the estimate by at least 1.3&times; —
-                  ranked by calibrated odds, confidence-gated, and the engine abstains rather
-                  than print a thin call.</>}
-              />
-              <FigureCell
-                figure={<FigReplay />}
-                label="The Gap"
-                body={<>No-estimate lots where the projected close sits at least 25% under the
-                  value floor — the live bid times its room&rsquo;s close multiple, measured
-                  nightly on bids that went on to sell.</>}
-              />
-              <FigureCell
-                figure={<FigPools />}
-                label="The Sleepers"
-                body={<>Verified-fair lots with no printed bid yet, closing inside seven days —
-                  fairness measured against the engine&rsquo;s own appraisal, never inferred
-                  from a missing signal.</>}
-              />
-            </CellGrid>
-          </section>
-
-          {/* ════ ROOM 3 · THE RECORD ════
+          {/* ════ THE RECORD, ONE BAND ════
               ONE lead figure (`rec`, above): the edge at the hammer, with its
               n, the markets it covers and the years. All-in is the labelled
-              secondary. Each chart's head says the set it draws (the charts
-              cover every flag that sold; the lead counts only houses that
-              also publish what did not sell). */}
+              secondary. One chart (its caption says the set it draws). The
+              graded flags, the settled calls and the fine print sit behind
+              three disclosures. */}
           {backtest && rec && (
-            <div id="record" className="ray-band vd-room vd-record">
+            <div id="record" className="vd-room vd-record">
               <section className="rail ray-enter" style={{ '--enter-delay': '60ms' } as React.CSSProperties}>
-                <div className="lx-sec-head">
-                  <div>
+                <div className="vd-record-grid">
+                  <div className="vd-record-lead">
                     <h2 className="lx-h2">The record</h2>
-                    <p className="lx-sec-note">
-                      Every flag replayed against what its lot went on to do, beside the unflagged lots in the same replay
-                      {rec.scope ? <> · {rec.scope}</> : null}.
-                    </p>
+                    <div className="lx-stat lx-stat--lead">
+                      <span className={`lx-stat-v${rec.edge > 0 ? ' is-good' : rec.edge < 0 ? ' is-bad' : ''}`}>{ptsText(rec.edge)}</span>
+                      <span className="lx-stat-k">the edge {rec.ham ? 'at the hammer' : 'all-in'}, flagged over unflagged lots</span>
+                      <span className="lx-stat-s">
+                        n&nbsp;=&nbsp;{backtest.flagged.n.toLocaleString()} flags{rec.scope ? <> · {rec.scope}</> : null}
+                      </span>
+                    </div>
+                    <div className="vd-record-pair">
+                      {rec.ham && (
+                        <div className="lx-stat" title={`Buyer's premium included: flagged ${fmtSignedPct(backtest.flagged.medianPerfPct)}, unflagged ${fmtSignedPct(backtest.unflagged.medianPerfPct)}`}>
+                          <span className="lx-stat-v">{ptsText(rec.allInEdge)}</span>
+                          <span className="lx-stat-k">the edge all-in</span>
+                        </div>
+                      )}
+                      <div className="lx-stat" title={backtest.flagged.hammerBeatPct != null ? 'Of flagged lots, at the hammer' : 'Of flagged lots, all-in'}>
+                        <span className="lx-stat-v">{Math.round(backtest.flagged.hammerBeatPct ?? backtest.flagged.beatHighPct)}%</span>
+                        <span className="lx-stat-k">beat the high estimate · {backtest.unflagged.hammerBeatPct ?? backtest.unflagged.beatHighPct}% unflagged</span>
+                      </div>
+                    </div>
+                    <Link href="/receipts" className="lx-pill lx-pill--ink vd-record-cta">See the full record</Link>
                   </div>
-                  <Link href="/receipts" className="lx-pill lx-pill--sm">The full record</Link>
+                  <div className="vd-record-chart">
+                    <RecordByYear backtest={backtest} compact />
+                  </div>
                 </div>
-                <div className="lx-stats vd-record-stats">
-                  <div className="lx-stat lx-stat--lead">
-                    <span className="lx-stat-k">The edge {rec.ham ? 'at the hammer' : 'all-in'}</span>
-                    <span className={`lx-stat-v${rec.edge > 0 ? ' is-good' : rec.edge < 0 ? ' is-bad' : ''}`}>{ptsText(rec.edge)}</span>
-                    <span className="lx-stat-s">
-                      flagged {fmtSignedPct(rec.f)} against unflagged {fmtSignedPct(rec.u)}, median {rec.ham ? 'hammer' : 'all-in price'} vs estimate
-                      · n&nbsp;=&nbsp;{backtest.flagged.n.toLocaleString()} flagged, {backtest.unflagged.n.toLocaleString()} unflagged
-                      {rec.scope ? <> · {rec.scope}</> : null}
-                    </span>
-                  </div>
-                  {rec.ham && (
-                    <div className="lx-stat">
-                      <span className="lx-stat-k">The edge all-in</span>
-                      <span className="lx-stat-v">{ptsText(rec.allInEdge)}</span>
-                      <span className="lx-stat-s">buyer&rsquo;s premium included: flagged {fmtSignedPct(backtest.flagged.medianPerfPct)}, unflagged {fmtSignedPct(backtest.unflagged.medianPerfPct)}</span>
-                    </div>
+
+                <div className="vd-discs">
+                  {flagGraded && flagGraded.rows.length > 0 && (
+                    <details id="graded" className="vd-disc">
+                      <summary>
+                        <span>The last {flagGraded.days} days</span>
+                        <i>{flagGraded.hits} of {flagGraded.n} {flagGraded.n === 1 ? 'flag' : 'flags'} beat the high estimate</i>
+                      </summary>
+                      <div className="vd-disc-in">
+                        {flagGraded.rows.map(r => {
+                          const delta = r.ham > 0 && r.top > 0 ? Math.round((r.ham / r.top - 1) * 100) : null;
+                          return (
+                            <Link key={r.id} href={`/lot/${encodeURIComponent(r.id)}`} className="vd-tape-row">
+                              <span style={{ minWidth: 0 }}>
+                                <span className="vd-tape-title">{r.t ? craftTitle(r.t) : r.id}</span>
+                                <span className="vd-tape-maker">
+                                  {r.ham > 0 ? <>hammer {fmtFace(r.ham)}</> : <>bought in</>} · high estimate {fmtFace(r.top)}{r.sd ? ` · ${shortDate(r.sd)}` : ''}
+                                </span>
+                              </span>
+                              <span className={`lx-signal ${r.hit ? 'is-good' : 'is-bad'}`}>
+                                {r.ham > 0 && delta != null ? fmtSignedPct(delta) : 'missed'}
+                              </span>
+                            </Link>
+                          );
+                        })}
+                        <p className="lx-figure-cap">
+                          {flagGraded.n > flagGraded.rows.length ? <>The {flagGraded.rows.length} newest of {flagGraded.n} graded. </> : null}Hammer basis, graded on the last value served before the sale. The high estimate is the house-adjusted top the odds are fit to. A bought-in lot is a miss.
+                        </p>
+                      </div>
+                    </details>
                   )}
-                  <div className="lx-stat">
-                    <span className="lx-stat-k">Beat the high estimate</span>
-                    <span className="lx-stat-v">{Math.round(backtest.flagged.hammerBeatPct ?? backtest.flagged.beatHighPct)}%</span>
-                    <span className="lx-stat-s">
-                      {backtest.flagged.hammerBeatPct != null
-                        ? <>of flagged lots, at the hammer · {backtest.unflagged.hammerBeatPct ?? backtest.unflagged.beatHighPct}% of unflagged</>
-                        : <>of flagged lots, all-in · {backtest.unflagged.beatHighPct}% of unflagged</>}
-                    </span>
-                  </div>
-                  {backtest.flagged.failToSellPct != null && backtest.above.failToSellPct != null ? (
-                    <div className="lx-stat">
-                      <span className="lx-stat-k">Failed to sell</span>
-                      <span className="lx-stat-v">{backtest.flagged.failToSellPct.toFixed(1)}%</span>
-                      <span className="lx-stat-s">of flagged lots · {backtest.above.failToSellPct}% of lots called &ldquo;above market&rdquo;</span>
-                    </div>
-                  ) : (
-                    <div className="lx-stat">
-                      <span className="lx-stat-k">&ldquo;Above market&rdquo; calls</span>
-                      <span className="lx-stat-v">{fmtSignedPct(backtest.above.medianPerfPct)}</span>
-                      <span className="lx-stat-s">all-in vs estimate: under both groups, so the ordering holds</span>
-                    </div>
+                  {settled && settled.length > 0 && (
+                    <details id="tape" className="vd-disc">
+                      <summary>
+                        <span>Settled calls</span>
+                        <i>logged before the hammer, graded at it</i>
+                      </summary>
+                      <div className="vd-disc-in">
+                        {/* one row per LOT (Oct 9 r6): every call stays, stacked under the one realized price */}
+                        {settledByLot.map(({ id, calls }) => {
+                          const s0 = calls.find(c => c.t) || calls[0];
+                          return (
+                            <Link key={id} href={`/lot/${encodeURIComponent(id)}`} className="vd-tape-row">
+                              <span style={{ minWidth: 0 }}>
+                                <span className="vd-tape-title">{s0.t ? craftTitle(s0.t) : s0.h ? `${s0.h} lot (title not on file)` : 'Untitled lot'}</span>
+                                <span className="vd-tape-maker">sold for {formatPrice(s0.r)} all-in{s0.sd ? ` · ${shortDate(s0.sd)}` : ''}{s0.h ? ` · ${s0.h}` : ''}</span>
+                              </span>
+                              <span className="vd-tape-cells">
+                                {calls.map(s => {
+                                  const delta = s.p > 0 ? Math.round((s.r / s.p - 1) * 100) : null;
+                                  const kind = ({ card: 'comps call', vsbid: 'bid projection', gap: 'gap call', quiet: 'sleeper appraisal' } as Record<string, string>)[s.k] || s.k;
+                                  return (
+                                    <span key={s.k} className="vd-tape-vs">
+                                      {kind} {formatPrice(s.p)}
+                                      {delta != null && <> <span data-tone={Math.abs(delta) <= 30 ? 'up' : 'down'}>{fmtSignedPct(delta)}</span></>}
+                                    </span>
+                                  );
+                                })}
+                              </span>
+                            </Link>
+                          );
+                        })}
+                        <p className="lx-figure-cap">
+                          Comps calls and bid projections, each against the price paid: green landed within 30% of it, red missed by more.
+                        </p>
+                      </div>
+                    </details>
                   )}
+                  <details className="vd-disc">
+                    <summary>
+                      <span>The fine print</span>
+                      <i>the worst year, the year to date, what is counted</i>
+                    </summary>
+                    <div className="vd-disc-in vd-honesty">
+                      <div className="vd-honesty-row">
+                        <span>The lead figure</span>
+                        <span>flagged {fmtSignedPct(rec.f)} against unflagged {fmtSignedPct(rec.u)}, median {rec.ham ? 'hammer' : 'all-in price'} vs estimate · n&nbsp;{backtest.flagged.n.toLocaleString()} flagged, {backtest.unflagged.n.toLocaleString()} unflagged</span>
+                      </div>
+                      {backtest.flagged.failToSellPct != null && backtest.above.failToSellPct != null ? (
+                        <div className="vd-honesty-row">
+                          <span>Failed to sell</span>
+                          <span><b>{backtest.flagged.failToSellPct.toFixed(1)}%</b> of flagged lots · {backtest.above.failToSellPct}% of lots called &ldquo;above market&rdquo;</span>
+                        </div>
+                      ) : (
+                        <div className="vd-honesty-row">
+                          <span>&ldquo;Above market&rdquo; calls</span>
+                          <span><b>{fmtSignedPct(backtest.above.medianPerfPct)}</b> all-in vs estimate: under both groups, so the ordering holds</span>
+                        </div>
+                      )}
+                      {worstYear && (
+                        <div className="vd-honesty-row">
+                          <span>Worst flagged year since 2000</span>
+                          <span><b>{worstYear.year}</b> <span className={toneOf(worstYear.flaggedMedianPct!) === 'up' ? 'vd-honesty-up' : 'vd-honesty-down'}>{fmtSignedPct(worstYear.flaggedMedianPct!)}</span> all-in · {worstYear.nFlagged.toLocaleString()} flags</span>
+                        </div>
+                      )}
+                      {ytd && (
+                        <div className="vd-honesty-row">
+                          <span>{ytd.year} to date</span>
+                          <span>flagged <span className={toneOf(ytd.flaggedMedianPct!) === 'up' ? 'vd-honesty-up' : 'vd-honesty-down'}>{fmtSignedPct(ytd.flaggedMedianPct!)}</span> against unflagged {fmtSignedPct(ytd.unflaggedMedianPct!)}, all-in · n&nbsp;{ytd.nFlagged.toLocaleString()}</span>
+                        </div>
+                      )}
+                      {tiers?.main && tiers?.fallback && (
+                        <div className="vd-honesty-row">
+                          <span>Both arms of the engine carry the edge</span>
+                          <span>main {fmtSignedPct(tiers.main.medianPerfPct)} (n&nbsp;{tiers.main.n.toLocaleString()}) · fallback {fmtSignedPct(tiers.fallback.medianPerfPct)} (n&nbsp;{tiers.fallback.n.toLocaleString()})</span>
+                        </div>
+                      )}
+                    </div>
+                  </details>
                 </div>
-              </section>
-
-              <RecordByYear backtest={backtest} />
-
-              <OutcomeDistribution backtest={backtest} />
-
-              {/* the record's fine print, led by the low */}
-              <section className="rail ray-enter vd-honesty">
-                {worstYear && (
-                  <div className="vd-honesty-row">
-                    <span>Worst flagged year since 2000</span>
-                    <span><b>{worstYear.year}</b> <span className={toneOf(worstYear.flaggedMedianPct!) === 'up' ? 'vd-honesty-up' : 'vd-honesty-down'}>{fmtSignedPct(worstYear.flaggedMedianPct!)}</span> all-in · {worstYear.nFlagged.toLocaleString()} flags</span>
-                  </div>
-                )}
-                {ytd && (
-                  <div className="vd-honesty-row">
-                    <span>{ytd.year} to date</span>
-                    <span>flagged <span className={toneOf(ytd.flaggedMedianPct!) === 'up' ? 'vd-honesty-up' : 'vd-honesty-down'}>{fmtSignedPct(ytd.flaggedMedianPct!)}</span> against unflagged {fmtSignedPct(ytd.unflaggedMedianPct!)}, all-in · n&nbsp;{ytd.nFlagged.toLocaleString()}</span>
-                  </div>
-                )}
-                {tiers?.main && tiers?.fallback && (
-                  <div className="vd-honesty-row">
-                    <span>Both arms of the engine carry the edge</span>
-                    <span>main {fmtSignedPct(tiers.main.medianPerfPct)} (n&nbsp;{tiers.main.n.toLocaleString()}) · fallback {fmtSignedPct(tiers.fallback.medianPerfPct)} (n&nbsp;{tiers.fallback.n.toLocaleString()})</span>
-                  </div>
-                )}
               </section>
             </div>
           )}
 
-          {/* ════ ROOM 4 · THE SETTLED TAPE ════
-              (REDUCE AUDIT Aug 25 2026, Collin's call: /value is ONLY the
-              value engine's metrics and data. The odds-ladder room and the
-              conditions room were cut here — the calibration curve renders
-              on /analytics under "The engine's record", and house
-              calibration + the calendar are /analytics rooms outright.) */}
-
-          {/* settled tape — calls logged before the hammer, then graded (the
-              forward ledger; no corpus, no sentinel — page-stats.json) */}
-          <section id="tape" className="rail ray-enter vd-room ns-plate vd-sec">
-              {/* THE FLAGS, GRADED — the live answer to "did the last flags
-                  beat the estimate?", lot by lot (hammer basis, graded on the
-                  last value served before the sale; counts = the window) */}
-              {flagGraded && (
-                <div id="graded" className="vd-room vd-tape-block">
-                  <div className="lx-sec-head vd-sub-head">
-                    <div>
-                      <h2 className="lx-h3">The Flags, graded</h2>
-                      <p className="lx-sec-note">
-                        {flagGraded.n > 0
-                          ? <>{flagGraded.hits} of {flagGraded.n} {flagGraded.n === 1 ? 'flag' : 'flags'} hammered above the high estimate in the last {flagGraded.days} days. Each is graded on the last value served before its sale.</>
-                          : <>Graded nightly on the last value served before the sale.</>}
-                      </p>
-                    </div>
-                  </div>
-                  {flagGraded.rows.length > 0 ? flagGraded.rows.map(r => {
-                    const delta = r.ham > 0 && r.top > 0 ? Math.round((r.ham / r.top - 1) * 100) : null;
-                    return (
-                      <Link key={r.id} href={`/lot/${encodeURIComponent(r.id)}`} className="vd-tape-row">
-                        <span style={{ minWidth: 0 }}>
-                          <span className="vd-tape-title">{r.t ? craftTitle(r.t) : r.id}</span>
-                          <span className="vd-tape-maker">{r.a ? (ARTIST_LABEL[r.a] || r.a) : ''}{r.h ? `${r.a ? ' · ' : ''}${r.h}` : ''}</span>
-                        </span>
-                        <span className="vd-tape-cells">
-                          <span className="vd-tape-real">{r.ham > 0 ? <>hammer {fmtFace(r.ham)}</> : <>bought in</>}{r.sd ? ` · ${formatDate(r.sd)}` : ''}</span>
-                          <span className="vd-tape-vs">
-                            high estimate {fmtFace(r.top)} · {r.ham > 0 && delta != null
-                              ? <><span data-tone={r.hit ? 'up' : 'down'}>{fmtSignedPct(delta)}</span> {r.hit ? 'beat it' : 'short of it'}</>
-                              : <span data-tone="down">a counted miss</span>}
-                          </span>
-                        </span>
-                      </Link>
-                    );
-                  }) : (
-                    <p className="vd-tape-none">
-                      No {activeLabel === 'collectible' ? '' : `${activeLabel} `}flag has settled in the last {flagGraded.days} days. Each one grades here the night its lot hammers.
-                    </p>
-                  )}
-                  {flagGraded.rows.length > 0 && (
-                    <p className="lx-figure-cap">
-                      {flagGraded.n > flagGraded.rows.length ? <>The {flagGraded.rows.length} newest of {flagGraded.n} graded. </> : null}Hammer basis. The high estimate is the house-adjusted top the odds are fit to. A bought-in lot is a miss.
-                    </p>
-                  )}
-                </div>
-              )}
-              <div className="lx-sec-head vd-sub-head">
-                <div>
-                  <h2 className="lx-h3">Settled calls</h2>
-                  <p className="lx-sec-note">
-                    Comps calls and bid projections, logged before the hammer and graded at it: green landed within 30% of the price paid, red missed by more.
-                  </p>
-                </div>
-                <Link href="/receipts" className="lx-pill lx-pill--sm">The full record</Link>
+          {/* ════ HOW IT WORKS: the three lanes in one compact block, each
+              in its own words (pickCall/comps ladder, lanes.ts). No
+              thresholds invented, no new signal labels. ════ */}
+          <section id="reads" className="rail ray-enter vd-room vd-how">
+            <div id="engine" className="lx-sec-head vd-how-head">
+              <div>
+                <h2 className="lx-h2">How it works</h2>
+                <p className="lx-sec-note">
+                  A read is comps, not opinion: same maker, same form, size-banded; medians, never means. Where the data can&rsquo;t carry a call, the engine abstains.
+                </p>
               </div>
-              {settled === null ? (
-                <div aria-hidden>
-                  {Array.from({ length: 3 }, (_, i) => <div key={i} className="vd-tape-ghost" />)}
-                </div>
-              ) : settled.length > 0 ? (
-                /* one row per LOT (Oct 9 r6): a lot the tape called twice (its
-                   comps read and its bid projection) printed twice, back to
-                   back — every call stays, stacked under the one realized price */
-                settledByLot.map(({ id, calls }) => {
-                  const s0 = calls.find(c => c.t) || calls[0];
-                  return (
-                    <Link key={id} href={`/lot/${encodeURIComponent(id)}`} className="vd-tape-row">
-                      <span style={{ minWidth: 0 }}>
-                        <span className="vd-tape-title">{s0.t ? craftTitle(s0.t) : s0.h ? `${s0.h} lot (title not on file)` : 'Untitled lot'}</span>
-                        <span className="vd-tape-maker">{s0.a ? (ARTIST_LABEL[s0.a] || s0.a) : ''}{s0.h ? ` · ${s0.h}` : ''}</span>
-                      </span>
-                      <span className="vd-tape-cells">
-                        <span className="vd-tape-real">sold for {formatPrice(s0.r)} all-in{s0.sd ? ` · ${formatDate(s0.sd)}` : ''}</span>
-                        {calls.map(s => {
-                          const delta = s.p > 0 ? Math.round((s.r / s.p - 1) * 100) : null;
-                          const kind = ({ card: 'comps call', vsbid: 'bid projection', gap: 'gap call', quiet: 'sleeper appraisal' } as Record<string, string>)[s.k] || s.k;
-                          return (
-                            <span key={s.k} className="vd-tape-vs">
-                              {kind} {formatPrice(s.p)}
-                              {delta != null && <> · <span data-tone={Math.abs(delta) <= 30 ? 'up' : 'down'}>{fmtSignedPct(delta)}</span> vs the call</>}
-                            </span>
-                          );
-                        })}
-                      </span>
-                    </Link>
-                  );
-                })
-              ) : (
-                <p className="vd-tape-none">
-                  No {activeLabel} calls have hammered yet this cycle. The tape fills as the board settles.
-                </p>
-              )}
-            </section>
-
-          {/* ════ ROOM 5 · THE CLOSER: how a read is made, and the record's
-              one lead figure again (the same `rec` the band prints). ════ */}
-          <section id="engine" className="rail ray-enter vd-room ns-plate vd-sec">
-            <div className="lx-card vd-closer">
-              <h2 className="lx-h2">Every flag here earned its ink.</h2>
-              <p className="lx-lede">
-                A read is comps, not opinion: same maker, same form, size-banded;
-                medians, never means. Each vertical carries its own gate (a jersey
-                only comps that player&rsquo;s jerseys; a Daytona only same-reference,
-                same-metal Daytonas), and where the data can&rsquo;t carry a call, the
-                engine abstains rather than guesses.
-              </p>
-              {backtest && rec && backtest.flagged.n > 500 && (
-                <p className="vd-closer-rec">
-                  <b>{backtest.flagged.n.toLocaleString()}</b> flags replayed{rec.scope ? <> ({rec.scope})</> : null}:
-                  {' '}the edge {rec.ham ? 'at the hammer' : 'all-in'} is <b className={rec.edge > 0 ? 'is-good' : rec.edge < 0 ? 'is-bad' : undefined}>{ptsText(rec.edge)}</b> over unflagged lots
-                  {rec.ham ? <>, {ptsText(rec.allInEdge)} all-in</> : null}.
-                </p>
-              )}
-              <Link href="/blog/how-we-built-the-pricing-engine" className="lx-pill">
-                Read how it&rsquo;s built
-              </Link>
+              <Link href="/blog/how-we-built-the-pricing-engine" className="lx-pill lx-pill--sm">Read how it&rsquo;s built</Link>
+            </div>
+            <div className="vd-how-grid">
+              <div className="lx-card vd-how-card">
+                <h3>The Flags</h3>
+                <p>Live lots whose comps median clears the estimate by at least 1.3&times;, ranked by calibrated odds and confidence-gated.</p>
+                <span>Record: the certified replay above</span>
+              </div>
+              <div className="lx-card vd-how-card">
+                <h3>The Gap</h3>
+                <p>No-estimate lots whose projected close (the live bid times its room&rsquo;s close multiple) sits at least 25% under the value floor.</p>
+                <span>Record: accruing on the forward tape</span>
+              </div>
+              <div className="lx-card vd-how-card">
+                <h3>The Sleepers</h3>
+                <p>Verified-fair lots with no printed bid yet, closing inside seven days; fairness is measured against the engine&rsquo;s own appraisal.</p>
+                <span>Record: accruing on the forward tape</span>
+              </div>
             </div>
           </section>
 
@@ -2008,7 +1881,7 @@ function ValueDesk() {
 
         /* the shared roles are declared on :root, so a scope that re-points
            the colour tokens (the shell, the record band) must re-resolve them */
-        .terminal-shell, .vd-record {
+        .terminal-shell {
           --lx-ground: var(--color-bg);
           --lx-raised: var(--color-bg-elevated, var(--color-bg));
           --lx-ink: var(--color-fg);
@@ -2018,199 +1891,243 @@ function ValueDesk() {
           --lx-good: var(--color-up);
           --lx-bad: var(--color-down-text, var(--color-down));
         }
-        .vd-record { --lx-ground: var(--paper); --lx-raised: var(--paper); }
 
-        /* ── rhythm: one gap between sections, one head ── */
-        .vd-room { scroll-margin-top: 76px; }
+        /* ── rhythm ── */
+        .vd-room { scroll-margin-top: 128px; }
         .vd-top { padding-top: var(--s-5); }
-        .vd-narrow { padding-top: var(--s-5); }
-        .vd-callsec { padding-top: var(--s-4); }
-        .vd-flags { padding-block: var(--s-6) var(--s-7); }
-        .vd-sec { padding-block: var(--s-7); }
-        .vd-annex.vd-sec { padding-block: var(--s-7); }
+        .vd-sec { padding-block: 0 var(--s-7); }
+        .vd-annex.vd-sec { padding-block: var(--s-4) var(--s-7); }
+
+        /* ── THE HEADER: the title, one line, the figures in one tight strip ── */
+        .vd-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+        .vd-h1 { font-size: 40px; letter-spacing: -0.025em; line-height: 1.08; }
+        .vd-lede { margin-top: 8px; font-size: 16px; line-height: 1.45; max-width: 44ch; }
+        @media (min-width: 900px) {
+          .vd-head { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 48px; align-items: end; }
+        }
+        .vd-stats {
+          display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: 0;
+          border: 1px solid var(--lx-line); border-radius: var(--r-card); background: var(--lx-raised);
+        }
+        .vd-stats .lx-stat { padding: 14px 18px 13px; gap: 3px; border-left: 1px solid var(--lx-line); }
+        .vd-stats .lx-stat:first-child { border-left: 0; }
+        .vd-stats .lx-stat-k { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vd-stats .lx-stat-v { font-size: 24px; white-space: nowrap; overflow-wrap: normal; line-height: 1.15; }
+        .vd-stats .lx-stat-s { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none; }
+        @media (max-width: 899px) {
+          .vd-stats .lx-stat:nth-child(n+5) { display: none; }
+        }
         @media (max-width: 640px) {
           .vd-top { padding-top: var(--s-4); }
-          .vd-narrow { padding-top: var(--s-4); }
-          .vd-flags { padding-block: var(--s-5) var(--s-6); }
-          .vd-sec, .vd-annex.vd-sec { padding-block: var(--s-6); }
+          .vd-lede { font-size: 15px !important; margin-top: 6px; }
+          .vd-head { gap: 14px; }
+          .vd-stats .lx-stat:nth-child(n+4) { display: none; }
+          .vd-stats { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr); }
+          .vd-stats .lx-stat { padding: 11px 12px 10px; }
+          .vd-board-order { display: none; }
+          .vd-stats .lx-stat-k { font-size: 12px; }
         }
 
-        /* ── ROOM 1 · the first screen ── */
-        .vd-cockpit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5) 40px; }
-        .vd-h1 { max-width: 15ch; }
-        .vd-lede { margin-top: var(--s-4); }
-        @media (min-width: 900px) {
-          .vd-cockpit { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: center; }
-          .vd-cockpit-main { grid-column: 1; }
-          .vd-cockpit-pulse { grid-column: 2; }
-          .vd-dials-wrap { grid-column: 1 / -1; }
+        /* ── the lanes as tabs ── */
+        .vd-tabs-wrap { padding-top: var(--s-5); }
+        .vd-tabs-wrap .lx-tabs { gap: var(--s-5); }
+        @media (max-width: 640px) { .vd-tabs-wrap { padding-top: var(--s-4); } }
+
+        /* ── ONE sticky chip row: the closing window, the order, the filters ── */
+        .vd-bar {
+          position: sticky; top: var(--lx-top, 64px); z-index: 30;
+          background: color-mix(in srgb, var(--lx-ground) 90%, transparent);
+          -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
         }
-        @media (max-width: 640px) {
-          .vd-h1 { font-size: 34px; }
-          .vd-lede { font-size: 15px; margin-top: var(--s-3); }
+        .vd-bar-in { padding-block: 10px; }
+        .vd-chips { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+        .vd-chips::-webkit-scrollbar { display: none; }
+        .vd-chipgroup { display: inline-flex; gap: 6px; flex: none; }
+        .vd-chips .lx-chip { flex: none; min-height: 34px; padding: 0 13px; font-size: 13px; background: var(--lx-raised); color: var(--lx-ink); }
+        .vd-chips .lx-chip[aria-pressed="true"] { background: var(--lx-ink); color: var(--lx-ground); }
+        .vd-chips .lx-chip[aria-pressed="true"] i { opacity: 0.75; }
+        .vd-w-short { display: none; }
+        .vd-chips-sep { flex: none; width: 1px; height: 18px; margin-inline: 6px; background: var(--color-border-mid, var(--lx-line)); }
+        .vd-sortsel {
+          display: none; -webkit-appearance: none; appearance: none; padding-right: 28px !important;
+          background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+          background-position: calc(100% - 15px) 52%, calc(100% - 11px) 52%;
+          background-size: 4px 4px, 4px 4px; background-repeat: no-repeat;
         }
-        /* the stat strip: six cells across, hairline above */
-        .vd-stats { border-top: 1px solid var(--lx-line); padding-top: var(--s-5); grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
-        .vd-stats .lx-stat-v { white-space: nowrap; overflow-wrap: normal; }
+        .vd-filterbtn { margin-left: auto; }
+        .vd-filterbtn[data-on], .vd-filterbtn[aria-expanded="true"] { border-color: var(--lx-ink) !important; }
+        .vd-filters { padding-top: 4px; }
+        .vd-filters .ray-triagebar { margin: 0 0 6px; padding: 12px 14px; border: 1px solid var(--lx-line); border-radius: var(--r-card); background: var(--lx-raised); }
+        /* the closing-window pills live in the chip row above: not twice */
+        .vd-filters .ray-triagebar-row:first-of-type > button.ray-toolbar-pill:not(:has(i)) { display: none; }
         @media (max-width: 899px) {
-          .vd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+          .vd-sort { display: none; }
+          .vd-sortsel { display: inline-flex; }
+          .vd-filterbtn { margin-left: 0; }
         }
-        /* phones: the four cells that answer the page's question; the two the
-           lanes below repeat (the gap and sleepers count, coverage) stand down */
         @media (max-width: 640px) {
-          .vd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: var(--s-4); gap: var(--s-4); }
-          .vd-stats .lx-stat[data-k="lanes"], .vd-stats .lx-stat[data-k="coverage"] { display: none; }
-          .vd-stats .lx-stat-v { font-size: 22px; }
-          .vd-cockpit-pulse { display: none; }
+          .vd-bar-in { padding-block: 8px; }
+          .vd-chips { margin-inline: calc(var(--gutter, 16px) * -1); padding-inline: var(--gutter, 16px); }
+          .vd-chips .lx-chip { min-height: 38px; padding: 0 12px; }
+          .vd-w-long { display: none; }
+          .vd-w-short { display: inline; }
+          .vd-chips-sep { margin-inline: 2px; }
         }
-        /* the pulse panel — the room's only surfaced panel */
-        .vd-pulse {
-          background: var(--surface-well, #0d0f11);
-          border: 1px solid var(--lx-line);
-          border-radius: var(--r-card);
-          padding: var(--s-4) 18px 14px;
-        }
-        .vd-pulse-head { margin-bottom: 10px; }
-        .vd-pulse-read { display: flex; align-items: center; gap: 14px; margin-top: 10px; min-height: 30px; }
-        .vd-pulse-fig {
-          font-family: var(--font-mono), monospace; font-size: 20px; font-weight: 600;
-          font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: var(--color-fg);
-          flex: none;
-        }
-        .vd-pulse-fig[data-tone="up"] { color: var(--color-up); }
-        .vd-pulse-fig[data-tone="down"] { color: var(--color-down-text); }
-        .vd-pulse-beam { flex: 1 1 170px; min-width: 110px; max-width: 240px; }
-        .vd-pulse-read b { font-weight: 600; }
-        .vd-pulse-sub { font-size: 12.5px; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-        /* ── TODAY'S CALL, compact ── */
-        .vd-call { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: var(--s-5); align-items: start; }
-        .vd-call:not(:has(.vd-call-img)) { grid-template-columns: minmax(0, 1fr); }
+        /* ── TODAY'S CALL: the first, larger card ── */
+        .vd-callsec { margin-bottom: var(--s-5); }
+        .vd-call { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--s-6); align-items: center; padding: var(--s-5); }
         .vd-call-img {
-          display: block; position: relative; width: 100%; aspect-ratio: 1 / 1;
-          border-radius: var(--r-ctl); overflow: hidden; background: rgba(28, 25, 23, 0.04);
+          display: flex; align-items: center; justify-content: center; position: relative; width: 100%; aspect-ratio: 1 / 1;
+          border-radius: 12px; overflow: hidden; background: #fff; border: 1px solid var(--lx-line);
         }
-        .vd-call-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+        .vd-call-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 6px; }
+        .vd-call-img .vd-thumb-letter { font-size: 40px; font-weight: 300; }
         .vd-call-main { min-width: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+        .vd-call-kicker { display: inline-flex; align-items: center; gap: 8px; }
+        .vd-call-kicker::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--lx-good); }
         .vd-call-title {
-          margin: 0; font-size: var(--t-sub); font-weight: 400; letter-spacing: -0.01em; line-height: 1.3; color: var(--lx-ink);
+          margin: 0; font-size: 22px; font-weight: 350; letter-spacing: -0.015em; line-height: 1.25; color: var(--lx-ink); max-width: 30ch;
           display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
         }
-        .vd-call-gap { margin: 0; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+        .vd-call-gap { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
         .vd-call-gap b {
-          font-size: 44px; font-weight: var(--w-display); letter-spacing: -0.03em; line-height: 1;
+          font-size: 52px; font-weight: var(--w-display); letter-spacing: -0.035em; line-height: 1;
           color: var(--lx-good); font-variant-numeric: tabular-nums;
         }
-        .vd-call-gap span { font-size: var(--t-ui); color: var(--lx-ink-2); max-width: 44ch; }
-        .vd-call-facts { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3) var(--s-5); padding-top: var(--s-3); border-top: 1px solid var(--lx-line); }
+        .vd-call-gap span { font-size: 17px; color: var(--lx-good); }
+        .vd-call-facts { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3) var(--s-5); padding-top: var(--s-3); border-top: 1px solid var(--lx-line); max-width: 620px; }
         .vd-call-facts > div { min-width: 0; }
         .vd-call-facts dt { font-size: var(--t-cap); color: var(--lx-ink-3); margin-bottom: 3px; }
-        .vd-call-facts dd { margin: 0; font-family: var(--font-mono), monospace; font-size: var(--t-data); color: var(--lx-ink); font-variant-numeric: tabular-nums; }
-        .vd-call-facts dd i { font-style: normal; font-family: var(--font-sans), sans-serif; font-size: var(--t-cap); color: var(--lx-ink-3); }
+        .vd-call-facts dd { margin: 0; font-family: var(--font-mono), monospace; font-size: 14px; color: var(--lx-ink); font-variant-numeric: tabular-nums; }
+        .vd-call-facts dd i { display: block; margin-top: 2px; font-style: normal; font-family: var(--font-sans), sans-serif; font-size: 12px; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .vd-call-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-1); }
-        .vd-call-ctas .lx-chip { min-height: 40px; padding: 0 16px; }
+        .vd-call-save[aria-pressed="true"] { border-color: var(--lx-ink); }
+        @media (max-width: 899px) {
+          .vd-call { grid-template-columns: 160px minmax(0, 1fr); gap: var(--s-5); }
+          .vd-call-gap b { font-size: 40px; }
+        }
         @media (max-width: 640px) {
-          .vd-call { grid-template-columns: 76px minmax(0, 1fr); gap: var(--s-3) var(--s-4); }
+          .vd-callsec { margin-bottom: var(--s-4); }
+          .vd-call { grid-template-columns: 104px minmax(0, 1fr); gap: 12px 14px; padding: 14px; align-items: start; }
           .vd-call-main { display: contents; }
-          .vd-call-img { grid-row: 1 / span 2; align-self: start; }
-          .vd-call:has(.vd-call-img) .vd-call-main > .lx-kicker { grid-column: 2; }
-          .vd-call:has(.vd-call-img) .vd-call-title { grid-column: 2; }
-          .vd-call-title { font-size: 16px; }
-          .vd-call-gap, .vd-call-facts, .vd-call-ctas { grid-column: 1 / -1; }
-          .vd-call-gap b { font-size: 34px; }
-          .vd-call-facts { grid-template-columns: 1fr; gap: 0; padding-top: 0; border-top: 0; }
-          .vd-call-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 0; border-top: 1px solid var(--lx-line); }
-          .vd-call-facts dt { margin: 0; flex: none; }
-          .vd-call-facts dd { text-align: right; }
-          .vd-call-ctas .lx-pill--ink { flex: 1 1 100%; }
-          .vd-call-ctas .lx-pill:not(.lx-pill--ink) { flex: 1 1 0; }
-          .vd-call-ctas .lx-chip { min-height: 44px; }
+          .vd-call-img { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
+          .vd-call-img img { padding: 4px; }
+          .vd-call-main > .lx-kicker { grid-column: 2; font-size: 12px; }
+          .vd-call-title { grid-column: 2; font-size: 16px; font-weight: 450; line-height: 1.3; margin-top: -6px; }
+          .vd-call-gap { grid-column: 2; margin-top: -4px; gap: 6px; }
+          .vd-call-gap b { font-size: 28px; }
+          .vd-call-gap span { font-size: 14px; }
+          .vd-call-facts, .vd-call-ctas { grid-column: 1 / -1; }
+          .vd-call-facts { gap: 0 12px; padding-top: 10px; }
+          .vd-call-facts dt { font-size: 12px; }
+          .vd-call-facts dd { font-size: 13px; }
+          .vd-call-ctas { flex-wrap: nowrap; margin-top: 0; }
+          .vd-call-ctas .lx-pill { flex: 1 1 0; padding: 0 10px; min-height: 44px; }
+          .vd-call-ctas .lx-pill--ink { flex: 1.5 1 0; }
+          .vd-call-ctas .vd-call-save { flex: 0 0 auto; padding: 0 16px; }
         }
 
-        /* ── the lane head (system section head; the panel under it carries the rule) ── */
-        .vd-lane-head { border-bottom: 0; padding-bottom: 0; margin-bottom: var(--s-4); align-items: flex-end; }
-        .vd-lane-name { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-        .vd-lane-count {
-          font-family: var(--font-mono), monospace; font-size: var(--t-ui); font-weight: 400;
-          letter-spacing: 0; color: var(--lx-ink-3); font-variant-numeric: tabular-nums;
-        }
+        /* ── the lane head inside a tab: its name is the tab; the line and "How to read" stay ── */
+        .vd-lane-head { border-bottom: 0; padding-bottom: 0; margin-bottom: var(--s-4); align-items: center; }
+        .vd-lane-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        .vd-lane-count { font-family: var(--font-mono), monospace; font-size: var(--t-ui); }
         .vd-lane-tools { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
-        .vd-sort { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+        .vd-sort { display: inline-flex; gap: 6px; }
         .vd-lane-help { margin: 0 0 var(--s-4); max-width: 72ch; }
         @media (max-width: 640px) {
           .vd-lane-tools .lx-chip { min-height: 40px; padding: 0 14px; }
         }
-        /* the sub-heads inside a section (the graded flags, the settled calls) */
-        .vd-sub-head { align-items: flex-end; }
-        .vd-tape-block { margin-bottom: var(--s-7); }
 
         /* ── a market with none of its own: the note and the way out ── */
-        .vd-cross { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin-bottom: var(--s-4); }
-        .vd-cross .lx-note { flex: 1 1 320px; }
 
-        /* ── ROOM 2 · the Flags board ── */
+        /* ── THE FLAGS: image-forward lot cells ── */
+        .vd-flags { padding-block: var(--s-3) var(--s-7); }
+        .vd-board-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-2); }
+        .vd-board-head p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--lx-ink-3); min-width: 0; }
+        .vd-board-head p b { font-weight: 500; color: var(--lx-ink); font-variant-numeric: tabular-nums; }
+        .vd-helpbtn {
+          flex: none; background: none; border: 0; padding: 8px 0; cursor: pointer;
+          font-family: var(--font-sans), sans-serif; font-size: 13px; color: var(--lx-ink-2);
+          text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--lx-line)); text-underline-offset: 3px;
+        }
+        .vd-helpbtn:hover { color: var(--lx-ink); }
+        .vd-board { border-top: 1px solid var(--lx-line); }
+        .vd-group {
+          display: flex; align-items: baseline; gap: 8px; padding: 18px 0 8px; border-bottom: 1px solid var(--lx-line);
+          font-size: 13px; font-weight: 500; color: var(--lx-ink);
+        }
+        .vd-group i { font-style: normal; font-family: var(--font-mono), monospace; font-size: 12px; font-weight: 400; color: var(--lx-ink-3); }
         .ray-value-row {
           display: grid;
-          grid-template-columns: 44px minmax(0, 1fr);
-          gap: 0 12px;
+          grid-template-columns: 80px minmax(0, 1fr);
+          gap: 0 14px;
           align-items: center;
           width: 100%;
           min-height: 56px;
-          padding: 12px 16px;
+          padding: 12px 0;
           background: transparent;
           border: none;
-          border-bottom: 1px solid var(--color-border);
+          border-bottom: 1px solid var(--lx-line);
           text-align: left;
           font-family: var(--font-sans), sans-serif;
           color: var(--color-fg);
           cursor: pointer;
           transition: background var(--duration-fast) var(--ease-signature);
         }
-        .ray-value-rowwrap:last-child .ray-value-row { border-bottom: none; }
-        .ray-value-row:hover { background: var(--color-hover-item); }
         .ray-value-row:active { background: var(--color-hover-item); }
+        @media (hover: hover) { .ray-value-row:hover { background: var(--color-hover-item); } }
         .ray-value-row-thumb {
-          width: 44px; height: 44px; border-radius: 6px; overflow: hidden;
-          background: var(--color-bg-elevated);
+          width: 80px; height: 80px; border-radius: 12px; overflow: hidden;
+          background: #fff; border: 1px solid var(--lx-line);
           display: flex; align-items: center; justify-content: center; flex-shrink: 0;
         }
-        .ray-value-row-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .vd-thumb-letter { font-family: var(--font-sans), sans-serif; font-weight: 400; font-size: 17px; line-height: 1; color: var(--color-text-muted); }
+        .ray-value-row-thumb img { padding: 3px; display: block; }
+        html:not([data-lectr-light]) .ray-value-row-thumb:not(:has(img)), html:not([data-lectr-light]) .vd-call-img:not(:has(img)) { background: var(--lx-raised); }
+        .vd-thumb-letter { font-family: var(--font-sans), sans-serif; font-weight: 300; font-size: 20px; line-height: 1; color: var(--lx-ink-3); opacity: 0.7; }
         .vd-row-main { min-width: 0; display: block; }
         .ray-value-row-maker { font-size: var(--t-body); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .ray-value-row-title { font-size: var(--t-cap); font-weight: 400; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+        .ray-value-row-title { font-size: var(--t-data); font-weight: 400; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
         .vd-row-max { display: block; margin-top: 2px; font-size: var(--t-cap); color: var(--color-text-secondary); }
-        .vd-row-mobtitle, .vd-row-mobline { display: none; }
+        .vd-row-mobtitle, .vd-row-mobline, .vd-row-mobfoot { display: none; }
         .ray-value-head { display: none; }
         .ray-value-cell { display: none; }
-        /* phones: the title, then ONE line (the gap in words, the estimate, the close) */
+        /* phones: the title on two lines, ONE line of meta, then the call and the close */
         @media (max-width: 899px) {
           .ray-value-row .ray-value-row-maker, .ray-value-row .ray-value-row-title { display: none !important; }
           .vd-row-mobtitle {
             display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-            font-size: var(--t-body); font-weight: 500; line-height: 1.35; color: var(--color-fg);
+            font-size: 15px; font-weight: 450; line-height: 1.3; letter-spacing: -0.005em; color: var(--color-fg);
+            padding-right: 36px;
           }
-          .vd-row-mobline { display: block; margin-top: 4px; font-size: var(--t-cap); line-height: 1.45; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
-          .vd-row-mobline b { font-weight: 600; color: var(--color-up); }
+          .vd-row-mobline {
+            display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--lx-ink-3);
+            font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+          }
+          .vd-row-mobfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 7px; }
+          .vd-row-mobfoot .lx-signal { min-height: 24px; padding: 0 9px; font-size: 12.5px; }
+          .vd-row-mobclose { font-size: 12.5px; color: var(--lx-ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+          .vd-row-mobclose[data-soon] { color: var(--lx-ink); font-weight: 500; }
+          .vd-label-tail { display: none !important; }
+          .ray-value-leader { display: none; }
         }
-        /* the label tail rides the maker line where the line has room */
-        @media (max-width: 899px) { .vd-label-tail { display: none !important; } .ray-value-leader { display: none; } }
-        /* desktop ledger (≥900px): thumb · lot · GAP · estimate · comps median · odds · closes */
+        /* desktop ledger (≥900px): plate · lot · THE CALL · estimate · comps median · odds · closes */
         @media (min-width: 900px) {
           .ray-value-row,
           .ray-value-head {
-            grid-template-columns: 56px minmax(0, 1fr) 112px 118px 96px 56px 148px;
-            gap: 0 16px;
+            grid-template-columns: 64px minmax(0, 1fr) 170px 124px 110px 60px 150px;
+            gap: 0 20px;
           }
-          .ray-value-row-thumb { width: 56px; }
+          .ray-value-row { padding: 10px 52px 10px 8px; }
+          .ray-value-row-thumb { width: 64px; height: 64px; border-radius: 10px; }
           .ray-value-head {
             display: grid;
             align-items: baseline;
             width: 100%;
-            padding: 12px 42px 10px 16px;
-            border-bottom: 1px solid var(--color-border);
+            padding: 12px 52px 10px 8px;
+            border-bottom: 1px solid var(--lx-line);
           }
-          .ray-value-head .kicker { font-size: var(--t-cap); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .ray-value-head .kicker { font-size: var(--t-cap); letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
           .ray-value-cell {
             display: block;
             font-family: var(--font-mono), monospace;
@@ -2225,43 +2142,37 @@ function ValueDesk() {
           }
           .ray-value-cell-num { text-align: right; }
           .ray-value-cell-est { color: var(--color-fg); }
-          /* the gap LEADS: the row's largest figure, green, with its words */
-          .vd-gapcell b { display: block; font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--color-up); }
-          .vd-gapcell i { display: block; margin-top: 2px; font-style: normal; font-family: var(--font-sans), sans-serif; font-size: 11.5px; letter-spacing: 0; color: var(--color-text-muted); }
-          /* the close: the day or the clock in full (it clipped at "6:16 AM · in"), the house under it */
+          /* the call LEADS: the green chip, in words */
+          .vd-gapcell { overflow: visible; }
+          .vd-gapcell .lx-signal { font-size: 13px; min-height: 28px; }
+          /* the close: the day or the clock in full, the house under it */
           .vd-closecell { white-space: normal; overflow: visible; }
           .vd-closecell b { display: block; font-weight: 400; color: var(--color-fg); white-space: nowrap; }
-          .vd-closecell i { display: block; margin-top: 2px; font-style: normal; font-family: var(--font-sans), sans-serif; font-size: 11.5px; letter-spacing: 0; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .vd-closecell i { display: block; margin-top: 2px; font-style: normal; font-family: var(--font-sans), sans-serif; font-size: 12px; letter-spacing: 0; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         }
-        /* row save affordance — sibling of the row button, floated right */
+        /* row save — sibling of the row button */
         .ray-value-rowwrap { position: relative; }
-        .ray-value-rowwrap .ray-value-row { padding-right: 52px; }
         .ray-value-save {
-          position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+          position: absolute; top: 4px; right: -10px;
           width: 44px; height: 44px;
           display: flex; align-items: center; justify-content: center;
           background: none; border: none; border-radius: 100px;
-          cursor: pointer; padding: 0; z-index: 2;
-          opacity: 0.55;
-          transition: opacity var(--duration-fast) var(--ease-signature);
+          cursor: pointer; padding: 0; z-index: 2; color: var(--lx-ink-3);
+          transition: color var(--duration-fast) var(--ease-signature);
         }
-        .ray-value-save:hover, .ray-value-save:focus-visible,
-        .ray-value-save[data-saved="true"] { opacity: 1; }
+        .ray-value-save:hover, .ray-value-save:focus-visible { color: var(--lx-ink); }
+        .ray-value-save[data-saved="true"] { color: var(--lx-ink); }
         .ray-value-save:active .ray-value-save-glyph { transform: scale(0.92); }
-        .ray-value-save-glyph {
-          width: 26px; height: 26px; display: flex; align-items: center;
-          justify-content: center; border-radius: 100px;
-          background: var(--color-bg-elevated);
-        }
-        .ray-value-save[data-saved="true"] .ray-value-save-glyph { background: var(--color-fg); }
+        .ray-value-save-glyph { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 100px; }
         @media (min-width: 900px) {
-          .ray-value-rowwrap .ray-value-row { padding-right: 42px; }
-          .ray-value-save { width: 30px; height: 30px; right: 6px; }
+          .ray-value-save { top: 50%; right: 4px; transform: translateY(-50%); }
+          .ray-value-save-glyph { border: 1px solid var(--lx-line); }
+          .ray-value-save[data-saved="true"] .ray-value-save-glyph { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
         }
         .ray-value-conf { font-size: 10px; letter-spacing: 0.5px; color: var(--color-text-faint); white-space: nowrap; }
         /* row-hover leader line — collapses to zero so it never shifts rest */
         .ray-value-leader {
-          grid-column: 1 / -1;
+          grid-column: 2 / -1;
           overflow: hidden;
           max-height: 0;
           opacity: 0;
@@ -2283,9 +2194,11 @@ function ValueDesk() {
         .ray-value-leader b { color: var(--color-fg); font-weight: 600; }
         .ray-value-leader .up { color: var(--color-up); font-weight: 600; }
         .vd-more { display: flex; justify-content: center; margin-top: var(--s-5); }
+        .vd-more .lx-pill { gap: 10px; }
+        @media (max-width: 640px) { .vd-more .lx-pill { width: 100%; min-height: 48px; } }
 
         /* ── the empty board ── */
-        .vd-empty { padding: var(--s-6) var(--s-5); text-align: center; }
+        .vd-empty { padding: var(--s-6) var(--s-4); text-align: center; }
         .vd-empty p { font-size: var(--t-body); line-height: 1.5; color: var(--color-text-secondary); max-width: 560px; margin: 0 auto var(--s-4); }
         .vd-empty-links { display: flex; flex-wrap: wrap; gap: var(--s-2); justify-content: center; }
 
@@ -2323,19 +2236,17 @@ function ValueDesk() {
           text-align: right; min-width: 0;
         }
         .vd-cell-strong { color: var(--color-fg); font-weight: 600; }
-        .vd-lane-mob {
-          text-align: right; font-variant-numeric: tabular-nums;
-          font-size: var(--t-cap); color: var(--color-text-muted);
-          white-space: nowrap;
-        }
-        .vd-lane-mob .vd-cell-strong { font-family: var(--font-mono), monospace; font-size: var(--t-data); }
-        .vd-gap-grid { grid-template-columns: 44px minmax(0, 1fr) auto; }
-        .vd-slp-grid { grid-template-columns: 44px minmax(0, 1fr) auto; }
-        .vd-lane-row .ray-value-row-thumb { width: 44px; }
+        .vd-lane-mob { grid-column: 2; display: block; min-width: 0; margin-top: -6px; }
+        .vd-lane-mob .lx-signal { min-height: 24px; padding: 0 9px; font-size: 12.5px; }
+        .vd-lane-mobline { display: block; margin-top: 5px; font-size: 12.5px; color: var(--lx-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vd-gap-grid, .vd-slp-grid { grid-template-columns: 72px minmax(0, 1fr); }
+        .vd-lane-row .ray-value-row-thumb { width: 72px; height: 72px; grid-row: 1 / span 2; align-self: start; }
+        .vd-lane-panel.glass { border-radius: var(--r-card); box-shadow: none; }
         @media (min-width: 900px) {
+          .vd-lane-mob { margin-top: 0; }
           .vd-gap-grid { grid-template-columns: 56px minmax(0, 1fr) 96px 170px 90px 110px; gap: 16px; }
           .vd-slp-grid { grid-template-columns: 56px minmax(0, 1fr) 100px 100px 150px 110px; gap: 16px; }
-          .vd-lane-row .ray-value-row-thumb { width: 56px; }
+          .vd-lane-row .ray-value-row-thumb { width: 56px; height: 56px; grid-row: auto; align-self: center; }
           .vd-lane-cols { display: grid; }
           .vd-cell { display: block; }
           .vd-lane-mob { display: none; }
@@ -2374,15 +2285,6 @@ function ValueDesk() {
           color: var(--color-text-muted);
           font-variant-numeric: tabular-nums;
           max-width: 90ch;
-        }
-
-        /* ── STICKY COLUMN HEADS — the ledger keeps its map while you read ── */
-        @media (min-width: 900px) {
-          .ray-value-head, .vd-lane-cols {
-            position: sticky; top: 54px; z-index: 20;
-            background: color-mix(in srgb, var(--surface-mix, #0b0c0e) 90%, transparent);
-            backdrop-filter: blur(14px);
-          }
         }
 
         /* ── INPUT CRAFT — a real focus ring on every walked row ── */
@@ -2497,101 +2399,89 @@ function ValueDesk() {
         }
         .vd-term:hover .vd-term-tip, .vd-term:focus .vd-term-tip { opacity: 1; }
 
-        /* ── how the desk reads — split head over the figure cells. All
-           cell chrome lives in globals ("THE CELL SYSTEM"). ── */
-        .vd-reads .ns-split { margin-bottom: var(--s-5); }
-        .vd-reads .ns-split > div { display: flex; flex-direction: column; gap: 6px; }
-
-        /* ── ROOM 3 · THE RECORD ── the band keeps its ground in light mode
-           (the dark vault). In dark mode the same band used to flip to tan
-           paper; it is a raised dark surface with a hairline instead (the
-           ramp below is the vault's own, from globals). */
-        html:not([data-lectr-light]) .terminal-shell .vd-record.ray-band {
-          --paper: var(--surface-well, #0d0f11);
-          --paper-ink: #F2F1E9;
-          --paper-secondary: #CBC9BE;
-          --paper-muted: #A3A194;
-          --paper-faint: #8C8A7D;
-          --paper-line: rgba(242, 241, 233, 0.15);
-          --paper-edge: rgba(242, 241, 233, 0.15);
-          --paper-up: #57BE87;
-          --paper-down: #E0755F;
-          --paper-up-text: #63C58D;
-          --paper-down-text: #E58D7B;
-          --pa-3: rgba(242, 241, 233, 0.3);
+        /* ── THE RECORD, ONE BAND: the faint raised ground, the lead figure, one chart ── */
+        .vd-record { margin-top: var(--s-4); padding-block: var(--s-7); background: var(--lx-raised); border-block: 1px solid var(--lx-line); }
+        .vd-record-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); }
+        .vd-record-lead { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-4); min-width: 0; }
+        .vd-record-lead .lx-stat--lead { gap: 6px; }
+        .vd-record-lead .lx-stat--lead .lx-stat-v { font-size: 64px; letter-spacing: -0.04em; line-height: 1; }
+        .vd-record-lead .lx-stat--lead .lx-stat-k { font-size: 15px; color: var(--lx-ink); }
+        .vd-record-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5); width: 100%; padding-top: var(--s-4); border-top: 1px solid var(--lx-line); }
+        .vd-record-pair .lx-stat { gap: 4px; }
+        .vd-record-pair .lx-stat-v { font-size: 22px; }
+        .vd-record-pair .lx-stat-k { font-size: 12.5px; }
+        .vd-record-chart { min-width: 0; }
+        @media (min-width: 900px) {
+          .vd-record-grid { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 56px; align-items: center; }
         }
-        .vd-record { margin-top: var(--s-5); padding-block: var(--s-7); }
-        .vd-record .lx-pill { border-color: var(--lx-line); }
-        .vd-record .lx-pill:hover { background: color-mix(in srgb, var(--lx-ink) 8%, transparent); }
-        .vd-record-stats { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
-        @media (max-width: 899px) { .vd-record-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vd-record-stats .lx-stat--lead { grid-column: 1 / -1; } }
-        .vd-record-stats .lx-stat--lead .lx-stat-s { max-width: 52ch; }
-        .vd-fig { padding-top: var(--s-7); }
-        .vd-fig-card { border: 1px solid var(--lx-line); border-radius: var(--r-card); padding: var(--s-5) var(--s-4) var(--s-4); }
-        .vd-dist { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: end; }
-        .vd-dist-col { display: grid; gap: 6px; justify-items: center; min-width: 0; }
-        .vd-dist-bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; width: 100%; justify-content: center; }
-        .vd-dist-bar { width: min(26px, 40%); min-height: 2px; border-radius: var(--r-bar) var(--r-bar) 0 0; }
-        .vd-dist-bar-f { background: var(--paper-up, var(--lx-good)); }
-        .vd-dist-bar-u { background: var(--pa-3, rgba(28, 23, 18, 0.3)); }
-        .vd-dist-pcts { font-family: var(--font-mono), monospace; font-size: 11.5px; color: var(--lx-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-        .vd-dist-pcts b { color: var(--lx-good); font-weight: 600; }
-        .vd-dist-label { font-size: 11.5px; color: var(--lx-ink-3); text-align: center; line-height: 1.25; min-height: 2.5em; }
-        .vd-dist-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: var(--s-3); font-size: var(--t-cap); color: var(--lx-ink-3); }
-        .vd-dist-legend > span { white-space: nowrap; }
-        .vd-dist-key { display: inline-block; width: 12px; height: 8px; margin-right: 6px; vertical-align: baseline; border-radius: 0; }
-        /* phones: a tidy three-by-three grid, every label the same height */
-        @media (max-width: 700px) {
-          .vd-dist { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) var(--s-2); }
-          .vd-dist-bars { height: 64px; }
+        @media (max-width: 640px) {
+          .vd-record { padding-block: var(--s-6); }
+          .vd-record-lead .lx-stat--lead .lx-stat-v { font-size: 32px !important; letter-spacing: -0.03em; }
+          .vd-record-lead .lx-stat--lead .lx-stat-k { font-size: 14px; }
+          .vd-record-lead { gap: 14px; }
+          .vd-record-cta { width: 100%; order: 9; }
+          .vd-record-grid { display: flex; flex-direction: column; }
         }
-        /* the record's fine print: label left, figures right; stacks on a phone */
-        .vd-honesty { padding-top: var(--s-6); }
+        /* the disclosures under the band (and anywhere a long read folds away) */
+        .vd-discs { margin-top: var(--s-6); border-top: 1px solid var(--lx-line); }
+        .vd-disc { border-bottom: 1px solid var(--lx-line); }
+        .vd-disc > summary {
+          display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; min-height: 52px; padding: 14px 28px 14px 0; position: relative;
+          cursor: pointer; list-style: none; font-size: 15px; color: var(--lx-ink);
+        }
+        .vd-disc > summary::-webkit-details-marker { display: none; }
+        .vd-disc > summary i { font-style: normal; font-size: 13px; color: var(--lx-ink-3); }
+        .vd-disc > summary::after {
+          content: ''; position: absolute; right: 4px; top: 22px; width: 8px; height: 8px;
+          border-right: 1.5px solid var(--lx-ink-2); border-bottom: 1.5px solid var(--lx-ink-2); transform: rotate(45deg);
+          transition: transform .18s ease;
+        }
+        .vd-disc[open] > summary::after { transform: rotate(-135deg); top: 26px; }
+        .vd-disc > summary:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+        .vd-disc-in { padding: 0 0 var(--s-4); }
         .vd-honesty-row {
-          display: flex; align-items: baseline; justify-content: space-between; gap: 6px var(--s-5); flex-wrap: wrap;
-          padding: 12px 0; border-top: 1px solid var(--lx-line);
+          display: flex; align-items: baseline; justify-content: space-between; gap: 4px var(--s-5); flex-wrap: wrap;
+          padding: 10px 0; border-top: 1px solid var(--lx-line);
           font-size: var(--t-ui); color: var(--lx-ink-2);
         }
-        .vd-honesty-row > span:last-child { font-family: var(--font-mono), monospace; font-size: var(--t-data); font-variant-numeric: tabular-nums; color: var(--lx-ink-3); }
+        .vd-honesty-row > span:last-child { font-family: var(--font-mono), monospace; font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--lx-ink-3); }
         .vd-honesty-row b { color: var(--lx-ink); font-weight: 600; }
         .vd-honesty-up { color: var(--lx-good); font-weight: 600; }
         .vd-honesty-down { color: var(--lx-bad); font-weight: 600; }
 
-        /* ── ROOM 4 · the settled tape ── */
+        /* the settled rows inside a disclosure */
         .vd-tape-row {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
-          gap: 4px 16px;
-          align-items: baseline;
-          padding: 12px 0;
-          border-bottom: 1px solid var(--lx-line);
-          color: inherit; text-decoration: none;
-          min-height: 56px;
-          transition: background var(--duration-fast) var(--ease-signature);
+          display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center;
+          padding: 10px 0; border-top: 1px solid var(--lx-line); color: inherit; text-decoration: none; min-height: 52px;
         }
-        .vd-tape-row:hover { background: var(--color-hover-item); }
-        .vd-tape-title { display: block; font-size: var(--t-body); font-weight: 500; color: var(--lx-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .vd-tape-maker { display: block; margin-top: 2px; font-size: var(--t-cap); font-weight: 400; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vd-tape-title { display: block; font-size: 14.5px; font-weight: 450; color: var(--lx-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vd-tape-maker { display: block; margin-top: 2px; font-size: 12.5px; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
         .vd-tape-cells { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-        .vd-tape-real { font-family: var(--font-mono), monospace; font-size: var(--t-data); color: var(--lx-ink); }
-        .vd-tape-vs { display: block; margin-top: 2px; font-family: var(--font-mono), monospace; font-size: 12px; color: var(--lx-ink-3); }
+        .vd-tape-vs { display: block; font-size: 12.5px; line-height: 1.5; color: var(--lx-ink-3); }
         .vd-tape-vs [data-tone="up"] { color: var(--lx-good); font-weight: 600; }
         .vd-tape-vs [data-tone="down"] { color: var(--lx-bad); font-weight: 600; }
-        .vd-tape-ghost { height: 56px; border-bottom: 1px solid var(--lx-line); background: var(--lw-02, rgba(255, 255, 255, 0.02)); }
-        .vd-tape-none { margin: 0; font-size: var(--t-ui); color: var(--lx-ink-3); }
         @media (max-width: 640px) {
-          .vd-tape-row { grid-template-columns: minmax(0, 1fr); }
-          .vd-tape-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-          .vd-tape-cells { text-align: left; white-space: normal; }
+          .vd-tape-cells { grid-column: 1 / -1; text-align: left; white-space: normal; }
+          .vd-tape-vs { display: inline; margin-right: 12px; }
         }
 
-        /* ── ROOM 5 · the closer: a raised card in both modes (it was tan paper) ── */
-        .vd-closer { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-4); padding: var(--s-6); }
-        .vd-closer-rec { margin: 0; font-size: var(--t-ui); line-height: 1.5; color: var(--lx-ink-2); max-width: 70ch; font-variant-numeric: tabular-nums; }
-        .vd-closer-rec b { font-weight: 600; color: var(--lx-ink); }
-        .vd-closer-rec b.is-good { color: var(--lx-good); }
-        .vd-closer-rec b.is-bad { color: var(--lx-bad); }
-        @media (max-width: 640px) { .vd-closer { padding: var(--s-5) var(--s-4); } }
+        /* ── HOW IT WORKS: three small cards ── */
+        .vd-how { padding-block: var(--s-7); }
+        .vd-how-head { border-bottom: 0; padding-bottom: 0; margin-bottom: var(--s-4); align-items: flex-end; }
+        .vd-how-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
+        .vd-how-card { display: flex; flex-direction: column; gap: 8px; padding: 20px; }
+        .vd-how-card h3 { margin: 0; font-size: 17px; font-weight: 450; letter-spacing: -0.01em; color: var(--lx-ink); }
+        .vd-how-card p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--lx-ink-2); }
+        .vd-how-card > span { margin-top: auto; padding-top: 6px; font-size: 12.5px; color: var(--lx-ink-3); }
+        @media (max-width: 899px) {
+          .vd-how-grid { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--lx-line); border-radius: var(--r-card); background: var(--lx-raised); }
+          .vd-how-card { border: 0; border-radius: 0; background: none; padding: 14px 16px; gap: 4px; border-top: 1px solid var(--lx-line); }
+          .vd-how-card:first-child { border-top: 0; }
+          .vd-how-card h3 { font-size: 15px; }
+          .vd-how-card p { font-size: 13.5px; }
+          .vd-how-card > span { display: none; }
+          .vd-how { padding-block: var(--s-6); }
+        }
 
         /* ── MOTION WITH INTENT (armed only when motion is welcome) ── */
         @media (prefers-reduced-motion: no-preference) {

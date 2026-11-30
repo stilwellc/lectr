@@ -367,7 +367,7 @@ export default function FeedToolbar({
       {dividers && i > 0 && facets[i - 1].group !== c.group && <span className="ray-toolbar-divider" aria-hidden="true" />}
       <button className="ray-toolbar-pill" data-active={filters.fx.includes(c.key)} aria-pressed={filters.fx.includes(c.key)}
         onClick={() => set({ fx: toggleFacet(filters.fx, c.key, c.via) })}>
-        {c.label} <i>{c.n}</i>
+        {c.label} <i>{c.n.toLocaleString()}</i>
       </button>
     </span>
   ));
@@ -386,7 +386,7 @@ export default function FeedToolbar({
     <span key={c.key} style={{ display: 'contents' }}>
       {dividers && i > 0 && categories[i - 1].cat !== c.cat && <span className="ray-toolbar-divider" aria-hidden="true" />}
       <button className="ray-toolbar-pill" data-active={subActive(c)} aria-pressed={subActive(c)} onClick={() => toggleSub(c)}>
-        {c.label} <i>{c.n}</i>
+        {c.label} <i>{c.n.toLocaleString()}</i>
       </button>
     </span>
   ));
@@ -538,7 +538,7 @@ export default function FeedToolbar({
           style={{ display: 'flex', width: '100%', justifyContent: 'space-between', marginBottom: 2 }}
           onClick={() => { set({ vertical: filters.vertical === v.key ? null : v.key, maker: null, sport: null, category: null, cat: null, sub: null }); setCatOpen(false); }}
         >
-          {v.label} <i>{v.n}</i>
+          {v.label} <i>{v.n.toLocaleString()}</i>
         </button>
       ))}
       {filters.vertical != null && (
@@ -635,7 +635,7 @@ export default function FeedToolbar({
       aria-pressed={filters.belowOnly}
       onClick={toggleBelow}
     >
-      Below market <i>{pending ? '—' : belowCount}</i>
+      Below market <i>{pending ? '—' : belowCount.toLocaleString()}</i>
     </button>
   ) : null;
 
@@ -712,7 +712,7 @@ export default function FeedToolbar({
                     // watch Refine fill in below, keep composing
                     onClick={() => set({ vertical: filters.vertical === v.key ? null : v.key, maker: null, sport: null, category: null, cat: null, sub: null })}
                   >
-                    {v.label} <i>{v.n}</i>
+                    {v.label} <i>{v.n.toLocaleString()}</i>
                   </button>
                 ))}
                 {filters.vertical != null && (
@@ -739,7 +739,7 @@ export default function FeedToolbar({
                     aria-pressed={filters.sport === sport}
                     onClick={() => set({ sport: filters.sport === sport ? null : sport })}
                   >
-                    {SPORT_SHOWN[sport] ?? sport} <i>{n}</i>
+                    {SPORT_SHOWN[sport] ?? sport} <i>{n.toLocaleString()}</i>
                   </button>
                 ))}
                 {makers.map(([slug, n]) => (
@@ -751,7 +751,7 @@ export default function FeedToolbar({
                     disabled={n === 0 && filters.maker !== slug}
                     onClick={() => set({ maker: filters.maker === slug ? null : slug })}
                   >
-                    {ARTIST_LABEL[slug] || slug} <i>{n}</i>
+                    {ARTIST_LABEL[slug] || slug} <i>{n.toLocaleString()}</i>
                   </button>
                 ))}
                 {subPillsOf(false)}
@@ -775,7 +775,7 @@ export default function FeedToolbar({
             {newCount > 0 && (
               <button className="ray-toolbar-pill" data-active={filters.newOnly} aria-pressed={filters.newOnly}
                 onClick={() => set({ newOnly: !filters.newOnly })}>
-                {newLabel} <i>{newCount}</i>
+                {newLabel} <i>{newCount.toLocaleString()}</i>
               </button>
             )}
           </div>
@@ -810,7 +810,7 @@ export default function FeedToolbar({
                 {houses.map(([h, n]) => (
                   <button key={h} className="ray-toolbar-pill" data-active={filters.house === h} aria-pressed={filters.house === h}
                     onClick={() => set({ house: filters.house === h ? null : h })}>
-                    {h} <i>{n}</i>
+                    {h} <i>{n.toLocaleString()}</i>
                   </button>
                 ))}
               </div>
@@ -869,7 +869,7 @@ ${FEEDSHEET_CSS}
             type="search"
             value={filters.query}
             onChange={e => set({ query: e.target.value })}
-            placeholder="Filter by maker, title, reference…"
+            placeholder={isMobile ? 'Filter these lots' : 'Filter by maker, title, reference…'}
             aria-label="Search lots"
             aria-keyshortcuts="/"
           />
@@ -882,32 +882,21 @@ ${FEEDSHEET_CSS}
           )}
         </div>
 
+        {/* (Nov 30, the upgrade) ONE sort control: a quiet pill that names the
+            order ("Sort · Matters most"). The row was six sort chips wide. */}
         {showSortChrome && !isMobile && (
-          <div className="ray-toolbar-sorts" role="radiogroup" aria-label="Sort lots">
-            {sortKeys.map(([key, label]) => (
-              <button
-                key={key}
-                role="radio"
-                aria-checked={filters.sort === key}
-                className="lx-chip"
-                data-active={filters.sort === key}
-                onClick={() => set({ sort: key })}
-              >
-                {label}
-              </button>
-            ))}
-            {/* One Estimate chip: tap to sort by estimate, tap again to flip */}
-            <button
-              role="radio"
-              aria-checked={estActive}
-              className="lx-chip"
-              data-active={estActive}
-              onClick={() => set({ sort: estActive ? (filters.sort === 'est-desc' ? 'est-asc' : 'est-desc') : 'est-desc' })}
-              aria-label={`Sort by estimate, ${filters.sort === 'est-asc' ? 'lowest' : 'highest'} first`}
+          <label className="ray-toolbar-sort">
+            <span>Sort</span>
+            <select
+              aria-label="Sort lots"
+              value={filters.sort}
+              onChange={e => set({ sort: e.target.value as FeedSort })}
             >
-              Estimate {filters.sort === 'est-asc' ? <Flick size={10} /> : <Flick size={10} style={{ transform: 'scaleY(-1)' }} />}
-            </button>
-          </div>
+              {sortKeys.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              <option value="est-desc">Highest estimate</option>
+              <option value="est-asc">Lowest estimate</option>
+            </select>
+          </label>
         )}
 
         <button
@@ -922,16 +911,18 @@ ${FEEDSHEET_CSS}
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
             <path d="M4 7h16M7 12h10M10 17h4" />
           </svg>
-          Filters{filterCount > 0 ? ` · ${filterCount}` : ''}
+          <span className="ray-toolbar-filters-word">Filters</span>{filterCount > 0 ? <i>{filterCount}</i> : null}
         </button>
 
-        {showSortChrome && showToggle && !isMobile && (
-          <span className="ray-viewtoggle" role="radiogroup" aria-label="Feed layout">
-            <button role="radio" aria-checked={view === 'grid'} aria-label="Card view" data-lx-tip="Cards" data-active={view === 'grid'} onClick={() => onViewChange('grid')}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
+        {/* the layout switch, at every width: a list (the table on a desktop,
+            the lot cells on a phone) or the photo grid */}
+        {showToggle && total > 2 && (
+          <span className="ray-viewtoggle" role="radiogroup" aria-label="Lot layout">
+            <button role="radio" aria-checked={view === 'table'} aria-label="List view" data-lx-tip="List" data-active={view === 'table'} onClick={() => onViewChange('table')}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="5" height="5" rx="1.2"/><rect x="3.5" y="14.5" width="5" height="5" rx="1.2"/><path d="M12 7h8.5M12 17h8.5"/></svg>
             </button>
-            <button role="radio" aria-checked={view === 'table'} aria-label="Table view" data-lx-tip="Table" data-active={view === 'table'} onClick={() => onViewChange('table')}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            <button role="radio" aria-checked={view === 'grid'} aria-label="Photo grid" data-lx-tip="Photos" data-active={view === 'grid'} onClick={() => onViewChange('grid')}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
             </button>
           </span>
         )}
@@ -977,7 +968,7 @@ ${FEEDSHEET_CSS}
                     title="Clear category"
                     onClick={() => set({ vertical: null, maker: null, sport: null, category: null, cat: null, sub: null })}
                   >
-                    {v ? v.label : filters.vertical} {v && <i>{v.n}</i>}
+                    {v ? v.label : filters.vertical} {v && <i>{v.n.toLocaleString()}</i>}
                   </button>
                   <button ref={catTriggerRef} className="ray-toolbar-pill ray-cat-pill" aria-haspopup="menu" aria-expanded={catOpen} onClick={e => { e.stopPropagation(); catOpen ? setCatOpen(false) : openCat(); }}>
                     Change category
@@ -987,7 +978,7 @@ ${FEEDSHEET_CSS}
             })()}
             {scopeChip && (
               <button className="ray-toolbar-pill" data-active title="Clear" onClick={() => set(scopeChip.clear)}>
-                {scopeChip.label} {scopeChip.n > 0 && <i>{scopeChip.n}</i>}
+                {scopeChip.label} {scopeChip.n > 0 && <i>{scopeChip.n.toLocaleString()}</i>}
               </button>
             )}
             {market !== 'all' && onMarketReset && (
@@ -1007,14 +998,14 @@ ${FEEDSHEET_CSS}
             {newCount > 0 && !pending && (
               <button className="ray-toolbar-pill" data-active={filters.newOnly} aria-pressed={filters.newOnly}
                 onClick={() => set({ newOnly: !filters.newOnly })}>
-                {newLabel} <i>{newCount}</i>
+                {newLabel} <i>{newCount.toLocaleString()}</i>
               </button>
             )}
             {houses.length > 1 && !pending && (
               <select className="ray-toolbar-pill ray-toolbar-select" aria-label="Auction house" data-active={filters.house != null}
                 value={filters.house ?? ''} onChange={e => set({ house: e.target.value || null })}>
                 <option value="">All houses</option>
-                {houses.map(([h, n]) => <option key={h} value={h}>{h} ({n})</option>)}
+                {houses.map(([h, n]) => <option key={h} value={h}>{h} ({n.toLocaleString()})</option>)}
               </select>
             )}
             <select className="ray-toolbar-pill ray-toolbar-select" aria-label="Value" data-active={filters.minUsd != null || filters.maxUsd != null}
@@ -1039,7 +1030,7 @@ ${FEEDSHEET_CSS}
                 aria-pressed={filters.sport === sport}
                 onClick={() => set({ sport: filters.sport === sport ? null : sport })}
               >
-                {SPORT_SHOWN[sport] ?? sport} <i>{n}</i>
+                {SPORT_SHOWN[sport] ?? sport} <i>{n.toLocaleString()}</i>
               </button>
             ))}
 
@@ -1054,7 +1045,7 @@ ${FEEDSHEET_CSS}
                 disabled={n === 0 && filters.maker !== slug}
                 onClick={() => set({ maker: filters.maker === slug ? null : slug })}
               >
-                {ARTIST_LABEL[slug] || slug} <i>{n}</i>
+                {ARTIST_LABEL[slug] || slug} <i>{n.toLocaleString()}</i>
               </button>
             ))}
 
@@ -1078,7 +1069,7 @@ ${FEEDSHEET_CSS}
         <div className="ray-toolbar-row">
           {scopeChip && (
             <button className="ray-toolbar-pill" data-active title="Clear" onClick={() => set(scopeChip.clear)}>
-              {scopeChip.label} {scopeChip.n > 0 && <i>{scopeChip.n}</i>}
+              {scopeChip.label} {scopeChip.n > 0 && <i>{scopeChip.n.toLocaleString()}</i>}
             </button>
           )}
           {market !== 'all' && onMarketReset && (

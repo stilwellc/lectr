@@ -635,18 +635,6 @@ export default function ComparableModal({
         }}
       >
         <div className="comp-modal-row-inner">
-          {/* Rank */}
-          <span style={{
-            fontSize: 12.5,
-            color: 'var(--color-text-faint)',
-            fontWeight: 500,
-            width: 16,
-            textAlign: 'right',
-            flexShrink: 0,
-          }}>
-            {i + 1}
-          </span>
-
           {/* Thumbnail — matte plate always behind, photo overlays;
               on a hotlink-block the plate shows through, never a gap */}
           <div className="comp-modal-thumb" style={{
@@ -666,7 +654,7 @@ export default function ComparableModal({
             {comp.imageUrl && (
               // .comp-modal-thumb is 52×52 (44×44 on the sheet) —
               // 160 is 3× the largest box, still ~1/150th the master
-              <PlateImg src={sizedImg(httpsImg(comp.imageUrl), 160)} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+              <PlateImg src={sizedImg(httpsImg(comp.imageUrl), 160)} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />
             )}
           </div>
 
@@ -794,6 +782,23 @@ export default function ComparableModal({
         }
         .comp-modal-header-info { padding: 28px 28px; }
         .comp-modal-comps { padding: 24px 28px 32px; }
+        /* the photograph: contain, on a white plate (the lot page's) */
+        .comp-modal-img { background: #fff !important; border-right: 1px solid var(--color-border); }
+        .comp-modal-img img { object-fit: contain !important; padding: 14px; box-sizing: border-box; }
+        /* the figures: left-aligned cells on one hairline grid */
+        .comp-modal-stats { gap: 24px !important; }
+        .comp-modal-stats > div { text-align: left; min-width: 0; }
+        .comp-modal-stats .nsp-modal-stat { font-family: var(--font-mono), monospace; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
+        .comp-modal-stats .nsp-modal-stat.down { color: var(--color-down-text, var(--color-down)); }
+        .comp-modal-stats .nsp-modal-stat-k { font-size: 12.5px; line-height: 1.4; text-wrap: pretty; }
+        /* the actions: the lectr-system pills */
+        .comp-modal-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; align-self: stretch; }
+        .comp-modal-ctas .lx-pill, .comp-modal-ctas .lectr-lot-copy { min-height: 40px; padding: 0 16px; font-size: 14px; }
+        .comp-modal-bar { display: none; }
+        html:not([data-lectr-light]) .comp-modal-bar { background: #121316 !important; }
+        .comp-modal-row { border-bottom: 1px solid var(--hairline); border-radius: 0 !important; padding: 10px 0 !important; }
+        .comp-modal-row[data-median] { border-radius: 12px !important; border-bottom-color: transparent; margin-inline: -10px; padding-inline: 10px !important; }
+        .comp-modal-thumb img { object-fit: contain !important; }
         .comp-modal-row-inner {
           display: flex;
           align-items: center;
@@ -837,13 +842,22 @@ export default function ComparableModal({
             border-radius: 100px;
             background: var(--color-border-mid);
           }
+          /* a full-height sheet: the whole screen under a short lip of scrim */
+          .comp-modal-panel { height: calc(100dvh - 10px) !important; max-height: calc(100dvh - 10px) !important; border-radius: 18px 18px 0 0 !important; }
           .comp-modal-header { flex-direction: column !important; }
-          .comp-modal-img { width: 100% !important; height: 180px !important; min-height: auto !important; }
-          .comp-modal-header-info { padding: 20px 20px !important; }
-          .comp-modal-stats { padding: 14px 16px !important; }
-          .comp-modal-comps { padding: 20px 16px 28px !important; }
-          .comp-modal-row-inner { gap: 10px !important; }
-          .comp-modal-thumb { width: 44px !important; height: 44px !important; }
+          .comp-modal-img { width: 100% !important; height: min(30vh, 240px) !important; min-height: auto !important; border-right: 0; border-bottom: 1px solid var(--color-border); }
+          .comp-modal-header-info { padding: 16px 16px 18px !important; }
+          .comp-modal-stats { padding: 14px 16px !important; gap: 14px !important; }
+          .comp-modal-stats .nsp-modal-stat { font-size: 19px; }
+          .comp-modal-comps { padding: 20px 16px 28px !important; min-height: 34vh; }
+          .comp-modal-row-inner { gap: 12px !important; }
+          .comp-modal-thumb { width: 48px !important; height: 48px !important; }
+          /* the actions ride a bar pinned to the foot of the sheet */
+          .comp-modal-ctas > .comp-modal-cta-main { display: none; }
+          .comp-modal-ctas .lx-pill, .comp-modal-ctas .lectr-lot-copy { min-height: 44px; }
+          .comp-modal-bar { display: flex; gap: 8px; position: sticky; bottom: 0; z-index: 3; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--color-bg); border-top: 1px solid var(--color-border); }
+          .comp-modal-bar .lx-pill { min-height: 48px; }
+          .comp-modal-bar .lx-pill--ink { flex: 1 1 auto; min-width: 0; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; }
           .comp-modal-meta-dims { display: none !important; }
           .comp-modal-price { min-width: 60px; }
         }
@@ -973,7 +987,7 @@ export default function ComparableModal({
                 // on the mobile sheet — 640 covers 2× the widest sheet
                 src={sizedImg(httpsImg(lot.imageUrl), 640)}
                 alt={lot.title}
-                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }}
               />
             )}
           </div>
@@ -1056,47 +1070,24 @@ export default function ComparableModal({
               {lot.saleName ? ` · ${lot.saleName}` : ''}
             </div>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, alignSelf: 'flex-start' }}>
-              {/* the in-app certificate first — no journey should HAVE to exit
-                  to the house before the lot's own dossier (wayfinding: both
-                  page audits ranked this the top gap) */}
-              <Link
-                href={`/lot?id=${encodeURIComponent(lot.id)}`}
-                className="ray-call-btn ray-call-btn-quiet"
-                style={{
-                  padding: '8px 18px',
-                  borderRadius: 999,
-                  color: 'var(--color-fg)',
-                  fontSize: 12.5,
-                  fontWeight: 500,
-                  textDecoration: 'none',
-                }}
-              >
-                Open the lot page <Flick size={10} />
-              </Link>
+            <div className="comp-modal-ctas">
               {/* scheme-allowlisted (safe-href): a crawler-faulted URL means
-                  no house CTA at all — the in-app certificate still stands */}
+                  no house CTA at all — the in-app certificate still stands.
+                  THE primary (the one ink pill); on a phone it rides the bar
+                  at the foot of the sheet. */}
               {safeHref(lot.url) && (
-                <a
-                  href={safeHref(lot.url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ray-call-btn ray-call-btn-primary"
-                  style={{
-                    padding: '8px 18px',
-                    borderRadius: 999,
-                    fontSize: 12.5,
-                    fontWeight: 500,
-                    letterSpacing: '-0.01em',
-                    textTransform: 'none',
-                    textDecoration: 'none',
-                  }}
-                >
+                <a href={safeHref(lot.url)} target="_blank" rel="noopener noreferrer" className="lx-pill lx-pill--ink comp-modal-cta-main">
                   View at {lot.auctionHouse} <Flick size={10} style={{ marginLeft: 0 }} />
                 </a>
               )}
+              {/* the in-app certificate — no journey should HAVE to exit
+                  to the house before the lot's own dossier (wayfinding: both
+                  page audits ranked this the top gap) */}
+              <Link href={`/lot?id=${encodeURIComponent(lot.id)}`} className="lx-pill comp-modal-cta-main">
+                Open the lot page <Flick size={10} />
+              </Link>
               {/* the share point — every card's modal can mint the permalink */}
-              <CopyLinkButton id={lot.id} style={{ borderRadius: 100, padding: '7px 16px', fontSize: 12.5 }} />
+              <CopyLinkButton id={lot.id} />
             </div>
           </div>
         </div>
@@ -1129,33 +1120,31 @@ export default function ComparableModal({
             display: 'flex',
             gap: 0,
           }}>
-            <div style={{ flex: 1, textAlign: 'center' }}>
+            <div style={{ flex: 1 }}>
               <div className="nsp-modal-stat">{fmtFace(compStats.median)}</div>
               <div className="nsp-modal-stat-k">{medianLabel}</div>
             </div>
-            <div style={{ width: 1, background: 'var(--color-border)', margin: '0 4px' }} />
             {engineValue ? (
-              <div style={{ flex: 1, textAlign: 'center' }}>
+              <div style={{ flex: 1 }}>
                 <div className="nsp-modal-stat">{engineValue.text}</div>
                 <div className="nsp-modal-stat-k">{FACE_LABEL.value} · {FACE_LABEL.range} {engineValue.range}</div>
               </div>
             ) : (
-              <div style={{ flex: 1, textAlign: 'center' }}>
+              <div style={{ flex: 1 }}>
                 <div className="nsp-modal-stat">{fmtFace(compStats.low)} — {fmtFace(compStats.high)}</div>
                 <div className="nsp-modal-stat-k">Range</div>
               </div>
             )}
             {/* THE CALL — the engine's own comps-vs-ask read (label + pct
                 from the signal the card already printed), never a ratio
-                this modal computed. Green ONLY for Below Market (the lamp:
-                a deal); Above Market is a buyer's caution — ink, not red.
+                this modal computed. Green for Below Market, red for Above
+                (the owner's rule: green is good for the reader, red is bad).
                 No call → no cell: the engine looked and called it fair, or
                 had no pool. */}
             {!band && called && (
               <>
-                <div style={{ width: 1, background: 'var(--color-border)', margin: '0 4px' }} />
-                <div style={{ flex: 1, textAlign: 'center' }}>
-                  <div className={`nsp-modal-stat mono${called.signal.label === 'Below Market' ? ' up' : ''}`}>
+                    <div style={{ flex: 1 }}>
+                  <div className={`nsp-modal-stat mono${called.signal.label === 'Below Market' ? ' up' : ' down'}`}>
                     {/* signalMagnitude caps broken percents — never "+5976%" */}
                     {face.call?.text ?? signalMagnitude(called.signal.label, called.signal.pct)}
                   </div>
@@ -1278,6 +1267,17 @@ export default function ComparableModal({
           )}
         </div>
         )}
+        {/* PHONE: the two ways on, pinned to the foot of the sheet */}
+        <div className="comp-modal-bar">
+          {safeHref(lot.url) && (
+            <a href={safeHref(lot.url)} target="_blank" rel="noopener noreferrer" className="lx-pill lx-pill--ink">
+              View at {lot.auctionHouse} <Flick size={10} style={{ marginLeft: 0 }} />
+            </a>
+          )}
+          <Link href={`/lot?id=${encodeURIComponent(lot.id)}`} className="lx-pill" style={safeHref(lot.url) ? undefined : { flex: 1 }}>
+            Lot page <Flick size={10} />
+          </Link>
+        </div>
       </div>
     </div>
   , document.body);

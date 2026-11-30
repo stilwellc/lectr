@@ -109,7 +109,7 @@ export default function TriageBar({
   const subPill = (c: SubChip, inCat: boolean) => (
     <button key={c.key} type="button" className="ray-toolbar-pill" data-active={subActive(c)} aria-pressed={subActive(c)}
       onClick={() => toggleSub(c, inCat)}>
-      {c.label} <i>{c.n}</i>
+      {c.label} <i>{c.n.toLocaleString()}</i>
     </button>
   );
 
@@ -168,14 +168,14 @@ export default function TriageBar({
         {newCount > 0 && !pending && !omit?.includes('new') && (
           <button type="button" className="ray-toolbar-pill" data-active={filters.newOnly} aria-pressed={filters.newOnly}
             onClick={() => set({ newOnly: !filters.newOnly })}>
-            {prevVisitDay ? 'New since last visit' : 'New today'} <i>{newCount}</i>
+            {prevVisitDay ? 'New since last visit' : 'New today'} <i>{newCount.toLocaleString()}</i>
           </button>
         )}
         {(houses.length > 1 || filters.house != null) && !pending && (
           <select className="ray-toolbar-pill ray-toolbar-select" aria-label="Auction house" data-active={filters.house != null}
             value={filters.house ?? ''} onChange={e => set({ house: e.target.value || null })}>
             <option value="">All houses</option>
-            {houses.map(([h, n]) => <option key={h} value={h}>{h} ({n})</option>)}
+            {houses.map(([h, n]) => <option key={h} value={h}>{h} ({n.toLocaleString()})</option>)}
           </select>
         )}
         <select className="ray-toolbar-pill ray-toolbar-select" aria-label="Value" data-active={filters.minUsd != null || filters.maxUsd != null}
@@ -206,7 +206,7 @@ export default function TriageBar({
             ? chips.items.map(c => (
               <button key={c.key} type="button" className="ray-toolbar-pill" data-active={catActive(c.cat)} aria-pressed={catActive(c.cat)}
                 onClick={() => (catActive(c.cat) ? set({ cat: null, sub: null }) : set({ cat: c.cat, sub: null }))}>
-                {c.label} <i>{c.n}</i>
+                {c.label} <i>{c.n.toLocaleString()}</i>
               </button>
             ))
             : chips.items.map((c, i) => (
@@ -229,7 +229,7 @@ export default function TriageBar({
               {i > 0 && facets[i - 1].group !== c.group && <span className="ray-toolbar-divider" aria-hidden="true" />}
               <button type="button" className="ray-toolbar-pill" data-active={filters.fx.includes(c.key)} aria-pressed={filters.fx.includes(c.key)}
                 onClick={() => set({ fx: toggleFacet(filters.fx, c.key, c.via) })}>
-                {c.label} <i>{c.n}</i>
+                {c.label} <i>{c.n.toLocaleString()}</i>
               </button>
             </span>
           ))}
