@@ -76,6 +76,17 @@ test('real athletes who share a word with the junk still read', () => {
   for (const n of REAL) assert.equal(athleteName(n, `${n} Signed Baseball`), n, n);
 });
 
+test('a given name that is also a lead word keeps it when a caption follows: "Early Wynn Cleveland" is Early Wynn', () => {
+  // both ends used to be trimmed in one step and the result kept only if it still read as a name: tail + lead
+  // left "Wynn", which does not, so NOTHING was trimmed and "Early Wynn Cleveland" was minted as a player
+  assert.equal(athleteName('Early Wynn Cleveland', '1953 Topps #61 Early Wynn Cleveland Indians PSA 8'), 'Early Wynn');
+  assert.equal(athleteName('Early Wynn Pitching', '1960 Topps Early Wynn Pitching'), 'Early Wynn');
+  assert.equal(athleteName('Early Wynn', '1953 Topps #61 Early Wynn PSA 8'), 'Early Wynn');
+  // the lead word is still a lead word in front of a full name, with or without a caption after it
+  assert.equal(athleteName('Early Mickey Mantle', 'Early Mickey Mantle Signed Photo'), 'Mickey Mantle');
+  assert.equal(athleteName('Early Babe Ruth Boston', 'Early Babe Ruth Boston Red Sox Photograph'), 'Babe Ruth');
+});
+
 test('a praise word or a caption around a real name is trimmed, not minted as a second player', () => {
   assert.equal(athleteName('Amazing Babe Ruth', 'Amazing Babe Ruth Signed Baseball'), 'Babe Ruth');
   assert.equal(athleteName('Actual Vladimir Guerrero Jr.', 'The Actual Vladimir Guerrero Jr. Home Run Baseball'), 'Vladimir Guerrero Jr.');

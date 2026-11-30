@@ -157,6 +157,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          # THE 20,000-FILE CAP, WARN-ONLY (Nov 30 2026): Pages refuses a deployment over 20,000 files after the build.
+          # The count is printed in every run; over the 19,000 budget (or the 17,000 warn line) it is a warning on
+          # the run page and the deploy goes ahead — this line can never fail the step.
+          (node scripts/ci/count-published-files.mjs out --budget 19000 --warn 17000 || echo "::warning title=Pages file count::count-published-files exited $? — out/ is over the 19,000-file budget (cap 20,000) or could not be counted; deploying anyway") 2>&1 | sed 's/^::error/::warning/' || true
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::no Pages deploy token — create CF_PAGES_TOKEN (Account → Cloudflare Pages → Edit) per docs/RUNBOOK.md \"Tokens\" and add it to the 'production' environment: gh secret set CF_PAGES_TOKEN --env production"
             exit 1

@@ -40,7 +40,7 @@ import {
 // Per-house crawlers (fetch + parse + enrich) live in scripts/lib/houses/.
 import { ARTISTS, type ArtistConfig } from './lib/houses/artists';
 import { crawlBonhams, bonhamsHealthReason } from './lib/houses/bonhams';
-import { crawlChristies, crawlChristiesAuctions } from './lib/houses/christies';
+import { crawlChristies, crawlChristiesAuctions, carryResultCheck } from './lib/houses/christies';
 import { enrichChristiesCloseTimes } from './lib/houses/christies-close';
 import { DELAY_MS, HEALTH, INCREMENTAL_MODE_REASON, UA, runPool, sleep, stampMoney } from './lib/houses/common';
 import { enrichLots } from './lib/houses/enrich';
@@ -431,6 +431,9 @@ async function main() {
     // published those lots as unsold. A fresh copy that is not itself sold now keeps the price the row already has.
     const keepSold = !!prev && prev.status === 'sold' && ((prev.realizedUsd || 0) > 0 || (prev.priceUsd || 0) > 0) && lot.status !== 'sold';
     const soldFacts = keepSold ? Object.fromEntries(SOLD_FACTS.filter(k => (prev as unknown as Record<string, unknown>)[k] !== undefined).map(k => [k, (prev as unknown as Record<string, unknown>)[k]])) : {};
+    // (read before the merge; a row that stays sold, or one the resolver has settled, owes nothing)
+    const resultCheck = prev ? carryResultCheck({ status: keepSold ? 'sold' : lot.status, resultCheck: (lot as { resultCheck?: unknown }).resultCheck }, prev as { status?: unknown; resultCheck?: unknown }) : undefined;
+    if (prev) delete (lot as { resultCheck?: unknown }).resultCheck;
     lotMap.set(lot.id, prev ? {
       ...lot,
       ...soldFacts,
@@ -451,6 +454,9 @@ async function main() {
       // the house's own "did not sell" (lib/sanitize-net): tonight's crawl copy is
       // only the past-sale inference and must not wipe what a resolver read
       ...(carryUnsoldExplicit(lot as { status?: unknown; unsoldExplicit?: unknown }, prev as { unsoldExplicit?: unknown }) ? { unsoldExplicit: true } : {}),
+      // a late inferred bought-in is owed one read of its own page (houses/christies carryResultCheck): the crawl copy
+      // says 'due' every night; the row keeps what the resolver has already settled
+      ...(resultCheck ? { resultCheck } : {}),
       // the enrichment attempt record (lib/houses/enrich attempt policy) —
       // corpus-only; wiping it would re-fetch the same empty pages nightly
       ...((prev as { enrichTries?: unknown }).enrichTries ? { enrichTries: (prev as { enrichTries?: unknown }).enrichTries } : {}),

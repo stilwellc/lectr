@@ -833,6 +833,39 @@ standard errors wide of either reading, so W34 leaves it out and it is now the c
 (`ENGINE_FLAGS_CANDIDATE = { ...CURRENT, version: '2026.11.30-w34+cand', flagMinEst: true }`): the next workflow run
 measures it alone on W34, where `lowConfGap` has already taken the thin small-gap flags out of its population.
 
+**`flagMinEst`: why the two readings differed (Nov 30 2026) — the sample, not the rule.** validate-engine prices a
+STRIDE SAMPLE of the holdout: per market, every `step`-th sold lot of the back 60% by date (culture: every 17th on the
+Oct 22 corpus). The cut date is the corpus's 40th percentile, so a corpus a month newer starts the stride on a
+different lot and the sample is a different set of lots. The rule touches one corner (see below), so each run read it
+on ~90 flags. `scripts/oneoff/qa/flag-min-est-population.ts` priced the WHOLE population instead — all 61,589 holdout
+lots with an estimate under $600 (Oct 22 corpus, cut Dec 7 2016), one stride phase at a time; phase 0 is exactly
+validate-engine's sample and reproduces it (83 flags removed at 54.2% under W34; 89 at 55% under W33, the "90 at
+54.4%" above):
+
+| flags the rule removes (estimate under $200) | n | beat their adjusted top |
+|---|---|---|
+| the whole population, W33 rules | 1,111 | 46.3% ± 1.5 |
+| the whole population, W34 rules (served) | 1,028 | 47.2% ± 1.6 |
+| — the 17 stride samples of it (n 42–83 each), W34 | | min 26.8% · median 45.3% · max 61.1% |
+| the flags it keeps, $200 to $600, W34 | 7,545 | 55.0% ± 0.6 |
+
+Both earlier readings (54.4%, 38.9%) sit inside the spread of the 17 samples; neither was the rule. It is not house
+mix or vintage: 1,023 of the 1,028 are RR Auction lots printed "$100+" (culture 941, science 82), in every year from
+2020 (39–53% by year). On the population the removed flags run 7.8 pt under the ones kept — about four standard
+errors — and under a coin flip. **Recommendation: promote `flagMinEst` at $200**, on the workflow's own
+whole-population reading (the new step in engine-candidate.yml, "flagMinEst — the whole population, not the sample"),
+not on the `+flagMinEst` line, which stays a ~90-flag sample.
+
+**The threshold.** Estimates sit on a grid, so the sweep is a step function (W34 rules, flags by estimate):
+$100–150 n 1,019 at 47.2% · $150–200 n 9 · **$200–250 n 5,298 at 57.0%** · $250–300 n 17 · $300–400 n 692 at 49.0%
+· $400–500 n 1,091 at 50.1% · $500–600 n 447 at 51.9%. Any floor from $101 to $200 removes the same tier (RR's
+"$100+") and nothing else — the stable region; $250 and up also removes RR's "$200+", the best cell on the board
+(removed at $250: 6,326 flags at 55.4%, better than what it keeps). `FLAG_MIN_EST.usd` stays 200, the top of the
+stable region. A floor of $100 removes nothing.
+
+**What the harness should not be trusted for.** Any rule whose removed set is under a few hundred flags on the stride
+sample is read at ±5 pt or worse; weigh it on its own population the same way before deciding.
+
 **The shadow row is the candidate as it would be served** (build-market `shadowValueOf`). The value tape's shadow rows
 used to price the served engine's comps under the candidate's flags and stop, so a pool rule or a bid rule never
 accrued a live record. The candidate now forms its own pool from the same admissible roster and its value takes the
@@ -850,6 +883,52 @@ or past the walk-away, 28 thin-gap) and `engineVersion` 2026.11.29-w33 until the
 readers agree with each other meanwhile — the stamp is `engineFlagOf` of the stamped value — and a lot's flag goes on
 the client the moment its bid moves.
 
+**The thin-gap rule reads the published confidence (Nov 30 2026).** `lowConfGap` tested the confidence before the
+thin-carry notch (`estCarry`, W32) was taken off, so a 'medium' read demoted to 'low' kept its flag. It now reads the
+confidence the value is published with (`thinCarryConfidence`, one function for both). Fixed directly, not as a
+candidate: `carry` is non-null only under `estCarry`, which is in no served or candidate flag set (W32 is replay-only),
+so on every served and holdout lot the two confidences are the same value — no lot moves, by construction rather than
+by count. engine-w34.test.ts holds the corner under a set that does carry.
+
 **Not done.** The value tape still stores no bid, so a served `bidPassed` withdrawal cannot be graded after the fact
 against the bid that caused it. The ranking still leads with RR because RR is 384 of the 667 valued estimate lots and
 its flags are the best-performing cell.
+
+
+## 27 · NOV 30 2026 — THE PREMIUM CLIFF: the undated tiered table as marginal bands (candidate `premiumMarginal`)
+
+**The fault.** premiums.ts holds two kinds of tiered schedule. The era-dated ones (Christie's, Sotheby's, per sale
+currency) are marginal: rate 1 on the hammer to the first threshold, rate 2 on the part above. The UNDATED table —
+Phillips and Bonhams always, Christie's / Sotheby's lots with no saleDate — charged the WHOLE hammer at the rate of the
+band it lands in: $1,000,000 × 1.27 = $1,270,000 and $1,000,001 × 1.21 = $1,210,001, a $60k drop for one dollar more
+hammer ($50k at Christie's, $80k at Bonhams), and the inverse read the band off the all-in figure, so a $900k hammer
+came back as $937k–$960k.
+
+**What is right.** No house charges that way: every published schedule in the file is marginal, and the undated rows
+are those same schedules (Sotheby's 27/21/15 to $1M / $4.5M is its Feb 2023 era; Christie's 26/21/15 to $1M / $6M its
+Apr 2023 era). The corpus agrees: of the 183 USD Phillips sold rows the rule touches, the inferred hammer is a round
+bid increment for 4 under the served rule and 42 under the marginal one — 0 against 39 of the 46 sold 2023–2025, the
+years the undated rates describe (2023: 18 of 19; 2024: 14 of 16; 2025: 7 of 11).
+
+**The rule.** `EngineFlags.premiumMarginal` → `premiums.setPremiumRules({ marginal })`: houseAllInFactor returns the
+blended factor of the marginal bands, lotHammerFromAllIn / houseHammerFromAllInAt invert by the band walk. Same rates,
+same thresholds. Off = byte-identical (the four pinned tests stand); on = monotonic, continuous at each threshold,
+exact round trip (night-premiums.test.ts). Nothing at or under $1M hammer moves under either setting.
+
+**What it touches** (Oct 22 corpus, 1,242,004 rows; `scripts/oneoff/qa/premium-marginal-impact.ts`):
+- sold rows: 403 of 1,218,889 inferred hammers (402 Phillips, 1 undated Christie's), all with an all-in over $1M:
+  −0.4% to −6.2%, median −3.7%.
+- live lots: 6 of 1,682 with an estimate (all Phillips, estimate mid over $1M): all-in at the estimate +1.3% to +4.4%,
+  median +2.6%. No live bid crosses $1M.
+- holdout (validate-engine, local): `+premiumMarginal` alone — value error, band, flags 1,589, edge and precision
+  all unchanged; 0 flags removed or added.
+
+**Not served.** It is in `ENGINE_FLAGS_CANDIDATE` and `CANDIDATE_FLAG_KEYS`. Promotion is two switches that a test
+holds together: the flag in `ENGINE_FLAGS_CURRENT` and `PREMIUM_MARGINAL_DEFAULT = true` in premiums.ts (UI modules
+read premiums without loading the engine), plus the four pinned whole-hammer assertions in premiums.test.ts /
+engine-premium-basis.test.ts moved to the marginal figures.
+
+**Not done.** Phillips has no era-dated schedule: before 2023 and from 2026 its USD hammers do not come back round under
+either rule (2013–2022: 2 of 133; 2026: 1 of 4) — its rates changed and the undated row describes 2023–2025 only.
+Bonhams' real schedule has more bands than the two on file; no Bonhams row is touched today (its rows carry a hammer).
+

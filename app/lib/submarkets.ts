@@ -81,6 +81,25 @@ export function drillSlugFor(l: Pick<AuctionLot, 'artist' | 'subCat' | 'drill'>)
   return null;
 }
 
+/** EVERY drills-row slug a lot belongs to (Nov 30 2026). drillSlugFor names the lot's ONE home row; buildDrillRows
+ *  also files a design lot under its material (`design-material:walnut`, off the lot's `drill` stamp), and a page
+ *  for that row matched no live lot because the single home slug is always `design:<kind>`. A sub-market page
+ *  lists the lots for which `lotInDrill(lot, slug)` holds. */
+export function drillSlugsFor(l: Pick<AuctionLot, 'artist' | 'subCat' | 'drill'> & { flown?: boolean | null }): string[] {
+  const home = drillSlugFor(l);
+  const out = home ? [home.slug] : [];
+  const vert = ARTIST_MARKET[l.artist as keyof typeof ARTIST_MARKET];
+  // the second cuts buildDrillRows emits beside the home row
+  if (vert === 'design' && l.subCat && l.drill) out.push(`design-material:${l.drill}`);
+  if (vert === 'culture' && l.subCat && l.subCat !== 'other' && l.drill) out.push(`culture-kind:${l.subCat}`);
+  if (vert === 'science' && l.subCat && l.flown) out.push('space:flown');
+  return Array.from(new Set(out));
+}
+/** whether the lot belongs on the drills row `slug` (its home row, or a second cut such as a design material) */
+export function lotInDrill(l: Pick<AuctionLot, 'artist' | 'subCat' | 'drill'> & { flown?: boolean | null }, slug: string): boolean {
+  return drillSlugsFor(l).includes(slug);
+}
+
 /** A lot's sub-market read from market.json's drills (null when unpublished). */
 export function drillRowFor(l: Pick<AuctionLot, 'artist' | 'subCat' | 'drill'>, marketData: MarketData | null | undefined): DrillRow | null {
   const ref = drillSlugFor(l);
