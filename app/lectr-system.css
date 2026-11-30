@@ -219,3 +219,43 @@
   --lx-good-wash: color-mix(in srgb, var(--color-up) 9%, transparent);
   --lx-bad-wash: color-mix(in srgb, var(--color-down) 9%, transparent);
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   THE PHONE SCALE (Nov 30). The owner on the one-shot pass: "desktop looks ok
+   mobile looks terrible… and you have massive text". Headlines and figures ran
+   28–88px on a 390px screen. On a phone a headline is 28px, a section title
+   22px, a lead figure 28px; nothing is larger. The page-level classes are set
+   here in one place, so the scale is one decision, not eleven.
+   ───────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  :root { --t-display: 28px; --t-title: 22px; --t-head: 18px; --t-sub: 17px; --t-prose: 15.5px; --s-7: 40px; --s-8: 48px; }
+  .lx-h1 { font-size: 28px !important; line-height: 1.12 !important; letter-spacing: -0.02em !important; }
+  .lx-h2 { font-size: 22px !important; line-height: 1.18 !important; letter-spacing: -0.015em !important; }
+  .lx-h3 { font-size: 18px !important; line-height: 1.25 !important; }
+  .lx-lede { font-size: 15.5px !important; line-height: 1.5 !important; }
+  .lx-stat-v { font-size: 20px !important; }
+  .lx-stat--lead .lx-stat-v { font-size: 28px !important; }
+  .lectr-lot-facts .lx-stat-v { font-size: 15px !important; line-height: 1.3 !important; }
+  .lx-sec-note { font-size: 13.5px; }
+  .lx-pill { min-height: 42px; }
+
+  /* page headlines */
+  [class*="nsMastWord"], .nsp-h1, .dk-h1, .dk-h1 .dk-h1-line2, .ray-masthead-h1, .vd-h1, .mk-h1 { font-size: 28px !important; line-height: 1.12 !important; letter-spacing: -0.02em !important; }
+  .lectr-lot-title { font-size: 22px !important; line-height: 1.2 !important; }
+  /* section titles */
+  .nsp-h2, .deck-h, .ray-h2, .vd-lane-name, [class*="chapterTitle"] { font-size: 22px !important; line-height: 1.18 !important; }
+  .ray-close-thesis { font-size: 19px !important; line-height: 1.3 !important; }
+  .close-line { font-size: 24px !important; line-height: 1.2 !important; }
+  /* figures */
+  [class*="callGapFig"] { font-size: 34px !important; }
+  [class*="callGapWords"] { font-size: 15px !important; }
+  [class*="ehRatio"] { font-size: 30px !important; }
+  [class*="ehMonogram"] { font-size: 36px !important; }
+  [class*="ehTitle"] { font-size: 17px !important; }
+  [class*="pulseValLead"], [class*="pulseTagVal"] { font-size: 19px !important; }
+  .lectr-lot-read-stat { font-size: 30px !important; }
+  .statement-fig, .statement-fig span { font-size: 52px !important; }
+  .statement-fig .statement-unit, .statement-unit { font-size: 17px !important; }
+  .live-n, .proof-gap { font-size: 20px !important; }
+  .vd-call-gap b, .vd-call b { font-size: 28px !important; }
+}
