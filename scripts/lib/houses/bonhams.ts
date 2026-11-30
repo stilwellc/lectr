@@ -7,7 +7,7 @@ import * as cheerio from 'cheerio';
 import type { AuctionLot, LotStatus, LotCategory, PriceBasis } from '../../../app/types';
 import { fetchWithRetry } from '../fetch-retry';
 import type { ArtistConfig } from './artists';
-import { DEEP, type EnrichResult, MEDIUM_PATTERNS, UA, isSaleDayPast, isoCurrencyToInternal, noteEnrichFail, noteFetched, parseDrop, sleep, stampMoney, statusWithMoney } from './common';
+import { DEEP, type EnrichResult, MEDIUM_PATTERNS, UA, isSaleDayPast, isoCurrencyToInternal, noteEnrichFail, noteExpected, noteFetched, parseDrop, sleep, stampMoney, statusWithMoney } from './common';
 
 // ── Bonhams Crawler ──
 // Bonhams uses Typesense search with a public API key.
@@ -17,23 +17,66 @@ const BONHAMS_TYPESENSE_KEY = '7YZqOyG0twgst4ACc2VuCyZxpGAYzM0weFTLCC20FQY';
 
 const BONHAMS_SEARCH_URL = 'https://api01.bonhams.com/search-proxy/collections/lots/documents/search';
 
-export async function crawlBonhams(artist: ArtistConfig): Promise<AuctionLot[]> {
+const BONHAMS_PER_PAGE = 250; // Typesense's maximum
+
+/** The runaway ceiling on pages per maker query — NOT the expected stop (that is "fetched every hit the search
+ *  reports"). It was 10 (2,500 lots; 40 under RAY_DEEP), and the loop simply ended there: Rolex, Patek, Omega and Warhol
+ *  sit at 2,100–2,260 Bonhams rows in the corpus and Picasso at 4,592, so the ceiling was the real stop for the big
+ *  makers, and nothing said so. Now 40 pages nightly (10,000), 400 deep; BONHAMS_MAX_PAGES overrides. */
+export function bonhamsMaxPages(env: Record<string, string | undefined> = process.env, deep: boolean = DEEP): number {
+  const n = parseInt(env.BONHAMS_MAX_PAGES || '', 10);
+  if (Number.isFinite(n) && n > 0) return n;
+  return deep ? 400 : 40;
+}
+
+export interface BonhamsTruncation { query: string; found: number; fetched: number; why: string }
+
+/** Every maker query this process could not read to the end (the search reported more hits than were fetched). */
+export const BONHAMS_TRUNCATIONS: BonhamsTruncation[] = [];
+
+/** The leg-health reason for this run's truncated Bonhams queries, or null when every query was read whole. */
+export function bonhamsHealthReason(list: readonly BonhamsTruncation[] = BONHAMS_TRUNCATIONS): string | null {
+  if (!list.length) return null;
+  const missing = list.reduce((n, t) => n + Math.max(0, t.found - t.fetched), 0);
+  const worst = [...list].sort((x, y) => (y.found - y.fetched) - (x.found - x.fetched)).slice(0, 3)
+    .map(t => `"${t.query}" ${t.fetched}/${t.found} (${t.why})`).join(', ');
+  return `Bonhams: ${list.length} maker search(es) truncated, ${missing} lot(s) not read — ${worst}`;
+}
+
+/** Why a query's pagination ended short of the hits the search reported, or null when it was read whole. */
+export function bonhamsTruncationOf(p: { query: string; found: number; fetched: number; stop: string | null }): BonhamsTruncation | null {
+  if (p.fetched >= p.found) return null;
+  return { query: p.query, found: p.found, fetched: p.fetched, why: p.stop || 'stopped early' };
+}
+
+export interface BonhamsCrawlOpts {
+  /** test seam */
+  fetchImpl?: (url: string, init: RequestInit & { timeoutMs?: number }) => Promise<Response>;
+  maxPages?: number;
+  /** pause between pages (default 500ms) */
+  pauseMs?: number;
+}
+
+export async function crawlBonhams(artist: ArtistConfig, opts: BonhamsCrawlOpts = {}): Promise<AuctionLot[]> {
   if (!artist.bonhams) return [];
   const lots: AuctionLot[] = [];
   const query = encodeURIComponent(artist.bonhams);
+  const doFetch = opts.fetchImpl ?? ((url: string, init: RequestInit & { timeoutMs?: number }) => fetchWithRetry(url, init));
+  const maxPages = opts.maxPages ?? bonhamsMaxPages();
+  const pauseMs = opts.pauseMs ?? 500;
   console.log(`  [Bonhams] Fetching ${artist.displayName}...`);
 
+  let page = 1;
+  let totalFetched = 0;
+  let totalFound = 0;
+  // why the walk ended before the last hit (null = it did not)
+  let stop: string | null = null;
   try {
-    // Fetch up to 250 lots per artist (paginate if needed)
-    let page = 1;
-    let totalFetched = 0;
-    let totalFound = 0;
-
-    do {
-      const url = `${BONHAMS_SEARCH_URL}?q=${query}&query_by=catalogDesc,title&per_page=250&page=${page}`;
+    for (;;) {
+      const url = `${BONHAMS_SEARCH_URL}?q=${query}&query_by=catalogDesc,title&per_page=${BONHAMS_PER_PAGE}&page=${page}`;
       // 30s per attempt (fetchWithRetry arms a fresh AbortSignal per try) — a
       // stalled Typesense node used to hang this maker's crawl indefinitely
-      const res = await fetchWithRetry(url, {
+      const res = await doFetch(url, {
         headers: {
           'X-TYPESENSE-API-KEY': BONHAMS_TYPESENSE_KEY,
           'User-Agent': UA,
@@ -43,6 +86,7 @@ export async function crawlBonhams(artist: ArtistConfig): Promise<AuctionLot[]> 
 
       if (!res.ok) {
         console.log(`  [Bonhams] HTTP ${res.status}`);
+        stop = `HTTP ${res.status} on page ${page}`;
         break;
       }
 
@@ -62,16 +106,27 @@ export async function crawlBonhams(artist: ArtistConfig): Promise<AuctionLot[]> 
       }
 
       totalFetched += hits.length;
+      if (totalFetched >= totalFound) break; // read whole
+      if (hits.length === 0) { stop = `empty page ${page}`; break; }
+      if (page >= maxPages) { stop = `page ceiling ${maxPages} × ${BONHAMS_PER_PAGE}`; break; }
       page++;
-
-      if (totalFetched < totalFound && hits.length > 0) {
-        await sleep(500);
-      }
-    } while (totalFetched < totalFound && page <= (DEEP ? 40 : 10));
+      if (pauseMs > 0) await sleep(pauseMs);
+    }
 
     console.log(`  [Bonhams] Parsed ${lots.length} lots (${lots.filter(l => l.status === 'sold').length} sold)`);
   } catch (err) {
     console.error('  [Bonhams] Error:', err);
+    stop = `error on page ${page}: ${String((err as Error)?.message || err).slice(0, 80)}`;
+  }
+
+  // health: the search's own hit count for this query (the [health] line's lots_expected)
+  noteExpected('bonhams', totalFound);
+  // TRUNCATION IS LOUD: recorded for the leg-health reason and annotated on the run page. A failed FIRST page is the
+  // crawl's ordinary "house did not answer" case (found is 0), which the silent-zero gates already own.
+  const cut = bonhamsTruncationOf({ query: artist.bonhams, found: totalFound, fetched: totalFetched, stop });
+  if (cut) {
+    BONHAMS_TRUNCATIONS.push(cut);
+    console.log(`::error title=Bonhams search truncated (${artist.slug})::"${cut.query}": read ${cut.fetched} of ${cut.found} lots — ${cut.why}; ${cut.found - cut.fetched} lot(s) not crawled`);
   }
 
   return lots;
@@ -249,6 +304,8 @@ export function parseBonhamsLot(doc: any, artistSlug: string): AuctionLot | null
     lotNumber: doc.lotNo?.number || null,
     ...money,
     status: statusWithMoney(status, money),
+    // corpus-only: Bonhams itself reports the lot bought in (status 'BI') — not our "sale ended, no price" inference
+    ...(isBoughtIn ? { unsoldExplicit: true } : {}),
     url: lotUrl,
   };
 }

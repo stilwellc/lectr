@@ -21,7 +21,7 @@ import type {
 // Shared crawler plumbing: transient-failure retry (5xx/network/timeout only,
 // never 4xx), the incremental skip-set predicate, and robust estimate-range
 // parsing. All pure/no-side-effect modules — safe as static imports.
-import { RESULT_PENDING_MS } from './lib/skip-set';
+import { sanitizeNet, carryUnsoldExplicit } from './lib/sanitize-net';
 import { artCategoryFix, type ClassifyLot } from './lib/classify';
 import { ARTIST_MARKET } from '../app/constants';
 
@@ -39,12 +39,13 @@ import {
 
 // Per-house crawlers (fetch + parse + enrich) live in scripts/lib/houses/.
 import { ARTISTS, type ArtistConfig } from './lib/houses/artists';
-import { crawlBonhams } from './lib/houses/bonhams';
+import { crawlBonhams, bonhamsHealthReason } from './lib/houses/bonhams';
 import { crawlChristies, crawlChristiesAuctions } from './lib/houses/christies';
 import { enrichChristiesCloseTimes } from './lib/houses/christies-close';
 import { DELAY_MS, HEALTH, INCREMENTAL_MODE_REASON, UA, runPool, sleep, stampMoney } from './lib/houses/common';
 import { enrichLots } from './lib/houses/enrich';
-import { crawlGoldin, goldinCompletedAuctions, goldinFeedComplete, goldinStatusOk } from './lib/houses/goldin';
+import { crawlGoldin, goldinCompletedAuctions, goldinFeedComplete, goldinStatusOk, goldinSweeps } from './lib/houses/goldin';
+import { provisionalVerdict, settleProvisionalUnsold } from './lib/houses/goldin-provisional';
 import { crawlLama } from './lib/houses/lama';
 import { crawlPhillips } from './lib/houses/phillips';
 import { crawlSothebys, crawlSothebysAuctions, enrichSothebysCloseTimes } from './lib/houses/sothebys';
@@ -447,9 +448,16 @@ async function main() {
       estLowNative: (lot.estLowNative ?? null) !== null ? lot.estLowNative : prev.estLowNative,
       estHighNative: (lot.estHighNative ?? null) !== null ? lot.estHighNative : prev.estHighNative,
       firstSeen: prev.firstSeen,
+      // the house's own "did not sell" (lib/sanitize-net): tonight's crawl copy is
+      // only the past-sale inference and must not wipe what a resolver read
+      ...(carryUnsoldExplicit(lot as { status?: unknown; unsoldExplicit?: unknown }, prev as { unsoldExplicit?: unknown }) ? { unsoldExplicit: true } : {}),
       // the enrichment attempt record (lib/houses/enrich attempt policy) —
       // corpus-only; wiping it would re-fetch the same empty pages nightly
       ...((prev as { enrichTries?: unknown }).enrichTries ? { enrichTries: (prev as { enrichTries?: unknown }).enrichTries } : {}),
+      // the ids this lot was also carried under (resolve-sothebys folds an artist-page
+      // row into the sale crawler's row and records the retired id) — a re-crawled
+      // copy never has them, and losing them breaks every saved link to the old id
+      ...(!(lot as { idAliases?: unknown }).idAliases && (prev as { idAliases?: unknown }).idAliases ? { idAliases: (prev as { idAliases?: unknown }).idAliases } : {}),
     } : { ...lot, firstSeen: todayIso });
   }
 
@@ -457,7 +465,7 @@ async function main() {
   const SCIENCE_SET = new Set(['meteorites', 'fossils', 'space-exploration', 'scientific-instruments']);
   const WATCH_SET = new Set(['rolex', 'patek-philippe', 'audemars-piguet', 'omega', 'cartier']);
   const badIds = new Set<string>();
-  let goldinPromoted = 0;
+  let goldinPromoted = 0, goldinTakenBack = 0;
 
   // W11 — GENERALIZE vanished-lot reconciliation to ALL houses (not just
   // Goldin). A non-Goldin lot that stood 'upcoming', whose sale date has now
@@ -567,6 +575,15 @@ async function main() {
         }
       }
     }
+    // A PROVISIONAL Goldin sale (a last-tracked-bid promotion above, on an
+    // earlier night) is taken back once this run read its auction's sold list
+    // in full, days after the close, and the lot is not in it: a bid under the
+    // reserve is not a sale. Same gate as promotion — a verified status fetch.
+    // (houses/goldin-provisional.ts; the row stays in the corpus as unsold.)
+    if (goldinRan && goldinStatusOk && provisionalVerdict(lot, goldinSweeps, nowMs) === 'unsold') {
+      settleProvisionalUnsold(lot as unknown as Record<string, unknown>);
+      goldinTakenBack++;
+    }
     // Watch makers: evict the old Christie's maker-search lots (now superseded
     // by christies-auc-* from the full auction crawler) to avoid double-count.
     if (WATCH_SET.has(lot.artist) && lot.auctionHouse === "Christie's" && !id.startsWith('christies-auc-')) badIds.add(id);
@@ -610,54 +627,19 @@ async function main() {
   await enrichChristiesCloseTimes(lotMap.values(), { nowMs });
 
   // ── GLOBAL status-sanitize + results-pending net (house-agnostic) ──
-  // EVERY house has the same failure mode: a sale closes, the house has not
-  // posted hammers yet, and the lot lands in a state that (a) hides it from both
-  // active and sold (the "double miss") or (b) is outright invalid (upcoming
-  // with a past date; sold with no price — flaky artist-page scrapes produce
-  // both). The write-gate is all-or-nothing, so a handful of such rows would
-  // block the entire 44k-row publish. This one pass sanitizes them so the gate
-  // passes AND no just-closed lot vanishes: a resultless lot whose sale closed
-  // within RESULT_PENDING_MS is held VISIBLE as pending (upcoming); anything
-  // past the window or otherwise invalid settles to bought_in. Goldin is
-  // excluded — its Completed-flip pass owns its own adjudication.
-  const HIDDEN = new Set(['bought_in', 'withdrawn', 'unknown-result']);
-  const todayStr = new Date(nowMs).toISOString().slice(0, 10);
-  let heldPending = 0, demoted = 0;
-  const held = (lot: AuctionLot & { resultsPending?: boolean }) => { lot.status = 'upcoming'; lot.resultsPending = true; heldPending++; };
-  for (const lot of Array.from(lotMap.values())) {
-    if (lot.auctionHouse === 'Goldin') continue;
-    const hasHammer = (lot.realizedUsd || 0) > 0;
-    const sMs = new Date(lot.saleDate).getTime();
-    const saleStr = (lot.saleDate || '').slice(0, 10);
-    const past = /^\d{4}-\d{2}-\d{2}$/.test(saleStr) && saleStr < todayStr;
-    const withinWindow = !isNaN(sMs) && sMs <= nowMs && nowMs - sMs <= RESULT_PENDING_MS;
-
-    // (a) 'sold' with no usable price is a parse miss, not a real sale → demote
-    //     to bought_in AND strip any partial money (the non-sold-null-price
-    //     invariant requires every realized/hammer/premium field be null).
-    if (lot.status === 'sold' && !hasHammer) {
-      lot.status = 'bought_in';
-      const L = lot as unknown as Record<string, unknown>;
-      for (const f of ['realizedUsd', 'realizedNative', 'hammerUsd', 'hammerNative', 'premiumUsd', 'premiumNative', 'hammerPrice', 'premiumPrice', 'priceUsd', 'priceBasis']) L[f] = null;
-      demoted++; continue;
-    }
-    // (b) hidden + resultless + just-closed → hold visible as pending
-    if (HIDDEN.has(lot.status as string) && !hasHammer && past && withinWindow) { held(lot as AuctionLot & { resultsPending?: boolean }); continue; }
-    // (c) 'upcoming' with a PAST sale date — keep it VISIBLE if it is just-closed
-    //     OR already flagged results-pending (a deliberately-held live lot whose
-    //     source date is stale, e.g. Christie's online sales). Only a stale
-    //     upcoming with NO pending flag beyond the window is a real closed
-    //     listing → bought_in. NEVER demote a results-pending lot (that is how
-    //     live lots were being lost).
-    if (lot.status === 'upcoming' && past) {
-      if (withinWindow || (lot as AuctionLot & { resultsPending?: boolean }).resultsPending) held(lot as AuctionLot & { resultsPending?: boolean });
-      else { lot.status = 'bought_in'; demoted++; }
-    }
-  }
+  // The pass itself lives in scripts/lib/sanitize-net.ts (tested there): a
+  // resultless lot whose sale closed within RESULT_PENDING_MS is held VISIBLE
+  // as pending (upcoming); anything past the window or otherwise invalid
+  // settles to bought_in; a lot the house itself reported unsold
+  // (unsoldExplicit) is a result and is never re-held. Goldin is excluded —
+  // its Completed-flip pass owns its own adjudication.
+  const { heldPending, demoted, explicitUnsold } = sanitizeNet(lotMap.values(), nowMs);
   if (heldPending) console.log(`[Ray] Held ${heldPending} just-closed lots visible as results-pending (all houses)`);
   if (demoted) console.log(`[Ray] Sanitized ${demoted} invalid rows (sold-no-price / stale-upcoming → bought_in)`);
+  if (explicitUnsold) console.log(`[Ray] ${explicitUnsold} lots the house reported unsold kept out of the results-pending hold`);
 
   if (goldinRan) console.log(`[Ray] Goldin: promoted ${goldinPromoted} closed lots to final hammer (last-bid + premium)`);
+  if (goldinTakenBack) console.log(`[Ray] Goldin: ${goldinTakenBack} provisional sales taken back (absent from their auction's full sold list) → unsold`);
   if (reconciledWithdrawn || reconciledUnknown) {
     // NOTE: the global sanitize net below RE-HOLDS any of these still within the
     // 14-day RESULT_PENDING window as upcoming+resultsPending (the safe, don't-
@@ -1089,7 +1071,13 @@ async function main() {
       if (pagesFetched > 0 && fresh.length === 0) reasons.push(`${pagesFetched} lot-bearing page(s) fetched but 0 lots parsed (parse_errors=${HEALTH.parseErrors[CRAWL_HOUSE] || 0})`);
       if (pagesFetched === 0 && fresh.length === 0) reasons.push('no lot-bearing page fetched and 0 lots parsed — source down or walled');
       if (existingLots.length > 200 && segLots.length < existingLots.length * 0.7) reasons.push(`segment would collapse ${existingLots.length} → ${segLots.length}`);
-      reportLegHealth({ house: CRAWL_HOUSE, ok: reasons.length === 0, fetched: pagesFetched, parsed: fresh.length, settled, reason: reasons.join('; ') || null });
+      // A truncated Bonhams maker search is SAID (the ledger and status carry the
+      // reason; bonhams.ts prints its own ::error annotation) but does not turn the
+      // leg not-ok: a not-ok house stops refreshing lastOkAt and its live lots are
+      // hidden after the stale window — too heavy for a partly read search.
+      const notes: string[] = [];
+      if (CRAWL_HOUSE === 'bonhams') { const r = bonhamsHealthReason(); if (r) notes.push(r); }
+      reportLegHealth({ house: CRAWL_HOUSE, ok: reasons.length === 0, fetched: pagesFetched, parsed: fresh.length, settled, reason: reasons.concat(notes).join('; ') || null });
       // sub-houses crawled inside this leg (LAMA rides the wright job)
       for (const [house, sub] of [['LAMA', 'lama']] as const) {
         if (segmentOf(house) !== CRAWL_HOUSE) continue;

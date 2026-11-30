@@ -180,7 +180,8 @@ test('a thin index demotes the carried read one notch; a market with no index ab
 
 test('the served engine is W24: estCarry off, and a settled stamp keeps a carry record when one exists', () => {
   // (W33) the served set carries W24 whole and adds two pool rules; estCarry is still not adopted
-  assert.ok(['2026.10.11-w24', '2026.11.29-w33'].includes(ENGINE_FLAGS_CURRENT.version));
+  // (W34) four rules on which calls the evidence carries; estCarry is still not adopted
+  assert.ok(['2026.10.11-w24', '2026.11.29-w33', '2026.11.30-w34'].includes(ENGINE_FLAGS_CURRENT.version));
   assert.equal(ENGINE_FLAGS_CURRENT.estCarry, undefined);
   assert.equal(ENGINE_FLAGS_W32.estCarry, true);
   const v = { poolIds: [], n: 3, compValueUsd: 1, low: 1, high: 1, compRatio: 1, signal: null, estimateUsd: null, vsBid: null, confidence: 'low', exact: null, estCarry: { f: 0.8, n: 400, from: '2024Q4', to: '2026Q2' } } as unknown as ValueResult;

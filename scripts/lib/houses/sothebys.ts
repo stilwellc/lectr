@@ -14,9 +14,98 @@ import type { ArtistConfig } from './artists';
 import { type EnrichResult, INCREMENTAL_CRAWL, INCREMENTAL_MODE_REASON, MEDIUM_PATTERNS, UA, noteEnrichFail, noteFetched, parseDrop, sleep, stampMoney, statusWithMoney } from './common';
 import { routeItem } from './routing';
 import { saleDayOf } from '../sale-day';
+import { sothebysLotPath, sothebysPathId } from '../id-aliases';
 
 // ── Sotheby's Crawler ──
 // Parses lot links from the artist page HTML.
+
+// ── Artist-page identity + titles (Nov 29 2026) ──
+// The artist page gives a lot LINK (/buy/auction/<year>/<sale>/<lot-slug>) and a card of text; no lot uuid.
+
+/** The id of an artist-page lot: `sothebys-<year>-<sale>-<lot-slug>`.
+ *  It was `sothebys-<lot-slug>` — but a lot slug is unique only INSIDE its sale ("femme-debout" is a lot in four 2026
+ *  sales, "nature-morte" in two), so one id named several lots: each night's crawl overwrote the row with whichever
+ *  sale the page listed, and a row that had sold kept its price under the next lot's link. The whole lot path is the
+ *  identity. A link that is not lot-shaped keeps the slug form. The old id is kept as an alias of the new one
+ *  (lib/id-aliases dedupeSothebysIdSchemes), as is this id when the sale crawler's `sothebys-<uuid>` row exists. */
+export function sothebysSeedId(href: string, slug: string): string {
+  return sothebysPathId(href) || `sothebys-${slug}`;
+}
+
+/** The artist display name can be printed up to twice ahead of the title; a later mention belongs to the title. */
+function headerEnd(text: string, name: string): number {
+  if (!name) return -1;
+  const hay = text.toLowerCase(), needle = name.toLowerCase();
+  let end = -1, from = 0;
+  for (let n = 0; n < 2; n++) {
+    const i = hay.indexOf(needle, from);
+    // the second print sits right after the first (a separator, a transliteration) — not sentences later
+    if (i < 0 || (end >= 0 && i - end > 24)) break;
+    end = i + needle.length; from = end;
+  }
+  return end;
+}
+
+/** The work title out of an artist-page card's info text ("Type: lot Category: Lot <Artist> <Artist> <Title>
+ *  Estimate: …"), or '' when the card does not give one.
+ *  It used to cut after the LAST mention of the artist's last name, so a title that names the artist lost everything
+ *  before the mention: two Picasso lots on the Nov 29 book were titled ", signée." and ", enceinte.". */
+export function sothebysCardTitle(infoText: string, displayName: string): string {
+  const estimateIdx = infoText.indexOf('Estimate:');
+  const relevantText = estimateIdx > 0 ? infoText.substring(0, estimateIdx) : infoText;
+  const parts = displayName.trim().split(/\s+/);
+  let end = headerEnd(relevantText, displayName.trim());
+  if (end < 0) end = headerEnd(relevantText, parts[parts.length - 1]);
+  if (end < 0) return '';
+  let title = relevantText.substring(end).trim();
+  // Clean up any Chinese characters or extra whitespace
+  title = title.replace(/[\u4e00-\u9fff\u00b7\u2013\u2014|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // Strip artist name if it appears at the start (ALL CAPS variant)
+  const nameUpper = displayName.toUpperCase();
+  if (title.startsWith(nameUpper)) title = title.substring(nameUpper.length).trim();
+  // a title is words: a leftover that starts with punctuation is the tail of something cut
+  if (title.length < 2 || /^[,.;:)\]]/.test(title)) return '';
+  return title;
+}
+
+// one pinyin syllable (loose) — Hong Kong lot slugs carry the artist's name transliterated after the English one
+const PINYIN = /^(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?(?:iang|iong|uang|ang|eng|ong|iao|ian|ing|uai|uan|ai|ei|ao|ou|an|en|er|ia|ie|iu|in|ua|uo|ui|un|ue|a|o|e|i|u|v)$/;
+const ROMAN = /^(?:ii|iii|iv|vi|vii|viii|ix|xi|xii|xiii|xiv|xv|xvi|xx)$/;
+
+/** The LAST-RESORT title, read from the lot slug when the card gives none: the artist's slug prefix (and a 4+
+ *  syllable transliteration of the name after it — "an-di-wo-he", "qiao-zhi-kang-duo") stripped, "amp" read as "&",
+ *  roman numerals upper-cased. '' when nothing is left. Words only: a slug carries no punctuation or accents. */
+export function sothebysSlugTitle(slug: string, artistHouseSlug: string): string {
+  let words = slug.toLowerCase().split('-').filter(Boolean);
+  const prefix = artistHouseSlug.toLowerCase().split('-').filter(Boolean);
+  const hadPrefix = prefix.length > 0 && prefix.every((w, i) => words[i] === w);
+  if (hadPrefix) {
+    words = words.slice(prefix.length);
+    let run = 0;
+    while (run < words.length && PINYIN.test(words[run])) run++;
+    if (run >= 4 && run < words.length) words = words.slice(run);
+  }
+  const t = words.map(w => w === 'amp' ? '&' : ROMAN.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)).join(' ').trim();
+  return t.length < 2 ? '' : t;
+}
+
+/** A stored title that did not come from the house's words: the slug read back as a title ("Ads F Amp S Ii 350
+ *  359"), or the cut tail of one (", signée."). The resolver replaces it with the search index's title when it
+ *  matches the lot (scripts/resolve-sothebys.ts) — a real title that happens to equal its slug is replaced by itself. */
+export function sothebysTitleNeedsRepair(title: unknown, url: unknown): boolean {
+  const t = String(title || '').trim();
+  if (t.length < 2 || /^[,.;:)\]]/.test(t)) return true;
+  const p = sothebysLotPath(url);
+  if (!p) return false;
+  const words = p.lot.split('-').filter(Boolean);
+  const plain = (ws: string[]) => ws.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  const read = (ws: string[]) => ws.map(w => w === 'amp' ? '&' : ROMAN.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  for (let k = 0; k < words.length; k++) {
+    const tail = words.slice(k);
+    if (t === plain(tail) || t === read(tail)) return true;
+  }
+  return false;
+}
 
 export async function crawlSothebys(artist: ArtistConfig): Promise<AuctionLot[]> {
   if (!artist.sothebys) return [];
@@ -39,8 +128,6 @@ export async function crawlSothebys(artist: ArtistConfig): Promise<AuctionLot[]>
 
     const now = new Date();
     const seen = new Set<string>();
-    const artistSlugParts = artist.sothebys!.split('-');
-    const stripPrefix = new RegExp(`^${artistSlugParts.join('-?')}-?`, 'i');
 
     // Parse from Card elements (richer data: images, estimates, lot numbers)
     const cards = $('.Card.data-type-lot').toArray();
@@ -68,30 +155,11 @@ export async function crawlSothebys(artist: ArtistConfig): Promise<AuctionLot[]>
       // Title from card info text — extract the actual work title
       const infoText = card.find('.Card-info-container').text().trim();
       // Info typically has: "Type: lot Category: Lot ArtistName ArtistName Title Estimate: ..."
-      // Extract title by looking for text between duplicated artist name and "Estimate:"
-      let title = '';
-      const estimateIdx = infoText.indexOf('Estimate:');
-      const relevantText = estimateIdx > 0 ? infoText.substring(0, estimateIdx) : infoText;
-      // Find the display name repeated (Sotheby's shows it twice)
-      const displayParts = artist.displayName.split(' ');
-      const lastName = displayParts[displayParts.length - 1];
-      const lastNameIdx = relevantText.lastIndexOf(lastName);
-      if (lastNameIdx >= 0) {
-        title = relevantText.substring(lastNameIdx + lastName.length).trim();
-        // Clean up any Chinese characters or extra whitespace
-        title = title.replace(/[\u4e00-\u9fff\u00b7\u2013\u2014|]+/g, ' ').replace(/\s+/g, ' ').trim();
-        // Strip artist name if it appears at the start (ALL CAPS variant)
-        const nameUpper = artist.displayName.toUpperCase();
-        if (title.startsWith(nameUpper)) {
-          title = title.substring(nameUpper.length).trim();
-        }
-      }
-      if (!title || title.length < 2) {
+      let title = sothebysCardTitle(infoText, artist.displayName);
+      if (!title) {
         // Fallback to slug-based title
-        let titleSlug = slug.replace(stripPrefix, '');
-        titleSlug = titleSlug.replace(/^qiao-zhi?-?kang-duo-?/i, '');
-        if (!titleSlug || titleSlug.length < 2) { parseDrop('sothebys', 'missing title (card + slug both empty)', slug); continue; }
-        title = titleSlug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        title = sothebysSlugTitle(slug, artist.sothebys!);
+        if (!title) { parseDrop('sothebys', 'missing title (card + slug both empty)', slug); continue; }
       }
 
       // Estimate parsing: "Estimate: 800,000 – 1,200,000 USD"
@@ -167,7 +235,7 @@ export async function crawlSothebys(artist: ArtistConfig): Promise<AuctionLot[]>
       }
 
       lots.push({
-        id: `sothebys-${slug}`,
+        id: sothebysSeedId(href, slug),
         artist: artist.slug,
         title,
         year,
@@ -202,10 +270,8 @@ export async function crawlSothebys(artist: ArtistConfig): Promise<AuctionLot[]>
       if (!slug || seen.has(slug)) continue;
       seen.add(slug);
 
-      let titleSlug = slug.replace(stripPrefix, '');
-      titleSlug = titleSlug.replace(/^qiao-zhi?-?kang-duo-?/i, '');
-      if (!titleSlug || titleSlug.length < 2) continue;
-      const title = titleSlug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+      const title = sothebysSlugTitle(slug, artist.sothebys!);
+      if (!title) continue;
 
       const yearMatch = href.match(/\/auction\/(\d{4})\//);
       const auctionYear = yearMatch ? parseInt(yearMatch[1]) : null;
@@ -217,7 +283,7 @@ export async function crawlSothebys(artist: ArtistConfig): Promise<AuctionLot[]>
 
       const fullUrl = href.startsWith('http') ? href : `https://www.sothebys.com${href}`;
       lots.push({
-        id: `sothebys-${slug}`,
+        id: sothebysSeedId(href, slug),
         artist: artist.slug,
         title,
         year: null,

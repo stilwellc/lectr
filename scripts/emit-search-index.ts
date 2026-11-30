@@ -40,8 +40,31 @@ import type { AuctionLot } from '../app/types';
 // 2000 rows a file (was 1000, Nov 29 2026): the export stood at 18,175 files against Cloudflare Pages' 20,000 cap, and
 // 711 of them were these blocks. The client reads the block size from search-meta.json, so nothing else changes.
 const BLOCK = 2000;
-// a two-char shard heavier than this splits into three-char shards
-const SPLIT_BYTES = 160_000;
+// a two-char shard heavier than this splits into three-char shards. (Nov 29 2026) 256 KB of real bytes, was 160 KB of
+// an estimate that ran high: 43 prefixes split into 1,078 files — 15 of them under 160 KB whole, and 1,222 of the 2,198
+// token files under 1 KB — against the same 20,000-file cap. Measured on the Oct 22 book: 11 prefixes still split, ~755
+// fewer files; the heaviest whole shard a keystroke can fetch goes from 158 KB to ~250 KB before compression. The client
+// reads which prefixes split from search-meta.json (`split`), so nothing else changes.
+export const SPLIT_BYTES = 256_000;
+
+const digits = (n: number): number => (n < 10 ? 1 : n < 100 ? 2 : n < 1e3 ? 3 : n < 1e4 ? 4 : n < 1e5 ? 5 : n < 1e6 ? 6 : n < 1e7 ? 7 : 8);
+/** the exact length of one token's entry in its shard file — `"tok":[d,d,…],` with delta-encoded ordinals */
+export function postingBytes(tok: string, ords: readonly number[]): number {
+  let b = tok.length + 5 + ords.length; // quotes, colon, brackets + one comma per number (the last one separates entries)
+  for (let i = 0; i < ords.length; i++) b += digits(i ? ords[i] - ords[i - 1] : ords[i]);
+  return b;
+}
+
+/** the two-char prefixes whose shard would exceed `limit` bytes and so split by a third char */
+export function splitPrefixes(post: Iterable<[string, number[]]>, commonDf: number, limit = SPLIT_BYTES): Set<string> {
+  const size = new Map<string, number>();
+  for (const [tok, ords] of Array.from(post)) {
+    if (ords.length > commonDf) continue;
+    const k = shardOf(tok);
+    size.set(k, (size.get(k) || 0) + postingBytes(tok, ords));
+  }
+  return new Set(Array.from(size.entries()).filter(([, b]) => b > limit).map(([k]) => k));
+}
 const COMMON_DF = 15000;
 
 export function emitSearchIndex(): void {
@@ -104,15 +127,8 @@ export function emitSearchIndex(): void {
     }
   });
   const common: string[] = [];
-  // pass 1 — size each two-char shard (≈ digits per delta + separators) to find
-  // the ones that must split
-  const est = new Map<string, number>();
-  for (const [tok, ords] of Array.from(post)) {
-    if (ords.length > COMMON_DF) continue;
-    const k = shardOf(tok);
-    est.set(k, (est.get(k) || 0) + tok.length + 4 + ords.length * (Math.max(1, Math.log10(sold.length / ords.length)) + 1.5));
-  }
-  const split = new Set(Array.from(est.entries()).filter(([, b]) => b > SPLIT_BYTES).map(([k]) => k));
+  // pass 1 — size each two-char shard (its exact serialized bytes) to find the ones that must split
+  const split = splitPrefixes(post, COMMON_DF);
   const shards = new Map<string, Record<string, number[]>>();
   for (const [tok, ords] of Array.from(post)) {
     if (ords.length > COMMON_DF) { common.push(tok); continue; }

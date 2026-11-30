@@ -96,7 +96,7 @@ function parseChrComponents(html: string): Record<string, any> | null {
 }
 
 // the raw fields we read off an embedded lot record (both sale + lot pages)
-type RawLot = { lot_id_txt?: string; object_id?: string | number; url?: string; price_realised?: string | number | null; price_realised_txt?: string | null; estimate_txt?: string | null; estimate_low?: string | number | null; estimate_high?: string | number | null; lot_withdrawn?: boolean };
+export type RawLot = { lot_id_txt?: string; object_id?: string | number; url?: string; price_realised?: string | number | null; price_realised_txt?: string | null; estimate_txt?: string | null; estimate_low?: string | number | null; estimate_high?: string | number | null; lot_withdrawn?: boolean; is_unsold?: boolean | null };
 
 /** Deep-hunt every object carrying a price_realised key (order-preserving). */
 function huntRawLots(o: unknown, out: RawLot[] = []): RawLot[] {
@@ -154,8 +154,18 @@ async function fetchLotResult(url: string): Promise<RawLot | null> {
   return candidates.find(c => objectId && (String(c.object_id || '') === objectId || String(c.url || '').includes(`/${objectId}`))) || null;
 }
 
+/** What a result page WITHOUT a price means for a closed lot (pure; tested in night-christies.test.ts).
+ *  The page saying so — withdrawn, or is_unsold — settles it at once and is marked explicit. Otherwise a resultless lot
+ *  is held pending inside RESULT_PENDING_MS of its close (results may still post) and is a bought-in after it. */
+export function adjudicateResultless(raw: RawLot, closeMs: number, nowMs: number): { status: 'withdrawn' | 'bought_in' | 'pending'; explicit: boolean } {
+  if (raw.lot_withdrawn) return { status: 'withdrawn', explicit: true };
+  if (raw.is_unsold === true) return { status: 'bought_in', explicit: true };
+  if (!isNaN(closeMs) && nowMs - closeMs <= RESULT_PENDING_MS) return { status: 'pending', explicit: false };
+  return { status: 'bought_in', explicit: false };
+}
+
 // ── main ───────────────────────────────────────────────────────────────────
-(async () => {
+async function main() {
   const lots = readSegment('christies') as unknown as AuctionLot[];
   const today = new Date().toISOString().slice(0, 10);
   const stuck = lots.filter(l => l.status === 'upcoming' && (l.saleDate || '').slice(0, 10) < today
@@ -224,17 +234,18 @@ async function fetchLotResult(url: string): Promise<RawLot | null> {
       Object.assign(L, stampSold(cur, l.saleDate, realised, estLow, estHigh));
       L.status = 'sold';
       L.resultsPending = false;
+      delete L.unsoldExplicit;
       flipped.push({ lot: l, usd: (L.realizedUsd as number) || 0, native: realised, cur });
       continue;
     }
+    const verdict = adjudicateResultless(raw, new Date(l.saleDate).getTime(), now);
     if (raw.lot_withdrawn) withdrawn++;
-    // resultless after close: within RESULT_PENDING_MS stay held as pending
-    // (results may still post); past the window it is a genuine bought-in
-    const closeMs = new Date(l.saleDate).getTime();
-    if (!isNaN(closeMs) && now - closeMs <= RESULT_PENDING_MS) { heldPending++; continue; }
-    L.status = 'bought_in';
+    if (verdict.status === 'pending') { heldPending++; continue; }
+    L.status = verdict.status;
     L.resultsPending = false;
     stripMoney(L);
+    // corpus-only marker: the page itself says the lot did not sell — the crawl's results-pending net must not re-hold it
+    if (verdict.explicit) L.unsoldExplicit = true; else delete L.unsoldExplicit;
     boughtIn++;
   }
 
@@ -256,4 +267,6 @@ async function fetchLotResult(url: string): Promise<RawLot | null> {
   writeSegment('christies', lots as unknown as Record<string, unknown>[]);
   if (blind) process.exitCode = 1;
   console.log(`[resolve] wrote ${lots.length} lots to segments/christies.ndjson.gz (local only — nightly owns the R2 push)`);
-})();
+}
+// RAY_SKIP_MAIN=1 lets a test import the pure functions without running the resolver
+if (process.env.RAY_SKIP_MAIN !== '1') main().catch(e => { console.error(e); process.exit(1); });

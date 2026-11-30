@@ -806,4 +806,162 @@ export function subCatOf(l: Lot, sportMaps?: SubCatMaps): SubCatStamp {
   return { subCat: null, drill: null, flown: null };
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// (Nov 29 2026) THE FORM OF AN AUTOGRAPH-HOUSE LOT — itemForm
+//
+// RR Auction comps were drawn across unlike forms (a signed photograph priced
+// by the same signer's letters, cut signatures, checks and signed baseballs)
+// because no stamp on an RR row says what the piece IS. Measured on the
+// 249,980 served RR rows:
+//   · formKey (comps classifyForm) is 'unknown' on 226,887 — it is the art /
+//     design / watch form, never an autograph form;
+//   · itemClass (corpus-normalize stampCultureAxes) is stamped on CULTURE
+//     slugs only: 53,514 RR rows on the space, science and sports slugs carry
+//     none ("John Glenn Signed Photograph", "Rod Carew Baseball", "Thomas
+//     Edison Autograph Letter Signed" — the title says the form, nothing
+//     keeps it); on the culture rows it lumps a bare signature, a signed
+//     book, a signed baseball and a first-day cover as 'autograph-other'
+//     (29,718), files a letter with a document, and reads the first noun
+//     ("Les Paul Signed Photographs" → instrument, "Academy Award Winners
+//     Signed Photographs" → award, "Johnny Cash Program Cover" → ticket);
+//   · subCat is the rollup of those two (photos / documents / autographs /
+//     'space' / 'autographs'), so it is no finer.
+// autographFormOf reads ONE closed set of forms off the title, for every slug.
+// null = the title names no form (RR's bare-name rows: "Woodrow Wilson",
+// "Joan Crawford" — 30% of the house; only RR's own lot description could
+// say, and the crawl does not keep it). 'mixed' = two forms sold together
+// ("Tom Seaver Signed Photograph and Ball") — its own bucket, never a single.
+//
+// The reader is pure and title-only. Who stamps it: corpus-normalize
+// (stampItemForm below is the one call), and the engine pools on equality.
+// ═══════════════════════════════════════════════════════════════════════════
+export const AUTOGRAPH_FORMS = [
+  'signed-photo', 'photo', 'letter', 'manuscript', 'document', 'check', 'signature', 'book', 'cover', 'card', 'artwork', 'cel',
+  'ball', 'equipment', 'garment', 'record', 'instrument', 'program', 'ticket', 'publication', 'poster', 'print',
+  'medal', 'torch', 'badge', 'flag', 'patch', 'model', 'script', 'mixed',
+] as const;
+export type AutographForm = typeof AUTOGRAPH_FORMS[number];
+
+const FORM_SIGNED_RE = /\b(?:signed|autographed|inscribed|twice-signed|multi-signed|crew-signed|team-signed|cast-signed|band-signed)\b/i;
+/** the paper / flat autograph forms — judged first: a signed form outranks any object noun in the title
+ *  ("Les Paul Signed Photographs" is a photograph, not a guitar) */
+const FORM_TIER1: [AutographForm, RegExp][] = [
+  // a trading card: a brand / number / grade names it (never "signed index card")
+  ['card', /\b(?:trading|rookie|baseball|football|basketball|hockey|tobacco) cards?\b|\b(?:topps|bowman|fleer|donruss|upper deck|panini|goudey|o-pee-chee|perez-steele)\b/i],
+  ['manuscript', /\b(?:manuscripts?|typescripts?|holographs?|handwritten (?:notes?|lyrics?|drafts?|pages?|poems?|speech(?:es)?|music|scores?|set ?lists?|recipes?|lists?|essays?|stor(?:y|ies)|verses?|prayers?|memoirs?)|autograph (?:quotations?|quotes?|poems?|lyrics?|musical quotations?|sentiments?|verses?|essays?|speech(?:es)?)|musical quotations?|quotations?|diar(?:y|ies)|journals?|notebooks?|log ?books?)\b/i],
+  ['script', /\b(?:scripts?|screenplays?|teleplays?)\b/i],
+  ['letter', /\b(?:letters?(?! opener)|(?:autograph|signed|handwritten|typed) notes?|notes? signed|telegrams?|correspondence|postcards?)\b/i],
+  ['check', /\b(?:checks?|cheques?|bank drafts?)\b/i],
+  ['document', /\b(?:documents?|endorsements?|appointments?|commissions?|land grants?|deeds?|contracts?|agreements?|pardons?|passports?|(?:war|confederate|treasury|savings|railroad) bonds?|stock certificates?|certificates?|military discharges?|ship'?s papers?|warrants?|receipts?|licen[cs]es?|indentures?|summons|proclamations?|broadsides?|diplomas?|invoices?|promissory notes?|pay(?:ment)? orders?|bills? of (?:exchange|lading|sale)|dockets?|memo(?:randum|s)?|legal briefs?|affidavits?|petitions?|visas?|ledgers?|free franks?)\b/i],
+  ['cover', /\b(?:covers?|envelopes?|cachets?)\b/i],
+  ['artwork', /\b(?:sketch(?:es)?|drawings?|paintings?|watercolou?rs?|caricatures?|doodles?|illustrations?|storyboards?|original (?:art|artwork|comic art|strip art)|artwork|self[- ]portraits?)\b/i],
+  ['photo', /\b(?:photo(?:graph)?s?|photographic|portraits?|cdvs?|carte[- ]de[- ]visites?|cabinet (?:cards?|photos?)|tintypes?|daguerreotypes?|ambrotypes?|snapshots?|negatives?|polaroids?|(?:film|movie|publicity|press|production|studio) stills?|candids?|contact sheets?|transparenc(?:y|ies))\b/i],
+  ['book', /\b(?:books?|bibles?|first editions?|autobiograph(?:y|ies)|biograph(?:y|ies)|memoirs?|novels?|hardcovers?|paperbacks?|volumes?|yearbooks?)\b/i],
+  ['signature', /\b(?:signatures?|autographs?|autograph (?:albums?|books?)|album pages?|title pages?|(?:index|government|white house|business|calling|visiting|library|membership|social security|note|signed) cards?|signed (?:slips?|pages?|sheets?)|clipped|cut)\b/i],
+];
+/** the trade's format abbreviations, in capitals only ("als" / "ds" inside ordinary words never fire) */
+const FORM_ABBR: [AutographForm, RegExp][] = [
+  ['manuscript', /\b(?:AMQS|AQS|AMS)\b/],
+  ['letter', /\b(?:ALS|TLS|LS|ANS)\b/],
+  ['document', /\bDS\b/],
+  ['cover', /\bFDCs?\b/],
+];
+/** object forms — read only when no flat form is named, and never off a narrative headline */
+const FORM_TIER2: [AutographForm, RegExp][] = [
+  ['cel', /\b(?:animation|production) cels?\b|\bcels?\b/i],
+  ['medal', /\b(?:medals?|medallions?|medaillons?)\b/i],
+  ['torch', /\btorch(?:es)?\b/i],
+  ['badge', /\b(?:badges?|(?<!bowling )(?<![\d-])pins?(?! (?:electrical|connector))|pinbacks?|buttons?|insignia)\b/i],
+  // a sport word before another object is an adjective ("Football Jersey", "Baseball Hall of Famers", RR's "Baseball:" section prefix);
+  // "Ball" is also a surname (Lucille Ball)
+  ['ball', /\b(?:(?:baseballs?|footballs?|basketballs?)(?!:| (?:jerseys?|helmets?|bats?|gloves?|caps?|cards?|uniforms?|programs?|hall|teams?|clubs?|leagues?|players?|legends?|greats?|stars?|games?|tickets?|troph(?:y|ies)|shoes?|cleats|photo|stadium|coach(?:es)?|jackets?|shirts?|pants|magazines?|contracts?|books?|guides?|equipment|memorabilia|collection|autographs?|signatures?|group|pennants?|pins?|awards?|rings?)\b)|soccer balls?|golf balls?|tennis balls?|volleyballs?|(?<!\b(?:Lucille|Alan|Ernie|George|Hugo|Michael|Lonzo|LaMelo|Harvey|Kenny|Zach|Hank) )balls?|pucks?)\b/i],
+  ['equipment', /\b(?:bats?(?! masterson)|gloves?|mitts?|helmets?|rackets?|racquets?|golf clubs?|(?:hockey|cue|lacrosse) sticks?|trunks|cleats|skates?|goggles)\b/i],
+  ['garment', /\b(?:jerseys?|uniforms?|jackets?|coats?(?! of arms)|shirts?|t-shirts?|dress(?:es)?|gowns?|suits?|hats?|caps?|shoes?|sneakers?|boots?|robes?|costumes?|neckties?|scar(?:f|ves)|vests?|sweaters?|bibs?|warm-?up tops?|flight suits?|coveralls?|pants|trousers)\b/i],
+  ['instrument', /\b(?:guitars?|bass(?:es)?|drumheads?|drum ?sticks?|drums?|cymbals?|pianos?|keyboards?|saxophones?|trumpets?|violins?|harmonicas?|microphones?|amplifiers?|banjos?|ukuleles?|pick ?guards?)\b/i],
+  ['record', /\b(?:albums?|(?<!\b(?:world|medical|military|service|court|police|arrest|school|track|criminal) )records?|lps?|45 ?rpm|cds?|cassettes?|acetates?|test pressings?|record sleeves?|album (?:covers?|sleeves?|flats?)|reel-to-reel|tapes?)\b/i],
+  ['poster', /\b(?:posters?|one[- ]sheets?|lobby cards?|handbills?|flyers?|window cards?|standees?|banners?)\b/i],
+  ['print', /\b(?:prints?|lithographs?|serigraphs?|giclees?|engravings?|etchings?)\b/i],
+  ['program', /\b(?:(?<!\b(?:apollo|space|gemini|mercury|shuttle|skylab|training|test|lunar|missile|rocket) )programs?|programmes?|playbills?|menus?|scorecards?|invitations?|brochures?|pamphlets?)\b/i],
+  ['ticket', /\b(?:tickets?|stubs?|passes|backstage pass|laminates?|credentials?)\b/i],
+  ['publication', /\b(?:magazines?|newspapers?|sheet music|comic books?|catalogu?es?|magazine covers?|program covers?|calendars?)\b/i],
+  ['flag', /\b(?:flags?|pennants?)\b/i],
+  ['patch', /\b(?:patch(?:es)?|emblems?|decals?|beta cloth)\b/i],
+  ['model', /\b(?:(?<!\b(?:pro|professional|store|player|game) )models?(?! (?:no\.?|\d|[a-z]?\d|sheets?))|replicas?|maquettes?|busts?|statues?(?! of liberty)|figurines?|action figures?|sculptures?)\b/i],
+];
+/** authentication / extras boilerplate that names a form the lot is not */
+const FORM_NOISE_RE = /\b(?:letters?|certificates?) of (?:authenticity|provenance|opinion|appreciation)\b|\b(?:LOA|COA)s?\b|\b(?:PSA|JSA|BAS|Beckett|SGC|CAG)(?:\/DNA)?\b[^,;]*$|\bphoto(?:graph)?[- ]match(?:ed)?\b|\bphoto proof\b/gi;
+/** RR's older titles are "<Subject>: <a sentence>" — prose, not a form line */
+const NARRATIVE_RE = /^[^:]{2,70}:\s+(?:[A-Z][\w’'.-]*\s+){0,3}[a-z]+(?:\s+\S+){3,}/;
+
+/** every form the text names, with where; tier 2 only when asked */
+function formHits(text: string, tier2: boolean): { form: AutographForm; at: number; end: number }[] {
+  const out: { form: AutographForm; at: number; end: number }[] = [];
+  const scan = (rules: [AutographForm, RegExp][]) => {
+    for (const [form, re] of rules) {
+      const m = re.exec(text);
+      if (m) out.push({ form, at: m.index, end: m.index + m[0].length });
+    }
+  };
+  scan(FORM_TIER1);
+  scan(FORM_ABBR);
+  if (tier2) scan(FORM_TIER2);
+  return out;
+}
+
+/**
+ * The form an autograph-house lot's TITLE names, or null when it names none.
+ * One closed set (AUTOGRAPH_FORMS) for every slug — culture, space, science
+ * and sports alike. Title-only and pure.
+ */
+export function autographFormOf(l: { title?: string | null } | string | null | undefined): AutographForm | null {
+  const raw = String((typeof l === 'string' ? l : l?.title) || '');
+  if (!raw.trim()) return null;
+  // quoted text is a work's title or a letter's words, never the form ('Leaves of Grass', "Some one has to stay home…")
+  let t = raw.replace(/[“"][^”"]{2,}[”"]/g, ' ').replace(/(^|\s)['‘][^'’]{2,}['’](?=\s|$|[,.;:])/g, ' ').replace(FORM_NOISE_RE, ' ');
+  const narrative = NARRATIVE_RE.test(raw);
+  // the extras a lot is sold WITH are not its form ("Signed Baseball with Photograph of the Signing")
+  // …nor is the work a signed book / album is OF ("Signed Book - Sketches by Boz", "Typed Letter Signed: …")
+  const cut = (x: string, re: RegExp): string => {
+    const at = x.search(re);
+    return at > 8 && formHits(x.slice(0, at), !narrative).length ? x.slice(0, at) : x;
+  };
+  const head = cut(cut(t, /\s[-–—]\s|:\s/), /\s(?:with|from|including|plus|accompanied by|together with)\s/i);
+  let hits = formHits(head, !narrative);
+  if (!hits.length) return null;
+  t = head;
+  // "<Name> Card" by a card maker is a card; any other card word was read as a signature (index / government card)
+  const has = (f: AutographForm) => hits.some(h => h.form === f);
+  // a painted / drawn portrait is artwork, not a photograph
+  if (has('artwork') && has('photo') && !/\bphoto(?:graph)?s?\b|\bphotographic\b/i.test(t)) hits = hits.filter(h => h.form !== 'photo');
+  // an autograph album / album page is a signature, not a record; a program / magazine COVER is no postal cover
+  if (has('signature') && /\b(?:autograph albums?|album pages?)\b/i.test(t)) hits = hits.filter(h => h.form !== 'record' && h.form !== 'book');
+  if (/\b(?:magazine|program|programme|album|book|record|dust|comic|newspaper|box|time|life) covers?\b|\bcover (?:art|story|sheet|page|letter)\b/i.test(t)) hits = hits.filter(h => h.form !== 'cover');
+  // the generic signature word yields to any named form ("Signed Photograph", "Document Signed … Signature")
+  if (hits.length > 1) hits = hits.filter(h => h.form !== 'signature' || /\b(?:signatures?|cut|album pages?)\b/i.test(t.slice(h.at, h.end)));
+  if (!hits.length) return null;
+  hits.sort((a, b) => a.at - b.at);
+  // two different forms joined by "and" / "&" / "," are one mixed lot
+  for (let i = 0; i + 1 < hits.length; i++) {
+    const a = hits[i], b = hits[i + 1];
+    if (a.form === b.form) continue;
+    const gap = t.slice(a.end, b.at);
+    if (gap.length <= 24 && /^\s*(?:,|,?\s*(?:and|&|\+))\s/i.test(gap) && !/\b(?:of|from|for|in|on|at|by)\b/i.test(gap)) return 'mixed';
+  }
+  // tier 1 in table order (manuscript › letter › check › document › … › signature), else the object named first
+  const t1 = FORM_TIER1.map(([f]) => f).find(f => hits.some(h => h.form === f));
+  let form: AutographForm = t1 ?? hits[0].form;
+  if (form === 'photo' && FORM_SIGNED_RE.test(t)) form = 'signed-photo';
+  return form;
+}
+
+/** Stamp `itemForm` on an autograph-house row (RR Auction). Returns true when the row changed.
+ *  corpus-normalize calls this once per row (after reclassify); the engine pools on the stamp. */
+export function stampItemForm(l: { auctionHouse?: string | null; title?: string | null; itemForm?: string | null }): boolean {
+  if (l.auctionHouse !== 'RR Auction') return false;
+  const f = autographFormOf(l);
+  if ((l.itemForm ?? null) === f) return false;
+  if (f) l.itemForm = f; else delete l.itemForm;
+  return true;
+}
+
 export { SUBCAT_LABELS, subCatLabel } from '../../app/lib/subcat-labels';

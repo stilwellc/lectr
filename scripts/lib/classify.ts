@@ -524,6 +524,95 @@ export function isSportsEvidence(title: string, saleName = ''): boolean {
   // a pure sports sale; a mixed one ("Sports Legends and Music Icons") needs the title to say so
   return SPORTS_SALE_NAME_RE.test(saleName) && !/music|hollywood|rock|film|icons? (?:&|and) idols(?!: sports)/i.test(saleName);
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// (Nov 29 2026) COINS AND COMICS UNDER A SPORTS SLUG — the sports houses'
+// catch-all slugs held what the house sold beside the sport: 800+ numismatic
+// coins and notes (Huggins & Scott "memorabilia": "1895-S Morgan Silver Dollar
+// ANACS Graded F-12", "$20 Gold Double Eagle Coin--PCGS MS65", Federal Reserve
+// notes; Goldin's NGC ancient coins) and comic books ("Justice League of
+// America Comic Lot of (5)--All CGC Graded", Goldin's "Vault of Horror #29
+// (1953 EC) - CGC .5"). Nothing dropped a coin from a sports slug at all, and
+// the one comic gate (expansionSportsKind) stood down on ANY SPORT_WORD_RE
+// word — "league", "team", "champions" are in the comics' own names. Both are
+// mass items with no home (cultureMassFix drops them from every culture slug).
+// The comic rule is on the ladder; the coin rule is written and measured but
+// held off it (an existing test keeps an H&S coin lot in 'memorabilia').
+//
+// Narrow on purpose — PCGS / NGC / CGC also slab sports pieces:
+//  · a coin-grader mark alone is no coin when the piece is a sports medal
+//    ("1960 Rome Olympic Games Participant's Bronze Medal – NGC MS 62 BN"), a
+//    card or "coin" card issue (N284 Buchner Gold Coin, Armour / Salada coins),
+//    a game's toss coin, or carries any sport word or roster athlete (a Hall
+//    of Fame commemorative dollar, a Highland Mint Jordan coin, a silver
+//    certificate Babe Ruth signed);
+//  · CGC grades magazines, programs and cards too: a comic is a comic BOOK /
+//    lot by name, or a slabbed numbered issue ("#29 (1953 EC) - CGC .5") that
+//    is no card and no publication; a comic ABOUT sport ("Babe Ruth Sports
+//    Comics", "Larry Doby, Baseball Hero (1950 Fawcett)") stays sports; a CARD
+//    of a comic character is left to the card rules.
+// ═══════════════════════════════════════════════════════════════════════════
+const COIN_GRADER_RE = /\b(?:pcgs|ngc|anacs|icg)\b/i;
+const COIN_NOUN_RE = /\b(?:(?:morgan|peace|trade|silver|seated liberty|flowing hair|draped bust) dollars?|(?:half|quarter) dollars?|double eagles?|(?:gold|silver|half|quarter|american) eagles?|saint[- ]gaudens|liberty head|capped bust|seated liberty|walking liberty|indian head (?:cents?|penn(?:y|ies)|gold)|buffalo nickels?|half dimes?|large cents?|(?:two|three|twenty)[- ]cents?|vdb|krugerrands?|(?:gold|silver|platinum|proof|ancient|type|bullion|u\.?s\.?|foreign) coins?|coins? (?:collection|lot|set|hoard)|coin\/currency|denarius|drachm|federal reserve (?:bank )?notes?|federal reserve \$\d+ notes?|silver certificates?|legal tender notes?|bank ?notes?|paper currency|(?:confederate|colonial|continental|fractional|u\.?s\.?|uncut) currency|currency (?:collection|lot|notes?|strips?|sheets?)|u\.?s\.? mint|(?:mint|proof) sets?|numismatic|\$\d+ (?:gold|liberty|indian))\b/i;
+/** not a numismatic coin: the hobby's "coin" card issues, a private-mint athlete piece, a game's
+ *  toss coin, and medals / awards a coin grader slabs */
+const SPORTS_COIN_RE = /\b(?:buchner|salada|armour|old london|shirriff|junket|nalley'?s|highland mint|enviromint|coin toss|toss coins?|flip coins?|coin flip|medals?|medallions?|troph(?:y|ies)|awards?)\b/i;
+/** a numismatic coin / banknote lot by its own title (no sport test here) */
+export function isNumismaticTitle(title: string | null | undefined): boolean {
+  const t = String(title || '');
+  if (!COIN_GRADER_RE.test(t) && !COIN_NOUN_RE.test(t)) return false;
+  return !(SPORTS_COIN_RE.test(t) || CARD_BRAND_RE.test(t) || leadsWithSetCode(t) || SHORT_YEAR_SET_CODE_RE.test(t) || SLAB_GRADE_RE.test(t));
+}
+
+const COMIC_SLAB_RE = /\b(?:cgc|cbcs)\b/i;
+/** a comic slab's numeric grade: a decimal ("CGC 9.8", "CGC Restored 4.5", "CGC .5") — a card slab prints "CGC NM+ 7.5" */
+const COMIC_SLAB_DECIMAL_RE = /\b(?:cgc|cbcs)\b(?:[- ](?:graded|grade|restored|qualified|signature series|universal|certified|conserved|pedigree))* ?\d?\.\d\b/i;
+/** "#29 (1953 EC)", "#1 (1985 Mirage)" — the issue line a comic house prints */
+const COMIC_ISSUE_PAREN_RE = /#\d+[a-z]?\s*\((?:19|20)\d\d [^)]+\)/i;
+const COMIC_PUBLISHER_RE = /\b(?:marvel|timely|fawcett|gold key|charlton|mirage|dark horse|idw|lev gleason|fox features|avatar press|wildstorm)\b|\bDC\b(?! United)|\((?:19|20)\d\d EC\)/;
+const COMIC_SERIES_RE = /\b(?:avengers|x-men|spider-?man|fantastic four|incredible hulk|justice league|batman|superman|wonder woman|green lantern|daredevil|captain america|teenage mutant ninja turtles|strange tales|tales of suspense|amazing fantasy|detective comics|action comics|walking dead)\b/i;
+/** the piece is a CARD (or a card product) of a comic character, or a comic-named card issue */
+const COMIC_CARD_RE = /\bcards?\b|\b(?:impel|comic images|rittenhouse|precious metal gems|pmg|refractors?|holograms?|stickers?|foldees|wax|packs?)\b|\bmarvel (?:universe|masterpieces|metal|flair|annual)\b/i;
+/** a comic BOOK / lot of them by name ("Comic Book Collection (800+)", "Comic Lot of (5)", "Comics (167)") */
+const COMIC_BOOK_NAME_RE = /\bcomic books?\b|\bcomics?\s+(?:lots?|collections?|runs?|series|pair|trio|\(\d)/i;
+/** a comic book (or a lot of them) by its own title — never a card, a publication, a comic strip or postcard */
+export function isComicBookTitle(title: string | null | undefined): boolean {
+  const t = String(title || '');
+  if (CARD_BRAND_RE.test(t) || COMIC_CARD_RE.test(t) || leadsWithSetCode(t) || SHORT_YEAR_SET_CODE_RE.test(t)) return false;
+  if (COMIC_BOOK_NAME_RE.test(t)) return true;
+  // (a publisher's own name — "Lev Gleason Publications", "Fawcett Publications" — is no magazine)
+  if (!COMIC_SLAB_RE.test(t) || PUBLICATION_RE.test(t.replace(/\b[A-Z][\w.]+ Publications\b/g, ' ')) || /\bcovers?\b/i.test(t)) return false;
+  // a slabbed numbered issue, or a slabbed lot named by its publisher / series
+  if (/#\s?\d/.test(t) && (COMIC_SLAB_DECIMAL_RE.test(t) || COMIC_ISSUE_PAREN_RE.test(t))) return true;
+  // (an authenticated SKETCH or original art is a unique piece, not the book)
+  if (/\b(?:sketch(?:es)?|original art(?:work)?|drawings?|paintings?)\b/i.test(t)) return false;
+  return COMIC_PUBLISHER_RE.test(t) || COMIC_SERIES_RE.test(t);
+}
+/** sport words that are the comic's own name ("Justice LEAGUE", "Super-Hero TEAM", "Giant-Size", "Champions #1") */
+const COMIC_OWN_WORDS_RE = /\bjustice league\b|\b(?:super-?hero|super-?villain|x-men|titans) team(?:s|-up)?\b|\bteam(?:-up| members?)\b|\bgiant-size\b|\bchampions #\d/gi;
+/** sport words SPORT_WORD_RE does not carry: "Sports Themed Proof Coin Lot", an "Alert Base Ball Club" love token */
+const COIN_SPORT_WORD_RE = /\bsports?\b|\bbase ball\b|\b(?:ball|athletic|rowing|cricket|yacht|jockey|turf) club\b/i;
+/** A numismatic coin / banknote under a sports slug → no home.
+ *  NOT ON THE LADDER (Nov 29 2026): classify-wave2.test.ts ("class 2 · sports
+ *  houses") asserts a Huggins & Scott "U.S. Graded Coin Lot of (10)" STAYS
+ *  'memorabilia' — the opposite verdict, on the house that holds 660 of the
+ *  754 rows this would drop. The detector is here, measured and tested
+ *  (night-classify.test.ts); wiring it is one RECLASS_RULES line once that
+ *  decision is changed by its owner. */
+export function coinNotSports(l: ClassifyLot): string | null {
+  if (ARTIST_MARKET[l.artist as keyof typeof ARTIST_MARKET] !== 'sports') return null;
+  const t = String(l.title || '');
+  if (!isNumismaticTitle(t)) return null;
+  // an autograph on a note, a game's coin, or any sport word / athlete keeps it sports
+  return SIGNED_RE.test(t) || GAME_USED_RE.test(t) || isSportsEvidence(t) || SPORT_WORD_RE.test(t) || COIN_SPORT_WORD_RE.test(t) ? null : DROP;
+}
+/** A comic book under a sports slug → no home (on the ladder: 'sports-slug-comic-book'). */
+export function comicBookNotSports(l: ClassifyLot): string | null {
+  if (ARTIST_MARKET[l.artist as keyof typeof ARTIST_MARKET] !== 'sports') return null;
+  const t = String(l.title || '');
+  if (!isComicBookTitle(t)) return null;
+  return isSportsEvidence(t) || SPORT_WORD_RE.test(t.replace(COMIC_OWN_WORDS_RE, ' ')) ? null : DROP;
+}
 export function entertainmentHouseFix(l: ClassifyLot): string | null {
   if (!ENTERTAINMENT_HOUSES.has(l.auctionHouse || '') || !SPORTS_SLUGS.has(l.artist)) return null;
   const t = String(l.title || '');
@@ -1513,6 +1602,8 @@ export const RECLASS_RULES: ReclassRule[] = [
   { cls: 'sports-kind-card-first-gu-language', apply: expansionSportsKind },
   { cls: 'sports-card-slug-objects', apply: expansionCardObject },
   { cls: 'sports-house-card-lots-nonsport', apply: sportsHouseCardLotKind },
+  // (Nov 29 2026) a comic book under a sports slug has no home (coinNotSports is NOT wired: see its note)
+  { cls: 'sports-slug-comic-book', apply: comicBookNotSports },
   {
     cls: 'science-title-object-noun',
     apply: l => (GENERALIST_HOUSES.has(l.auctionHouse || '') ? scienceVerdict(l) : null),
