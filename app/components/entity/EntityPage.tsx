@@ -361,7 +361,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
                 {/* (W30) nothing claimed while the book loads: a held line */}
                 <div className="s">{booting ? '\u00a0' : live.length ? `${liveHouses} ${liveHouses === 1 ? 'house' : 'houses'}${flags ? ` · ${flags} Below market` : ''}` : 'nothing up for sale today'}</div>
               </div>
-              <div>
+              <div className="nsp-lead">
                 <div className="k">Typical sale</div>
                 <div className="v">{pending ? '—' : summary?.med12m != null ? formatPrice(summary.med12m) : '—'}</div>
                 <div className="s">
@@ -392,7 +392,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
               {summary?.yoy ? (
                 <div>
                   <div className="k">Year on year</div>
-                  <div className="v"><span className="mono">{signedPct(summary.yoy.pct)}</span></div>
+                  <div className={`v ${summary.yoy.pct > 0 ? 'up' : summary.yoy.pct < 0 ? 'down' : ''}`}><span className="mono">{signedPct(summary.yoy.pct)}</span></div>
                   {summary.yoy.basis === 'matched' ? (
                     <div className="s" title="Like for like: each item (the same card at the same grade, the same reference, the same edition) that sold in both years gives its price ratio; this is the median ratio, the last four complete quarters against the four before. The 90% interval is on that median (order statistics, no shape assumed); a read prints only when the interval is within about ±30% or clear of no change">{summary.medScope ? `${summary.medScope.toLowerCase()}, ` : ''}same items · 4 qtrs vs 4 · {nf(summary.yoy.n)} matched{yoyIntervalText(summary.yoy) ? ` · ${yoyIntervalText(summary.yoy)}` : ''}</div>
                   ) : (
