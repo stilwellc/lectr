@@ -42,6 +42,7 @@ import { sportOf, overEstimatePct } from '../app/utils';
 import { sportLabelOfDrill } from '../app/lib/submarkets';
 import type { MarketAnalytics } from '../app/types';
 import { CARD_WINDOW_Y, CARD_SINGLE_Y, CARD_HL_Y, cardRecordStamp } from '../app/lib/card-record';
+import { ladderRungs } from './lib/card-rungs';
 import { settledScopeOf, settledCut, settledTargets, settledValueOf, gradeSettled, cohortRatios, snapshotSettled, settledOrder, carrySettled, type SettledScope } from './lib/settled-appraisal';
 import { eraFromYears, cardYear } from '../app/lib/player-era';
 
@@ -1474,27 +1475,13 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
      *  year's sales. null when the card has no sales and no rungs. One
      *  function for the live stamp and the settled one (W31). */
     type CardRecordStamp = NonNullable<AuctionLot['cardComps']>;
-    const cardRecordOf = (exact: AuctionLot[], ladder: AuctionLot[]): CardRecordStamp | null => {
+    const cardRecordOf = (exact: AuctionLot[], ladder: AuctionLot[], own: ReturnType<typeof parseCard> | null): CardRecordStamp | null => {
       const lastSales = exact.slice().sort((a, b) => (a.saleDate! < b.saleDate! ? 1 : -1)).slice(0, 5)
         .map(s => ({ id: String(s.id), d: s.saleDate, p: Math.round(s.realizedUsd!) }));
-      const gradeRungs = new Map<string, { d: string | null | undefined; p: number }[]>();
-      for (const s of ladder) {
-        const g = (s as PLot)._card;
-        if (!g || g.gradeNum == null) continue;
-        const key = `${g.gradeCo} ${g.gradeNum}`;
-        (gradeRungs.get(key) || gradeRungs.set(key, []).get(key)!).push({ d: s.saleDate, p: s.realizedUsd! });
-      }
-      const gradeLadder = Array.from(gradeRungs.entries())
-        .map(([g, v]) => {
-          const st = cardRecordStamp(v, NOW_MS);
-          return {
-            g, med: Math.round(median(v.map(x => x.p))), n: v.length,
-            rn: st.r.n, rmed: st.r.med,
-            ...(st.s ? { y0: st.s.y0, y1: st.s.y1, m0: st.s.m0, m1: st.s.m1 } : {}),
-          };
-        })
-        .filter(r => r.n >= 2)
-        .sort((a, b) => parseFloat(a.g.split(' ')[1]) - parseFloat(b.g.split(' ')[1]));
+      // ONE POOL, ONE COUNT (Nov 29 2026, lib/card-rungs): a rung is one grade
+      // as the pricer keys it, and the lot's own rung is `exact` itself — the
+      // record below and its rung can no longer print two counts
+      const gradeLadder = ladderRungs(ladder as PLot[], exact as PLot[], own, NOW_MS);
       if (!lastSales.length && !gradeLadder.length) return null;
       const st = cardRecordStamp(exact.map(s => ({ d: s.saleDate, p: s.realizedUsd! })), NOW_MS);
       return {
@@ -1567,7 +1554,7 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
         // a different item; the pool is returned untouched with extraction off
         const exact: AuctionLot[] = sameObjectFilter(l, (ck ? byCardKey.get(ck) : undefined) || [], { queue: !opts.evalOnly });
         const ladder: AuctionLot[] = (lk ? byLadderKey.get(lk) : undefined) || [];
-        const rec = cardRecordOf(exact, ladder);
+        const rec = cardRecordOf(exact, ladder, c);
         if (rec) lw.cardComps = rec;
         const gradeLadder = rec?.gradeLadder || [];
         // cross-house: this exact card (key incl. grade) live elsewhere NOW
@@ -1702,7 +1689,7 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
           const ck = cardKey(c); const lk = cardLadderKey(c);
           const exact: AuctionLot[] = sameObjectFilter(l, ((ck ? byCardKey.get(ck) : undefined) || []).filter(s => String(s.id) !== self), { queue: false });
           const ladder: AuctionLot[] = ((lk ? byLadderKey.get(lk) : undefined) || []).filter(s => String(s.id) !== self);
-          const rec = cardRecordOf(exact, ladder);
+          const rec = cardRecordOf(exact, ladder, c);
           if (rec) { lw.cardComps = rec; cRecords++; }
           const pr = priceCard(c, exact, ladder, String(l.auctionHouse), NOW_MS, self);
           if (pr.value == null || !(pr.value > 0)) { stamp(null, pr.stale ? 'card:stale' : (ck || lk) ? 'card:pool<2' : c.playerSlug ? 'card:player-tier' : 'no-identity'); continue; }
