@@ -96,6 +96,10 @@ on:
         type: choice
         options: [auto, full, incremental]
         default: auto
+      shrink_ok_house:
+        description: "ONE house (e.g. sothebys) whose per-house shrink/price gate is skipped on THIS run's segment push (SEGMENT_SHRINK_OK=1 for that leg only). For a deliberate, measured shrink — a twin-row merge — after reading the blocked run's numbers. Empty = every gate on; a scheduled run can never set it."
+        type: string
+        default: ''
       sentinel_warn_only:
         description: 'Downgrade the price-bleed SENTINEL from abort to warnings for THIS run (manual recovery only — inspect the signatures first). The corpus-shrink sanity gate and the engine holdout gate still apply.'
         type: boolean
@@ -223,7 +227,9 @@ jobs:
       # then the preinstalled stable channel — a failed install fails the LEG
       # in minutes (rides R2 last-good) instead of burning the crawl window.
       - name: Install Chrome (headless legs)
-        if: ${{ contains(fromJSON('["rrauction","lelands","memorylane","lotg","mlbauction"]'), matrix.house) }}
+        # wright (Nov 30 2026): the group's sites answer every non-browser request with a bot challenge; one
+        # headless visit per site fetches the token the crawl's plain requests then carry (houses/waf-pass)
+        if: ${{ contains(fromJSON('["rrauction","lelands","memorylane","lotg","mlbauction","wright"]'), matrix.house) }}
         timeout-minutes: 8
         run: npx playwright install chrome || npx playwright install --with-deps chrome || which google-chrome
       # every fetch-based house crawls via the monolith; RR runs its headless
@@ -293,6 +299,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_R2_WRITE_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # one-off, by hand, one house: the dispatch input names the leg whose gate is skipped this run
+          SEGMENT_SHRINK_OK: ${{ github.event.inputs.shrink_ok_house != '' && github.event.inputs.shrink_ok_house == matrix.house && '1' || '0' }}
         run: bash scripts/data-store.sh push-segment "$RAY_HOUSE"
       # Same-run handoff to assemble: a write-once, run-scoped key in the
       # PRIVATE bucket (immediately consistent, unlike the overwritten
