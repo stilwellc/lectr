@@ -585,7 +585,7 @@ export function decisionOf(lot: AuctionLot, nowMs: number = Date.now(), face: Lo
         title: `${FACE_LABEL.comps} ${k.text} — ${k.sub}, all-in realized: the basis of the ${c.text} flag · walk-away bid ${mb.text}: the engine’s ${MAXBID_POINT_PCT}% point — only ~${MAXBID_POINT_PCT}% of comparable outcomes cleared at or under it (${mb.sub})`,
       };
     } else {
-      worth = { kind: 'max', usd: mb.hammer, text: `worth up to ${fmtFace(mb.hammer)}`, title: `lectr’s max bid ${mb.text} — ${mb.sub}` };
+      worth = { kind: 'max', usd: mb.hammer, text: `worth up to ${fmtFace(mb.hammer)}`, title: `lectr’s walk-away ${mb.text} — ${mb.sub}` };
     }
   }
   const ab = (lot.value as { abstain?: string | null } | null | undefined)?.abstain;

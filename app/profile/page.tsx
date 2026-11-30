@@ -22,7 +22,7 @@ import Link from 'next/link';
 import { SUB_ANCHORS, TAB_ORDER, mountedSections, missingSection, unfilledSections, tabItemsOf, tabOf, EVERY_TAB, type DeskSection, type DeskTab } from './desk/sections';
 
 import { LedgerGate } from './desk/rooms/history';
-import Cockpit from './desk/cockpit';
+import Cockpit, { CockpitSkeleton } from './desk/cockpit';
 import { useDeskKeys } from './desk/keys';
 import { useDeskTrail } from './desk/trail';
 import TasteFlow, { openTasteFlow } from './desk/taste';
@@ -217,8 +217,8 @@ function DeskMasthead() {
           {changed && deskDetails && (
             <div className="ck-deskdetails" id="desk-details">
               <ul className="ck-deskdetails-list">
-                {changes.moved > 0 && <li><b>{changes.moved}</b> {changes.moved === 1 ? 'signal' : 'signals'} moved since you saved — the rows say which way</li>}
-                {changes.newBids > 0 && <li><b>{changes.newBids}</b> new {changes.newBids === 1 ? 'bid' : 'bids'} on your watches since you saved</li>}
+                {changes.moved > 0 && <li><b>{changes.moved}</b> {changes.moved === 1 ? 'signal' : 'signals'} moved since you started watching — the rows say which way</li>}
+                {changes.newBids > 0 && <li><b>{changes.newBids}</b> new {changes.newBids === 1 ? 'bid' : 'bids'} on your watches since you started watching</li>}
                 {summary.totalEst > 0 && <li>{fmtFace(summary.totalEst)} at estimate midpoint · {summary.priced} of {upcoming.length} lots priced{summary.oneSided > 0 && <> · {summary.oneSided} from one bound, not summed</>}</li>}
                 {tasteLabels.length > 0 && <li>you watch {tasteLabels.join(' · ')}</li>}
                 {tenure && <li>on the desk since {tenure}</li>}
@@ -232,7 +232,7 @@ function DeskMasthead() {
             <div className="ck-warn ray-enter" role="status">
               Couldn&apos;t load the archive that resolves your concluded lots —{' '}
               {savedIds.length - savedLotsN > 0
-                ? <>{savedIds.length - savedLotsN} of your {savedIds.length} saved {savedIds.length === 1 ? 'watch is' : 'watches are'} not shown, and </>
+                ? <>{savedIds.length - savedLotsN} of your {savedIds.length} {savedIds.length === 1 ? 'watch is' : 'watches are'} not shown, and </>
                 : null}
               settled results and appraisals are incomplete.{' '}
               <button className="ck-warn-btn" onClick={() => retryFullLoad()}>Try again</button>
@@ -242,7 +242,7 @@ function DeskMasthead() {
           {fullSlow && !partialLoadFailed && (
             <div className="ck-warn ray-enter" role="status">
               The archive that resolves your concluded lots is slow to arrive — settled results and appraisals fill in
-              when it lands{savedIds.length - savedLotsN > 0 ? <>; {savedIds.length - savedLotsN} of your {savedIds.length} saved {savedIds.length === 1 ? 'watch is' : 'watches are'} not shown yet</> : null}.
+              when it lands{savedIds.length - savedLotsN > 0 ? <>; {savedIds.length - savedLotsN} of your {savedIds.length} {savedIds.length === 1 ? 'watch is' : 'watches are'} not shown yet</> : null}.
             </div>
           )}
         </>
@@ -518,41 +518,15 @@ function useReturn(ready: boolean): void {
 function DeskSkeleton() {
   const bar = (w: number | string, h: number, mt = 0) => <i className="ray-sk dkp-sk" style={{ width: w, height: h, marginTop: mt }} />;
   return (
-    <div className="dt-head" role="status" aria-busy="true" aria-label="Loading your desk">
+    /* (r4) the loader fills the first screen: on a tall desktop the footer painted under it and then jumped away when the desk landed */
+    <div className="dt-head" role="status" aria-busy="true" aria-label="Loading your desk" style={{ minHeight: 'calc(100dvh - var(--lx-top, 64px))' }}>
       <section className="rail ck-desk dh-desk" aria-hidden>
         <header className="dh-hello">
           <div className="dh-hello-top">{bar(190, 12)}</div>
           {bar('min(240px, 62%)', 30)}
           {bar('min(330px, 88%)', 14, 6)}
         </header>
-        <div className="ck-cockpit dh">
-          <div className="dh-today" data-lead="agenda" data-n="4">
-            <div className="ag">
-              <div className="ag-top">{bar(64, 15)}{bar(120, 12)}</div>
-              <div className="ag-group">
-                <div className="ag-head">{bar(110, 13)}</div>
-                <div className="ag-list">
-                  {[0, 1, 2].map(k => (
-                    <div key={k} className="ag-row">
-                      <span className="ag-photo"><i className="ray-sk dkp-sk" style={{ width: 52, height: 52, borderRadius: 10 }} /></span>
-                      <div className="ag-main">{bar(k === 1 ? '64%' : '82%', 15)}{bar('48%', 12, 4)}</div>
-                      <div className="ag-right">{bar(54, 14)}{bar(34, 12, 4)}</div>
-                      <div className="ag-acts">{bar(104, 36)}{bar(88, 36)}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="dh-tiles">
-              {[0, 1].map(k => <div key={k} className="dh-card dh-tile">{bar(70, 12)}{bar(56, 26, 6)}{bar('80%', 12, 8)}</div>)}
-            </div>
-          </div>
-          <div className="dh-week">
-            <div className="dh-row-head">{bar(110, 15)}{bar(76, 12)}</div>
-            <div className="dh-days">{Array.from({ length: 14 }, (_, k) => <i key={k} className="ray-sk dkp-sk dkp-sk-day" />)}</div>
-            <div className="dh-daylist">{[0, 1].map(k => <div key={k} className="dh-cell"><i className="ray-sk dkp-sk" style={{ width: 48, height: 48, borderRadius: 10 }} /><span className="dh-cell-main">{bar('70%', 14)}{bar('46%', 12, 4)}</span>{bar(48, 12)}</div>)}</div>
-          </div>
-        </div>
+        <CockpitSkeleton />
       </section>
     </div>
   );
@@ -578,7 +552,7 @@ function Shell({ state }: { state: DeskState }) {
       <p style={{ color: 'var(--color-text-muted)', margin: '0 0 14px' }}>
         {loading || !auth.authReady || !auth.savedReady
           ? <>The book is slow to arrive — your desk opens the moment it lands.</>
-          : <>The archive that resolves your saved lots is slow to arrive — your desk opens the moment it lands.</>}
+          : <>The archive that resolves the lots you watch is slow to arrive — your desk opens the moment it lands.</>}
       </p>
       <button className="lx-pill" onClick={() => window.location.reload()}>Reload</button>
     </section>
@@ -596,7 +570,7 @@ function Shell({ state }: { state: DeskState }) {
         <RayEntrance animate={false}>
           <section className="rail" style={{ paddingBlock: 48, textAlign: 'center' }}>
             <p style={{ color: 'var(--color-text-muted)', marginBottom: 14 }}>
-              Couldn&apos;t load the full book to resolve your saved lots.
+              Couldn&apos;t load the full book to resolve the lots you watch.
             </p>
             <button className="lx-pill lx-pill--ink" onClick={() => retryFullLoad()}>Try again</button>
           </section>

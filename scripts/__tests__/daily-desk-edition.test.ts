@@ -61,7 +61,7 @@ test('edition: the desk’s saves, settled rows and recs map onto the runner’s
   const p = picksOf(src);
   assert.deepEqual(p.map(x => x.lot.id), ['p1', 'p2']);   // closing picks first, a lot once
   assert.equal(p[0].lane?.label, 'Because you follow Andy Warhol');
-  assert.equal(p[1].lane?.label, 'Because you saved Andy Warhol · Lot a');   // the saved seed's maker read off the live lot
+  assert.equal(p[1].lane?.label, 'Because you watch Andy Warhol · Lot a');   // the saved seed's maker read off the live lot
   assert.deepEqual(entityIdsOf(src), ['mk:andy-warhol']);   // the followed name and the owned piece's maker, once; the house is no name
   assert.equal(dayBefore(NOW, 1), '2026-10-20');
   assert.equal(dateLabelOf(NOW), 'Wednesday, Oct 21');

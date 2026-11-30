@@ -94,7 +94,17 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
     };
     const main = layerDefs.main.map(windowLayer).filter((x): x is NonNullable<typeof x> => !!x);
     const sub = layerDefs.sub.map(windowLayer).filter((x): x is NonNullable<typeof x> => !!x);
-    return { anchor, main, sub, anchorLast: anchor.points[anchor.points.length - 1].value };
+    // PRESENTATION GUARDS (Nov 30 2026). (1) A series shorter than the window
+    // asked for is "since <its first quarter>", never "3Y". (2) A cohort index
+    // that multiplies or divides by four inside the window is not a price
+    // move anyone paid: it is the book's mix changing under it (TCG printed
+    // "+806% like for like" over eleven quarters as its houses changed). The
+    // line stays; the headline and the key print no figure for it, and the
+    // card says why.
+    const endRatio = win[win.length - 1].value / base;
+    const short = q !== Infinity && idx.length - 1 < q;
+    const suspect = !hasHedonic && (endRatio > 4 || endRatio < 0.25);
+    return { anchor, main, sub, anchorLast: anchor.points[anchor.points.length - 1].value, short, suspect };
   }, [idx, tf, layerDefs, hasHedonic]);
 
   // thin history: keep the card (a silent gap reads as a bug) and say why
@@ -146,10 +156,12 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
       className="an-card--lead"
       title="Price index"
       go={{ href: scope === 'all' ? '/sub' : `/sub?m=${scope}`, label: scope === 'all' ? 'Every sub-market' : `${marketName(scope)} sub-markets` }}
-      says={<>Like-for-like prices in {scope === 'all' ? 'every market' : marketNameLc(scope)} since {first.period}{hasLayers ? <>; coloured lines are its sub-markets</> : null}.</>}
-      value={fmtLast(built.anchorLast, 'anchor')}
+      says={built.suspect
+        ? <>The {scope === 'all' ? 'total' : marketNameLc(scope)} index since {first.period}. It moves more than fourfold here, which is the mix of what sold changing, not prices: no headline move is printed.</>
+        : <>Like-for-like prices in {scope === 'all' ? 'every market' : marketNameLc(scope)} since {first.period}{hasLayers ? <>; coloured lines are its sub-markets</> : null}.</>}
+      value={built.suspect ? undefined : fmtLast(built.anchorLast, 'anchor')}
       tone={flat ? null : built.anchorLast > 0 ? 'good' : 'bad'}
-      valueNote={<>{indexName.toLowerCase()} · {tf === 'MAX' ? `since ${first.period}` : tf}</>}
+      valueNote={<>{indexName.toLowerCase()} · {tf === 'MAX' || built.short ? `since ${first.period}` : tf}</>}
       action={(
         <span className="an-seg" role="group" aria-label="Time window">
           {WINDOWS.map(w => (
@@ -201,7 +213,9 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
         />
       </div>
       <div className={`an-key an-key--cols${[...built.main, ...built.sub].some(x => x.kind === 'volume') ? ' an-key--one' : ''}`}>
-        {key(indexName, '', built.anchorLast, 'anchor')}
+        {built.suspect
+          ? <span key="_idx"><i aria-hidden /><em>{indexName}</em><span className="v">mix change</span></span>
+          : key(indexName, '', built.anchorLast, 'anchor')}
         {built.main.map(x => key(x.line.label, x.line.color, x.last, x.kind, x.line.key))}
         {built.sub.map(x => key(x.line.label, x.line.color, x.last, x.kind, x.line.key))}
       </div>

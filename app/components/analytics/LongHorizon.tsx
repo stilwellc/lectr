@@ -53,6 +53,10 @@ interface Curated {
   axis: string;
   legend: LegendRow[];
   caption?: string;
+  /** an index chart: each line's own last reading (the change over the
+   *  chart's window), printed beside its name — so the line is never read
+   *  against the ledger's figure, which is fitted over ITS own window */
+  ends?: { by: Record<string, number>; since: string; note: string };
 }
 
 const ANCHOR_INK = 'var(--color-fg, #E8EAED)';
@@ -108,6 +112,11 @@ function eraChart(md: MarketData, forAll: boolean): Curated | null {
     says: `Price change since ${commonStart} for cards of each era, from the same card selling twice (repeat-sale index, quarterly), on ${rebased.reduce((s, x) => s + x.row.lots, 0).toLocaleString()} lots.`,
     axis: `change since ${commonStart}, in percent; 0% is the starting level`,
     legend,
+    ends: {
+      by: Object.fromEntries(rebased.map(x => [x.row.slug, x.points[x.points.length - 1].value])),
+      since: commonStart,
+      note: `Each figure here is the line's change since ${commonStart}. The ledger below prints each era's verified move over its own window (${Array.from(new Set(rebased.map(x => x.row.index!.horizon))).join(', ')}), so the two differ.`,
+    },
     caption: forAll
       ? 'Shown on the total view because it is the longest like-for-like series on file. Each market shows its own long series.'
       : undefined,
@@ -165,7 +174,8 @@ function cultureChart(md: MarketData): Curated | null {
       key: r.slug,
       label: r.label,
       color: i === 0 ? ANCHOR_INK : LAYER_PALETTE[(i - 1) % LAYER_PALETTE.length],
-      num: `${fmtUsd(last.value)} typical`,
+      // the year's own median (the ledger below prints the trailing 12 months: the year says which this is)
+      num: `${fmtUsd(last.value)} in ${last.period}`,
       dir: null,
       pct: false,
       sub: `${last.period} · n=${last.n.toLocaleString()}`,
@@ -260,6 +270,11 @@ export default function LongHorizon({ marketData, scope }: {
   if (!curated) return null;
 
   const isPct = curated.anchor.unit === 'pct';
+  const endOf = (k: string): React.ReactNode => {
+    const v = curated.ends?.by[k];
+    if (v == null || !Number.isFinite(v)) return null;
+    return <span className={`v an-key-end${dirOf(v) === 'up' ? ' is-good' : dirOf(v) === 'down' ? ' is-bad' : ''}`}>{signedPct(v)}</span>;
+  };
   return (
     <ChartCard
       title="The long view"
@@ -296,17 +311,18 @@ export default function LongHorizon({ marketData, scope }: {
             <Link key={l.key} href={`/sub/${l.key.replace(':', '/')}`} className="an-key-a">
               <i style={{ background: l.color }} aria-hidden />
               <em>{l.label}</em>
-              {!isPct ? <span className="v">{l.num}</span> : null}
+              {!isPct ? <span className="v">{l.num}</span> : endOf(l.key)}
             </Link>
           ) : (
             <span key={l.key}>
               <i style={{ background: l.color }} aria-hidden />
               <em>{l.label}</em>
-              {!isPct ? <span className="v">{l.num}</span> : null}
+              {!isPct ? <span className="v">{l.num}</span> : endOf(l.key)}
             </span>
           )
         ))}
       </div>
+      {curated.ends ? <p className="an-key-note">{curated.ends.note}</p> : null}
     </ChartCard>
   );
 }

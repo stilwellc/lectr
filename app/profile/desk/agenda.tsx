@@ -197,7 +197,7 @@ function ResultRow({ lot, edge, onOwn }: { lot: AuctionLot; edge: EdgeReport | n
         )}
         {/* against the call: a hit is green; a miss is said in ink (the lamp is for a measured gain or loss) */}
         {call && (
-          <span className={call.hit ? 'lx-signal is-good' : 'ag-chip'} title={`The call at your save put it at ${fmtFace(call.called)}; a hit is within ±${EDGE_HIT_PCT}%`}>
+          <span className={call.hit ? 'lx-signal is-good' : 'ag-chip'} title={`The call when you started watching put it at ${fmtFace(call.called)}; a hit is within ±${EDGE_HIT_PCT}%`}>
             {call.hit ? 'Call hit' : 'Call missed'} · {fmtSignedPct(Math.round(call.missPct))}
           </span>
         )}

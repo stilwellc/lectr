@@ -101,7 +101,7 @@
 .lx-pill:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
 .lx-pill--sm { min-height: 36px; padding: 0 14px; font-size: var(--t-data); }
 .lx-pill--ink { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
-.lx-pill--ink:hover { background: var(--lx-ink); filter: brightness(1.18); }
+.lx-pill--ink:hover { background: color-mix(in srgb, var(--lx-ink) 86%, var(--lx-ground)); }
 
 .lx-chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border-radius: var(--r-pill);
@@ -115,7 +115,7 @@
 .lx-signal {
   display: inline-flex; align-items: center; gap: 7px; min-height: 26px; padding: 0 10px; border-radius: var(--r-pill);
   font-family: var(--font-sans), sans-serif; font-size: var(--t-cap); font-weight: var(--w-med); line-height: 1; white-space: nowrap;
-  color: var(--lx-ink-2); background: rgba(28, 25, 23, 0.05);
+  color: var(--lx-ink-2); background: color-mix(in srgb, var(--lx-ink) 6%, transparent);
 }
 .lx-signal::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .lx-signal.is-good { color: var(--lx-good); background: var(--lx-good-wash); }
@@ -139,7 +139,7 @@
 .lx-figure-head p { margin: 0; font-size: var(--t-ui); line-height: 1.45; color: var(--lx-ink-3); max-width: 70ch; }
 .lx-figure-cap { margin: var(--s-3) 0 0; font-size: var(--t-cap); line-height: 1.5; color: var(--lx-ink-3); max-width: 80ch; }
 
-.lx-note { margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-ctl); background: rgba(28, 25, 23, 0.04); font-size: var(--t-ui); line-height: 1.5; color: var(--lx-ink-2); }
+.lx-note { margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-ctl); background: color-mix(in srgb, var(--lx-ink) 5%, transparent); font-size: var(--t-ui); line-height: 1.5; color: var(--lx-ink-2); }
 .lx-note.is-bad { background: var(--lx-bad-wash); color: var(--lx-bad); }
 .lx-note.is-good { background: var(--lx-good-wash); color: var(--lx-good); }
 
@@ -157,7 +157,12 @@
 /* ── additions for the shell and the lot list (Nov 30 2026; add-only) ──────── */
 /* chips answer the pointer and the keyboard; a radio chip is "on" by aria-checked too */
 .lx-chip { transition: background .15s ease, color .15s ease, border-color .15s ease; }
-.lx-chip:hover { color: var(--lx-ink); border-color: var(--color-border-mid, var(--lx-line)); }
+/* hover belongs to the chip that is OFF: on a pressed (ink-filled) chip the same rule set ink text on ink.
+   Only where there is a pointer that hovers: on touch a tapped chip kept its hover look after it was switched off. */
+@media (hover: hover) {
+  .lx-chip:not([aria-pressed="true"]):not([aria-selected="true"]):not([aria-checked="true"]):not([data-on="true"]):hover { color: var(--lx-ink); border-color: var(--color-border-mid, var(--lx-line)); background: color-mix(in srgb, var(--lx-ink) 4%, transparent); }
+  .lx-chip:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [data-on="true"]):hover { background: color-mix(in srgb, var(--lx-ink) 86%, var(--lx-ground)); color: var(--lx-ground); border-color: transparent; }
+}
 .lx-chip:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
 .lx-chip[aria-checked="true"] { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
 .lx-chip i, .lx-pill i { font-style: normal; font-family: var(--font-mono), monospace; font-size: 11.5px; font-variant-numeric: tabular-nums; opacity: 0.72; }
@@ -290,6 +295,16 @@ html:not([data-lectr-light]) :is(.terminal-shell, .ray-ck-overlay, .ray-feedshee
   box-shadow: none !important; animation: none !important;
 }
 .lx-plate[data-noimg] .lx-plate-mono { color: var(--lx-ink-3); }
+/* DARK, A PHOTO THAT HAS NOT LANDED: the plate waits as the same quiet well
+   (not a light box that glares for as long as the house's server hangs) and
+   turns to the light plate only once the photo has pixels: img[data-lit], set
+   by the one site-wide load listener in components/ThemeProvider. The plate's
+   colour is a variable, so the wait is one re-declaration (every plate class
+   that reads --lx-plate is listed in globals.css, the R4 block). */
+html:not([data-lectr-light]) .lx-plate:not(:has(img[data-lit])) { --lx-plate: color-mix(in srgb, var(--color-fg) 4%, var(--color-bg)); }
+html:not([data-lectr-light]) .lx-plate:not(:has(img[data-lit])) .lx-plate-mono { color: var(--lx-ink-3); }
+.lx-plate { transition: background-color 180ms ease; }
+@media (prefers-reduced-motion: reduce) { .lx-plate { transition: none; } }
 /* a plate that carried no monogram of its own borrows the photo's first letter */
 .lx-plate[data-noimg][data-mono]:not(:has(.lx-plate-mono))::before {
   content: attr(data-mono); font-family: var(--font-sans), sans-serif; font-size: 15px; font-weight: 400; line-height: 1;
@@ -309,7 +324,7 @@ html:not([data-lectr-light]) :is(.terminal-shell, .ray-ck-overlay, .ray-feedshee
 .lx-skel-line { display: block; height: 12px; margin-top: 8px; border-radius: 6px; }
 .lx-plate.lx-skel, .lx-plate[data-loading] { border-radius: 12px; }
 .lx-plate[data-loading] {
-  background-image: linear-gradient(100deg, transparent 30%, rgba(28, 25, 23, 0.045) 50%, transparent 70%);
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--lx-ink) 5%, transparent) 50%, transparent 70%);
   background-size: 200% 100%; background-repeat: no-repeat;
   animation: lxShimmer 1.5s ease-in-out infinite;
 }
@@ -329,6 +344,11 @@ html:not([data-lectr-light]) :is(.terminal-shell, .ray-ck-overlay, .ray-feedshee
    followed; a quiet ink wash and a check when it is. Never gold. */
 .lx-pill.lx-follow { background: transparent; color: var(--lx-ink); }
 .lx-pill.lx-follow[data-on] { background: color-mix(in srgb, var(--lx-ink) 7%, transparent); border-color: transparent; color: var(--lx-ink); }
+/* (r4) Follow answered neither state's hover: its own background rules outranked the pill's */
+@media (hover: hover) {
+  .lx-pill.lx-follow:not([data-on]):hover { background: var(--color-hover-item, rgba(28, 25, 23, 0.04)); }
+  .lx-pill.lx-follow[data-on]:hover { background: color-mix(in srgb, var(--lx-ink) 11%, transparent); }
+}
 .lx-pill.lx-follow:disabled { opacity: 0.6; }
 
 /* a bottom sheet's grip and its round close button */

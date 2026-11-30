@@ -47,7 +47,7 @@ test('same player beats a stranger; sports never cross; the save never comes bac
   assert.equal(rs[0].lot.id, mantle.id);
   assert.ok(!ids(rs).includes(seed.id), 'a saved lot is never recommended back');
   assert.ok(!ids(rs).includes(hoops.id), 'a basketball card never answers a baseball save');
-  assert.match(rs[0].reason, /^Because you saved 1952 Topps #311 Mickey Mantle/);
+  assert.match(rs[0].reason, /^Because you watch 1952 Topps #311 Mickey Mantle/);
   assert.ok(rs[0].why.includes('same player'));
 });
 
@@ -93,7 +93,7 @@ test('the desk grammar: "Like your Andy Warhol prints · band", maker named on a
   assert.equal(rs[0].reason, 'Like your Andy Warhol prints · $25K–35K');
   const one = buildTaste({ saved: [{ id: s1.id, lot: s1 }], follows: [], nowMs: NOW });
   const r1 = recommend([cand], one, { nowMs: NOW });
-  assert.match(r1[0].reason, /^Because you saved Andy Warhol · Flowers/);
+  assert.match(r1[0].reason, /^Because you watch Andy Warhol · Flowers/);
 });
 
 test('follows and searches seed picks with their own reasons; houses reach only their house', () => {
@@ -168,8 +168,8 @@ test('a tie by cut speaks about the cut; phone rows lead with the fact', () => {
   const rob = rs.find(r => r.lot.id === robinson.id)!;
   assert.match(rob.reason, /^More vintage PSA baseball cards like yours/);
   const fel = rs.find(r => r.lot.id === feller.id)!;
-  assert.match(fel.reason, /^Because you saved 1952 Topps #88 Bob Feller/);
-  assert.match(recNote(fel, { short: true }), /^Same player · you saved 1952 Topps #88/);
+  assert.match(fel.reason, /^Because you watch 1952 Topps #88 Bob Feller/);
+  assert.match(recNote(fel, { short: true }), /^Same player · you watch 1952 Topps #88/);
 });
 
 test('lotSim gates, bandText, notes, short titles', () => {
@@ -184,7 +184,7 @@ test('lotSim gates, bandText, notes, short titles', () => {
   assert.equal(bandText(520, 130000), '$520–$130K');
   assert.equal(bandText(2300, 4100), '$2.3K–4.1K');
   assert.equal(bandText(1_500_000, 2_000_000), '$1.5M–2M');
-  assert.equal(recNote({ reason: 'Because you saved X', why: ['same player', 'PSA'] }), 'Because you saved X · same player');
+  assert.equal(recNote({ reason: 'Because you watch X', why: ['same player', 'PSA'] }), 'Because you watch X · same player');
   assert.equal(recNote({ reason: 'You follow Charizard', why: ['followed subject'] }), 'You follow Charizard');
   assert.ok(shortTitle('2017 Panini Prizm Silver Prizm #4 Patrick Mahomes II Rookie Card - PSA GEM MT 10').length <= 47);
 });

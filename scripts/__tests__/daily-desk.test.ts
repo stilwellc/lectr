@@ -71,10 +71,10 @@ test('your desk today: every live watch not already under needs-you, soonest fir
   assert.deepEqual(d.desk.map(r => r.id), ['a', 'b', 'c']);   // the over-max lot prints once, above; an undated lot last
   assert.equal(d.deskAbove, 1);
   const [ra, rb, rc] = d.desk;
-  assert.equal(ra.moved, '+4 bids since you saved it');
+  assert.equal(ra.moved, '+4 bids since you started watching');
   assert.equal(ra.room, '$800 under your max $2K');
   assert.equal(ra.bids, '9 bids');
-  assert.equal(rb.moved, 'no new bids since you saved it');   // a baseline that equals today's count is a fact
+  assert.equal(rb.moved, 'no new bids since you started watching');   // a baseline that equals today's count is a fact
   assert.equal(rb.room, '$50 under your max $350');
   assert.equal(rc.moved, null);   // no baseline → no claim, the count alone
   assert.equal(rc.bids, '7 bids');
@@ -82,7 +82,7 @@ test('your desk today: every live watch not already under needs-you, soonest fir
   assert.equal(d.deskMore, 0);
   const { html, text } = render(d);
   assert.ok(html.includes('Your desk today'));
-  assert.ok(html.includes('+4 bids since you saved it'));
+  assert.ok(html.includes('+4 bids since you started watching'));
   assert.ok(html.includes('+ the 1 above under Needs you'));
   assert.equal(html.split('Lot over').length - 1, 1);   // the title prints once in the whole paper
   assert.ok(text.includes('YOUR DESK TODAY'));
@@ -177,7 +177,7 @@ test('picks skip lots you already watch, cap at PICKS_N and sit in lanes: follow
   const ps = [
     { lot: lot('a', 72 * H), note: 'x' },
     mk('n1', { kind: 'new', label: 'New to you' }),
-    mk('s1', { kind: 'saved', label: 'Because you saved Companion' }),
+    mk('s1', { kind: 'saved', label: 'Because you watch Companion' }),
     mk('f1', { kind: 'follow', label: 'Because you follow KAWS' }),
     mk('f2', { kind: 'follow', label: 'Because you follow Warhol' }),
     mk('f3', { kind: 'follow', label: 'Because you follow KAWS' }),
@@ -190,18 +190,18 @@ test('picks skip lots you already watch, cap at PICKS_N and sit in lanes: follow
   assert.equal(d.picks[4].lane?.kind, 'new');
   const { html } = render(d);
   assert.ok(html.includes('Because you follow KAWS'));
-  assert.ok(html.indexOf('Because you follow KAWS') < html.indexOf('Because you saved Companion'));
-  assert.ok(html.indexOf('Because you saved Companion') < html.indexOf('New to you'));
+  assert.ok(html.indexOf('Because you follow KAWS') < html.indexOf('Because you watch Companion'));
+  assert.ok(html.indexOf('Because you watch Companion') < html.indexOf('New to you'));
 });
 
 test('laneOf reads the recommender seed; lastSaleOf takes the newest settled row', () => {
   assert.deepEqual(laneOf({ seed: { kind: 'follow', label: 'Andy Warhol', follow: {} } }), { kind: 'follow', label: 'Because you follow Andy Warhol' });
-  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Companion (Flayed)' } }), { kind: 'saved', label: 'Because you saved Companion (Flayed)', who: null });
+  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Companion (Flayed)' } }), { kind: 'saved', label: 'Because you watch Companion (Flayed)', who: null });
   // the recommender's discover lane is new to you whatever seed priced it
   assert.equal(laneOf({ seed: { kind: 'follow', label: 'Jalen Hurts', follow: {} }, lane: 'discover' }).kind, 'new');
   // a saved lot's handle: maker · short title, closed at a whole word inside 48 chars; the maker is not repeated when the title already says it
-  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Deux buveurs catalans (Two Catalan Drinkers), pl. 12, from La Suite Vollard', who: 'Pablo Picasso' } }), { kind: 'saved', label: 'Because you saved Pablo Picasso · Deux buveurs catalans…', who: 'Pablo Picasso' });
-  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Shohei Ohtani bat', who: 'Shohei Ohtani' } }), { kind: 'saved', label: 'Because you saved Shohei Ohtani · bat', who: 'Shohei Ohtani' });   // a title that opens on the name splits there
+  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Deux buveurs catalans (Two Catalan Drinkers), pl. 12, from La Suite Vollard', who: 'Pablo Picasso' } }), { kind: 'saved', label: 'Because you watch Pablo Picasso · Deux buveurs catalans…', who: 'Pablo Picasso' });
+  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Shohei Ohtani bat', who: 'Shohei Ohtani' } }), { kind: 'saved', label: 'Because you watch Shohei Ohtani · bat', who: 'Shohei Ohtani' });   // a title that opens on the name splits there
   assert.deepEqual(laneOf({ seed: { kind: 'owned', label: 'Chair' } }), { kind: 'saved', label: 'Because you own Chair', who: null });
   assert.equal(laneOf({ seed: { kind: 'follow', label: 'TCG', market: 'tcg' } }).kind, 'new');
   assert.equal(laneOf({ seed: { kind: 'follow', label: 'KAWS', follow: {} }, tier: 2 }).kind, 'new');
@@ -265,11 +265,11 @@ test('a settled-seed lane head reads the title’s leading name; leadingNameOf k
   assert.equal(leadingNameOf('Flowers'), null);                             // one word is a title, not a name
   assert.equal(leadingNameOf('Deux buveurs catalans (Two Catalan Drinkers)'), null);
   // the seed of a settled watch carries no `who`: the runner's read (or the title) leads the lane head
-  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Thomas Edison Autograph Letter Signed on the Phonograph, 1888' } }), { kind: 'saved', label: 'Because you saved Thomas Edison · Autograph Letter Signed on the…', who: 'Thomas Edison' });
-  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Autograph Letter Signed, 1888' } }, 'Thomas Edison'), { kind: 'saved', label: 'Because you saved Thomas Edison · Autograph Letter Signed, 1888', who: 'Thomas Edison' });
-  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Flowers' } }), { kind: 'saved', label: 'Because you saved Flowers', who: null });
+  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Thomas Edison Autograph Letter Signed on the Phonograph, 1888' } }), { kind: 'saved', label: 'Because you watch Thomas Edison · Autograph Letter Signed on the…', who: 'Thomas Edison' });
+  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Autograph Letter Signed, 1888' } }, 'Thomas Edison'), { kind: 'saved', label: 'Because you watch Thomas Edison · Autograph Letter Signed, 1888', who: 'Thomas Edison' });
+  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Flowers' } }), { kind: 'saved', label: 'Because you watch Flowers', who: null });
   // the name runs straight into a slash: no split ("Tom Brady · /Patrick Mahomes" read wrong)
-  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Tom Brady/Patrick Mahomes II Dual-Signed Ticket', who: 'Tom Brady' } }), { kind: 'saved', label: 'Because you saved Tom Brady/Patrick Mahomes II Dual-Signed Ticket', who: 'Tom Brady' });
+  assert.deepEqual(laneOf({ seed: { kind: 'saved', label: 'Tom Brady/Patrick Mahomes II Dual-Signed Ticket', who: 'Tom Brady' } }), { kind: 'saved', label: 'Because you watch Tom Brady/Patrick Mahomes II Dual-Signed Ticket', who: 'Tom Brady' });
 });
 
 test('the desk says how many watches have settled, and how many results still wait, regardless of date', () => {
@@ -376,7 +376,7 @@ test('the plain-text edition carries every section: needs you, the desk, the wee
     picks: [{ lot: lot('p1', 72 * H), note: 'Like your prints', lane: { kind: 'follow', label: 'Because you follow KAWS' } }],
   })!;
   const { text } = render(d);
-  for (const s of ['NEEDS YOU', 'Bids past your max', 'Results to confirm', 'Did you win it? https://lectr.bid/profile#results', '+20% vs your max $10K', 'YOUR DESK TODAY', '+1 bid since you saved it', '$800 under your max $900', '+ the 1 above under needs you', 'CLOSING THIS WEEK', 'THE PICKS', 'Because you follow KAWS', 'Open your desk: https://lectr.bid/profile', 'Email settings: https://lectr.bid/profile#account']) {
+  for (const s of ['NEEDS YOU', 'Bids past your max', 'Results to confirm', 'Did you win it? https://lectr.bid/profile#results', '+20% vs your max $10K', 'YOUR DESK TODAY', '+1 bid since you started watching', '$800 under your max $900', '+ the 1 above under needs you', 'CLOSING THIS WEEK', 'THE PICKS', 'Because you follow KAWS', 'Open your desk: https://lectr.bid/profile', 'Email settings: https://lectr.bid/profile#account']) {
     assert.ok(text.includes(s), `text edition lacks "${s}"`);
   }
 });
@@ -512,7 +512,7 @@ test('the size guard: a fat edition trims picks, New for you, the desk, then the
   // (a house whose every lot is first seen today is an onboarding flood to isNewLot — only a third are "new")
   const many = Array.from({ length: 60 }, (_, k) => warhol(`m${k}`, (k + 60) * H, { title: `${longTitle} ${k}`, firstSeen: k % 3 ? '2026-10-01' : TODAY, imageUrl: `https://img.example/${k}.jpg`.repeat(8) } as unknown as Partial<AuctionLot>));
   const watches = many.slice(0, 12).map(l => ({ lot_id: l.id, max_usd: 1000, bid_count: 1 }));
-  const picks = many.slice(12, 20).map((l, k) => ({ lot: l, note: longTitle, lane: { kind: 'saved' as const, label: `Because you saved ${k}`, who: null } }));
+  const picks = many.slice(12, 20).map((l, k) => ({ lot: l, note: longTitle, lane: { kind: 'saved' as const, label: `Because you watch ${k}`, who: null } }));
   const follows = Array.from({ length: 12 }, (_, k) => ({ kind: 'maker' as const, key: `maker-${k}`, label: `Maker ${k}` }));
   const fat = planDesk({ now: NOW, watches, live: liveMap(many), sold: [], picks, follows: [FOLLOW_WARHOL, ...follows], book: many })!;
   assert.ok(fat.desk.length === 12 && fat.picks.length === 8 && fat.fresh!.groups.length >= 1);
@@ -524,12 +524,12 @@ test('the size guard: a fat edition trims picks, New for you, the desk, then the
   const tiny = renderDesk(fat, { ...o, sizeCap: 10_000 });
   assert.ok(tiny.trimmed);
   assert.ok(tiny.html.includes('Trimmed for your inbox'));
-  assert.equal((tiny.html.match(/Because you saved \d/g) || []).length, 6);   // picks → 6
+  assert.equal((tiny.html.match(/Because you watch \d/g) || []).length, 6);   // picks → 6
   assert.ok(tiny.html.includes('and 4 more on your desk'));                   // desk 12 → 8
   // a cap the first trim alone meets stops there
   const first = renderDesk(fat, { ...o, sizeCap: full.html.length - 1 });
   assert.ok(first.trimmed);
-  assert.equal((first.html.match(/Because you saved \d/g) || []).length, 6);
+  assert.equal((first.html.match(/Because you watch \d/g) || []).length, 6);
   assert.ok(!first.html.includes('more on your desk'));
   assert.ok(first.html.length < full.html.length);
   // a thin edition is never trimmed
@@ -539,11 +539,11 @@ test('the size guard: a fat edition trims picks, New for you, the desk, then the
 
 test('two saved-lot lanes of one maker merge; a baseline of zero says all the bids came since the save; an empty New for you is one line', () => {
   const mk = (id: string, label: string, who: string) => ({ lot: lot(id, 72 * H), note: 'x', lane: { kind: 'saved' as const, label, who } });
-  const d = planDesk({ now: NOW, watches: [], live: new Map(), sold: [], picks: [mk('a', 'Because you saved Thomas Edison · Letter', 'Thomas Edison'), mk('b', 'Because you saved Thomas Edison · Book', 'Thomas Edison'), mk('c', 'Because you saved Charles Schulz · Snoopy', 'Charles Schulz')] })!;
-  assert.deepEqual(d.picks.map(p => p.lane?.label), ['Because you saved 2 Thomas Edison lots', 'Because you saved 2 Thomas Edison lots', 'Because you saved Charles Schulz · Snoopy']);
+  const d = planDesk({ now: NOW, watches: [], live: new Map(), sold: [], picks: [mk('a', 'Because you watch Thomas Edison · Letter', 'Thomas Edison'), mk('b', 'Because you watch Thomas Edison · Book', 'Thomas Edison'), mk('c', 'Because you watch Charles Schulz · Snoopy', 'Charles Schulz')] })!;
+  assert.deepEqual(d.picks.map(p => p.lane?.label), ['Because you watch 2 Thomas Edison lots', 'Because you watch 2 Thomas Edison lots', 'Because you watch Charles Schulz · Snoopy']);
   const z = lot('z', 50 * H, { currentBid: 900, bidCount: 13 });
   const dz = planDesk({ now: NOW, watches: [{ lot_id: 'z', bid_count: 0 }], live: liveMap([z]), sold: [], picks: [] })!;
-  assert.equal(dz.desk[0].moved, 'all 13 bids since you saved it');
+  assert.equal(dz.desk[0].moved, 'all 13 bids since you started watching');
   const quietBook = [warhol('q', 48 * H, { firstSeen: '2026-10-01' } as Partial<AuctionLot>)];
   const dq = planDesk({ now: NOW, watches: [], live: liveMap(quietBook), sold: [], picks: [], follows: [FOLLOW_WARHOL, { kind: 'cat', key: 'space-science:science-tech', label: 'Space & Science · science-tech' }], book: quietBook })!;
   assert.equal(dq.fresh?.total, 0);

@@ -35,7 +35,7 @@ function richHtml(): string {
     ],
     live: new Map(book.map(l => [l.id, l])), book,
     sold: [{ id: 'sold-1', title: 'Card', house: 'REA', price_usd: 12_000, sale_date: '2026-10-20', image_url: 'https://img.example/s.jpg' }],
-    picks: book.slice(10, 18).map((l, k) => ({ lot: l, note: 'Like your prints', lane: { kind: k < 3 ? 'follow' as const : 'saved' as const, label: k < 3 ? 'Because you follow Andy Warhol' : `Because you saved ${k}`, who: null } })),
+    picks: book.slice(10, 18).map((l, k) => ({ lot: l, note: 'Like your prints', lane: { kind: k < 3 ? 'follow' as const : 'saved' as const, label: k < 3 ? 'Because you follow Andy Warhol' : `Because you watch ${k}`, who: null } })),
     follows: [{ kind: 'maker', key: 'andy-warhol', label: 'Andy Warhol' }, { kind: 'maker', key: 'kaws', label: 'KAWS' }, { kind: 'cat', key: 'fine-art:prints', label: 'Prints' }],
     nameSold: new Map([['mk:andy-warhol', { id: 's9', p: 243_200, d: '2026-10-20', h: "Christie's", t: 'African Elephant' }]]),
     nameRecent: new Map([['mk:andy-warhol', [{ id: 's9', p: 243_200, d: '2026-10-20', h: "Christie's", t: 'African Elephant' }]]]),

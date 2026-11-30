@@ -64,7 +64,9 @@ function rebaseToDelta(series: { period: string; value: number; n: number }[]): 
   return series.map(p => ({ period: p.period, value: (p.value / base - 1) * 100, n: p.n }));
 }
 
-interface SubChart { points: ChartPoint[]; unit: ChartUnit; head: string; title: string; say: string; nNoun: string }
+interface SubChart { points: ChartPoint[]; unit: ChartUnit; head: string; title: string; say: string; nNoun: string; settledTo?: string }
+/** "2026 Q2" as a quarter count, so two periods can be told N years apart */
+const quarterNo = (period: string): number => { const m = /^(\d{4})\D+(\d)/.exec(period); return m ? Number(m[1]) * 4 + Number(m[2]) - 1 : NaN; };
 const sumN = (pts: ChartPoint[]) => pts.reduce((t, p) => t + (p.n || 0), 0);
 
 /** Pick the strongest honest series for the chart.
@@ -73,18 +75,45 @@ const sumN = (pts: ChartPoint[]) => pts.reduce((t, p) => t + (p.n || 0), 0);
     Returns null when no series has four readings. */
 function pickChart(row: DrillRow): SubChart | null {
   if (row.readType === 'index' && row.indexSeries && row.indexSeries.length >= 4) {
-    // (Oct 21 polish) rebase at the start of the headline's own window ("3Y"),
-    // so the line ends at the figure the header prints — rebased to the
-    // series' first quarter it ended at a loss under a "+42%" card
+    // THE HEADLINE'S OWN WINDOW. The card prints the fitted move over "5Y",
+    // ending on the last quarter the build trusts to end a read on — which is
+    // often NOT the series' last quarter (the quarter in progress, or a thin
+    // one, trails it). Rebased blindly to "the last 21 readings" the Daytona
+    // line ended at +114% under a "+67%" card. So: find the two readings,
+    // exactly the horizon apart on the calendar, whose ratio IS the headline;
+    // the line is a change from that start, rests on that end, and every later
+    // quarter is drawn as not final.
     const yrs = parseInt(row.index?.horizon ?? '', 10) || 0;
-    const per = /Q\d/i.test(row.indexSeries[0]?.period ?? '') ? 4 : 1;
+    const quarterly = /Q\d/i.test(row.indexSeries[0]?.period ?? '');
+    const ser = row.indexSeries;
+    let from = -1, to = -1;
+    if (yrs > 0 && quarterly && row.index) {
+      const want = 1 + row.index.changePct / 100;
+      for (let e = ser.length - 1; e >= 1 && to < 0; e--) {
+        const s0 = ser.findIndex(p => quarterNo(p.period) === quarterNo(ser[e].period) - yrs * 4);
+        if (s0 >= 0 && ser[s0].value > 0 && Math.abs(ser[e].value / ser[s0].value - want) < 0.006) { from = s0; to = e; }
+      }
+    }
+    if (from >= 0) {
+      const src = ser.slice(from);
+      const points = rebaseToDelta(src);
+      const lateN = ser.length - 1 - to;
+      return {
+        points, unit: 'pct', nNoun: 'matched pairs', head: 'How it has moved', settledTo: ser[to].period,
+        title: `verified index, change since ${src[0].period}`,
+        say: `The price level of the same items sold twice, as a change from ${src[0].period}. The headline ${row.index!.horizon} figure is this line at ${ser[to].period}, the last quarter with enough pairs to end a read on.${lateN > 0 ? ` The ${lateN === 1 ? 'quarter' : `${lateN} quarters`} after it (hollow dots) ${lateN === 1 ? 'is' : 'are'} still filling in and can move.` : ''} ${points.length} readings on ${sumN(points).toLocaleString()} matched pairs.`,
+      };
+    }
+    // no pair of readings reproduces the headline: the line keeps its own
+    // start, and says outright that it is not the headline's window
+    const per = quarterly ? 4 : 1;
     const span = yrs * per;
-    const src = span > 0 && row.indexSeries.length > span + 1 ? row.indexSeries.slice(-(span + 1)) : row.indexSeries;
+    const src = span > 0 && ser.length > span + 1 ? ser.slice(-(span + 1)) : ser;
     const points = rebaseToDelta(src);
     return {
       points, unit: 'pct', nNoun: 'matched pairs', head: 'How it has moved',
-      title: `verified index, change since ${src[0].period}`,
-      say: `The price level of the same items sold twice, as a change from ${src[0].period}: ${points.length} readings on ${sumN(points).toLocaleString()} matched pairs.`,
+      title: `index readings, change since ${src[0].period}`,
+      say: `The price level of the same items sold twice, as a change from ${src[0].period}: ${points.length} readings on ${sumN(points).toLocaleString()} matched pairs. The headline${row.index ? ` ${row.index.horizon}` : ''} figure is fitted over its own window and need not equal this line's last point.`,
     };
   }
   if (row.readType === 'demand' && row.demandSeries && row.demandSeries.length >= 4) {
@@ -475,7 +504,7 @@ export default function SubPage({ slug }: { slug: string }) {
           <section className="dz-sec" aria-label={`${label} series`}>
             <SectionHead title={chart.head} ctx={chart.title} />
             <figure className="lx-figure dz-card">
-              <DossierChart points={chart.points} unit={chart.unit} height={220} label={`${label}: ${chart.title}`} nNoun={chart.nNoun} />
+              <DossierChart points={chart.points} unit={chart.unit} height={220} label={`${label}: ${chart.title}`} nNoun={chart.nNoun} settledTo={chart.settledTo} />
               <How><p>{chart.say} Every point is a real reading.</p></How>
             </figure>
           </section>

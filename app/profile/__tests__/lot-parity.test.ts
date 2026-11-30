@@ -196,10 +196,10 @@ test('the lot page keeps to the desk\'s My max and pending words (source guard)'
 
 test('a pick\'s reason: the home feed\'s card, the picks strips and the profile\'s room print recs.recNote for the same rec (full on the room, short on a strip)', () => {
   const { recNote } = require('../../lib/recs') as typeof import('../../lib/recs');
-  const rec = { reason: 'Because you saved Flowers', why: ['same name', 'in your $1K–$3K range'], short: 'Like your Warhol prints' };
-  assert.equal(recNote(rec), 'Because you saved Flowers · same name');
+  const rec = { reason: 'Because you watch Flowers', why: ['same name', 'in your $1K–$3K range'], short: 'Like your Warhol prints' };
+  assert.equal(recNote(rec), 'Because you watch Flowers · same name');
   assert.equal(recNote(rec, { short: true }), 'Like your Warhol prints');
-  const noShort = { reason: 'Because you saved Flowers', why: ['same name'] };
+  const noShort = { reason: 'Because you watch Flowers', why: ['same name'] };
   assert.equal(recNote(noShort, { short: true }), recNote(noShort), 'no short form: the strip prints what the room prints');
   const discover = { reason: 'New to you · prints near Andy Warhol’s prices', why: ['discover'] };
   assert.match(recNote(discover), /^New to you · /, 'the discover lane is in the reason itself');

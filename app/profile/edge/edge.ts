@@ -204,7 +204,7 @@ export function estSideFor(lot: AuctionLot, meta: SavedMeta | null): GradedCall[
 
 /** "vs est. $10K" / "vs est. low $2K" / "vs est. high $5K" / "vs est. at save $8K" */
 export function estSideWord(side: GradedCall['estSide']): string {
-  return side === 'mid' ? 'est.' : side === 'low' ? 'est. low' : side === 'high' ? 'est. high' : 'est. at save';
+  return side === 'mid' ? 'est.' : side === 'low' ? 'est. low' : side === 'high' ? 'est. high' : 'est. when watched';
 }
 
 const engineDirOf = (lot: AuctionLot): CallDir | null => {

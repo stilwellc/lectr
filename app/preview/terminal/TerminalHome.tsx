@@ -103,7 +103,7 @@ function ArchiveResults({
     );
   }
   if (!archiveLoaded) {
-    return <div className="ray-recordband" style={{ marginTop: 24 }}><RayLoading /></div>;
+    return <div className="ray-recordband" style={{ marginTop: 24 }}><RayLoading shape="list" /></div>;
   }
   return (
     <div className="ray-recordband" style={{ marginTop: 24 }}>
@@ -848,7 +848,16 @@ function TerminalHome() {
             {/* ══ THE FEED — On the block (full parity) ══ */}
             {/* a first-screen slice paints only the default view (What
                 matters) — a remembered or linked view waits for the book */}
-            {partial && !viewIsDefault ? <RayLoading /> : upcoming.length > 0 && (
+            {partial && !viewIsDefault ? (
+              /* the feed's own seat: its head and the list's rows, so the page keeps its length while the book lands */
+              <section id="on-the-block" className={`${styles.sec} ${styles.feedSection} ns-plate`} aria-busy="true">
+                <div className={styles.feedHead}>
+                  <h2 className="lx-h2">On the block</h2>
+                  <p aria-hidden><span className={`${styles.bfSk} ray-sk`} style={{ width: 168, height: 12 }} /></p>
+                </div>
+                <RayLoading shape="list" rows={8} />
+              </section>
+            ) : upcoming.length > 0 && (
               <section id="on-the-block" className={`${styles.sec} ${styles.feedSection} ns-plate`}>
                 <div className={styles.feedHead}>
                   <h2 className="lx-h2">On the block</h2>
@@ -890,7 +899,7 @@ function TerminalHome() {
             )}
 
 
-            {partial && <RayLoading />}
+            {partial && <div className={`${styles.sec} ns-plate`}><RayLoading shape="band" /></div>}
             {!partial && (<>
             {/* ══ EVERY SUB-MARKET — the full board of reads, under the list
                 (the briefing's tiles are its front row). Tap a row for the
@@ -1019,7 +1028,7 @@ function TerminalHome() {
                         ? <PastResults lots={sold} showArtist savedIds={savedIds} onToggleSave={toggle} />
                         : ray.fullError
                           ? <div className={styles.bfNone}><p>The sold archive didn&rsquo;t load. Check your connection.</p><button type="button" className="lx-pill lx-pill--sm" onClick={() => retryFullLoad()}>Try again</button></div>
-                          : <RayLoading />}
+                          : <RayLoading shape="list" />}
                     </div>
                   </section>
                 )}

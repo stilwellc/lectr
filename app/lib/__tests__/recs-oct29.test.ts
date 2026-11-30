@@ -80,7 +80,7 @@ test('discover: a sibling in the cut at your price, with a photo, closing soon �
   assert.deepEqual([lanes[2], lanes[6], lanes[10]], ['discover', 'discover', 'discover'], `every fourth seat from the third: ${lanes.join(' ')}`);
   assert.equal(lanes.filter(x => x === 'discover').length, 3, 'a quarter of 12');
   for (const r of rs.filter(r => r.lane === 'discover')) {
-    assert.match(r.reason, /^New to you · film & TV pieces (?:near your saves’ prices|in your \$[\d.]+K?–\$?[\d.]+K? range)$/, r.reason);
+    assert.match(r.reason, /^New to you · film & TV pieces (?:near your watched lots’ prices|in your \$[\d.]+K?–\$?[\d.]+K? range)$/, r.reason);
     assert.doesNotMatch(r.reason, /Because you|Like your|You follow/, 'never a tie that is not there');
     assert.equal(r.why[0], 'new to you');
     assert.equal(reasonKindOf(r), 'discover');
@@ -110,7 +110,7 @@ test('discover: never a lot a real tie already reaches, never one "Not for me" q
   // (pass 5) and so the lane's too — whichever deals it first, it is dealt once
   assert.deepEqual(rids(disc), [rawNoYear.id], 'a lot only a weak tie reaches is the lane’s as well');
   const raw = recommend([zion, ja, rawNoYear, football], t, { nowMs: NOW }).find(r => r.lot.id === rawNoYear.id)!;
-  assert.match(raw.reason, /^More basketball cards near your save’s price/);
+  assert.match(raw.reason, /^More basketball cards near your watched lot’s price/);
   assert.ok(!ids(recommend([zion, ja, rawNoYear, football], t, { nowMs: NOW })).includes(football.id), 'sports never cross');
   const quiet = buildTaste({ saved: [{ id: zion.id, lot: zion }], follows: [], negative: { lots: [rawNoYear], ids: [] }, nowMs: NOW });
   const key = Array.from(quiet.down!.keys()).find(k => k.startsWith('cut:'));
@@ -199,7 +199,7 @@ test('ladder: a Karloff desk never gets a politician — another person needs a 
   for (const id of [lugosi.id, chaney.id]) {
     const r = rs.find(x => x.lot.id === id)!;
     assert.equal(r.tier, 2);
-    assert.match(r.reason, /^Another film & TV figure · you saved /, r.reason);
+    assert.match(r.reason, /^Another film & TV figure · you watch /, r.reason);
     assert.ok(r.why.includes('same domain · film & TV'), r.why.join());
   }
 });
@@ -215,8 +215,8 @@ test('ladder: with no domain to read, an era within 25 years or the same form of
   const t = buildTaste({ saved: desk.map(l => ({ id: l.id, lot: l, savedAt: at(-3) })), follows: [], nowMs: NOW });
   const rs = recommend(pool, t, { nowMs: NOW, n: 12 });
   const by = new Map(rs.map(r => [r.lot.id, r]));
-  assert.match(by.get(hemingway.id)!.reason, /^Another figure of the 1950s · you saved Orson Welles/, 'dated within 25 years of the desk’s letters');
-  assert.match(by.get(dickens.id)!.reason, /^Another signed letter · you saved Orson Welles/, 'a century apart, but a letter like theirs');
+  assert.match(by.get(hemingway.id)!.reason, /^Another figure of the 1950s · you watch Orson Welles/, 'dated within 25 years of the desk’s letters');
+  assert.match(by.get(dickens.id)!.reason, /^Another signed letter · you watch Orson Welles/, 'a century apart, but a letter like theirs');
   assert.ok(!by.has(photo.id), 'an undated photograph shares neither era nor form');
   assert.ok(!by.has(newsom.id), 'an undated cut from no domain shares nothing');
 });
@@ -232,8 +232,8 @@ test('ladder: the price-only rung in cards needs an era too — a 2021 raw card 
   const rs = recommend([seed, modern, vintage], t, { nowMs: NOW, n: 12 });
   assert.deepEqual(ids(rs), [vintage.id, modern.id]);
   assert.match(rs[0].reason, /^More vintage baseball cards like yours/);
-  assert.equal(rs[1].reason, 'More baseball cards near your save’s price');
-  assert.ok(!/at your save/.test(rs[1].reason), 'never the ladder’s price-level claim');
+  assert.equal(rs[1].reason, 'More baseball cards near your watched lot’s price');
+  assert.ok(!/at your watched lot/.test(rs[1].reason), 'never the ladder’s price-level claim');
 });
 
 test('discover: a cut with a sport asks for that sport — a card the taxonomy cannot place is not "baseball cards"', () => {
@@ -277,14 +277,14 @@ test('the sport cut: a one-card desk in any sport gets its sport’s singles nea
   const th = buildTaste({ saved: [{ id: hockey.id, lot: hockey, savedAt: at(-3) }], follows: [], nowMs: NOW });
   const rh = recommend([hockey, celebrini, mcdavid, howe, bird], th, { nowMs: NOW });
   assert.deepEqual(ids(rh).sort(), [celebrini.id, mcdavid.id].sort(), `the two hockey singles near $560; a $126 Howe is not near, basketball never: ${rh.map(r => r.reason).join(' | ')}`);
-  for (const r of rh) { assert.equal(r.reason, 'More hockey cards near your save’s price'); assert.equal(r.tier, 1); }
+  for (const r of rh) { assert.equal(r.reason, 'More hockey cards near your watched lot’s price'); assert.equal(r.tier, 1); }
   const brady = card('2000 Playoff Contenders #144 Tom Brady Rookie Ticket - PSA 6', 'football', 9000);
   // another era, no shared facet (the save is PSA, this is raw): only the sport cut reaches it
   const mahomes = card('1998 Playoff Contenders #87 Peyton Manning Rookie Ticket - raw', 'football', 7000);
   const tf = buildTaste({ saved: [{ id: brady.id, lot: brady, savedAt: at(-3) }], follows: [], nowMs: NOW });
   const rf = recommend([brady, mahomes, bird], tf, { nowMs: NOW });
   assert.deepEqual(ids(rf), [mahomes.id]);
-  assert.match(rf[0].reason, /^More football cards near your save’s price/);
+  assert.match(rf[0].reason, /^More football cards near your watched lot’s price/);
   const zard = { id: 'pz1', artist: 'pokemon', title: '1999 Pokemon Base Set Holo #4 Charizard - PSA 8', subCat: 'pokemon-cards', drill: 'vintage', auctionHouse: 'Goldin', saleDate: at(2).slice(0, 10), saleDateTime: at(2), currentBid: 3000, bidCount: 12, currency: 'USD', status: 'upcoming', imageUrl: PHOTO } as RecLot;
   const pika = { ...zard, id: 'pz2', title: '1999 Pokemon Base Set Holo #58 Pikachu', currentBid: 2200 } as RecLot;
   const modern = { ...zard, id: 'pz3', title: '2023 Pokemon Obsidian Flames #223 Charizard ex - PSA 10', drill: 'modern', currentBid: 2500 } as RecLot;
@@ -292,7 +292,7 @@ test('the sport cut: a one-card desk in any sport gets its sport’s singles nea
   const rp = recommend([zard, pika, modern], tp, { nowMs: NOW });
   const pk = rp.find(r => r.lot.id === pika.id)!;
   assert.ok(pk, 'a raw Base Set single of the same sub at the price ties');
-  assert.match(pk.reason, /^More Pokémon cards near your save’s price/);
+  assert.match(pk.reason, /^More Pokémon cards near your watched lot’s price/);
   assert.ok(rp.find(r => r.lot.id === modern.id)?.why.includes('same Pokémon'), 'the modern Charizard ties by name, not by the cut');
 });
 
@@ -378,7 +378,7 @@ test('discover: a desk whose learned band is too wide to print still gets its se
   const rs = recommend([...desk, ...warhols, ...others, grail], t, { nowMs: NOW, n: 12 });
   const lanes = rs.map(r => r.lane ?? 'tie');
   assert.deepEqual([lanes[2], lanes[6], lanes[10]], ['discover', 'discover', 'discover'], lanes.join(' '));
-  for (const r of rs.filter(r => r.lane === 'discover')) assert.equal(r.reason, 'New to you · prints near your saves’ prices');
+  for (const r of rs.filter(r => r.lane === 'discover')) assert.equal(r.reason, 'New to you · prints near your watched lots’ prices');
   assert.ok(!ids(rs).includes(grail.id) || rs.findIndex(r => r.lot.id === grail.id) > 8, 'the grail, if dealt, is dealt late');
 });
 
@@ -416,7 +416,7 @@ test('reason truth (eval §4): a perpetual calendar is a watch; a strategy guide
 
 /* ── pass 6: three seats the sweep read as wrong ───────────────────────── */
 
-test('pass 6: a print of a photograph is a print (no "signed photograph" rung for it); a memorabilia player rung keeps the sub; a weak tie says "near your saves’ prices" outside the printed band', () => {
+test('pass 6: a print of a photograph is a print (no "signed photograph" rung for it); a memorabilia player rung keeps the sub; a weak tie says "near your watched lots’ prices" outside the printed band', () => {
   assert.equal(formOf('Elon Musk Original Photographic SpaceX Print by Susan Smith'), 'print');
   assert.equal(formOf('Joe Kittinger Signed Photograph'), 'photograph');
   // a ticket desk is not handed a bobblehead; a jersey desk still gets jerseys
@@ -438,7 +438,7 @@ test('pass 6: a print of a photograph is a print (no "signed photograph" rung fo
   const rw = recommend([low, mid], tw, { nowMs: NOW, tune: { discover: 0 } });
   const by = new Map(rw.map(r => [r.lot.id, r.reason]));
   assert.match(by.get(mid.id)!, /^More prints in your range · \$[\d.]+K–[\d.]+K/, by.get(mid.id));
-  assert.match(by.get(low.id)!, /^More prints near your saves’ prices/, by.get(low.id));
+  assert.match(by.get(low.id)!, /^More prints near your watched lots’ prices/, by.get(low.id));
 });
 
 /* ── pass 7: era, league, one object, the grail prior ─────────────────── */
@@ -550,7 +550,7 @@ test('pass 15: a player tie whose save carries no year says the era was not read
   const t = buildTaste({ saved: [{ id: namath.id, lot: namath, savedAt: at(-3) }], follows: [], nowMs: NOW });
   const [r] = recommend([namath25], t, { nowMs: NOW });
   assert.ok(r, 'the named tie deals (nothing gates with no year anywhere)');
-  assert.ok(r.why.includes('era not read · your save carries no year'), r.why.join(' | '));
+  assert.ok(r.why.includes('era not read · your watched lot carries no year'), r.why.join(' | '));
   // a dated save reads its era and says nothing of the kind
   const dated = mem('1973 Joe Namath Jets Game Worn Jersey', 3000, { playerSlug: 'joe-namath', ek: 'pl:joe-namath' });
   const td = buildTaste({ saved: [{ id: dated.id, lot: dated, savedAt: at(-3) }], follows: [], nowMs: NOW });

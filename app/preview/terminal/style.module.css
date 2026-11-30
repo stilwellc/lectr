@@ -1721,3 +1721,15 @@ a.bfFeature:hover .bfPlate img, a.bfCall:hover .bfPlate img { transform: scale(1
   .tapeSubPre { display: none; }
   .roomA[data-bare='true'] .tapeRow { grid-template-columns: minmax(40%, 1fr) minmax(0, auto); }
 }
+
+/* (r4) DARK, A PHOTO THAT HAS NOT LANDED: the briefing's plates wait as the
+   quiet dark well and turn light only once the photo has pixels
+   (img[data-lit], set by components/ThemeProvider) — a house that hangs no
+   longer leaves a row of blank light boxes. */
+:global(html:not([data-lectr-light])) .bfPlate:not(:has(img[data-lit])),
+:global(html:not([data-lectr-light])) .bfSoonPlate:not(:has(img[data-lit])) {
+  --bf-plate: color-mix(in srgb, var(--color-fg) 5%, var(--color-bg));
+}
+:global(html:not([data-lectr-light])) .bfPlate img:not([data-lit]) { --bf-plate: transparent; }
+:global(html:not([data-lectr-light])) .bfPlate:not(:has(img[data-lit])) .bfMono { color: var(--color-text-muted); }
+:global(html:not([data-lectr-light])) .bfPlate:not(:has(img[data-lit])) .bfTag { background: var(--color-bg-elevated); color: var(--color-text-secondary); box-shadow: inset 0 0 0 1px var(--color-border-mid); }

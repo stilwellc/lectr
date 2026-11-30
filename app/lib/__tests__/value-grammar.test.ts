@@ -87,7 +87,7 @@ test('lots NOT meeting the rule print exactly what they printed before', () => {
   let d = decisionOf(l, NOW, f);
   assert.equal(d.worth?.kind, 'max');
   assert.equal(d.worth?.text, `worth up to ${fmtFace(f.maxBid!.hammer)}`);
-  assert.equal(d.worth?.title, `lectr’s max bid ${f.maxBid!.text} — ${f.maxBid!.sub}`);
+  assert.equal(d.worth?.title, `lectr’s walk-away ${f.maxBid!.text} — ${f.maxBid!.sub}`);
   // Below +38% at low confidence — no certified max bid, so no worth at all (lot page: no line)
   l = row('bonhams-31799-17');
   f = lotFace(l);

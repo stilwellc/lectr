@@ -89,6 +89,7 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
       const plate = img.closest<HTMLElement>('.lx-plate');
       if (!plate) return;
       img.style.display = 'none';
+      img.removeAttribute('data-lit');
       plate.setAttribute('data-noimg', '');
       plate.removeAttribute('data-loading');
       if (!plate.dataset.mono) {
@@ -97,11 +98,26 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
       }
     };
     const onError = (e: Event) => { if (e.target instanceof HTMLImageElement) fail(e.target); };
+    // A photo with pixels is marked lit (img[data-lit]: in dark its plate turns from the quiet well to the light
+    // plate). The mark is an attribute React did not render, so it is only written on a node React has already
+    // hydrated: written earlier (a page still hydrating under Suspense), React reports the extra attribute as a
+    // mismatch. A node React never owns (static HTML) is marked on its third look.
+    const looks = new WeakMap<HTMLImageElement, number>();
+    const owned = (img: HTMLImageElement) => Object.keys(img).some(k => k.startsWith('__reactFiber$') || k.startsWith('__reactProps$'));
+    const lit = (img: HTMLImageElement, late: boolean) => {
+      if (img.hasAttribute('data-lit')) return;
+      if (owned(img)) { img.setAttribute('data-lit', ''); return; }
+      if (!late) return;
+      const n = (looks.get(img) ?? 0) + 1;
+      if (n >= 3) img.setAttribute('data-lit', ''); else looks.set(img, n);
+    };
     // a photo on screen that has neither arrived nor failed by its second look
     // (a host that hangs) is not left as a blank light box either: its plate waits as the quiet monogram, and the load listener
     // below turns it back into a photo plate the moment the photo lands
     const sweep = () => {
       if (document.hidden) return;
+      // (every photo that already has pixels is marked lit: the cache, or a load before this mounted)
+      document.querySelectorAll<HTMLImageElement>('img:not([data-lit])').forEach(img => { if (img.complete && img.naturalWidth > 0) lit(img, true); });
       document.querySelectorAll<HTMLImageElement>('.lx-plate img').forEach(img => {
         if (img.style.display === 'none') return;
         if (img.complete) {
@@ -119,6 +135,9 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
     const onLoad = (e: Event) => {
       const img = e.target;
       if (!(img instanceof HTMLImageElement) || img.naturalWidth === 0) return;
+      // DARK: a plate is the quiet dark well until its photo has pixels, and only then the light plate that
+      // flatters the object (lectr-system: img[data-lit]). A host that hangs never leaves a white box.
+      lit(img, false);
       const plate = img.closest<HTMLElement>('.lx-plate[data-noimg]');
       if (!plate) return;
       plate.removeAttribute('data-noimg');

@@ -552,7 +552,7 @@ export function collectionPicks(heldIn: readonly HeldInput[], pool: readonly Auc
   const taken = new Set<string>();
   const per = new Map<string, number>();
   const ladderIds = new Set<string>();
-  const verb = (owned: boolean) => (owned ? 'own' : 'saved');
+  const verb = (owned: boolean) => (owned ? 'own' : 'watch');
   const push = (c: Cand, p: Omit<CollectionPick, 'lot'>) => {
     if (taken.has(c.lot.id)) return;
     const k = `${p.kind}|${p.tie}`;
@@ -631,7 +631,7 @@ export function collectionPicks(heldIn: readonly HeldInput[], pool: readonly Auc
     const s = sets.get(r.key)!;
     const size = SET_SIZE[r.key] ?? null;
     const o = s.owned.size, v = s.saved.size;
-    const holds = o && v ? `you own ${o} and saved ${v}` : o ? `you own ${o}` : `you saved ${v}`;
+    const holds = o && v ? `you own ${o} and watch ${v}` : o ? `you own ${o}` : `you watch ${v}`;
     const head = size
       ? `Complete the set: ${holds} of ${fmtN(size)} in ${s.label}`
       : `Same set: ${holds} from ${s.label}`;
@@ -669,7 +669,7 @@ export function collectionPicks(heldIn: readonly HeldInput[], pool: readonly Auc
     const s = series.get(r.key)!;
     const ownedN = Array.from(s.members.values()).filter(Boolean).length;
     const savedN = s.members.size - ownedN;
-    const holds = ownedN && savedN ? `you own ${ownedN} and saved ${savedN}` : ownedN ? `you own ${ownedN}` : `you saved ${savedN}`;
+    const holds = ownedN && savedN ? `you own ${ownedN} and watch ${savedN}` : ownedN ? `you own ${ownedN}` : `you watch ${savedN}`;
     const names = s.members.size === 1 ? Array.from(s.members.keys())[0] : null;
     const head = s.size
       ? `Complete the series: ${holds} of ${s.size} in ${s.label}`
@@ -702,7 +702,7 @@ export function collectionPicks(heldIn: readonly HeldInput[], pool: readonly Auc
     if (!name) continue;
     const k = m.owned + m.saved;
     const noun = m.cat === 'sports-cards' || m.cat === 'tcg' ? (k === 1 ? 'card' : 'cards') : (k === 1 ? 'piece' : 'pieces');
-    const holds = m.owned && m.saved ? `you own ${m.owned} and saved ${m.saved}` : m.owned ? `you own ${m.owned}` : `you saved ${m.saved}`;
+    const holds = m.owned && m.saved ? `you own ${m.owned} and watch ${m.saved}` : m.owned ? `you own ${m.owned}` : `you watch ${m.saved}`;
     const role = roleOf(r.key);
     push(r.c, { kind: 'maker', reason: `More ${name} · ${holds} ${noun}${role ? ` ${role}` : ''}`, fromIds: m.ids, owned: m.owned > 0, tie: r.key });
   }

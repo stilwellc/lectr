@@ -67,8 +67,8 @@ test('pick open: the card / row / link counts, its side controls do not', () => 
   assert.equal(isPickOpenControl(ctl({ 'aria-label': 'Comps for X' })), true, 'the phone row');
   assert.equal(isPickOpenControl(ctl({ 'aria-label': 'View comparable sales for X' })), true);
   assert.equal(isPickOpenControl(ctl({ href: '/lot?id=abc' })), true);
-  assert.equal(isPickOpenControl(ctl({ 'aria-label': 'Save lot' })), false);
-  assert.equal(isPickOpenControl(ctl({ 'aria-label': 'Remove from saved' })), false);
+  assert.equal(isPickOpenControl(ctl({ 'aria-label': 'Watch this lot' })), false);
+  assert.equal(isPickOpenControl(ctl({ 'aria-label': 'Watching — stop watching this lot' })), false);
   assert.equal(isPickOpenControl(ctl({ 'aria-label': 'More like this: X', 'aria-pressed': 'false' })), false);
   assert.equal(isPickOpenControl(ctl({ 'aria-label': 'Not for me: X' })), false);
   assert.equal(isPickOpenControl(ctl({ 'aria-haspopup': 'menu' })), false);

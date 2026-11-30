@@ -66,7 +66,7 @@ export default function AccountStrip(_p: SectionProps) {
         </Row>
         {/* notifications for this device — renders nothing until push is configured */}
         <PushOptIn />
-        <Row label={signedIn ? 'Session' : 'Sign in'} note={signedIn ? undefined : authEnabled ? 'Free, one tap. Your follows and saves carry over.' : undefined}>
+        <Row label={signedIn ? 'Session' : 'Sign in'} note={signedIn ? undefined : authEnabled ? 'Free, one tap. Your follows and watches carry over.' : undefined}>
           {signedIn
             ? <button type="button" className="lx-pill lx-pill--sm" onClick={() => signOut()}>Sign out</button>
             : authEnabled

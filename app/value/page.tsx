@@ -23,7 +23,7 @@ const RecordByYear = dynamic(() => import('../components/RecordByYear'), {
   ssr: false,
   loading: () => <div style={{ height: 300, borderRadius: 12, opacity: 0.4 }} aria-hidden />,
 });
-import RayEntrance, { RayLoading } from '../components/RayEntrance';
+import RayEntrance from '../components/RayEntrance';
 import FirstPaintIsland, { useFirstPaint, useFirstPaintShown } from '../components/FirstPaint';
 import CloseClock from '../components/CloseClock';
 import PlateImg from '../components/PlateImg';
@@ -734,6 +734,113 @@ function DeskCall({ call, saved, seen, onToggleSave, onSeeComps, onOpen }: {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ── THE DESK, HOLDING ITS PLACE (r4). The loading state is the desk's own
+   boxes with nothing in them: the real market switch, the real title, the
+   stat strip, the lane tabs, the control row, today's call and the first
+   rows — the same classes the lots will fill, so nothing moves when they
+   land. A bar is real text set transparent on a tinted ground (.vd-sk-t), so
+   it takes the line height of the type it stands in for at every width.
+   ONE root element: the first-paint gate hides exactly the island's next
+   sibling (app/lib/first-paint-gate). `part="board"` is only the board, for
+   the moment the head has painted and the lots are still being read. ── */
+function ValueSkeleton({ part = 'page' }: { part?: 'page' | 'board' | 'below' }) {
+  const t = (text: string) => <span className="vd-sk-t">{text}</span>;
+  if (part === 'below') {
+    return (
+      <div className="rail vd-sk vd-sk-below" aria-hidden="true">
+        <span className="lx-h2">{t('The record')}</span>
+        <div className="lx-stats vd-stats">
+          {['The edge', 'Flagged lots', 'Unflagged lots'].map(k => (
+            <div key={k} className="lx-stat"><span className="lx-stat-k">{t(k)}</span><span className="lx-stat-v">{t('+00 pts')}</span><span className="lx-stat-s">{t('median vs estimate')}</span></div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  const board = (
+    <div className="vd-desk vd-sk" aria-hidden="true">
+      <div className="rail vd-tabs-wrap">
+        <div className="lx-tabs">
+          <span className="lx-tab">{t('Flags 000')}</span>
+          <span className="lx-tab">{t('The Gap 0')}</span>
+          <span className="lx-tab">{t('Sleepers 0')}</span>
+        </div>
+      </div>
+      <div className="vd-bar vd-room">
+        <div className="rail vd-bar-in">
+          <div className="vd-ctl">
+            <div className="vd-seg">
+              {['All', 'Today', '48h', 'Week'].map((w, i) => <button key={w} type="button" disabled tabIndex={-1} aria-pressed={i === 0}>{w}</button>)}
+            </div>
+            <div className="vd-ctl2">
+              <span className="vd-order"><span>Sort</span><span className="vd-sk-sel">Matters most</span></span>
+              <span className="vd-filt">Filters</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section className="ray-value-section rail vd-room vd-flags">
+        <div className="vd-room vd-callsec">
+          <div className="lx-card vd-call">
+            <span className="vd-call-img lx-skel" />
+            <div className="vd-call-main">
+              <span className="lx-kicker vd-call-kicker">{t('Today’s call · medium confidence')}</span>
+              <h3 className="vd-call-title">{t('The lot the desk would open first today, by name')}</h3>
+              <p className="vd-call-gap"><b>{t('0.0×')}</b><span>{t('under comps')}</span></p>
+              <dl className="vd-call-facts">
+                {['Estimate', 'Comps median', 'Hammers'].map(k => (
+                  <div key={k}><dt>{t(k)}</dt><dd>{t('$00K')} <i>{t('weighted · 0 sales')}</i></dd></div>
+                ))}
+              </dl>
+              <div className="vd-call-ctas">
+                <span className="lx-pill lx-pill--ink lx-skel">{t('See the comps')}</span>
+                <span className="lx-pill lx-skel">{t('Open the lot')}</span>
+                <span className="lx-pill vd-call-save lx-skel">{t('Watch')}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="vd-board-head"><p>{t('000 more flags · by what matters most')}</p></div>
+        <div className="vd-board">
+          {[0, 1, 2, 3, 4].map(i => (
+            <div key={i} className="vd-sk-row">
+              <span className="ray-value-row-thumb lx-skel" />
+              <span className="vd-sk-lines">
+                <span className="lx-skel lx-skel-line" style={{ width: `${72 - (i % 3) * 13}%`, height: 14, marginTop: 0 }} />
+                <span className="lx-skel lx-skel-line" style={{ width: `${44 - (i % 2) * 9}%`, height: 11, marginTop: 10 }} />
+                <span className="lx-skel lx-skel-line" style={{ width: 120, height: 11, marginTop: 10 }} />
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+  if (part === 'board') return board;
+  return (
+    <div className="vd-skel" role="status" aria-label="Loading the value desk">
+      <div className="rail" style={{ paddingTop: 'var(--space-4)' }}><MarketSwitch compact /></div>
+      <section className="rail vd-room vd-top">
+        <div className="vd-head">
+          <div className="vd-head-words">
+            <h1 className="lx-h1 vd-h1">The value desk</h1>
+            <p className="lx-lede vd-lede">Live lots priced under where the market clears.</p>
+          </div>
+          <div className="vd-head-figs vd-sk" aria-hidden="true">
+            <div className="lx-stats vd-stats">
+              {['Flags live', 'Median gap', 'The record', 'Next hammer', 'Coverage'].map(k => (
+                <div key={k} className="lx-stat"><span className="lx-stat-k">{k}</span><span className="lx-stat-v">{t('000')}</span><span className="lx-stat-s">{t('of 00,000')}</span></div>
+              ))}
+            </div>
+            <span className="vd-helpbtn vd-measbtn">{t('How this is measured')}</span>
+          </div>
+        </div>
+      </section>
+      {board}
     </div>
   );
 }
@@ -1461,17 +1568,27 @@ function ValueDesk() {
   }, [backtest]);
   const marketName = activeKey === 'all' ? 'all markets' : (MARKETS.find(m => m.key === activeKey)?.label || activeLabel);
 
+  // (r4) STILL READING: the first slice carried no flag for this scope and the
+  // live book has not answered. The desk holds its place (ValueSkeleton's
+  // board, the strip's bars) instead of concluding "none clears the bar".
+  const reading = partial && !hasFlags && !crossMode && !loadError;
   // the stat strip — the flags, their median gap, the record, the next
   // hammer, the coverage. A cell with nothing to say in this scope is left
   // out (never a dash over another scope's count). ONE short line under each
   // figure; the full basis rides the cell's title.
   const dials = useMemo<Dial[]>(() => {
+    // (r4) STILL READING: the first slice carried no flag for this scope and
+    // the live book has not answered yet. "0 · none clears the bar" is a
+    // conclusion the page cannot draw before the book lands, and the cells it
+    // would print (and their wrapped lines) are not the ones that follow: the
+    // strip holds the flags and the gap as bars until the count is known.
+    const bar = (w: string) => <span className="vd-sk-t" aria-hidden="true">{w}</span>;
     const out: Dial[] = [
       {
         id: 'flags',
         k: 'Flags live',
-        v: <CountUp to={deals.length} format={v => Math.round(v).toLocaleString()} animate={!fromCache} />,
-        sub: hasFlags
+        v: reading ? bar('000') : <CountUp to={deals.length} format={v => Math.round(v).toLocaleString()} animate={!fromCache} />,
+        sub: reading ? bar('of 00,000 live') : hasFlags
           ? <>of {partial ? '—' : liveLots.length.toLocaleString()} live</>
           : allDeals.length > 0
             ? <>{allDeals.length.toLocaleString()} elsewhere</>
@@ -1488,6 +1605,8 @@ function ValueDesk() {
         sub: 'under comps',
         title: 'Under comps: the comps median over the ask, the median across the live flags',
       });
+    } else if (reading) {
+      out.push({ id: 'gap', k: 'Median gap', v: bar('0.0×'), sub: bar('under comps') });
     }
     if (backtest) {
       // lib/record-lead decides WHETHER this scope has a record (a market
@@ -1524,10 +1643,15 @@ function ValueDesk() {
         // the clock only when the close is genuinely ahead and inside the
         // window — CloseClock returns null past close, which would blank the
         // cell; the date always stands behind it
+        // (r4) the time is the figure; the countdown joins the house on the line under it. As one
+        // figure ("8:53 AM · in 7h 31m") it was cut off in every strip narrower than a wide desktop's.
         v: closeMs != null && closeMs > 0 && closeMs < 24 * 3600e3 && dU != null && dU <= 0
-          ? <CloseClock iso={nextHammer.saleDateTime!} windowHours={24} />
+          ? <CloseClock iso={nextHammer.saleDateTime!} windowHours={24} tail={false} />
           : shortDate(day),
-        sub: nextHammer.auctionHouse,
+        sub: closeMs != null && closeMs > 0 && closeMs < 24 * 3600e3 && dU != null && dU <= 0
+          ? <CloseClock iso={nextHammer.saleDateTime!} windowHours={24} clock={false} />
+          : nextHammer.auctionHouse,
+        title: `The next flagged lot to close${nextHammer.auctionHouse ? `, at ${nextHammer.auctionHouse}` : ''}`,
       });
     }
     if (coverage) {
@@ -1540,7 +1664,7 @@ function ValueDesk() {
       });
     }
     return out;
-  }, [deals.length, hasFlags, allDeals.length, liveLots.length, summary.medianGap, nextHammer, backtest, rec, coverage, activeKey, activeLabel, marketName, fromCache, partial]);
+  }, [deals.length, hasFlags, allDeals.length, liveLots.length, summary.medianGap, nextHammer, backtest, rec, coverage, activeKey, activeLabel, marketName, fromCache, partial, reading]);
 
   // ── THE LANES AS TABS: one board, three lanes (the Flags; the Gap and the
   // Sleepers when they have anything to say in this scope). /value#gap and
@@ -1763,7 +1887,7 @@ function ValueDesk() {
               <div className="vd-head-words">
                 <h1 className="lx-h1 vd-h1">The value desk</h1>
                 <p className="lx-lede vd-lede">
-                  {loadError || hasFlags
+                  {loadError || hasFlags || reading
                     ? <>Live lots priced under where the {activeLabel === 'collectible' ? 'market' : `${activeLabel} market`} clears.</>
                     : crossMode
                       ? <>No {marketName} flags today. Showing the {allDeals.length.toLocaleString()} live across all markets.</>
@@ -1806,7 +1930,8 @@ function ValueDesk() {
 
           {/* ════ THE BOARD: the lanes as tabs, one sticky chip row (the closing
               window, the order, the filters), then the lots. ════ */}
-          <div className="vd-desk">
+          {reading && <ValueSkeleton part="board" />}
+          <div className="vd-desk" style={reading ? { display: 'none' } : undefined}>
           {(gapAvail || slpAvail) && (
             <div className="rail ray-enter vd-tabs-wrap">
               <div className="lx-tabs" role="tablist" aria-label="Lanes" onKeyDown={onTabKey}>
@@ -2043,7 +2168,7 @@ function ValueDesk() {
 
           </div>
 
-          {partial && <RayLoading />}
+          {partial && <ValueSkeleton part="below" />}
           {!partial && (<>
           {/* ════ THE RECORD, ONE BAND ════
               ONE lead figure (`rec`, above): the edge at the hammer, with its
@@ -2288,8 +2413,11 @@ function ValueDesk() {
         .vd-h1 { font-size: 40px; letter-spacing: -0.025em; line-height: 1.08; }
         @media (min-width: 641px) { .vd-record .lx-h2, .vd-how .lx-h2 { font-size: 28px; letter-spacing: -0.02em; } }
         .vd-lede { margin-top: 8px; font-size: 16px; line-height: 1.45; max-width: 44ch; }
-        @media (min-width: 900px) {
-          .vd-head { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 48px; align-items: end; }
+        /* (r4) the title beside the strip only where five cells have room for their figures: at 900 to 1179 the
+           strip was 580px for five cells, and "8:53 AM" and "hammer · n 2,879" were cut. Below 1180 it sits under
+           the title at the full width. */
+        @media (min-width: 1180px) {
+          .vd-head { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 32px; align-items: end; }
         }
         .vd-head-figs { min-width: 0; display: flex; flex-direction: column; align-items: flex-end; }
         .vd-head-figs .vd-stats { width: 100%; }
@@ -2314,6 +2442,7 @@ function ValueDesk() {
         @media (max-width: 899px) {
           .vd-stats .lx-stat:nth-child(n+5) { display: none; }
         }
+        @media (min-width: 1180px) { .vd-head .vd-stats .lx-stat { padding-inline: 15px; } }
         @media (max-width: 640px) {
           .vd-top { padding-top: var(--s-4); }
           .vd-lede { font-size: 15px !important; margin-top: 6px; }
@@ -2326,6 +2455,30 @@ function ValueDesk() {
           /* a narrow phone wraps the basis line at a word; it never cuts "live" to "li…" */
           .vd-stats .lx-stat-s { white-space: normal; overflow: visible; line-height: 1.3; }
         }
+
+        /* ── THE DESK, HOLDING ITS PLACE (ValueSkeleton) ── */
+        .vd-sk-t {
+          color: transparent !important; -webkit-text-fill-color: transparent; user-select: none; border-radius: 6px;
+          background: color-mix(in srgb, var(--lx-ink) 6%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone;
+        }
+        .vd-sk .lx-tab { cursor: default; }
+        .vd-sk .vd-seg button { cursor: default; }
+        .vd-sk .vd-seg button:not([aria-pressed="true"]) { color: var(--lx-ink-3); }
+        .vd-sk .vd-order, .vd-sk .vd-filt { cursor: default; color: var(--lx-ink-3); }
+        .vd-sk-sel { flex: 1 1 0; min-width: 0; font-size: 13.5px; font-weight: 450; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vd-sk .vd-call-kicker::before { background: color-mix(in srgb, var(--lx-ink) 12%, transparent); }
+        .vd-sk .vd-call-gap b, .vd-sk .vd-call-gap span { color: transparent; }
+        .vd-sk .vd-call-img { border-color: transparent; background-color: color-mix(in srgb, var(--lx-ink) 5%, transparent); }
+        .vd-sk .vd-call-ctas .lx-pill { border-color: transparent; background-color: color-mix(in srgb, var(--lx-ink) 5%, transparent); pointer-events: none; }
+        .vd-sk .vd-call-ctas .lx-pill .vd-sk-t { background: none; }
+        .vd-sk .vd-measbtn { display: inline-flex; align-items: center; text-decoration: none; border: 0; }
+        .vd-sk-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--lx-line); }
+        .vd-sk-row .ray-value-row-thumb { border-color: transparent; background-color: color-mix(in srgb, var(--lx-ink) 5%, transparent); }
+        .vd-sk-lines { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+        .vd-sk-below { padding-block: var(--s-7); }
+        .vd-sk-below .vd-stats { margin-top: var(--s-5); }
+        @media (min-width: 641px) and (max-width: 1179px) { .vd-sk-row { gap: 18px; padding: 14px 0 10px; } }
+        @media (min-width: 1180px) { .vd-sk-row { padding: 10px 8px; } .vd-sk-row .ray-value-row-thumb { width: 56px; height: 56px; } }
 
         /* ── the lanes as tabs ── */
         .vd-tabs-wrap { padding-top: var(--s-5); }
@@ -2992,7 +3145,7 @@ function ValueDesk() {
           {/* (W27) the first screen, drawn into the HTML at build time; the
               loading line right after it shows only when the gate drops it */}
           <FirstPaintIsland fsKey={fsKey} render={() => <ValueDesk />} />
-          <RayLoading />
+          <ValueSkeleton />
         </>
       ) : (
         body

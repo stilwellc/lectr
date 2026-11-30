@@ -233,3 +233,27 @@ test('subject (r5): space programs, instrument makers', () => {
   // a signed instrument is its signer's
   assert.equal(instrumentBrandOf('Gibson Les Paul Signed by Slash'), null);
 });
+
+test('craftTitle: no title opens on dangling punctuation; a dated maker heading leaves', () => {
+  // what a stripped prefix used to leave at the head
+  assert.equal(craftTitle(', signée et datée'), 'Signée et datée');
+  assert.equal(craftTitle('[GRAPHIC NOVELS, HARDCOVERS]. ROBERT CRUMB and MISC. UNDERGROUND COMIX'), 'Robert Crumb and Misc. Underground Comix');
+  assert.equal(craftTitle('– Untitled'), 'Untitled');
+  // the artist's own punctuation is the title
+  assert.equal(craftTitle('...Huh?'), '...Huh?');
+  assert.equal(craftTitle('.357 Magnum'), '.357 Magnum');
+  // a shouted maker with life dates, in every way the houses write the dates
+  assert.equal(craftTitle('ROBERT CRUMB (B. 1943) THE COMPLETE CRUMB COMICS'), 'The Complete Crumb Comics');
+  assert.equal(craftTitle('KAWS (B.1974) LOST TIME'), 'Lost Time');
+  assert.equal(craftTitle('KAWS (born 1974); Stay Steady;'), 'Stay Steady');
+  assert.equal(craftTitle('KAWS (B. 1974) STUCK'), 'Stuck');
+  assert.equal(craftTitle('Robert Crumb (b. 1943) Zap Comix'), 'Zap Comix');
+  assert.equal(craftTitle('KEITH HARING (1958-1990) & ANDY WARHOL (1928-1987) Untitled'), 'Untitled');
+  // never down to nothing, and never a name with career years in sentence case
+  assert.equal(craftTitle('KAWS (B. 1974)'), 'KAWS (B. 1974)');
+  assert.equal(craftTitle('Mickey Mantle (1951-1968) Signed Ball'), 'Mickey Mantle (1951-1968) Signed Ball');
+  // a heading's trailing colon goes; a label's colon stays
+  assert.equal(craftTitle('8 titles:'), '8 titles');
+  assert.equal(craftTitle('Calatrava, Ref: 2452'), 'Calatrava, Ref: 2452');
+  for (const t of [', signée', 'ROBERT CRUMB (B. 1943) THE COMPLETE CRUMB COMICS', '8 titles:']) assert.equal(craftTitle(craftTitle(t)), craftTitle(t));
+});

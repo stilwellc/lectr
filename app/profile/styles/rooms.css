@@ -940,3 +940,9 @@ html:not([data-lectr-light]) .ck-page .pf-tile-ph { background: color-mix(in srg
 .ck-page .ray-toolbar-reset { position: relative; }
 .ck-page .ray-toolbar-reset::before { content: ''; position: absolute; inset: -13px -10px; }
 .ck-page .dh-picks > [role='status'] { align-self: center; }
+
+/* (r4) a day's rows: the title takes two lines before it is cut, at a word
+   (one line cut "Harry Truman Signed & Insc…" mid-word with a line to spare) */
+.dh-cell-t { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; }
+/* (r4) the loader's day chips are the ribbon's own height */
+.ck-page .dkp-sk-day { height: 67px; }

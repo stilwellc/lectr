@@ -167,7 +167,7 @@ test('set: Pokémon sets read without per-card rarity words — 1st Edition is n
   const pool = [snorlax, poke('1999 Pokemon Jungle Holo #11 Snorlax - PSA 9'), poke('1999 Pokemon Fossil 1st Edition #16 Aerodactyl - PSA 10')];
   const r = collectionPicks(held, pool, { nowMs: NOW });
   assert.deepEqual(titlesOf(r.picks, 'set'), [snorlax.title]);
-  assert.equal(r.picks[0].reason, 'Complete the set: you own 1 and saved 1 of 64 in 1999 Pokémon Jungle 1st Edition · this is #11, one you don’t have');
+  assert.equal(r.picks[0].reason, 'Complete the set: you own 1 and watch 1 of 64 in 1999 Pokémon Jungle 1st Edition · this is #11, one you don’t have');
   assert.equal(tcgSetName('Pokemon Legendary Collection Reverse Holo'), tcgSetName('Pokemon Legendary Collection Reverse Foil'));
   assert.notEqual(tcgSetName('Pokemon Base Set 1st Edition Holo'), tcgSetName('Pokemon Base Set Holo'));
 });
@@ -227,7 +227,7 @@ test('maker: more by a maker or player you hold; a collection bucket is no name;
   const mk = r.picks.filter(p => p.kind === 'maker');
   assert.deepEqual(mk.map(p => p.lot.title), ['1951 Bowman #253 Mickey Mantle Rookie Card - PSA 4', 'Mona Lisa (Reversal Series)']);
   assert.equal(mk[0].reason, 'More Mickey Mantle · you own 1 card of this player');
-  assert.equal(mk[1].reason, 'More Andy Warhol · you saved 1 piece by this maker');
+  assert.equal(mk[1].reason, 'More Andy Warhol · you watch 1 piece by this maker');
   assert.ok(!titlesOf(r.picks).includes('Pop Shop I'));
 });
 

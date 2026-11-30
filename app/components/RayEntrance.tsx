@@ -90,39 +90,59 @@ export default function RayEntrance({
 }
 
 /**
- * RayLoading — a skeleton of the real layout (label, numeral, chart, strip,
- * cards) shimmering while the crawl delivers, so arrival is a settle rather
- * than a pop. Reduced motion: static blocks.
+ * RayLoading — the shared loading face, in the system's own skeleton
+ * (lectr-system .lx-skel: the ink's tint, one slow shimmer; reduced motion:
+ * still blocks). A page with a first screen of its own draws its own
+ * skeleton from its own classes (the home briefing, ValueSkeleton, the lot
+ * page, the desk); this is the face for everything that loads BELOW or
+ * INSIDE a page, and the fallback for a page without one:
+ *
+ *   shape="page"  a title, a line, a stat strip and a list — a whole page
+ *                 still to come (fills the first viewport, so the footer
+ *                 never paints on screen and then jumps away)
+ *   shape="list"  rows of a lot list: a plate, two lines, a figure
+ *   shape="band"  one section still to come: its heading and a stat strip
+ *
+ * ONE root element (a first-paint island hides exactly its next sibling).
  */
-export function RayLoading() {
+export function RayLoading({ shape = 'page', rows }: { shape?: 'page' | 'list' | 'band'; rows?: number }) {
+  const n = rows ?? (shape === 'page' ? 6 : 5);
+  const stats = (
+    <div className="lx-load-stats" aria-hidden="true">
+      {[0, 1, 2, 3].map(i => (
+        <span key={i}>
+          <span className="lx-skel lx-skel-line" style={{ width: '58%', height: 11, marginTop: 0 }} />
+          <span className="lx-skel lx-skel-line" style={{ width: '40%', height: 24, marginTop: 10 }} />
+        </span>
+      ))}
+    </div>
+  );
+  const list = (
+    <div className="lx-load-list" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className="lx-load-row">
+          <span className="lx-skel lx-load-plate" />
+          <span className="lx-load-lines">
+            <span className="lx-skel lx-skel-line" style={{ width: `${66 - (i % 3) * 12}%`, height: 13, marginTop: 0 }} />
+            <span className="lx-skel lx-skel-line" style={{ width: `${38 - (i % 2) * 8}%`, height: 11, marginTop: 9 }} />
+          </span>
+          <span className="lx-skel lx-skel-line lx-load-fig" />
+        </div>
+      ))}
+    </div>
+  );
   return (
-    <div className="ray-loading rail" role="status" aria-label="Loading auction data">
-      {/* skeleton styles live in globals.css — raw-text style blocks with
-          quotes/apostrophes break hydration (React escapes them server-side) */}
-      <div className="lectr-loader">
-        <img src="/brand/lectr-ink-nav.png" alt="" className="lectr-write" style={{ height: 40, width: 'auto' }} />
-        <div className="lectr-lead" />
-      </div>
-      <div className="ray-sk" style={{ width: 280, height: 56, marginBottom: 14 }} />
-      <div className="ray-sk" style={{ width: 340, height: 15, marginBottom: 22 }} />
-      <div className="ray-sk" style={{ width: '100%', height: 240, borderRadius: 12, marginBottom: 24 }} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 20 }}>
-        {[0, 1, 2, 3].map(i => (
-          <div key={i}>
-            <div className="ray-sk" style={{ width: '55%', height: 12, marginBottom: 10 }} />
-            <div className="ray-sk" style={{ width: '40%', height: 24 }} />
-          </div>
-        ))}
-      </div>
-      <div className="ray-sk-cards">
-        {[0, 1, 2].map(i => (
-          <div key={i}>
-            <div className="ray-sk" style={{ width: '100%', height: 240, borderRadius: 16, marginBottom: 12 }} />
-            <div className="ray-sk" style={{ width: '55%', height: 14, marginBottom: 8 }} />
-            <div className="ray-sk" style={{ width: '80%', height: 12 }} />
-          </div>
-        ))}
-      </div>
+    <div className={`ray-loading lx-load${shape === 'page' ? ' rail' : ''}`} data-shape={shape} role="status" aria-label="Loading">
+      {/* styles live in globals.css (the R4 block) — raw-text style blocks
+          with quotes or apostrophes break hydration */}
+      {shape !== 'list' && (
+        <div className="lx-load-head" aria-hidden="true">
+          <span className="lx-skel lx-load-title" />
+          {shape === 'page' && <span className="lx-skel lx-skel-line" style={{ width: 'min(340px, 78%)', height: 13, marginTop: 14 }} />}
+        </div>
+      )}
+      {shape !== 'list' && stats}
+      {shape !== 'band' && list}
     </div>
   );
 }

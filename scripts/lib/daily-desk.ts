@@ -278,7 +278,7 @@ function deskRowOf(l: AuctionLot, w: WatchRow | undefined, now: number, tz: stri
   let moved: string | null = null;
   if (base != null && cur != null) {
     const d = cur - base;
-    moved = d > 0 && d === cur ? `all ${plural(d, 'bid')} since you saved it` : d > 0 ? `+${plural(d, 'bid')} since you saved it` : 'no new bids since you saved it';
+    moved = d > 0 && d === cur ? `all ${plural(d, 'bid')} since you started watching` : d > 0 ? `+${plural(d, 'bid')} since you started watching` : 'no new bids since you started watching';
   }
   const max = w?.max_usd && w.max_usd > 0 ? w.max_usd : null;
   const bid = bidUsdOf(l);
@@ -425,7 +425,7 @@ export function planDesk(input: PlanInput): DeskEmail | null {
   for (const p of pickItems) if (p.lane?.kind === 'saved' && p.lane.who) byWho.set(p.lane.who, (byWho.get(p.lane.who) || new Set()).add(p.lane.label));
   for (const p of pickItems) {
     const w = p.lane?.kind === 'saved' ? p.lane.who : null;
-    if (w && (byWho.get(w)?.size ?? 0) > 1) p.lane = { ...p.lane!, label: `Because you saved ${byWho.get(w)!.size} ${w} lots` };
+    if (w && (byWho.get(w)?.size ?? 0) > 1) p.lane = { ...p.lane!, label: `Because you watch ${byWho.get(w)!.size} ${w} lots` };
   }
   for (const p of pickItems) { const k = p.lane?.label ?? ''; if (!laneOrder.has(k)) laneOrder.set(k, laneOrder.size); }
   pickItems.sort((a, b) => (laneRank[a.lane?.kind ?? 'new'] - laneRank[b.lane?.kind ?? 'new']) || (laneOrder.get(a.lane?.label ?? '')! - laneOrder.get(b.lane?.label ?? '')!));
@@ -668,7 +668,7 @@ export function laneOf(r: { seed: { kind: string; label: string; follow?: unknow
     const label = !w ? s.label
       : rest == null ? `${w} · ${s.label}`
         : /^[\s:,–—-]/.test(rest) && rest.replace(/^[\s:,–—-]+/, '') ? `${w} · ${rest.replace(/^[\s:,–—-]+/, '')}` : s.label;
-    return { kind: 'saved', label: `Because you ${s.kind === 'owned' ? 'own' : 'saved'} ${cut(label, 48)}`, who: s.kind === 'saved' ? w : null };
+    return { kind: 'saved', label: `Because you ${s.kind === 'owned' ? 'own' : 'watch'} ${cut(label, 48)}`, who: s.kind === 'saved' ? w : null };
   }
   return { kind: 'new', label: 'New to you' };
 }

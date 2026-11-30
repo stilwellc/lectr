@@ -25,7 +25,7 @@ import { contextComps } from '../../../lib/comps';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { AuctionLot } from '../../../types';
-import { signalCallOf, type SavedMeta } from '../../../lib/account';
+import { signalCallOf, useAccount, type SavedMeta } from '../../../lib/account';
 import LotCard, { formatEstimate, LiveStamp } from '../../../components/LotCard';
 import { lotVerdict } from '../../../lib/verdict';
 import CloseClock from '../../../components/CloseClock';
@@ -118,8 +118,8 @@ function RowDossier({ lot, meta, sig, allLots, act, onRemove, onClose, id }: {
           <span className="dk-fact" role="listitem" title={GLOSSARY['appraisal']}>appraisal <b>{fmtFace(appr.value)}</b> · {appr.n} comps</span>
         ) : null}
         {meta && (
-          <span className="dk-fact" role="listitem" title="your save: the day, the estimate then, the engine's call then">
-            saved {dayText(meta.savedAt)}{meta.estMid != null && <> · est {fmtFace(meta.estMid)} then</>}{call && call.dir !== 'unknown' && <> · called <b style={{ color: call.dir === 'below' ? 'var(--color-up)' : 'var(--color-down-text)' }}>{callText(call)}</b></>}
+          <span className="dk-fact" role="listitem" title="your watch: the day you started, the estimate then, the engine's call then">
+            watching since {dayText(meta.savedAt)}{meta.estMid != null && <> · est {fmtFace(meta.estMid)} then</>}{call && call.dir !== 'unknown' && <> · called <b style={{ color: call.dir === 'below' ? 'var(--color-up)' : 'var(--color-down-text)' }}>{callText(call)}</b></>}
           </span>
         )}
         <span className="dk-fact" role="listitem">
@@ -173,6 +173,7 @@ export default function WatchingRoom(_p: SectionProps) {
   const closingNow = useMemo(() => closingNowOf(desk.saved, desk.now), [desk.saved, desk.now]);
   const cnNext = closingNow.next;
   const { upcoming, summary, room, signalById, metaFor, allLots, isSaved, savedIdOf, toggle, onCardToggle } = i;
+  const { restore } = useAccount();
 
   // read in the initializer (the desk renders client-side only): a tab switch
   // remounts this room, and an effect-based read flashed ledger → cards
@@ -273,10 +274,10 @@ export default function WatchingRoom(_p: SectionProps) {
       <RoomHead className="ray-enter" mark={<WatchMark size={17} />} title="Watching · on the block" style={{ marginBottom: 14 }}
         help={{ name: 'Watching', body: <>
           Every lot you watch that is still on the block, soonest hammer first (the same day: flagged below
-          market, then bid momentum, then quiet). <b>vs comps</b> is the engine&rsquo;s read now; <b>since saved</b> is how far that read
-          moved since you saved the lot, in points. <b>My max</b> on each row is the most you would pay — tap it to set or change it.
+          market, then bid momentum, then quiet). <b>vs comps</b> is the engine&rsquo;s read now; <b>since watching</b> is how far that read
+          moved since you started watching the lot, in points. <b>My max</b> on each row is the most you would pay — tap it to set or change it.
           The row opens the lot; <b>Details ›</b> (or Enter on a row <b>j</b>/<b>k</b> landed on) opens its dossier in place. The tag on each row says why it needs you now.
-          Under a title, <b>worth up to</b> is the engine&rsquo;s max bid and the gap to the projected close
+          Under a title, <b>worth up to</b> is the engine&rsquo;s walk-away and the gap to the projected close
           beside it. A row with no such line is one the engine abstained on (too little like it has sold) or
           could not price — no value is implied, high or low.
         </> }}
@@ -371,11 +372,11 @@ export default function WatchingRoom(_p: SectionProps) {
                     )}
                     {(flipped || (dPP != null && dPP !== 0)) && (
                       <span className="dk-meta-fact" title={GLOSSARY['delta saved']} style={{ color: flipped ? 'var(--color-text-muted)' : dInk }}>
-                        {flipped ? 'flipped since saved' : `${dPP! > 0 ? '+' : '−'}${Math.abs(dPP!)}pp since saved`}
+                        {flipped ? 'flipped since watching' : `${dPP! > 0 ? '+' : '−'}${Math.abs(dPP!)}pp since watching`}
                       </span>
                     )}
                     {vel ? <span className="dk-meta-fact">+{vel.delta} {vel.delta === 1 ? 'bid' : 'bids'}/{Math.round(vel.hours)}h</span>
-                      : newBids > 0 ? <span className="dk-meta-fact">+{newBids} {newBids === 1 ? 'bid' : 'bids'} since saved</span> : null}
+                      : newBids > 0 ? <span className="dk-meta-fact">+{newBids} {newBids === 1 ? 'bid' : 'bids'} since watching</span> : null}
                   </>}
                   figure={bid ? fmtFace(bid) : <span data-quiet={price.quiet || undefined}>{est}</span>} figureKind={bid ? 'bid' : 'est'} figureText={bid ? fmtFace(bid) : est}
                   figureSub={bid ? bidsSubOf(lot) : price.sub}
@@ -388,8 +389,9 @@ export default function WatchingRoom(_p: SectionProps) {
                       const id = savedIdOf(lot.id), keep = m?.maxUsd ?? null;
                       setOpenRow(null); toggle(id);
                       sayUndo(`Stopped watching · ${craftTitle(lot.title, lot.auctionHouse)}`, () => {
-                        toggle(id, lot);
-                        if (keep != null) window.setTimeout(() => act.setSavedFields(id, { maxUsd: keep }), 80);
+                        // the same entry returns: its date, My max and the call it was saved against
+                        if (m) restore(id, m);
+                        else { toggle(id, lot); if (keep != null) window.setTimeout(() => act.setSavedFields(id, { maxUsd: keep }), 80); }
                       });
                     }}
                     onClose={() => { setOpenRow(null); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[aria-controls="${dossierId}"]`)?.focus()); }} />

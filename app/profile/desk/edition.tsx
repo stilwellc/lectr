@@ -116,7 +116,7 @@ function EditionSheet({ html, state, dateLabel, onClose }: { html: string | null
           <iframe className="ck-edition-frame" title="Today’s edition" srcDoc={html} sandbox="allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" referrerPolicy="no-referrer" />
         ) : (
           <p className="ck-edition-note" role="status">
-            {state === 'type' ? 'Setting the type…' : state === 'building' ? 'Setting today’s paper…' : state === 'empty' ? 'Nothing on your desk yet — save a lot or follow a name and the paper has something to print.' : state === 'error' ? 'The paper didn’t set. Try again in a moment.' : ''}
+            {state === 'type' ? 'Setting the type…' : state === 'building' ? 'Setting today’s paper…' : state === 'empty' ? 'Nothing on your desk yet — watch a lot or follow a name and the paper has something to print.' : state === 'error' ? 'The paper didn’t set. Try again in a moment.' : ''}
           </p>
         )}
       </div>

@@ -126,7 +126,7 @@ test('bidPlan (default): live lots only, by close night in order; a night SUMS t
   assert.equal(p.nCounted, 2); assert.equal(p.nEst, 2); assert.equal(p.estTotal, 12500 + 4000); assert.equal(p.nFrom, 1); assert.equal(p.fromSum, 2000);
   assert.equal(p.ceiling, null);
   assert.equal(p.overNights, 0, 'no ceiling → nothing is over');
-  assert.equal(basisMix(p.rows), '2 at max bid · 3 at estimate midpoint');
+  assert.equal(basisMix(p.rows), '2 at walk-away · 3 at estimate midpoint');
 });
 
 test('bidPlan ({ estInPlan }): the reader asks for the estimate midpoints → the two-sided ones join the sum; the one-sided row still does not', () => {

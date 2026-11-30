@@ -67,7 +67,7 @@ export function SignIn(_p: SectionProps) {
         {/* the page's one primary sign-in is the masthead's (page.tsx); this
             one, after the picks, is the same action as a plain pill */}
         <button type="button" className="lx-pill" onClick={() => auth.signInWithGoogle()}>Sign in with Google</button>
-        <span>to keep your desk everywhere and get the Daily Desk — your follows and saves carry over. Free · one tap · nothing on lectr is gated.</span>
+        <span>to keep your desk everywhere and get the Daily Desk — your follows and watches carry over. Free · one tap · nothing on lectr is gated.</span>
       </div>
     </section>
   );

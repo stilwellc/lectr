@@ -18,7 +18,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { formatPrice } from '../../utils';
 
 export interface ChartPoint { period: string; value: number; n?: number }
-export type ChartUnit = 'money' | 'pct' | 'count';
+/** 'pct' is a signed change (+12%); 'share' is a plain share of a whole (84%) */
+export type ChartUnit = 'money' | 'pct' | 'count' | 'share';
 
 /** money goes to a log axis when max / min is above this */
 const LOG_RATIO = 20;
@@ -41,6 +42,7 @@ function niceStep(span: number, target = 4): number {
 function fmtTick(v: number, unit: ChartUnit): string {
   if (unit === 'money') return formatPrice(v);
   if (unit === 'pct') { const r = Math.round(v); return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)}%`; }
+  if (unit === 'share') return `${Math.round(v)}%`;
   return Math.round(v).toLocaleString('en-US');
 }
 function fmtValue(v: number, unit: ChartUnit): string {
@@ -69,17 +71,20 @@ function scaleOf(points: ChartPoint[], unit: ChartUnit): Scale {
     if (ticks.length > 6) ticks = ticks.filter(c => c === lo || c === hi || /^1e|^10*$/.test(String(c)));
     return { lo, hi, ticks, log: true };
   }
-  const floor = unit === 'pct' ? Math.min(0, min) : 0;
+  // a share of a whole keeps to its own range (60% to 100%, never a flat line
+  // against an empty 0 to 60) and never runs past 0 or 100
+  const floor = unit === 'pct' ? Math.min(0, min) : unit === 'share' ? Math.max(0, min - 2) : 0;
   const ceil = unit === 'pct' ? Math.max(0, max) : max;
   const step = niceStep(ceil - floor);
   const lo = Math.floor(floor / step) * step;
-  const hi = Math.max(lo + step, Math.ceil(ceil / step) * step);
+  const top = Math.max(lo + step, Math.ceil(ceil / step) * step);
+  const hi = unit === 'share' && top > 100 && max <= 100 ? 100 : top;
   const ticks: number[] = [];
   for (let v = lo; v <= hi + step / 1000; v += step) ticks.push(+v.toPrecision(12));
   return { lo, hi, ticks, log: false };
 }
 
-export default function DossierChart({ points, periods, unit = 'money', height: asked = 220, label, nNoun = 'sales' }: {
+export default function DossierChart({ points, periods, unit = 'money', height: asked = 220, label, nNoun = 'sales', settledTo, lateWord = 'not final', read = 'always' }: {
   points: ChartPoint[];
   /** the whole x-axis, in order; a period with no point is left as a gap. Default: the points' own periods */
   periods?: string[];
@@ -89,6 +94,15 @@ export default function DossierChart({ points, periods, unit = 'money', height: 
   label: string;
   /** what a point's n counts ("sales", "lots", "pairs") */
   nNoun?: string;
+  /** the period the headline figure ends on: the chart rests its readout
+   *  there, and draws every later reading as provisional (hollow dot, dashed
+   *  line) so the line and the headline cannot be read as two answers */
+  settledTo?: string;
+  /** the word a provisional reading carries in the readout */
+  lateWord?: string;
+  /** 'hover': the readout line shows only while a reading is pointed at (the
+   *  card around the chart already prints the latest one) */
+  read?: 'always' | 'hover';
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -133,17 +147,25 @@ export default function DossierChart({ points, periods, unit = 'money', height: 
     .map(p => ({ p, i: axis.indexOf(p.period) }))
     .filter(q => q.i >= 0)
     .map(q => ({ ...q, x: xAt(q.i), y: yAt(q.p.value) }));
+  // the last settled reading (the headline's end): everything after it is provisional
+  const settledAt = settledTo ? placed.findIndex(q => q.p.period === settledTo) : -1;
+  const restAt = settledAt >= 0 ? settledAt : placed.length - 1;
+  const late = (k: number) => settledAt >= 0 && k > settledAt;
   // straight segments, broken wherever a period between two readings is missing
-  let d = '';
+  let d = '', dLate = '';
   placed.forEach((q, k) => {
     const joined = k > 0 && q.i - placed[k - 1].i === 1;
-    d += `${joined ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+    if (late(k)) {
+      const from = placed[k - 1];
+      dLate += `${k - 1 === settledAt || !dLate ? `M${from.x.toFixed(1)} ${from.y.toFixed(1)}` : ''}${joined ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+    } else d += `${joined ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
   });
   // x labels: both ends and as many between as fit
   const want = Math.max(2, Math.min(axis.length, Math.floor(plotW / (phone ? 76 : 110)) + 1));
   const xIdx = new Set<number>();
   for (let k = 0; k < want; k++) xIdx.add(Math.round((k / (want - 1)) * (axis.length - 1)));
-  const shown = hover != null && placed[hover] ? placed[hover] : placed[placed.length - 1];
+  const shownAt = hover != null && placed[hover] ? hover : restAt;
+  const shown = placed[shownAt];
   const band = axis.length > 1 ? plotW / (axis.length - 1) : plotW;
   // the reading nearest the pointer (mouse, pen or finger): the whole plot scrubs
   const nearest = (clientX: number, el: SVGSVGElement): number => {
@@ -153,7 +175,7 @@ export default function DossierChart({ points, periods, unit = 'money', height: 
     return best;
   };
   const onKey = (e: React.KeyboardEvent) => {
-    const at = hover ?? placed.length - 1;
+    const at = hover ?? restAt;
     const to = e.key === 'ArrowLeft' ? Math.max(0, at - 1) : e.key === 'ArrowRight' ? Math.min(placed.length - 1, at + 1)
       : e.key === 'Home' ? 0 : e.key === 'End' ? placed.length - 1 : null;
     if (e.key === 'Escape') { setHover(null); return; }
@@ -167,9 +189,9 @@ export default function DossierChart({ points, periods, unit = 'money', height: 
     <div ref={wrap} className="nsp-plot">
       {width > 0 && shown ? (
         <>
-          <div className="nsp-plot-read" aria-hidden>
+          <div className="nsp-plot-read" aria-hidden style={read === 'hover' && hover == null ? { visibility: 'hidden' } : undefined}>
             <b>{fmtValue(shown.p.value, unit)}</b>
-            <span>{unit === 'count' ? `${nNoun} · ${shown.p.period}` : `${shown.p.period}${shown.p.n != null ? ` · ${counted(shown.p.n, nNoun)}` : ''}`}</span>
+            <span>{unit === 'count' ? `${nNoun} · ${shown.p.period}` : `${shown.p.period}${shown.p.n != null ? ` · ${counted(shown.p.n, nNoun)}` : ''}`}{late(shownAt) ? ` · ${lateWord}` : ''}</span>
           </div>
           <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" tabIndex={0}
             aria-label={`${label}. ${placed.length} readings, ${placed[0].p.period} to ${placed[placed.length - 1].p.period}. ${say(shown.p)}. Arrow keys step through the readings.`}
@@ -195,10 +217,14 @@ export default function DossierChart({ points, periods, unit = 'money', height: 
               <line x1={shown.x} x2={shown.x} y1={padT} y2={padT + plotH} stroke="var(--color-border-mid)" strokeWidth={1} />
             ) : null}
             <path d={d} fill="none" stroke="var(--color-fg)" strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
-            {placed.map((q, k) => (
-              <circle key={q.p.period} cx={q.x} cy={q.y} r={k === (hover ?? placed.length - 1) ? 4 : placed.length > 40 ? 1.6 : 2.6}
+            {dLate ? <path d={dLate} fill="none" stroke="var(--lx-ink-3, var(--color-text-muted))" strokeWidth={1.4} strokeDasharray="3 4" strokeLinecap="round" /> : null}
+            {placed.map((q, k) => (late(k) ? (
+              <circle key={q.p.period} cx={q.x} cy={q.y} r={k === shownAt ? 4 : 2.8}
+                fill="var(--lx-raised, var(--color-bg))" stroke="var(--lx-ink-3, var(--color-text-muted))" strokeWidth={1.4} />
+            ) : (
+              <circle key={q.p.period} cx={q.x} cy={q.y} r={k === shownAt ? 4 : placed.length > 40 ? 1.6 : 2.6}
                 fill="var(--color-fg)" stroke="var(--lx-raised, var(--color-bg))" strokeWidth={1} />
-            ))}
+            )))}
             {/* the whole plot answers the pointer; this plate only gives it a surface */}
             <rect x={padL - band / 2} y={padT} width={plotW + band} height={plotH} fill="transparent" />
           </svg>
@@ -208,7 +234,7 @@ export default function DossierChart({ points, periods, unit = 'money', height: 
             <thead><tr><th scope="col">Period</th><th scope="col">{unit === 'count' ? nNoun : 'Value'}</th>{unit !== 'count' && placed.some(q => q.p.n != null) ? <th scope="col">{nNoun}</th> : null}</tr></thead>
             <tbody>
               {placed.map(q => (
-                <tr key={q.p.period}><th scope="row">{q.p.period}</th><td>{fmtValue(q.p.value, unit)}</td>{unit !== 'count' && placed.some(x => x.p.n != null) ? <td>{q.p.n != null ? q.p.n.toLocaleString('en-US') : ''}</td> : null}</tr>
+                <tr key={q.p.period}><th scope="row">{q.p.period}{late(placed.indexOf(q)) ? ` (${lateWord})` : ''}</th><td>{fmtValue(q.p.value, unit)}</td>{unit !== 'count' && placed.some(x => x.p.n != null) ? <td>{q.p.n != null ? q.p.n.toLocaleString('en-US') : ''}</td> : null}</tr>
               ))}
             </tbody>
           </table>

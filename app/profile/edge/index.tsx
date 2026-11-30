@@ -273,23 +273,23 @@ export default function EdgeSection({ desk }: SectionProps) {
   const empty = r.n === 0 && r.mine.n === 0;
   const ex = r.excluded;
   const whyNot = [
-    ex.noCall ? `${ex.noCall} settled ${ex.noCall === 1 ? 'watch' : 'watches'} carried no signal when saved` : null,
-    ex.legacy ? `${ex.legacy} ${ex.legacy === 1 ? 'was' : 'were'} saved before ${dayText(SIGNED_SIGNAL_SINCE)} (direction not recorded then)` : null,
+    ex.noCall ? `${ex.noCall} settled ${ex.noCall === 1 ? 'watch' : 'watches'} carried no signal when you started watching` : null,
+    ex.legacy ? `${ex.legacy} ${ex.legacy === 1 ? 'was' : 'were'} watched before ${dayText(SIGNED_SIGNAL_SINCE)} (direction not recorded then)` : null,
     ex.noEstimate ? `${ex.noEstimate} ${ex.noEstimate === 1 ? 'has' : 'have'} no estimate to grade against` : null,
-    ex.afterHammer ? `${ex.afterHammer} ${ex.afterHammer === 1 ? 'was' : 'were'} saved after the hammer (a bookmark on a result is not a call)` : null,
+    ex.afterHammer ? `${ex.afterHammer} ${ex.afterHammer === 1 ? 'was' : 'were'} watched after the hammer (a bookmark on a result is not a call)` : null,
   ].filter(Boolean).join(' · ');
 
   return (
     <section id="edge" className="ray-saved-section rail ray-enter" aria-label="Your edge">
       <div className="ns-plate" style={{ paddingTop: 18 }}>
         <RoomHead mark={<CalibrationMark size={17} />} title="Your calls" style={{ marginBottom: 16 }}
-          help={{ name: 'Your calls', body: <>            A <b>call</b> is the engine&rsquo;s signal as it stood when you saved the lot — comps sitting, say, 12% above
-            the ask (saved below market) or below it. Once the lot hammers, the call is graded: <b>called</b> is the
+          help={{ name: 'Your calls', body: <>            A <b>call</b> is the engine&rsquo;s signal as it stood when you started watching the lot — comps sitting, say, 12% above
+            the ask (watched below market) or below it. Once the lot hammers, the call is graded: <b>called</b> is the
             estimate midpoint moved by the call, <b>miss</b> is the realized price against that (the same realized
             price the Record judges, premium included where the house includes it), a <b>hit</b> is a miss within
             ±{EDGE_HIT_PCT}%. <b>Median miss</b> and <b>bias</b> (which side of your calls the hammers ran) print at {EDGE_MIN_N} calls
             per row. <b>Streak</b> counts hits in a row in hammer order. <b>Engine agreement</b>: of the graded lots the
-            engine still reads today, how many it reads on the side you saved. Saves with no signal at the time, saves
+            engine still reads today, how many it reads on the side you watched. Watches with no signal at the time, watches
             from before {dayText(SIGNED_SIGNAL_SINCE)} (no direction recorded) and lots with no estimate are never graded; a result the
             house has not finalised is labelled provisional. Nothing here is uploaded.
           </> }}
@@ -310,7 +310,7 @@ export default function EdgeSection({ desk }: SectionProps) {
             <a href="#watching" className="dk-empty-tap">Watching</a>
           </p>
         ) : <MyMaxBlock r={r} />}
-        {!empty && <div className="ck-reads-head pe-engine-head"><span className="kicker">The engine&rsquo;s call when you saved · {r.n}</span><i className="ck-reads-rule" /></div>}
+        {!empty && <div className="ck-reads-head pe-engine-head"><span className="kicker">The engine&rsquo;s call when you started watching · {r.n}</span><i className="ck-reads-rule" /></div>}
         {empty ? null : gated ? (
           <p className="ck-outcome-line">
             {r.n === 0
@@ -329,7 +329,7 @@ export default function EdgeSection({ desk }: SectionProps) {
                 body={`best ${r.streak.best} · hammer order, newest last${r.streak.provisional ? ` · ${r.streak.provisional} of the run ${r.streak.provisional === 1 ? 'rests' : 'rest'} on a result the house has not finalised` : ''}`} />
               <Cell stat={r.agreement.n ? `${r.agreement.agree} of ${r.agreement.n}` : '—'} label="Engine agreement"
                 body={r.agreement.n
-                  ? `the engine still reads ${r.agreement.n} of these lots; ${r.agreement.agree} on the side you saved`
+                  ? `the engine still reads ${r.agreement.n} of these lots; ${r.agreement.agree} on the side you watched`
                   : 'the engine has no current read on these settled lots'} />
             </CellGrid>
             {whyNot && <p className="ck-sig-note">Not graded: {whyNot}.</p>}

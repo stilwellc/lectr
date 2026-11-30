@@ -146,17 +146,15 @@ function useForeignPicks(ids: readonly string[], active: Market): Map<string, En
 
 /** the roster's rows while they load: the same cards, plates and line heights
  *  the names land in, so nothing moves when they do */
-function RosterSkeleton({ groups = 2, rows = 5, heads = true }: { groups?: number; rows?: number; heads?: boolean }) {
+function RosterSkeleton({ groups = 2, rows = 5, solo = false }: { groups?: number; rows?: number; solo?: boolean }) {
   return (
     <div className="mk-skel" role="status" aria-label="Loading the names">
       {Array.from({ length: groups }, (_, g) => (
         <div key={g} className="mk-group" aria-hidden>
-          {heads && (
-            <div className="mk-skel-head">
-              <span className="lx-skel mk-skel-mark" />
-              <span className="lx-skel mk-skel-name" />
-            </div>
-          )}
+          <div className="mk-skel-head" data-solo={solo || undefined}>
+            <span className="lx-skel mk-skel-mark" />
+            <span className="lx-skel mk-skel-name" />
+          </div>
           <div className="mk-list">
             {Array.from({ length: rows }, (_, i) => (
               <div key={i} className="mk-item">
@@ -170,6 +168,7 @@ function RosterSkeleton({ groups = 2, rows = 5, heads = true }: { groups?: numbe
                 </div>
               </div>
             ))}
+            {!solo && <div className="mk-more mk-skel-more"><span className="lx-skel" /></div>}
           </div>
         </div>
       ))}
@@ -198,9 +197,13 @@ function RosterBoot({ title, solo }: { title: string; solo: boolean }) {
           <span className="lx-skel mk-skel-sort" />
         </div>
       </div>
+      {/* the one row of lenses a wide screen always shows */}
+      <div className="rail mk-filters mk-filters-skel" aria-hidden>
+        {[104, 132, 104, 84, 96, 138, 104].map((w, i) => <span key={i} className="lx-skel mk-skel-lens" style={{ width: w }} />)}
+      </div>
       <section className="rail mk-body-room">
         <span className="lx-skel mk-skel-legend" aria-hidden />
-        <RosterSkeleton groups={solo ? 1 : 3} rows={solo ? 8 : 5} heads={!solo} />
+        <RosterSkeleton groups={solo ? 1 : 3} rows={solo ? 8 : 5} solo={solo} />
       </section>
     </div>
   );
@@ -621,7 +624,7 @@ function MakersLedger() {
   const onToggleCompare = useCallback((id: string) => {
     // a fifth name: say so, and say what to do (never a button that does nothing)
     if (!cmpRef.current.includes(id) && cmpRef.current.length >= COMPARE_MAX) {
-      toast('Compare holds four names. Remove one to add another.');
+      toast('Compare holds four. Remove one first.');
       return;
     }
     setView(v => ({ cmp: v.cmp.includes(id) ? v.cmp.filter(s => s !== id) : v.cmp.length >= COMPARE_MAX ? v.cmp : [...v.cmp, id] }));
@@ -870,9 +873,18 @@ function MakersLedger() {
     + (isTriageActive(triage) ? 1 : 0) + (sportPick ? 1 : 0) + (rowsBy === 'cat' && collection ? 1 : 0);
   // folded until asked for: its count says what is on (opening by itself pushed the rows a screen down)
   const foldOpen = foldTouched ?? false;
+  // a wide screen keeps the one row of lenses in view; the category, sport and
+  // refine rows wait behind "Categories" — and show by themselves while one is on
+  const deepN = (triage.cat ? 1 : 0) + (triage.sub ? 1 : 0) + triage.fx.length + (sportPick ? 1 : 0);
 
   const lensLead = (
     <>
+      <button type="button" className="ray-toolbar-pill mk-catbtn" data-active={deepN > 0} aria-expanded={foldOpen || deepN > 0}
+        title={deepN > 0 ? 'A category filter is on: its row stays open' : 'Narrow the live lots by category, sport, grade and more'}
+        onClick={() => { if (deepN === 0) setFoldOpen(!foldOpen); }}>
+        Categories{deepN > 0 ? <i>{deepN}</i> : null}
+        <svg className="mk-catbtn-caret" width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2 3.5l3 3 3-3" /></svg>
+      </button>
       <button type="button" className="ray-toolbar-pill" data-active={triage.win === 'today'} aria-pressed={triage.win === 'today'}
         aria-disabled={lensCounts.tonight === 0 && !countsPending && triage.win !== 'today' ? true : undefined}
         title="Lots whose sale closes today, on your calendar"
@@ -930,6 +942,7 @@ function MakersLedger() {
   // the ledger's first screen — what replaces the loading line (and, at
   // build, the one thing a first-paint step prints)
   const body = (
+      <div className="mk-page">
         <RayEntrance animate={!fromCache}>
           {/* ── THE HEADER — the market switch, then ONE line: the statement,
               the counts, the one verified read ── */}
@@ -1075,7 +1088,7 @@ function MakersLedger() {
 
           {/* ── THE LENSES + THE TRIAGE — narrow every row's live book (and the
               lots body) at once; the lot-centric lenses open the lots ── */}
-          <div className="rail mk-filters" data-fold={foldOpen ? 'open' : undefined}>
+          <div className="rail mk-filters" data-fold={foldOpen ? 'open' : undefined} data-deep={deepN > 0 || undefined}>
             <TriageBar
               lots={pool.marketPool}
               filters={triage}
@@ -1159,7 +1172,7 @@ function MakersLedger() {
                   </button>
                 )}
                 {sort === 'movers' && (activeKey === 'all' || NO_MOVERS.has(activeKey)) && (
-                  <p className="mk-lots-q">{MOVERS_NOTE}</p>
+                  <p className="mk-lots-q mk-movers-note" title={MOVERS_NOTE}>Pop Culture and Science have no Movers (one-of-a-kind pieces rarely sell twice): they keep the Matters order.</p>
                 )}
                 {gradePlus && (
                   <button type="button" className="mk-lotsrow" onClick={() => set({ q: gradePlus.q })}>
@@ -1248,6 +1261,7 @@ function MakersLedger() {
             )}
           </section>
         </RayEntrance>
+      </div>
   );
   if (snap) return booting ? null : body;
 
