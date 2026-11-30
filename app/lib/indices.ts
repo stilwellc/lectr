@@ -95,7 +95,12 @@ export function buildMarketSeries(lots: AuctionLot[], label: string): MarketSeri
     if (l.status === 'sold' && (l.realizedUsd || 0) > 0) {
       volByQ.set(q, (volByQ.get(q) || 0) + 1);
       if (l.artist !== 'sports-cards' && reportsUnsold.has(`${l.auctionHouse}|${q}`)) soldByQ.set(q, (soldByQ.get(q) || 0) + 1);
-    } else if (l.status === 'bought_in') {
+    } else if (l.status === 'bought_in' && reportsUnsold.has(`${l.auctionHouse}|${q}`)) {
+      // (Nov 30 2026) the SAME gate as the sold side. The unsold lots of a house-quarter under the reporting bar
+      // used to count while its sold lots did not, so a quarter whose only unsold rows were strays read 0%
+      // (culture 2016 Q2: RR Auction 2,074 sold and 41 unsold = 1.9%, under the 3% bar — the 2,074 were dropped,
+      // the 41 kept: "0% of 41"). A house-quarter is in the rate with both sides or with neither; a quarter with no
+      // reporting house has no point at all.
       biByQ.set(q, (biByQ.get(q) || 0) + 1);
     }
   }
@@ -105,6 +110,7 @@ export function buildMarketSeries(lots: AuctionLot[], label: string): MarketSeri
     const s = soldByQ.get(q) || 0, b = biByQ.get(q) || 0, tot = s + b;
     return { period: q, value: tot >= 6 ? Math.round((s / tot) * 100) : 0, n: tot };
   }).filter(p => p.n >= 6);
+  // (a point is a measured rate or it is absent: no denominator → no point, never a 0)
 
   // ── house accuracy ──
   // HAMMER basis: estimates are hammer-basis while realized is premium-inclusive

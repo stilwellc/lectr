@@ -4,6 +4,7 @@
  * are corpus-only and so must be aggregated at build). Verbatim extraction
  * from ray-crawl.ts — one implementation, one shape.
  */
+import { cutTitle } from './lib/title-cut';
 import type { AuctionLot, MarketStats, PricePoint, HouseCount, AuctionHouse } from '../app/types';
 import { medianSorted } from '../app/lib/stats';
 
@@ -111,7 +112,7 @@ export function computeStats(lots: AuctionLot[], existingStats: MarketStats | nu
     avgPriceLast12Months: avg,
     medianPriceLast12Months: median,
     recordPrice: record?.priceUsd || existingStats?.recordPrice || 0,
-    recordTitle: recordTitle.length > 60 ? recordTitle.substring(0, 57) + '...' : recordTitle,
+    recordTitle: cutTitle(recordTitle, 60),
     recordDate: record?.saleDate || existingStats?.recordDate || '',
     recordHouse: record?.auctionHouse || existingStats?.recordHouse || 'Phillips',
     appreciationRate,

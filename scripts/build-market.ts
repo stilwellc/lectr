@@ -33,6 +33,10 @@ import { fitCloseCurve } from './build-market-curve';
 import { appendValueTape } from './build-market-tape';
 import { buildHedonicIndex, buildComposite, type HedonicResult, type MakerIndexResult, type CompositeInput } from './hedonic-index';
 import { buildSubMarkets, buildDrillRows, buildVerticalRepeatSale } from './sub-markets';
+import { cutTitle } from './lib/title-cut';
+/** refs.json / players.json row titles: a whole-word cut that stays UNDER the 80 the client treats as "the build
+ *  truncated this" (RefPage closes any 80-character title again) */
+const REF_TITLE_MAX = 79;
 import { fitGradeLadder } from './lib/grade-ladder';
 import { markPhase } from './lib/mem-trace';
 import { servedLastCrawl } from './lib/served-stamp';
@@ -704,7 +708,7 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
         .filter((s): s is AuctionLot => !!s && evidencePriceUsd(s) > 0)
         .slice(0, 10)
         .map(s => ({
-          i: String(s.id), t: (s.title || '').slice(0, 90), h: String(s.auctionHouse || ''),
+          i: String(s.id), t: cutTitle(s.title, 90), h: String(s.auctionHouse || ''),
           d: String(s.saleDate || '').slice(0, 10),
           p: Math.round(evidencePriceUsd(s)),
         }));
@@ -943,7 +947,7 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
       yearly,
       recent: ls.slice(-8).reverse().map(l => ({
         id: l.id, d: l.saleDate, h: l.auctionHouse, p: Math.round(l.realizedUsd!),
-        t: (l.title || '').slice(0, 80), img: l.imageUrl || null,
+        t: cutTitle(l.title, REF_TITLE_MAX), img: l.imageUrl || null,
       })),
     });
   }
@@ -1164,9 +1168,9 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
       const objects = ls.filter(l => !playerRowTag(l.title, l.artist).card
         && taxonOf(l as unknown as Parameters<typeof taxonOf>[0]).cat !== 'sports-cards')
         .sort((a, b) => (b.realizedUsd! - a.realizedUsd!)).slice(0, 6)
-        .map(l => ({ id: l.id, d: l.saleDate, p: Math.round(l.realizedUsd!), t: (l.title || '').slice(0, 80), cat: l.artist }));
+        .map(l => ({ id: l.id, d: l.saleDate, p: Math.round(l.realizedUsd!), t: cutTitle(l.title, REF_TITLE_MAX), cat: l.artist }));
       const recent = ls.slice(-8).reverse()
-        .map(l => ({ id: l.id, d: l.saleDate, p: Math.round(l.realizedUsd!), t: (l.title || '').slice(0, 80), cat: l.artist }));
+        .map(l => ({ id: l.id, d: l.saleDate, p: Math.round(l.realizedUsd!), t: cutTitle(l.title, REF_TITLE_MAX), cat: l.artist }));
       // sport: majority vote over the lots' sport — the DRILL first (normalize's
       // full read: the title stamp, the sale, the learned player / set / name
       // maps), the title stamp only where no drill was read (r9: the title
@@ -1177,7 +1181,7 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
       const sport = Array.from(sportVotes.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
       // the record across EVERY category (a card included), with its scope
       const recLot = ls.reduce<PLot | null>((b, l) => (!b || l.realizedUsd! > b.realizedUsd! ? l : b), null);
-      const record = recLot ? { id: recLot.id, d: recLot.saleDate, p: Math.round(recLot.realizedUsd!), t: (recLot.title || '').slice(0, 80), cat: recLot.artist, img: recLot.imageUrl || null } : null;
+      const record = recLot ? { id: recLot.id, d: recLot.saleDate, p: Math.round(recLot.realizedUsd!), t: cutTitle(recLot.title, REF_TITLE_MAX), cat: recLot.artist, img: recLot.imageUrl || null } : null;
       playersOut.push({ slug, name, sport, n: ls.length, cats, yearly, objects, record, recent, ...(era ? { era } : {}) });
     }
     playersOut.sort((a, b) => (b.n as number) - (a.n as number));
