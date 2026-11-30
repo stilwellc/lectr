@@ -29,6 +29,27 @@ export default function RecordByYear({ backtest, compact = false }: { backtest: 
   const nAll = raw.reduce((t, p) => t + (p.nFlagged || 0), 0);
   const headN = backtest.flagged.n;
 
+  // the chart in words (its accessible name) and in rows (the table under "How this is measured")
+  const summary = `Median result against the estimate by hammer year, ${raw[0].year} to ${last.year}. Flagged lots beat unflagged lots in ${raw.length - lostYears.length} of ${raw.length} years${lostYears.length ? `, not in ${lostYears.join(', ')}` : ''}. Latest year: flagged ${fmtSignedPct(last.flaggedMedianPct as number)}, unflagged ${fmtSignedPct(last.unflaggedMedianPct as number)}.`;
+  const table = (
+    <div className="rby-tablewrap">
+      <table className="rby-table">
+        <caption className="sr-only">Median result against the estimate, by hammer year</caption>
+        <thead><tr><th scope="col">Year</th><th scope="col">Flagged</th><th scope="col">Unflagged</th><th scope="col">Flags</th></tr></thead>
+        <tbody>
+          {raw.slice().reverse().map(r => (
+            <tr key={r.year}>
+              <th scope="row">{r.year}</th>
+              <td className={(r.flaggedMedianPct as number) > (r.unflaggedMedianPct as number) ? 'is-good' : 'is-bad'}>{fmtSignedPct(r.flaggedMedianPct as number)}</td>
+              <td>{fmtSignedPct(r.unflaggedMedianPct as number)}</td>
+              <td>{(r.nFlagged || 0).toLocaleString()}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
   const css = `
         .rby { padding-top: var(--s-7, 48px); }
         .rby-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s-4, 16px); }
@@ -42,30 +63,39 @@ export default function RecordByYear({ backtest, compact = false }: { backtest: 
         .rby-compact .rby-legend { padding: 8px 0 0 2px; }
         .rby-compact figcaption { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--color-text-muted); }
         .rby-meas > summary {
-          display: inline-flex; align-items: center; min-height: 36px; cursor: pointer; list-style: none; color: var(--color-text-muted);
+          display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; color: var(--color-text-muted);
           text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--hairline)); text-underline-offset: 3px;
         }
         .rby-meas > summary::-webkit-details-marker { display: none; }
         .rby-meas[open] > summary, .rby-meas > summary:hover { color: var(--color-fg); }
         .rby-meas > summary:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 4px; }
         .rby-meas > p { margin: 0 0 4px; color: var(--color-text-secondary); }
+        .rby-meas { display: block; }
+        .rby-tablewrap { max-height: 264px; overflow-y: auto; margin: 10px 0 4px; border: 1px solid var(--hairline); border-radius: 10px; }
+        .rby-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+        .rby-table th, .rby-table td { padding: 7px 12px; text-align: right; border-top: 1px solid var(--hairline); font-weight: 400; color: var(--color-text-secondary); white-space: nowrap; }
+        .rby-table thead th { position: sticky; top: 0; border-top: 0; background: var(--color-bg-elevated, var(--color-bg)); color: var(--color-text-muted); box-shadow: 0 1px 0 var(--hairline); }
+        .rby-table th:first-child { text-align: left; color: var(--color-fg); }
+        .rby-table td { font-family: var(--font-mono), monospace; }
+        .rby-table td.is-good { color: var(--color-up); }
+        .rby-table td.is-bad { color: var(--color-down-text, var(--color-down)); }
         @media (max-width: 640px) { .rby-compact { margin-inline: -6px; } .rby-compact figcaption, .rby-compact .rby-legend { margin-inline: 6px; } }
       `;
   const chart = (
     <>
-        <div style={{ height: compact ? 220 : 240 }}>
+        <div style={{ height: compact ? 220 : 240 }} role="img" aria-label={summary}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={data} margin={{ top: 6, right: compact ? 72 : 70, left: 0, bottom: 2 }}>
               <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
               <XAxis
                 dataKey="year"
-                tick={{ fontSize: 10.5, fill: 'var(--chart-tick)', fontFamily: 'var(--font-sans), sans-serif' }}
+                tick={{ fontSize: 11.5, fill: 'var(--chart-tick)', fontFamily: 'var(--font-sans), sans-serif' }}
                 axisLine={false} tickLine={false} minTickGap={36}
               />
               <YAxis
                 tickFormatter={(v: number) => `${v > 0 ? '+' : ''}${v}%`}
-                tick={{ fontSize: 10.5, fill: 'var(--chart-tick)', fontFamily: 'var(--font-sans), sans-serif' }}
-                axisLine={false} tickLine={false} width={46}
+                tick={{ fontSize: 11.5, fill: 'var(--chart-tick)', fontFamily: 'var(--font-sans), sans-serif' }}
+                axisLine={false} tickLine={false} width={48}
               />
               <ReferenceLine y={0} stroke="var(--chart-ref)" strokeDasharray="4 4" />
               <Tooltip
@@ -86,11 +116,11 @@ export default function RecordByYear({ backtest, compact = false }: { backtest: 
               <Area type="monotone" dataKey="edge" stroke="none" fill="var(--edge-fill, rgba(47, 191, 113, 0.06))" isAnimationActive={false} activeDot={false} />
               <Line type="monotone" dataKey="unflaggedMedianPct" stroke="var(--chart-line-2)" strokeWidth={1.5} dot={false} isAnimationActive={false}
                 label={(p: { index?: number; x?: number; y?: number }) => (p.index === data.length - 1 && p.x != null && p.y != null ? (
-                  <text x={p.x + 8} y={p.y + 3} fontSize={10.5} fontFamily="var(--font-mono), monospace" fill="var(--chart-line-2)">unflagged</text>
+                  <text x={p.x + 8} y={p.y + 3} fontSize={11.5} fontFamily="var(--font-sans), sans-serif" fill="var(--chart-line-2)">unflagged</text>
                 ) : <g />)} />
               <Line type="monotone" dataKey="flaggedMedianPct" stroke="var(--color-up)" strokeWidth={1.75} dot={false} isAnimationActive={false}
                 label={(p: { index?: number; x?: number; y?: number }) => (p.index === data.length - 1 && p.x != null && p.y != null ? (
-                  <text x={p.x + 8} y={p.y + 3} fontSize={10.5} fontFamily="var(--font-mono), monospace" fontWeight={600} fill="var(--color-up)">flagged</text>
+                  <text x={p.x + 8} y={p.y + 3} fontSize={11.5} fontFamily="var(--font-sans), sans-serif" fontWeight={600} fill="var(--color-up)">flagged</text>
                 ) : <g />)} />
             </ComposedChart>
           </ResponsiveContainer>
@@ -118,6 +148,7 @@ export default function RecordByYear({ backtest, compact = false }: { backtest: 
               {nAll !== headN ? <> (a wider set than the headline record, n = {headN.toLocaleString()}, which counts only houses that also publish what did not sell)</> : null}.
               The whole history is replayed weekly{last?.year ? `, through ${last.year}` : ''}.
             </p>
+            {table}
           </details>
         </figcaption>
       </figure>
@@ -142,6 +173,10 @@ export default function RecordByYear({ backtest, compact = false }: { backtest: 
           Median realized price vs estimate midpoint, flagged against unflagged lots, by hammer year. New closes are
           added nightly and the whole history is replayed weekly; {last?.year ? `through ${last.year}` : 'full history'}, all-in (the buyer&rsquo;s premium included).
         </FigCap>
+        <details className="rby-meas" style={{ fontSize: 12.5 }}>
+          <summary>The years as a table</summary>
+          {table}
+        </details>
       </div>
     </section>
   );

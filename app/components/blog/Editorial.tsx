@@ -21,6 +21,9 @@ const EDITORIAL_CSS = `
 .nt-top .lx-chip{min-height:28px;padding:0 12px;cursor:default;color:var(--lx-ink)}
 .nt-crumb{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:13px;line-height:1;color:var(--lx-ink-3);text-decoration:none}
 .nt-crumb:hover{color:var(--lx-ink)}
+.nt-more>summary:hover{border-color:var(--lx-ink-3)}
+.nt-more--quiet>summary:hover{color:var(--lx-ink)}
+.nt-formula-box:focus-visible{outline:2px solid var(--lx-ink);outline-offset:2px}
 .nt-title{margin:0;font-family:var(--font-sans),sans-serif;font-size:40px;font-weight:320;letter-spacing:-0.025em;line-height:1.08;color:var(--lx-ink);text-wrap:balance}
 .nt-by{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:var(--s-4) 0 0;font-size:13px;line-height:1.4;color:var(--lx-ink-3);font-variant-numeric:tabular-nums}
 .nt-by-i{white-space:nowrap}
@@ -38,8 +41,8 @@ const EDITORIAL_CSS = `
 
 /* the lot of the quarter — a photo plate with one caption row */
 .nt-plate{margin:var(--s-6) 0 var(--s-5)}
-.nt-plate-frame{position:relative;aspect-ratio:3 / 2;border-radius:var(--r-card);overflow:hidden;border:1px solid var(--lx-line);background:#fff}
-.nt-plate-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:22px;display:block}
+.nt-plate-frame{position:relative;aspect-ratio:3 / 2;border-radius:var(--r-card);overflow:hidden;border:1px solid var(--lx-line);background:var(--lx-plate,#fff)}
+.nt-plate-frame img{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;object-fit:contain;padding:22px;display:block}
 .nt-plate-frame:not(:has(img)){display:none}
 .nt-plate-cap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:baseline;margin:12px 2px 0}
 .nt-plate-t{margin:0;font-family:var(--font-sans),sans-serif;font-size:16px;font-weight:450;letter-spacing:-0.005em;line-height:1.3;color:var(--lx-ink)}
@@ -64,13 +67,23 @@ const EDITORIAL_CSS = `
 
 /* the lot list — thumbnail, title, one line of meta, the price on the right */
 .nt-lots{list-style:none;margin:0;padding:0;border-top:1px solid var(--lx-line)}
-.nt-lot{display:grid;grid-template-columns:56px minmax(0,1fr) auto;column-gap:14px;row-gap:3px;align-items:center;min-height:56px;padding:12px 0;border-bottom:1px solid var(--lx-line)}
+.nt-lot{position:relative;display:grid;grid-template-columns:56px minmax(0,1fr) auto;column-gap:14px;row-gap:3px;align-items:center;min-height:56px;padding:12px 0;border-bottom:1px solid var(--lx-line)}
 .nt-lot-ph{grid-row:1 / span 2;position:relative;display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:10px;border:1px solid var(--lx-line);background:var(--lx-raised);overflow:hidden;font-size:15px;font-weight:400;color:var(--lx-ink-3);text-decoration:none}
-.nt-lot-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:4px;background:#fff}
-.nt-lot-t{grid-column:2;align-self:end;font-size:15px;line-height:1.35;color:var(--lx-ink);text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.nt-lot-t:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
-.nt-lot-m{grid-column:2;align-self:start;font-size:12.5px;line-height:1.4;color:var(--lx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nt-lot-m a{color:var(--lx-ink-2);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:var(--lx-line)}
+.nt-lot-ph img{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;object-fit:contain;padding:4px;background:var(--lx-plate,#fff)}
+.nt-lot-ph img{transition:opacity .2s ease}
+.nt-lot-ph img[data-wait]{opacity:0}
+.nt-lot-t{grid-column:2;align-self:end;font-size:15px;line-height:1.35;color:var(--lx-ink);text-decoration:none}
+/* the title is printed twice, cut at a whole word for each measure: .nt-t-l on a desk, .nt-t-s on a phone */
+.nt-lot-t>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nt-lot-t>.nt-t-s{display:none}
+.nt-lot-t::after{content:'';position:absolute;inset:0}
+.nt-lot-t:focus-visible{outline:none}
+.nt-lot-t:focus-visible::after{outline:2px solid var(--lx-ink);outline-offset:-2px;border-radius:10px}
+.nt-lot:hover .nt-lot-t>span{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.nt-lot:active{background:color-mix(in srgb,var(--lx-ink) 3%,transparent)}
+.nt-lot-m{grid-column:2;align-self:start;font-size:12.5px;line-height:1.4;color:var(--lx-ink-3);min-width:0}
+.nt-lot-m a:hover{color:var(--lx-ink);text-decoration-color:var(--lx-ink)}
+.nt-lot-m a{position:relative;z-index:1;color:var(--lx-ink-2);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:var(--lx-line)}
 .nt-lot-v{grid-column:3;grid-row:1 / span 2;font-family:var(--font-mono),monospace;font-size:14px;letter-spacing:-0.02em;color:var(--lx-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 .nt-more .nt-lots{border-top:0}
 
@@ -88,7 +101,8 @@ const EDITORIAL_CSS = `
 .nt-mv-head{display:flex;justify-content:space-between;gap:16px;margin:0;padding:0 0 10px;font-size:12.5px;color:var(--lx-ink-3);border-bottom:1px solid var(--lx-line)}
 .nt-mvs{list-style:none;margin:0;padding:0}
 .nt-mv{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:52px;padding:8px 0;border-bottom:1px solid var(--lx-line)}
-.nt-mv-n{font-size:15px;line-height:1.3;color:var(--lx-ink)}
+.nt-mv-n{font-size:15px;line-height:1.3;color:var(--lx-ink);min-width:0}
+.nt-mv-n .nt-link{display:inline-block;min-width:44px;padding:12px 0;margin:-12px 0}
 .nt-mv-s{display:block;margin-top:2px;font-size:12.5px;color:var(--lx-ink-3);font-variant-numeric:tabular-nums}
 .nt-mv-v{font-family:var(--font-mono),monospace;font-size:15px;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;color:var(--lx-ink)}
 .nt-mv-v.is-good{color:var(--lx-good)}
@@ -109,7 +123,8 @@ const EDITORIAL_CSS = `
 /* display math — mono on the raised ground; it scrolls inside its own card */
 .nt-formula{margin:18px 0 22px}
 .nt-formula-box{border:1px solid var(--lx-line);border-radius:var(--r-card);background:var(--lx-raised);padding:16px 18px;overflow-x:auto}
-.nt-formula-box pre{margin:0 auto;width:fit-content;font-family:var(--font-mono),ui-monospace,monospace;font-size:13px;line-height:1.9;color:var(--lx-ink);white-space:pre}
+/* one system mono for the whole formula: the figure mono has no Greek, and a fallback glyph beside it reads a size too big */
+.nt-formula-box pre{margin:0 auto;width:fit-content;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,DejaVu Sans Mono,monospace;font-size:13px;line-height:1.9;color:var(--lx-ink);white-space:pre}
 
 /* the end of a note — where to go next */
 .nt-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin:var(--s-5) 0 0}
@@ -117,15 +132,21 @@ const EDITORIAL_CSS = `
 .nt-next .nt-h2{margin-top:0}
 .nt-next-k{margin:0 0 10px;font-size:13.5px;line-height:1.4;color:var(--lx-ink-3)}
 .nt-next .nt-lot-v .lx-signal{font-family:var(--font-sans),sans-serif;letter-spacing:0;font-size:12.5px}
+.nt-next .nt-lot-v:empty{display:none}
 .nt-next-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.nt-lot--skel{pointer-events:none}
+.nt-lot--skel .nt-lot-ph{border-color:transparent}
+.nt-lot--skel .lx-skel-line{margin-top:0}
+.nt-lot--skel .nt-lot-t>span,.nt-lot--skel .nt-lot-m>span{display:block}
 .nt-next + .nt-nav{margin-top:var(--s-5)}
 .nt-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:var(--s-7) 0 0;padding-top:var(--s-5);border-top:1px solid var(--lx-line)}
 .nt-nav-a{display:flex;flex-direction:column;gap:8px;min-height:44px;padding:16px;border:1px solid var(--lx-line);border-radius:var(--r-card);background:var(--lx-raised);text-decoration:none;color:inherit;transition:border-color .18s ease}
 .nt-nav-a:hover{border-color:var(--color-border-mid,var(--lx-ink-3))}
+.nt-nav-a:active{background:color-mix(in srgb,var(--lx-ink) 4%,var(--lx-raised))}
 .nt-nav-a:focus-visible{outline:2px solid var(--lx-ink);outline-offset:2px}
 .nt-nav-a--next{text-align:right;align-items:flex-end}
-.nt-nav-k{font-size:12.5px;line-height:1;color:var(--lx-ink-3)}
-.nt-nav-t{font-size:15.5px;line-height:1.3;letter-spacing:-0.005em;color:var(--lx-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nt-nav-k{font-size:12.5px;line-height:1.2;color:var(--lx-ink-3)}
+.nt-nav-t{font-size:15.5px;line-height:1.3;letter-spacing:-0.005em;color:var(--lx-ink);text-wrap:balance}
 .nt-back{margin:var(--s-4) 0 0}
 
 /* FIG. duality — kept for any plate that still uses the numbered folio */
@@ -168,6 +189,10 @@ html[data-lectr-light] .lectr-fig-dark{display:none}
   .nt-sec-body{padding:2px 0 10px}
   .nt-after{margin-top:var(--s-6)}
   .nt-after .nt-h2{font-size:21px;margin:var(--s-6) 0 12px}
+  .nt-after .nt-next .nt-h2{margin-top:0}
+  .nt-next{margin-top:var(--s-6)}
+  /* after the folded sections the last row's own hairline already closes the prose */
+  .nt-secs + .nt-next{border-top:0;padding-top:0}
 
   .nt-tbl-wrap{margin:6px 0 18px}
   .nt-tbl,.nt-tbl tbody,.nt-tbl tr,.nt-tbl td{display:block}
@@ -182,10 +207,29 @@ html[data-lectr-light] .lectr-fig-dark{display:none}
   .nt-tbl--pair td:not(:first-child){display:block}
   .nt-tbl--pair td:not(:first-child)::before{content:none}
   .nt-formula-box{padding:14px}
-  .nt-formula-box pre{font-size:12px;line-height:1.8;margin:0}
+  /* the longest line is 49 characters: size the mono so it fits the card on any phone (it still scrolls if it must) */
+  .nt-formula-box pre{font-size:min(12px,calc((100vw - 60px) / 30));line-height:1.8;margin:0}
+  /* a flagged lot: the call sits under the meta line, so the words keep the row's width */
+  .nt-next .nt-lot-v{grid-column:2;grid-row:3;justify-self:start;margin-top:5px}
+  .nt-next .nt-lot-ph{grid-row:1 / span 3}
 
+  .nt-lot-t>.nt-t-l{display:none}
+  .nt-lot-t>.nt-t-s{display:-webkit-box}
+  .nt-top{margin-bottom:var(--s-2,8px)}
+  .nt-more--quiet>summary{margin-top:4px}
   .nt-nav{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:var(--s-6)}
   .nt-nav-a--next{text-align:left;align-items:flex-start}
+}
+/* touch layouts (the shell shows its tab bar up to a tablet): 44px targets */
+@media (max-width:1024px),(pointer:coarse){
+  .nt-crumb{min-height:44px}
+  .nt-more>summary,.nt-more--quiet>summary{min-height:44px}
+  .nt-page .lx-pill{min-height:44px}
+  /* the maker link in a lot row: a 44px hit area that reaches down into the row's own padding, not up into the title */
+  .nt-lot-m a{padding:7px 4px 22px;margin:0 -4px}
+}
+@media (prefers-reduced-motion:reduce){
+  .nt-page *,.nt-page *::before,.nt-page *::after{transition:none !important}
 }
 `;
 

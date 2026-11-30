@@ -31,7 +31,8 @@ import { lotVerdict } from '../../../lib/verdict';
 import CloseClock from '../../../components/CloseClock';
 import { WatchMark } from '../../../components/marks';
 import DecisionLine from '../../../components/DecisionLine';
-import { formatDate, craftTitle, closeDayOf } from '../../../utils';
+import { closeDayOf } from '../../../utils';
+import { craftTitle } from '../title';
 import { fmtFace } from '../../../lib/lot-face';
 import { fromText, liveBidUsd } from '../priced';
 import { displayMakerOf } from '../../../lib/maker-subjects';
@@ -44,6 +45,7 @@ import { GLOSSARY, SavedDelta, callText } from './shared';
 import { ClosingNow } from '../../week';
 import { closingNowOf, offsetWord, dayOffsetOf, dayWords, localClock } from '../../week/week';
 import { useDesk } from '../provider';
+import { dayText } from '../words';
 
 type SavedView = 'ledger' | 'cards';
 /** rows a phone shows of a long room before "Show all" */
@@ -117,7 +119,7 @@ function RowDossier({ lot, meta, sig, allLots, act, onRemove, onClose, id }: {
         ) : null}
         {meta && (
           <span className="dk-fact" role="listitem" title="your save: the day, the estimate then, the engine's call then">
-            saved {formatDate(meta.savedAt)}{meta.estMid != null && <> · est {fmtFace(meta.estMid)} then</>}{call && call.dir !== 'unknown' && <> · called <b style={{ color: call.dir === 'below' ? 'var(--color-up)' : 'var(--color-down-text)' }}>{callText(call)}</b></>}
+            saved {dayText(meta.savedAt)}{meta.estMid != null && <> · est {fmtFace(meta.estMid)} then</>}{call && call.dir !== 'unknown' && <> · called <b style={{ color: call.dir === 'below' ? 'var(--color-up)' : 'var(--color-down-text)' }}>{callText(call)}</b></>}
           </span>
         )}
         <span className="dk-fact" role="listitem">
@@ -135,7 +137,7 @@ function RowDossier({ lot, meta, sig, allLots, act, onRemove, onClose, id }: {
           <div className="dk-list">
             {comps.rows.slice(0, DOSSIER_COMPS).map(c => (
               <DeskRow key={c.id} lot={c} compact
-                sub={[rowWhoOf(c), c.auctionHouse, closeDayOf(c) ? formatDate(closeDayOf(c)) : null].filter(Boolean).join(' · ')}
+                sub={[rowWhoOf(c), c.auctionHouse, closeDayOf(c) ? dayText(closeDayOf(c)) : null].filter(Boolean).join(' · ')}
                 figure={c.priceUsd ? fmtFace(c.priceUsd) : <span data-quiet>—</span>} figureKind="hammer" figureText={c.priceUsd ? fmtFace(c.priceUsd) : 'no price'} />
             ))}
           </div>

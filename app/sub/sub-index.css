@@ -151,3 +151,69 @@ a.sbx-tile:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px
   .sbp-lot-t { font-size: 14.5px; }
   .sbp-chip { padding: 0 14px; font-size: 14.5px; }
 }
+
+/* ════ PERFECT (Nov 30): the directory's search — a name typed narrows the
+   tiles; nothing found is a sentence and a way back, never an empty grid ════ */
+.sbx-find { position: relative; display: flex; align-items: center; max-width: 420px; margin-top: 14px; color: var(--lx-ink-3); }
+.sbx-find svg { position: absolute; left: 14px; pointer-events: none; }
+.sbx-find input { width: 100%; min-width: 0; height: 44px; padding: 0 72px 0 40px; border: 1px solid var(--lx-line); border-radius: 999px; background: var(--lx-raised); color: var(--lx-ink); font-family: inherit; font-size: 16px; line-height: 1; appearance: none; -webkit-appearance: none; }
+.sbx-find input::placeholder { color: var(--lx-ink-3); opacity: 1; }
+.sbx-find input::-webkit-search-cancel-button { display: none; }
+.sbx-find input:hover { border-color: var(--color-border-mid, var(--lx-ink-3)); }
+.sbx-find input:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 1px; }
+.sbx-find-x { position: absolute; right: 4px; height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: none; cursor: pointer; font-family: inherit; font-size: var(--t-data); color: var(--lx-ink-2); }
+.sbx-find-x:hover { color: var(--lx-ink); }
+.sbx-find-x:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: -2px; }
+.sbx-none-found p { margin: 8px 0 0; max-width: 60ch; font-size: var(--t-body); line-height: 1.5; color: var(--lx-ink-2); }
+.sbx-none-found .sbx-links { margin-top: var(--s-4); }
+.sbx-none-found .sbx-h2 { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .sbx-find { max-width: none; margin-top: 10px; }
+}
+
+/* the sub-market page while its book loads: the page's own shape, quiet */
+.sbp-skel { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; }
+.sbp-skel-l { display: block; border-radius: 8px; background: color-mix(in srgb, var(--lx-ink) 7%, transparent); }
+.sbp-skel-row { display: flex; gap: 8px; margin-top: 16px; }
+.sbp-skel-row .sbp-skel-l { border-radius: 999px; }
+.sbp-skel-plate { display: block; width: 100%; height: 132px; margin-top: 18px; border: 1px solid var(--lx-line); border-radius: var(--r-card); background: var(--lx-raised); }
+@media (prefers-reduced-motion: no-preference) { .sbp-skel { animation: sbp-breathe 1.6s ease-in-out infinite; } }
+@keyframes sbp-breathe { 50% { opacity: 0.55; } }
+/* a slug that is not tracked: a sentence and the ways on */
+.sbp-gone p { max-width: 52ch; text-wrap: pretty; }
+.sbp-gone .nsp-links { flex-wrap: wrap; }
+.sbp-gone .lx-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsp-empty:has(> .sbp-skel) { padding-block: 22px 40px; text-align: left; }
+.nsp-empty .sbp-gone p { margin-inline: auto; }
+/* press states and touch targets */
+.sbp-lot:active, .sbp-chip:active { background: var(--color-hover-item, color-mix(in srgb, var(--lx-ink) 4%, transparent)); }
+.sbx-sort button:active { color: var(--lx-ink); }
+@media (max-width: 640px) {
+  .sbx-sort button { min-height: 44px; }
+  .sbx-how summary { min-height: 44px; }
+}
+/* a live row's one line of meta: the call, then where and when. On a narrow
+   phone the second part drops under the call instead of being cut mid-word */
+.sbp-lot-m { flex-wrap: wrap; row-gap: 3px; }
+/* the record tile says its house and date in full */
+.sbp-book .dz-t-sub { white-space: normal; overflow: visible; text-overflow: clip; text-wrap: pretty; }
+.sbp-book .dz-t-name { text-wrap: balance; }
+@media (max-width: 640px) { .sbp-book .dz-tiles > :only-child { grid-column: 1 / -1; } }
+.sbx-sec-w { font-size: var(--t-cap); color: var(--lx-ink-3); }
+.sbp-book .dz-t-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* a series too short to draw is a sentence */
+.sbp-thin { margin: 0; max-width: 62ch; font-size: var(--t-body); line-height: 1.55; color: var(--lx-ink-2); text-wrap: pretty; }
+/* a tablet keeps the eight markets on one row */
+@media (min-width: 641px) and (max-width: 860px) {
+  .sbx-switch { gap: 6px; }
+  .sbx-switch .lx-chip { padding: 0 11px; }
+}
+/* a chosen chip stays readable under the pointer and after a tap */
+.sbx .lx-chip[aria-pressed="true"], .sbx .lx-chip[aria-pressed="true"]:hover { color: var(--lx-ground); border-color: transparent; }
+.sbx-fail { margin-top: var(--s-6); }
+/* three figure cells on a phone: the third (sell-through) reads as a line under the pair */
+.nsp-doss .dz-stats .sbp-st-row { display: none; }
+@media (max-width: 640px) {
+  .nsp-doss .dz-stats[data-odd] .sbp-st-cell { display: none; }
+  .nsp-doss .dz-stats[data-odd] .sbp-st-row { display: flex; }
+}

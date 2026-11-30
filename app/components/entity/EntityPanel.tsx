@@ -74,7 +74,7 @@ function PanelLadder({ det }: { det: EntityDetail }) {
             : `${r.label}: ${r.n12.toLocaleString()} sold in 12 mo${r.med12m != null ? ` · median ${formatPrice(r.med12m)}` : ' — under 5, no median'}`}>
             <span className="mkx-house-name">{r.label} · n {r.n12.toLocaleString()}</span>
             <span className="mkx-house-track" aria-hidden><span style={{ width: `${r.med12m != null ? Math.max(2, Math.round((r.med12m / Math.max(1, lad.top)) * 100)) : 0}%` }} /></span>
-            <span className="mkx-house-n">{r.med12m != null ? fmtUsd(r.med12m) : '—'}</span>
+            <span className="mkx-house-n">{r.med12m != null ? fmtUsd(r.med12m) : <span className="sr-only">under five sales</span>}</span>
           </div>
         ))}
       </div>
@@ -123,7 +123,7 @@ function PanelRefs({ r, search }: { r: Row; search: string }) {
             </Link>
           ))}
         </div>
-      ) : <p>{failed ? 'The reference book didn’t load' : refs ? '—' : '…'}</p>}
+      ) : refs || failed ? <p>{failed ? 'The reference book did not load. Reload to try again.' : 'No reference with its own page yet.'}</p> : <span className="lx-skel lx-skel-line" style={{ width: '70%' }} aria-hidden />}
     </div>
   );
 }
@@ -147,7 +147,7 @@ export function LiveLotRow({ l, letter, kind, note, onOpen }: { l: AuctionLot; l
   const t = l.saleDateTime ? Date.parse(l.saleDateTime) : NaN;
   const closeSoon = Number.isFinite(t) && t - Date.now() < 24 * 3600e3 && t > Date.now();
   return (
-    <Link href={`/lot/${l.id}`} className="mkx-lot" onClick={onOpen}>
+    <Link href={`/lot?id=${encodeURIComponent(l.id)}`} className="mkx-lot" onClick={onOpen}>
       <span className="mkx-lot-thumb" aria-hidden>
         <span className="mkx-lot-letter">{letter}</span>
         {l.imageUrl && (
@@ -159,7 +159,7 @@ export function LiveLotRow({ l, letter, kind, note, onOpen }: { l: AuctionLot; l
         <span className="mkx-lot-title">{craftTitle(l.title, l.auctionHouse)}</span>
         <span className="mkx-lot-sub">
           {lotSubLine(l, kind)}
-          {isFlagged(l) && <span className="mkx-lot-flag"> · flagged below market</span>}
+          {isFlagged(l) && <span className="mkx-lot-flag"> · flagged under comps</span>}
           {(() => {
             // the flag already says "below market" — the reason never repeats it
             const why = note && isFlagged(l) ? note.split(' · ').filter(p => p !== 'Below market').join(' · ') : note;
@@ -171,7 +171,7 @@ export function LiveLotRow({ l, letter, kind, note, onOpen }: { l: AuctionLot; l
         <span className="mkx-lot-est">{formatEstimate(l)}</span>
         <span className="mkx-lot-close">
           {closeSoon
-            ? <span style={{ color: 'var(--color-fg)', fontWeight: 600 }}><CloseClock iso={l.saleDateTime!} windowHours={24} /></span>
+            ? <span className="mkx-lot-soon"><CloseClock iso={l.saleDateTime!} windowHours={24} /></span>
             : <>closes {formatDate(closeDayOf(l))}</>}
         </span>
       </span>
@@ -222,8 +222,8 @@ export default function EntityPanel({
         <div className="mkx-live-head kicker">
           <span>
             {r.live > 0
-              ? <>On the block · {r.live.toLocaleString()} live{r.flags > 0 ? <> · <b className="mkx-live-flagn">{r.flags} flagged by the engine</b></> : null}</>
-              : 'Nothing on the block under these filters'}
+              ? <>{r.live.toLocaleString('en-US')} live now{r.flags > 0 ? <> · <b className="mkx-live-flagn">{r.flags.toLocaleString('en-US')} flagged under comps</b></> : null}</>
+              : 'Nothing live right now'}
           </span>
           {r.liveLots.length > 1 && (
             <span role="radiogroup" aria-label="Order the live lots" className="mkx-live-sorts">
@@ -241,7 +241,7 @@ export default function EntityPanel({
           onOpen={() => setTrail(orderLive(r.liveLots, liveSort).map(x => x.id), r.label)} />)}
         {r.live > shown.length && (
           <button type="button" className="mkx-live-more" onClick={() => onSeeLots(r.id)}>
-            See all {r.live.toLocaleString()} live lots <Flick size={9} style={{ marginLeft: 4 }} />
+            See all {r.live.toLocaleString('en-US')} live lots <Flick size={9} style={{ marginLeft: 4 }} />
           </button>
         )}
       </div>
@@ -252,16 +252,16 @@ export default function EntityPanel({
             <span className="kicker">Typical sale · 12 mo</span>
             <p>
               {r.median
-                ? <><b>{formatPrice(r.median)}</b> median{r.medianN ? <> · n {r.medianN.toLocaleString()}</> : null}{r.medianScope ? <> · {r.medianScope}</> : null}</>
-                : <>Under 5 sales in the last 12 months — no median</>}
-              {r.sold12 > 0 && <><br />{r.sold12.toLocaleString()} sold in 12 mo · {(r.sold ?? 0).toLocaleString()} all time</>}
+                ? <><b>{formatPrice(r.median)}</b> median{r.medianN ? <> of {r.medianN.toLocaleString('en-US')} sales</> : null}{r.medianScope ? <> · {r.medianScope}</> : null}</>
+                : <>Too few sales in the last 12 months for a median</>}
+              {r.sold12 > 0 && <><br />{r.sold12.toLocaleString('en-US')} sold in 12 months · {(r.sold ?? 0).toLocaleString('en-US')} all time</>}
             </p>
           </div>
           <div>
             <span className="kicker">The record</span>
             {rec ? (
               <p><b>{formatPrice(rec.p)}</b>{rec.d ? <> · {formatDate(rec.d)}</> : null}{rec.h ? <> · {rec.h}</> : null}{rec.t ? <><br /><span className="mkx-rec-t">{tidyTitle(rec.t)}</span></> : null}</p>
-            ) : <p>—</p>}
+            ) : <p>No record tracked yet.</p>}
           </div>
           <div>
             <span className="kicker">The houses</span>
@@ -275,7 +275,7 @@ export default function EntityPanel({
                   </div>
                 ))}
               </div>
-            ) : <p>{det ? '—' : '…'}</p>}
+            ) : det ? <p>No house breakdown yet.</p> : <span className="lx-skel lx-skel-line" style={{ width: '70%' }} aria-hidden />}
           </div>
           {r.kind === 'maker' && r.market === 'watches' && open && <PanelRefs r={r} search={search} />}
           {(r.kind === 'player' || ((r.kind === 'subject' || r.kind === 'set') && r.market === 'tcg')) && det && <PanelLadder det={det} />}
@@ -291,12 +291,12 @@ export default function EntityPanel({
           <Link href={liveBookHref(r.feed, search)} className="lx-pill lx-pill--ink">See every lot</Link>
         ) : null}
         {r.canCompare && (
-          <button type="button" className="mk-chip" data-on={isSel || undefined} onClick={() => onToggleCompare(r.id)}>
+          <button type="button" className="mk-chip" data-on={isSel || undefined} aria-pressed={isSel} onClick={() => onToggleCompare(r.id)}>
             {isSel ? 'In compare' : 'Add to compare'}
           </button>
         )}
         {authEnabled && r.follow && (
-          <button type="button" className="mk-chip" data-on={isFollowed || undefined} onClick={() => onToggleFollow(r.follow!, r.label)}>
+          <button type="button" className="mk-chip" data-on={isFollowed || undefined} aria-pressed={isFollowed} onClick={() => onToggleFollow(r.follow!, r.label)}>
             {isFollowed ? 'Following' : 'Follow'}
           </button>
         )}

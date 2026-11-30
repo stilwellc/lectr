@@ -45,7 +45,7 @@ export default function PushOptIn() {
     if (!savedIds.length) return null;
     return (
       <LedgerRow note={<>A notification on this device {what}. Needs an account — lectr checks your watches on its side.</>}>
-        <button type="button" className="lx-pill" onClick={() => signInWithGoogle()}>Sign in to turn on</button>
+        <button type="button" className="lx-pill lx-pill--sm" onClick={() => signInWithGoogle()}>Sign in to turn on</button>
       </LedgerRow>
     );
   }

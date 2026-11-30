@@ -13,7 +13,8 @@ import { signalCallOf, type SavedMeta } from '../../../lib/account';
 import LotCard, { formatEstimate } from '../../../components/LotCard';
 import { TapeMark, ArchiveMark, HorizonMark } from '../../../components/marks';
 import DecisionLine from '../../../components/DecisionLine';
-import { formatDate, craftTitle, fmtSignedPct, overEstimatePct } from '../../../utils';
+import { fmtSignedPct, overEstimatePct } from '../../../utils';
+import { craftTitle } from '../title';
 import { fmtFace } from '../../../lib/lot-face';
 import { makerLineOf } from '../../../lib/lot-labels';
 import { RoomHead } from '../../head';
@@ -21,6 +22,7 @@ import { useDeskInternals, useDesk, type DeskInternals, type LedgerState, type S
 import type { SectionProps, SectionMeta, DeskData } from '../types';
 import { GLOSSARY, callText } from './shared';
 import { PHONE_ROWS } from './watching';
+import { dayText } from '../words';
 
 /** Mount-triggered sold-ledger fetch — lifts data AND load/error state, so a
     network failure is never rendered as a fact about a lot. */
@@ -222,7 +224,7 @@ export default function HistoryRoom(_p: SectionProps) {
                       </span>
                       <span style={{ color: 'var(--color-text-faint)' }}>
                         {m.estMid != null && <> · est. {fmtFace(m.estMid)}</>}
-                        {' '}· saved {formatDate(m.savedAt)}
+                        {' '}· saved {dayText(m.savedAt)}
                       </span>
                     </>
                   ) : (
@@ -230,7 +232,7 @@ export default function HistoryRoom(_p: SectionProps) {
                       No longer listed — removed from the block
                       {m && (
                         <span style={{ color: 'var(--color-text-faint)' }}>
-                          {' '}· saved {formatDate(m.savedAt)}
+                          {' '}· saved {dayText(m.savedAt)}
                           {m.estMid != null && <> · was est. {fmtFace(m.estMid)}</>}
                         </span>
                       )}

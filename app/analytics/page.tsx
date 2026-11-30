@@ -3,7 +3,7 @@
 import React, { useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { MARKETS, marketArtists, rosterNoun, ROSTER_PHRASE } from '../constants';
+import { MARKETS, MAKER_MARKETS, marketArtists, rosterNoun, ROSTER_PHRASE } from '../constants';
 import type { Market } from '../constants';
 import type { MarketStats } from '../types';
 import { useMarket } from '../lib/market';
@@ -67,9 +67,12 @@ const LabFiguresP = {
    dressed as price movement.
    ============================================================ */
 
+/** a "this · that" line that may wrap only BEFORE a middle dot: each part keeps its words together */
+const parts = (t: string): string => t.split(' · ').map(x => x.replace(/ /g, '\u00a0')).join(' ·\u00a0');
+
 export default function AnalyticsPage() {
   // EAGER tier only — useRayData does NOT trigger the 12MB phase-2 pull.
-  const { allLots, statsByArtist, lastCrawl, fromCache, market: marketData, backtest, totalLots, totalSold, sources } = useRayData();
+  const { allLots, statsByArtist, lastCrawl, fromCache, market: marketData, backtest, totalLots, totalSold, sources, loading } = useRayData();
   // fetched meta.json wins; the build-time import is a first-paint fallback
   // only (build-time counts go stale between deploys; the crawl is nightly)
   const bookLots = totalLots ?? meta.totalLots;
@@ -155,33 +158,33 @@ export default function AnalyticsPage() {
         {/* the market switch sets the scope of every figure under it */}
         <div className="an-hero-switch"><MarketSwitch compact /></div>
 
-        {/* the four key figures. Cells always render (a dash before the data
+        {/* the four key figures. Cells always render (a quiet bar before the data
             lands) so the block never reflows. ONE short basis line each; the
             full basis is the cell's title and sits under "How this is measured". */}
         <dl className="an-kpis">
           {/* THE LEAD: the record (lib/record-lead — /value's dial figure and
-              label, the same scope). Until backtest lands it abstains with an
-              ink dash, never a made-up %. */}
+              label, the same scope). Until backtest lands it abstains with a
+              quiet bar, never a made-up %. */}
           <div className="an-kpi" title={recordLeadNow ? recordLeadNow.sub : undefined}>
-            <dt><Link href="/receipts" className="an-kpi-a">The record{cov.partial && cov.markets && recordLeadNow && !recordLeadNow.scope ? ` · ${cov.markets}` : ''}</Link></dt>
+            <dt><Link href="/receipts" className="an-kpi-a">{parts(`The record${cov.partial && cov.markets && recordLeadNow && !recordLeadNow.scope ? ` · ${cov.markets}` : ''}`)}</Link></dt>
             {recordLeadNow ? (
               <dd className={`an-kpi-v ${recordLeadNow.pct >= 0 ? 'is-good' : 'is-bad'}`}>{fmtSignedPct(recordLeadNow.pct)}</dd>
             ) : (
-              <dd className="an-kpi-v">&mdash;</dd>
+              <dd className="an-kpi-v is-words">{backtest ? 'None yet' : <span className="an-kpi-wait" aria-hidden />}</dd>
             )}
             <dd className="an-kpi-s">
               {recordLeadNow
-                ? `${recordLeadNow.basis === 'hammer' ? 'hammer' : 'all-in'} vs est. · n ${recordLeadNow.n.toLocaleString()}`
+                ? parts(`${recordLeadNow.basis === 'hammer' ? 'hammer' : 'all-in'} vs est. · n ${recordLeadNow.n.toLocaleString()}`)
                 : !backtest
                   ? 'flagged calls, replayed'
                   : all
-                    ? `n ${backtest.flagged.n.toLocaleString()} · publishes at ${RECORD_MIN_N}`
-                    : 'no flagged calls yet'}
+                    ? parts(`n ${backtest.flagged.n.toLocaleString()} · publishes at ${RECORD_MIN_N}`)
+                    : `no flagged calls in ${whereLc}`}
             </dd>
           </div>
           <div className="an-kpi" title={`Lots on the book · ${whereLc}`}>
             <dt><Link href={all ? '/?tab=all#on-the-block' : `/${activeKey}?tab=all#on-the-block`} className="an-kpi-a">Lots on the book</Link></dt>
-            <dd className="an-kpi-v">{all ? bookLots.toLocaleString() : scopedLots ? scopedLots.toLocaleString() : '—'}</dd>
+            <dd className="an-kpi-v">{all ? bookLots.toLocaleString() : scopedLots ? scopedLots.toLocaleString() : <span className="an-kpi-wait" aria-hidden />}</dd>
             <dd className="an-kpi-s">
               {all
                 ? `${bookSold.toLocaleString()} sold`
@@ -190,13 +193,13 @@ export default function AnalyticsPage() {
           </div>
           <div className="an-kpi" title={all ? 'Sub-markets tracked: taxonomy splits and maker reads, every vertical' : `Sub-markets tracked: taxonomy splits in ${whereLc}`}>
             <dt><Link href={all ? '/sub' : `/sub?m=${activeKey}`} className="an-kpi-a">Sub-markets tracked</Link></dt>
-            <dd className="an-kpi-v">{drillCount || '—'}</dd>
+            <dd className={`an-kpi-v${marketData && !drillCount ? ' is-words' : ''}`}>{drillCount || (marketData ? 'None yet' : <span className="an-kpi-wait" aria-hidden />)}</dd>
             <dd className="an-kpi-s">{all ? 'splits and maker reads' : `splits in ${whereLc}`}</dd>
           </div>
           <div className="an-kpi" title={`${all ? 'Names' : rosterNoun(activeKey)} ranked · ${whereLc}`}>
             <dt><Link href={all ? '/makers' : `/makers/m/${activeKey}`} className="an-kpi-a">{all ? 'Names ranked' : `${rosterNoun(activeKey).replace(/^./, c => c.toUpperCase())} ranked`}</Link></dt>
-            <dd className="an-kpi-v">{Object.keys(marketStats).length || '—'}</dd>
-            <dd className="an-kpi-s">{all ? ROSTER_PHRASE : `the ${whereLc} roster`}</dd>
+            <dd className="an-kpi-v">{Object.keys(marketStats).length || <span className="an-kpi-wait" aria-hidden />}</dd>
+            <dd className="an-kpi-s">{all ? parts(ROSTER_PHRASE) : `the ${whereLc} roster`}</dd>
           </div>
         </dl>
 
@@ -219,14 +222,26 @@ export default function AnalyticsPage() {
               <LongHorizon marketData={marketData} scope={activeKey} />
               <SubMarketDrills marketData={marketData} scope={activeKey} />
             </>
+          ) : !loading ? (
+            // the book answered without its market file: say so, with a way to try again
+            <div className="an-card an-fail" role="alert">
+              <h2 className="an-card-h">The market figures didn&rsquo;t load</h2>
+              <p className="an-card-says">The charts on this page read one file, and it did not arrive. Check your connection and try again.</p>
+              <div className="an-fail-acts">
+                <button type="button" className="lx-pill lx-pill--ink" onClick={() => window.location.reload()}>Try again</button>
+                <Link href="/receipts" className="lx-pill">Open the record</Link>
+              </div>
+            </div>
           ) : (
             <>
-              <div className="an-card an-skel" style={{ height: 420 }} aria-hidden />
+              {/* the dashboard's own shape (the heights of the cards that land), so nothing below jumps */}
+              <div className="an-card an-skel an-skel--lead" aria-hidden />
               <div className="an-two">
-                <div className="an-card an-skel" style={{ height: 360 }} aria-hidden />
-                <div className="an-card an-skel" style={{ height: 360 }} aria-hidden />
+                <div className="an-card an-skel an-skel--half" aria-hidden />
+                <div className="an-card an-skel an-skel--half" aria-hidden />
               </div>
-              <div className="an-card an-skel" style={{ height: 520 }} aria-hidden />
+              <div className="an-card an-skel an-skel--long" aria-hidden />
+              <div className="an-card an-skel an-skel--ledger" aria-hidden />
             </>
           )}
         </section>
@@ -234,7 +249,7 @@ export default function AnalyticsPage() {
 
       {/* ── everything else: closed until asked for ── */}
       <section className="an-folds">
-        <Fold id="more-figures" title="More figures" note="Maker moves, seasons, houses, repeat sales, the record by year">
+        <Fold id="more-figures" title="More figures" note={all ? 'Maker moves, seasons, houses, repeat sales, the record by year' : MAKER_MARKETS.has(activeKey) ? 'Maker moves, seasons, houses, bidding' : 'Seasons, houses, bidding, repeat sales'}>
           {/* the LabFigures ruleset serves the parts, flow and repeat panels */}
           <LabFiguresP.Styles />
           <div className="an-more-stack">
@@ -298,7 +313,7 @@ export default function AnalyticsPage() {
             <div className="ns-ledger-row">
               <span className="k">Abstention</span>
               <span className="val">below the floors (too few sales in a cell, an interval that will not resolve the sign) the
-                desk prints a dash or a blank, never a number it cannot back. Indexes publish only where their 95% interval resolves the sign.</span>
+                desk leaves the cell blank or says so in words, never a number it cannot back. Indexes publish only where their 95% interval resolves the sign.</span>
             </div>
             <div className="ns-ledger-row">
               <span className="k">Bidding reads</span>

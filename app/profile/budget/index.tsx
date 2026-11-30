@@ -326,7 +326,7 @@ export default function BudgetDesk(props: SectionProps) {
           </div>
           <div className="ck-gauge-cell" role="listitem" title="Every summed figure × its house premium">
             <span className="ck-gauge-v">{plan.nCounted ? fmtFace(win.allIn) : '—'}</span>
-            <span className="ck-gauge-s">{plan.nCounted ? <>if you win, all-in · {fmtFace(win.premiums)} premiums{win.premiumPct != null ? ` (${win.premiumPct}%)` : ''}</> : 'if you win · all-in'}</span>
+            <span className="ck-gauge-s">{plan.nCounted ? (win.premiums >= 1 ? <>if you win, all-in · {fmtFace(win.premiums)} premiums{win.premiumPct != null ? ` (${win.premiumPct}%)` : ''}</> : <>if you win, all-in · no buyer&rsquo;s premium at these houses</>) : 'if you win · all-in'}</span>
           </div>
           <div className="ck-gauge-cell" role="listitem" title={`Below Market flags in ${marketWords}${buys.banded ? ' inside your band' : ''}, closing within ${BUYS_WINDOW_DAYS} days${tease.length ? ` · comps n ≥ ${TEASE_MIN_N}` : ''}`}>
             <span className="ck-gauge-v">{tease.length ? teaseTotal : buys.candidates}</span>
@@ -379,7 +379,7 @@ export default function BudgetDesk(props: SectionProps) {
                   <span className="ck-budget-win-main">
                     If you win all {win.rows.length} summed {win.rows.length === 1 ? 'lot' : 'lots'} · at hammer → all-in
                     <span className="ck-budget-win-house">
-                      {fmtFace(win.premiums)} in buyer&rsquo;s premiums{win.premiumPct != null ? ` (${win.premiumPct}% of hammer)` : ''} · each house&rsquo;s schedule on its sale date
+                      {win.premiums >= 1 ? <>{fmtFace(win.premiums)} in buyer&rsquo;s premiums{win.premiumPct != null ? ` (${win.premiumPct}% of hammer)` : ''}</> : <>no buyer&rsquo;s premium on these lots</>} · each house&rsquo;s schedule on its sale date
                       {plan.ceiling != null && win.rows.length > 1 ? ' · your ceiling is per night, not per week' : ''}
                     </span>
                   </span>

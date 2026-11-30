@@ -118,7 +118,7 @@ function SubTile({ t, img, market, live }: { t: Tile; img: string | undefined; m
 }
 
 export default function SubIndex() {
-  const { market, allLots, lastCrawl, totalLots } = useRayData();
+  const { market, allLots, lastCrawl, totalLots, loading: bookLoading } = useRayData();
   const { savedIds } = useSavedLots();
   const upcomingCounts = useMemo(() => getUpcomingCounts(allLots), [allLots]);
 
@@ -138,12 +138,16 @@ export default function SubIndex() {
         const rows = drills[m.key];
         const wells = groupDrillsByParent(rows).map(w => {
           const group = properName(w.title);
-          return { group, tiles: w.rows.map<Tile>(r => ({ r, name: rowName(r, group), group })) };
+          // the market's own key as a group ("tcg") is headed by the market's name ("TCG"), never "Tcg"
+          const head = group.toLowerCase() === m.key ? m.label : group;
+          return { group: head, tiles: w.rows.map<Tile>(r => ({ r, name: rowName(r, group), group: head })) };
         });
         const solo = wells.length < 2;
         // the directory's order: the deepest books first, whatever their group
         // (a "By form" / "By material" group is a heading, not a name: it prints only as a heading)
-        const flat = wells.flatMap(w => w.tiles.map(t => ({ ...t, group: solo || t.name === t.group || /^by /i.test(t.group ?? '') ? null : t.group })))
+        // (a group that only repeats the market's own name, "Tcg" under TCG, says nothing: it is not printed)
+        const echo = (g: string | null) => !!g && (g.toLowerCase() === m.key || g.toLowerCase() === m.label.toLowerCase());
+        const flat = wells.flatMap(w => w.tiles.map(t => ({ ...t, group: solo || t.name === t.group || /^by /i.test(t.group ?? '') || echo(t.group) ? null : t.group })))
           .sort((a, b) => b.r.lots - a.r.lots);
         return { key: m.key as Market, label: m.label, n: rows.length, wells, flat };
       });
@@ -200,11 +204,11 @@ export default function SubIndex() {
   // THE STATE LIVES IN THE ADDRESS: /sub?m=watches&s=live is that market in that
   // order, so Back, a reload and a shared link all show the same page. The
   // opened "Show all" lists and the scroll position come back with Back too.
-  const [query, setQueryState] = useState<{ m: string; s: string | null }>({ m: 'all', s: null });
+  const [query, setQueryState] = useState<{ m: string; s: string | null; q: string }>({ m: 'all', s: null, q: '' });
   useEffect(() => {
     const readUrl = () => {
       const q = new URLSearchParams(window.location.search);
-      setQueryState({ m: q.get('m') || 'all', s: q.get('s') });
+      setQueryState({ m: q.get('m') || 'all', s: q.get('s'), q: q.get('q') || '' });
     };
     readUrl();
     window.addEventListener('popstate', readUrl);
@@ -214,13 +218,13 @@ export default function SubIndex() {
   const sParam = query.s;
   const only: string = sections.some(s => s.key === mParam) ? mParam : 'all';
   const sort: SortKey = SORTS.some(x => x.key === sParam) ? (sParam as SortKey) : 'lots';
-  const setQuery = (k: 'm' | 's', v: string | null) => {
+  const setQuery = (k: 'm' | 's' | 'q', v: string | null) => {
     const q = new URLSearchParams(window.location.search);
     if (v) q.set(k, v); else q.delete(k);
     const qs = q.toString();
     // a filter is not a place: it replaces the entry, so Back leaves the page
     window.history.replaceState(window.history.state, '', qs ? `/sub?${qs}` : '/sub');
-    setQueryState({ m: q.get('m') || 'all', s: q.get('s') });
+    setQueryState({ m: q.get('m') || 'all', s: q.get('s'), q: q.get('q') || '' });
   };
   const setOnly = (m: string) => setQuery('m', m === 'all' ? null : m);
   const [openList, setOpenList] = usePersisted<string[]>('sub:open', []);
@@ -232,6 +236,19 @@ export default function SubIndex() {
     return null; // the book's own order: the deepest first
   }, [sort, liveBy]);
   const shown = only === 'all' ? sections : sections.filter(s => s.key === only);
+  // THE SEARCH: a name typed narrows the directory to the sub-markets (and the
+  // makers / kinds) that carry every word of it, inside the chosen market
+  const needle = query.q.trim().toLowerCase();
+  const found = useMemo(() => {
+    if (!needle) return null;
+    const words = needle.split(/\s+/);
+    const out: { t: Tile; market: Market }[] = [];
+    for (const sec of shown) for (const w of sec.wells) for (const t of w.tiles) {
+      const hay = `${t.r.label} ${t.name} ${t.group ?? ''} ${sec.label}`.toLowerCase();
+      if (words.every(x => hay.includes(x))) out.push({ t: { ...t, group: t.name === t.group || /^by /i.test(t.group ?? '') || (t.group ?? '').toLowerCase() === sec.label.toLowerCase() ? (only === 'all' ? sec.label : null) : t.group }, market: sec.key });
+    }
+    return order ? out.sort((a, b) => order(a.t, b.t)) : out.sort((a, b) => b.t.r.lots - a.t.r.lots);
+  }, [needle, shown, order, only]);
   const liveTotal = useMemo(() => { let n = 0; liveBy.forEach(v => { n += v; }); return n; }, [liveBy]);
 
   const nav = <ArtistNav activeSlug="analytics" savedCount={savedIds.length} upcomingCounts={upcomingCounts} lastCrawl={lastCrawl ? formatDate(lastCrawl) : undefined} />;
@@ -257,6 +274,14 @@ export default function SubIndex() {
           </details>
         </header>
 
+        {sections.length > 0 && (
+          <div className="sbx-find" role="search">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="m10.6 10.6 3.2 3.2" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
+            <input type="search" value={query.q} onChange={e => setQuery('q', e.target.value || null)}
+              placeholder="Find a sub-market" aria-label="Find a sub-market by name" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search" />
+            {query.q ? <button type="button" className="sbx-find-x" aria-label="Clear the search" onClick={() => setQuery('q', null)}>Clear</button> : null}
+          </div>
+        )}
         {sections.length > 1 && (
           <div className="sbx-switch" role="group" aria-label="Which market">
             <button type="button" className="lx-chip" aria-pressed={only === 'all'} onClick={() => setOnly('all')}>
@@ -279,12 +304,43 @@ export default function SubIndex() {
           </div>
         )}
 
-        {market === null ? (
+        {market === null && !bookLoading ? (
+          <div className="sbx-none-found sbx-fail" role="alert">
+            <h2 className="lx-h3 sbx-h2">The sub-market book didn&rsquo;t load</h2>
+            <p>The directory reads one file, and it did not arrive. Check your connection and try again.</p>
+            <div className="sbx-links">
+              <button type="button" className="lx-pill lx-pill--ink" onClick={() => window.location.reload()}>Try again</button>
+            </div>
+          </div>
+        ) : market === null ? (
           <div className="sbx-grid sbx-skel" aria-busy="true" aria-label="Loading the sub-market book">
             {Array.from({ length: 8 }, (_, i) => <span key={i} className="sbx-tile"><span className="sbx-plate" /><span className="sbx-skel-l" /><span className="sbx-skel-l" /></span>)}
           </div>
         ) : sections.length === 0 ? (
           <p className="sbx-empty">No tracked sub-markets in this book yet.</p>
+        ) : found ? (
+          <section className="sbx-sec" aria-label="Search results" aria-live="polite">
+            {found.length > 0 ? (
+              <>
+                <div className="sbx-sec-head">
+                  <h2 className="lx-h3 sbx-h2">{found.length === 1 ? '1 match' : `${found.length} matches`}</h2>
+                  <span className="sbx-sec-w">{only === 'all' ? 'in every market' : `in ${shown[0]?.label ?? ''}`}</span>
+                </div>
+                <div className="sbx-grid">
+                  {found.map(f => <SubTile key={f.t.r.slug} t={f.t} img={photos.get(f.t.r.slug)} market={f.market} live={liveBy.get(f.t.r.slug) || 0} />)}
+                </div>
+              </>
+            ) : (
+              <div className="sbx-none-found">
+                <h2 className="lx-h3 sbx-h2">No sub-market matches &ldquo;{query.q.trim()}&rdquo;</h2>
+                <p>{only === 'all' ? 'Try a maker, a model family, a sport or a kind: Rolex, Daytona, baseball, ceramics.' : `Nothing in ${shown[0]?.label ?? 'this market'} carries that name.`}</p>
+                <div className="sbx-links">
+                  <button type="button" className="lx-pill lx-pill--ink" onClick={() => setQuery('q', null)}>Clear the search</button>
+                  {only !== 'all' ? <button type="button" className="lx-pill" onClick={() => setOnly('all')}>Search every market</button> : null}
+                </div>
+              </div>
+            )}
+          </section>
         ) : shown.map(sec => {
           const one = only !== 'all';
           const open = one || openSecs.has(sec.key);

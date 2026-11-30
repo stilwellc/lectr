@@ -31,7 +31,7 @@ import QuickStart from '../../../components/QuickStart';
 import { usePricePref, priceText } from '../../../lib/interests';
 import DecisionLine from '../../../components/DecisionLine';
 import { useLogPicks } from '../../../lib/pick-log';
-import { craftTitle } from '../../../utils';
+import { craftTitle } from '../title';
 import { RoomHead } from '../../head';
 import { useGridCols, PickSkeleton } from '../../grid';
 import PickMenu from '../../pickmenu';

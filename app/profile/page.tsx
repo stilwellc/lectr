@@ -5,7 +5,7 @@ import { retryFullLoad } from '../hooks/useRayData';
 import ArtistNav from '../components/ArtistNav';
 import { Colophon } from '../components/Terminal';
 import CountUp from '../components/CountUp';
-import RayEntrance, { RayLoading } from '../components/RayEntrance';
+import RayEntrance from '../components/RayEntrance';
 import ComparableModal from '../components/ComparableModal';
 import { formatDate } from '../utils';
 import { fmtFace } from '../lib/lot-face';
@@ -15,6 +15,7 @@ import { SectionBar, type BarItem } from './desk/sectionbar';
 import { DailyNudge } from './desk/nudge';
 import { noteScroll, snapFor } from './desk/restore';
 import { KeysChip } from './desk/keyshelp';
+import { readText } from './desk/words';
 import { useStalled } from './stall';
 import { DeskProvider, useDeskState, useDeskInternals, useDesk, type DeskState } from './desk/provider';
 import Link from 'next/link';
@@ -147,7 +148,7 @@ function DeskMasthead() {
   const initial = (i.givenName || auth.user?.email || 'A').trim().charAt(0).toUpperCase();
   const top = (
     <div className="dh-hello-top">
-      <span className="dh-date">{dateLine}{lastCrawl ? <span className="dh-date-read"> · book read {formatDate(lastCrawl)}</span> : null}</span>
+      <span className="dh-date">{dateLine}{lastCrawl ? <span className="dh-date-read" title={`The live book was last read ${new Date(lastCrawl).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`}> · book read {readText(lastCrawl, desk.now)}</span> : null}</span>
       {signedIn && (
         <a href="#account" className="dh-avatar" aria-label="Account and settings" title="Account and settings"
           onClick={e => { e.preventDefault(); jump('account'); }}>{initial}</a>
@@ -397,7 +398,11 @@ function DeskBody() {
     // its group already has a card in this grid (Record with your calls on it): one card a group, never two
     if (visited.includes(s.tab) && roomsOf(s.tab).length > 0) continue;
     const Mark = s.mark;
-    const tap = s.fill!.tap;
+    // a desk with results waiting already holds what fills the collection: the
+    // card's tap is the result to mark, not "go watch a lot closing tonight"
+    const tap = (s.id === 'collection' || s.id === 'portfolio') && i.unclaimedWins > 0
+      ? { label: i.unclaimedWins === 1 ? 'Mark your result' : `Mark one of ${i.unclaimedWins} results`, href: '#settled' }
+      : s.fill!.tap;
     cards.push(
       <div key={`fill-${s.id}`} className="dh-room" data-unfilled="" id={`becomes-${s.id}`} title={sentence(s.fill!.text)}>
         <div className="dh-room-btn">
@@ -455,7 +460,12 @@ function DeskBody() {
 /** the chrome's height: the nav and the section bar's own height (its element,
  *  not --dt-h: that is 0 for a frame after a remount, before the bar's observer
  *  fires, and the snapshot and the landing must measure against one line) */
-const chromeHeight = () => (document.querySelector<HTMLElement>('.ray-artist-nav')?.offsetHeight ?? 64) + (document.querySelector<HTMLElement>('.dk-sbar')?.offsetHeight ?? 0);
+const chromeHeight = () => {
+  // the nav's share is where it ends on screen: 0 while a phone has it slid away (html[data-lx-nav=hidden])
+  const nav = document.querySelector<HTMLElement>('.ray-artist-nav');
+  const navH = !nav ? 64 : document.documentElement.dataset.lxNav === 'hidden' ? 0 : nav.offsetHeight;
+  return navH + (document.querySelector<HTMLElement>('.dk-sbar')?.offsetHeight ?? 0);
+};
 /** the element with an id under the chrome's bottom edge, and how far its top sits under it */
 function anchorUnderChrome(): { id: string; dy: number } | null {
   const line = chromeHeight() + 8;
@@ -500,6 +510,54 @@ function useReturn(ready: boolean): void {
   }, [ready]);
 }
 
+/** THE DESK'S OWN LOADER: the page's real containers (the hello, the agenda
+ *  card, the two figures, the 14-day ribbon) with quiet bars where the words
+ *  will be — so the desk lands in the seats it loaded in, at every width (the
+ *  site's generic loader drew a banner and four columns that the desk then
+ *  replaced with a different page). */
+function DeskSkeleton() {
+  const bar = (w: number | string, h: number, mt = 0) => <i className="ray-sk dkp-sk" style={{ width: w, height: h, marginTop: mt }} />;
+  return (
+    <div className="dt-head" role="status" aria-busy="true" aria-label="Loading your desk">
+      <section className="rail ck-desk dh-desk" aria-hidden>
+        <header className="dh-hello">
+          <div className="dh-hello-top">{bar(190, 12)}</div>
+          {bar('min(240px, 62%)', 30)}
+          {bar('min(330px, 88%)', 14, 6)}
+        </header>
+        <div className="ck-cockpit dh">
+          <div className="dh-today" data-lead="agenda" data-n="4">
+            <div className="ag">
+              <div className="ag-top">{bar(64, 15)}{bar(120, 12)}</div>
+              <div className="ag-group">
+                <div className="ag-head">{bar(110, 13)}</div>
+                <div className="ag-list">
+                  {[0, 1, 2].map(k => (
+                    <div key={k} className="ag-row">
+                      <span className="ag-photo"><i className="ray-sk dkp-sk" style={{ width: 52, height: 52, borderRadius: 10 }} /></span>
+                      <div className="ag-main">{bar(k === 1 ? '64%' : '82%', 15)}{bar('48%', 12, 4)}</div>
+                      <div className="ag-right">{bar(54, 14)}{bar(34, 12, 4)}</div>
+                      <div className="ag-acts">{bar(104, 36)}{bar(88, 36)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="dh-tiles">
+              {[0, 1].map(k => <div key={k} className="dh-card dh-tile">{bar(70, 12)}{bar(56, 26, 6)}{bar('80%', 12, 8)}</div>)}
+            </div>
+          </div>
+          <div className="dh-week">
+            <div className="dh-row-head">{bar(110, 15)}{bar(76, 12)}</div>
+            <div className="dh-days">{Array.from({ length: 14 }, (_, k) => <i key={k} className="ray-sk dkp-sk dkp-sk-day" />)}</div>
+            <div className="dh-daylist">{[0, 1].map(k => <div key={k} className="dh-cell"><i className="ray-sk dkp-sk" style={{ width: 48, height: 48, borderRadius: 10 }} /><span className="dh-cell-main">{bar('70%', 14)}{bar('46%', 12, 4)}</span>{bar(48, 12)}</div>)}</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function Shell({ state }: { state: DeskState }) {
   const { i } = state;
   const { auth, loading, fullLoaded, fullError, fromCache, savedIds, orphanIds, signedOutView, landReady, pageLoading, lastCrawl, upcomingCounts, badgeCount } = i;
@@ -533,7 +591,7 @@ function Shell({ state }: { state: DeskState }) {
       {signedOutView ? (
         <RayEntrance animate><DeskBody /></RayEntrance>
       ) : loading || !auth.authReady || !auth.savedReady ? (
-        (slowNote ?? <RayLoading />)
+        (slowNote ?? <DeskSkeleton />)
       ) : savedLotsN === 0 && !fullLoaded && fullError ? (
         <RayEntrance animate={false}>
           <section className="rail" style={{ paddingBlock: 48, textAlign: 'center' }}>
@@ -547,7 +605,7 @@ function Shell({ state }: { state: DeskState }) {
         savedIds.length === 0 ? (
           <RayEntrance animate={!fromCache}><DeskBody /></RayEntrance>
         ) : (
-          (slowNote ?? <RayLoading />)
+          (slowNote ?? <DeskSkeleton />)
         )
       ) : savedLotsN === 0 && orphanIds.length === 0 ? (
         <RayEntrance animate={!fromCache}><DeskBody /></RayEntrance>

@@ -1,9 +1,10 @@
 'use client';
 
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import SubPage from './SubPage';
 import SubIndex from './SubIndex';
+import { useRayData } from '../hooks/useRayData';
 
 /**
  * LEGACY query shell — /sub?id=<group>:<part> now lives at /sub/<group>/<part>
@@ -22,13 +23,21 @@ function SubFromQuery() {
   // every real drill slug is [a-z0-9-]+:[a-z0-9-]+ — only that shape maps to
   // an emitted static page, so only that shape redirects
   const m = /^([a-z0-9-]+):([a-z0-9-]+)$/.exec(id);
-  const target = m ? `/sub/${m[1]}/${m[2]}` : null;
+  // only a slug the book tracks has a static page: an unknown one would land
+  // on the site 404, so it stays here on the page's own designed dead end
+  // (the sentence, a search for what was meant, every sub-market)
+  const { market } = useRayData();
+  const known = useMemo(() => {
+    if (!id.includes(':') || !market?.drills) return null; // not known yet
+    return Object.values(market.drills).some(rows => rows.some(r => r.slug === id));
+  }, [market, id]);
+  const target = m && known ? `/sub/${m[1]}/${m[2]}` : null;
 
   useEffect(() => {
     if (target) router.replace(target);
   }, [target, router]);
 
-  if (target) {
+  if (target || (m && known === null && market === null)) {
     // redirect in flight — hold the rail-padded placeholder, never a flash
     // of the dossier that is about to be replaced
     return <div className="rail" aria-busy="true" style={{ paddingTop: 28, paddingBottom: 40, minHeight: '60vh' }} />;

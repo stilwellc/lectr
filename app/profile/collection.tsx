@@ -28,7 +28,7 @@ import { CollectionMark } from '../components/marks';
 import { RoomHead } from './head';
 import { withTimeout, READ_DEADLINE_MS } from './stall';
 import { DeskRow, priceFigureOf, rowWhoOf } from './desk/row';
-import { craftTitle } from '../utils';
+import { craftTitle } from './desk/title';
 
 const KIND_LABEL: Record<PickKind, string> = { upgrade: 'Upgrades', set: 'Sets', series: 'Series', maker: 'More by' };
 /** a row's tag: the kind of tie, singular */

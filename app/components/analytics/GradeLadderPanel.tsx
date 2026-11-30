@@ -13,7 +13,7 @@
  */
 import React from 'react';
 import type { MarketData } from '../../hooks/useRayData';
-import { FigHead } from './parts';
+import { FigHead, How } from './parts';
 
 const BAR_MAX = 72; // px — tallest bar (log scale)
 const BAR_MIN = 5;  // px — floor so the smallest rung still registers
@@ -33,7 +33,7 @@ const CSS = `
 .ray-gl-old{font-size:11px;color:var(--color-text-muted);margin-top:2px;white-space:nowrap}
 .ray-gl-old s{text-decoration-color:color-mix(in srgb,currentColor 60%,transparent)}
 .ray-gl-pairs{font-size:11px;color:var(--color-text-muted);font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap}
-@media (max-width:520px){.ray-gl-strip{column-gap:6px}.ray-gl-mult{font-size:14px}.ray-gl-bar{width:10px}}
+@media (max-width:520px){.ray-gl-strip{column-gap:4px}.ray-gl-mult{font-size:13px;letter-spacing:-0.3px}.ray-gl-mult .x{font-size:10px}.ray-gl-bar{width:10px}.ray-gl-old,.ray-gl-pairs{white-space:normal;line-height:1.25}.ray-gl-rung .w{display:none}}
 `;
 
 export default function GradeLadderPanel({ marketData }: { marketData: MarketData | null }) {
@@ -56,9 +56,7 @@ export default function GradeLadderPanel({ marketData }: { marketData: MarketDat
     <figure className="ray-gl lx-figure">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <FigHead title="The grade curve, measured">
-        What one grade is worth against another for the same card: the price multiple at each grade, with grade {ladder.base} as 1.00
-        {ladder.pairs != null && ladder.groups != null ? <>, measured on {ladder.pairs.toLocaleString()} pairs of sales across {ladder.groups.toLocaleString()} cards</> : null}.
-        Bar heights are on a log scale; each bar carries its own figure.
+        What one grade is worth against another for the same card: the price multiple at each grade, with grade {ladder.base} as 1.00.
       </FigHead>
       <div className="ray-gl-strip" style={{ gridTemplateColumns: `repeat(${rungs.length}, 1fr)` }}>
         {rungs.map(r => (
@@ -70,16 +68,20 @@ export default function GradeLadderPanel({ marketData }: { marketData: MarketDat
               {r.grade === ladder.base
                 ? 'base'
                 : r.fitted
-                  ? <>was <s>{r.old}×</s></>
+                  ? <><span className="w">was </span><s>{r.old}×</s></>
                   : `held at ${r.old}×`}
             </span>
-            <span className="ray-gl-pairs">{r.pairs.toLocaleString()} pairs</span>
+            <span className="ray-gl-pairs">{r.pairs.toLocaleString()}<span className="w"> pairs</span></span>
           </div>
         ))}
       </div>
-      <p className="lx-figure-cap">
-        Within-card paired log-ratios, base grade {ladder.base} = 1.00{pairsLabel} · replaced the hand-set constants (holdout &minus;6.4% median error).
-      </p>
+      <How>
+        <p>
+          Within-card paired log-ratios, base grade {ladder.base} = 1.00{pairsLabel}. Bar heights are on a log scale; each bar
+          carries its own figure. Under each grade: the hand-set constant it replaced (struck through) and the pairs of sales
+          behind it. The fitted ladder replaced those constants (holdout &minus;6.4% median error).
+        </p>
+      </How>
     </figure>
   );
 }

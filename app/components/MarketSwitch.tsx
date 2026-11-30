@@ -51,6 +51,19 @@ function fmtCount(n: number): string {
   return n.toLocaleString('en-US');
 }
 
+/* THE COUNTS' WIDTHS, REMEMBERED — while the live book loads each count holds
+   its place with a bar; the bar is as wide as the count was last time on this
+   device, so the strip does not re-space itself when the numbers land. Only
+   the character widths are kept (never a number that could be shown stale). */
+const READ_WIDTHS_KEY = 'lectr:rail-read-widths:v1';
+type ReadWidths = Partial<Record<Market, number>>;
+function readWidths(): ReadWidths | null {
+  try {
+    const o = JSON.parse(window.localStorage.getItem(READ_WIDTHS_KEY) || 'null') as ReadWidths | null;
+    return o && typeof o === 'object' ? o : null;
+  } catch { return null; }
+}
+
 /* The rail's base rules live in globals.css (.ray-rail …); these sit on top of
    them and travel with the component, so every page that mounts the switch
    gets the same strip. Selectors carry `.lx-rail[role][data-variant]` so they
@@ -58,14 +71,16 @@ function fmtCount(n: number): string {
 const R = '.ray-rail.lx-rail[role][data-variant]';
 const RAIL_CSS = `
 ${R} {
-  display: flex; flex-wrap: nowrap; gap: 0 26px; width: auto; min-width: 0;
-  border: 0; border-bottom: 1px solid var(--lx-line); border-radius: 0; background: none; box-shadow: none;
+  display: flex; flex-wrap: nowrap; gap: 0 12px; width: auto; min-width: 0; margin-inline: -7px;
+  border: 0; border-radius: 0; box-shadow: none;
+  /* the hairline, drawn inside the 7px the cells overhang for their focus ring */
+  background: linear-gradient(var(--lx-line), var(--lx-line)) 7px 100% / calc(100% - 14px) 1px no-repeat;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-mask-image: none; mask-image: none;
 }
 ${R}::-webkit-scrollbar { display: none; }
 ${R} .ray-rail-cell, ${R} .ray-rail-anchor {
   position: relative; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 7px;
-  min-width: 0; height: 46px; padding: 0 1px; border: 0; background: none; box-shadow: none; filter: none;
+  min-width: 0; height: 46px; padding: 0 7px; border: 0; background: none; box-shadow: none; filter: none;
 }
 ${R} .ray-rail-top { flex-direction: row; align-items: center; gap: 8px; color: var(--lx-ink-3); }
 ${R} .ray-rail-top svg { width: 15px; height: 15px; }
@@ -75,21 +90,41 @@ ${R} .ray-rail-read { margin: 0; font-size: 0; letter-spacing: 0; color: var(--l
 ${R} .ray-rail-read b { font-family: var(--font-mono), monospace; font-size: 12px; font-weight: 400; color: var(--lx-ink-3); }
 ${R} .ray-rail-cell:hover { background: none; }
 ${R} .ray-rail-cell:hover .ray-rail-name, ${R} .ray-rail-cell:hover .ray-rail-top { color: var(--lx-ink); }
-${R} .ray-rail-cell::before { inset: auto 0 0 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--lx-ink); }
+${R} .ray-rail-cell::before { inset: auto 7px 0 7px; height: 2px; border-radius: 2px 2px 0 0; background: var(--lx-ink); }
 ${R} .ray-rail-cell[data-active=true] { background: none; box-shadow: none; }
 ${R} .ray-rail-cell[data-active=true] .ray-rail-name { color: var(--lx-ink); font-weight: 500; }
 ${R} .ray-rail-cell[data-active=true] .ray-rail-top { color: var(--lx-ink); }
 ${R} .ray-rail-cell[data-active=true] .ray-rail-read b { color: var(--lx-ink-2); }
 ${R} .ray-rail-cell:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: -2px; border-radius: 6px; }
+${R} .ray-rail-cell { cursor: pointer; transition: color .18s ease; }
+${R} .ray-rail-cell:active { filter: none; }
+${R} .ray-rail-cell:active .ray-rail-name, ${R} .ray-rail-cell:active .ray-rail-top { color: var(--lx-ink); }
+${R} .ray-rail-cell[data-active=true] { cursor: default; }
+${R} .ray-rail-name { white-space: nowrap; }
+${R} .ray-rail-read b { font-variant-numeric: tabular-nums; }
+/* a count not known yet: a bar its own width, never a dash */
+${R} .ray-rail-read .ray-rail-hold {
+  display: inline-block; height: 8px; border-radius: 4px; vertical-align: middle;
+  background: color-mix(in srgb, var(--lx-ink) 10%, transparent);
+}
+${R}[data-lit] .ray-rail-cell[data-active=true] { box-shadow: none; }
 @media (min-width: 900px) and (max-width: 1180px) {
-  ${R} { gap: 0 20px; }
+  ${R} { gap: 0 6px; }
   ${R} .ray-rail-top svg { display: none; }
+}
+/* the narrow desk: eight names and eight counts do not fit on one line, and a
+   control never scrolls sideways — the strip spreads edge to edge and only the
+   chosen market keeps its count */
+@media (min-width: 900px) and (max-width: 1099px) {
+  ${R} { gap: 0; justify-content: space-between; overflow: visible; }
+  ${R} .ray-rail-name { font-size: 14px; }
+  ${R} .ray-rail-cell:not([data-active=true]) .ray-rail-read { display: none; }
 }
 @media (max-width: 899px) {
   /* the phone: eight equal cells, four to a row, nothing off screen */
   ${R} {
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-    width: 100%; margin-inline: 0; padding: 2px 0; border-bottom: 0; overflow: visible;
+    width: 100%; margin-inline: 0; padding: 2px 0; box-shadow: none; background: none; overflow: visible;
   }
   ${R} .ray-rail-cell, ${R} .ray-rail-anchor {
     width: auto; min-width: 0; height: 40px; min-height: 40px; padding: 0 4px; justify-content: center;
@@ -108,7 +143,25 @@ ${R} .ray-rail-cell:focus-visible { outline: 2px solid var(--lx-ink); outline-of
   ${R} .ray-rail-read { display: none; }
   ${R} .ray-rail-cell[data-active=true] { background: var(--lx-ink); border-color: var(--lx-ink); }
   ${R} .ray-rail-cell[data-active=true] .ray-rail-name { color: var(--lx-ground); font-weight: 500; }
+  ${R} .ray-rail-cell:active .ray-rail-name { color: var(--lx-ink); }
+  ${R} .ray-rail-cell[data-active=true]:active .ray-rail-name { color: var(--lx-ground); }
   ${R} .ray-rail-cell:focus-visible { outline-offset: 2px; border-radius: 999px; }
+}
+@media (hover: hover) and (max-width: 899px) {
+  ${R} .ray-rail-cell:not([data-active=true]):hover { background: color-mix(in srgb, var(--lx-ink) 5%, var(--lx-raised)); border-color: var(--color-border-mid, var(--lx-line)); }
+}
+/* a tablet: all eight on one line */
+@media (min-width: 600px) and (max-width: 899px) {
+  ${R} { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+/* the small phone */
+@media (max-width: 374px) {
+  ${R} { gap: 5px; }
+  ${R} .ray-rail-name { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ${R} .ray-rail-cell, ${R} .ray-rail-anchor { transition: none; }
+  ${R} .ray-rail-cell:active { transform: none; }
 }
 `;
 
@@ -173,6 +226,17 @@ export default function MarketSwitch({
 
   const door = !compact;
 
+  // the bar a pending count holds its place with is as wide as the count was
+  // last time (read after mount, so the server's markup stands)
+  const [widths, setWidths] = useState<ReadWidths | null>(null);
+  useEffect(() => { if (door) setWidths(readWidths()); }, [door]);
+  useEffect(() => {
+    if (!door || readsPending || !reads) return;
+    const w: ReadWidths = {};
+    for (const m of MARKETS) { const n = reads[m.key]; if (typeof n === 'number') w[m.key] = fmtCount(n).length; }
+    try { window.localStorage.setItem(READ_WIDTHS_KEY, JSON.stringify(w)); } catch { /* private mode */ }
+  }, [door, readsPending, reads]);
+
   /** the cell's micro-read — one grammar for all eight: "N live" */
   const readOf = (key: Market): number | '—' | null => {
     if (!door) return null;
@@ -213,9 +277,13 @@ export default function MarketSwitch({
                 <span className="ray-rail-name-short">{m.short}</span>
               </span>
             </span>
-            {readCount != null && (
+            {readCount === '—' ? (
+              <span className="ray-rail-read" aria-hidden>
+                <b className="ray-rail-hold" style={{ width: `${widths?.[m.key] ?? (m.key === 'all' ? 5 : 3)}ch` }} />
+              </span>
+            ) : readCount != null && (
               <span className="ray-rail-read">
-                <b>{readCount === '—' ? '—' : fmtCount(readCount)}</b> live
+                <b>{fmtCount(readCount)}</b> {readCount === 1 ? 'lot live' : 'lots live'}
               </span>
             )}
           </button>

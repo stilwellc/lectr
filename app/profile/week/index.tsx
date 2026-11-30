@@ -45,7 +45,8 @@ import { displayMakerOf } from '../../lib/maker-subjects';
 import { safeHref } from '../../lib/safe-href';
 import { houseTzOf } from '../../lib/house-tz';
 import { storageGet, storageSet } from '../../lib/safe-storage';
-import { craftTitle, formatPrice } from '../../utils';
+import { formatPrice } from '../../utils';
+import { craftTitle } from '../desk/title';
 import {
   planWeek, viewOf, pickDefault, weekLeadOf, ownedWords, PICKS_KEY, WEEK_PICKS_EVENT, dayWords, offsetWord, localClock, houseClock, countdownText, velocityText, bidsText,
   CLOSING_NOW_MS, NAME_ROWS_OPEN, WATCH_ROWS_OPEN, PICK_ROWS_OPEN, WEEK_DAYS, cityOf, type WeekPlan, type WeekRow, type WeekDay,
@@ -223,9 +224,7 @@ function DayCol({ d, now, titleById, open, onMore, onShowPicks }: { d: WeekDay; 
             {d.yours > 0 && d.names > 0 && <span> · +{d.names} names</span>}
             {d.conflicts > 0 && <span className="ck-week-dayconf"> · {d.conflicts} {d.conflicts === 1 ? 'overlap' : 'overlaps'}</span>}
           </div>
-        ) : d.hidden > 0
-          ? <div className="ck-week-daysum" data-quiet>{d.hidden} {d.hidden === 1 ? 'pick' : 'picks'} · hidden</div>
-          : <div className="ck-week-daysum" data-quiet>—</div>}
+        ) : null /* an empty day says so once, in the line under the head (it printed "4 picks · hidden" here and again below, and a bare dash on a day with nothing) */}
         {yours.length > 0 && (
           <button type="button" className="ck-week-act ck-week-daycal" onClick={() => downloadIcs(yours, now, `week ${d.day}`)}
             aria-label={`Add your ${yours.length === 1 ? 'close' : `${yours.length} closes`} on ${w.wd} ${w.md} to your calendar (.ics)`}

@@ -15,7 +15,8 @@ import Link from 'next/link';
 import HeroChart from '../../../preview/terminal/HeroChart';
 import Flick from '../../../components/Flick';
 import { CollectionMark } from '../../../components/marks';
-import { closeDayOf, formatDate, craftTitle, fmtSignedPct } from '../../../utils';
+import { closeDayOf, fmtSignedPct } from '../../../utils';
+import { craftTitle } from '../title';
 import { fmtFace } from '../../../lib/lot-face';
 import { closeDays, hammerWord } from '../derive';
 import { makerLineOf, labelLineOf, drillLabelOf } from '../../../lib/lot-labels';
@@ -24,6 +25,7 @@ import { useDeskInternals, type DeskInternals } from '../provider';
 import type { SectionProps, SectionMeta, DeskData } from '../types';
 import { Term } from './shared';
 import { DeskRow } from '../row';
+import { dayText } from '../words';
 
 /** Inline cost-basis + note editor for a collection piece. Paid overrides
     the hammer price in every collection figure; the note is private ink on
@@ -113,7 +115,7 @@ export default function CollectionRoom(_p: SectionProps) {
                 bought prices summed back under the word "appraisal"; the count
                 says how many of the pieces it covers */}
             <div className="k">Marked by the engine{collection.appraisedN > 0 ? ` · ${collection.appraisedN} of ${collection.rows.length} ${collection.rows.length === 1 ? 'piece' : 'pieces'}` : ''}</div>
-            <div className="v">{collection.appraisedN > 0 ? fmtFace(collection.totalAppraised) : <span title="none of your pieces has a comp pool yet">—</span>}</div>
+            <div className="v">{collection.appraisedN > 0 ? fmtFace(collection.totalAppraised) : <span title="None of your pieces has a comp pool yet">None yet</span>}</div>
           </div>
           {collection.deltaPct != null && collection.deltaPct !== 0 && collection.appraisedPaidN > 0 && (
             <div>
@@ -181,7 +183,7 @@ export default function CollectionRoom(_p: SectionProps) {
         <div className="dk-list ck-pieces">
           {collection.rows.map(({ lot, paid, paidIsOverride, note, savedId, appraised, basis, deltaPct, drill, drillSlug }) => (
             <DeskRow key={lot.id} lot={lot}
-              sub={[makerLineOf(lot).name, labelLineOf(lot), lot.auctionHouse, closeDayOf(lot) ? formatDate(closeDayOf(lot)) : ''].filter(Boolean).join(' · ')}
+              sub={[makerLineOf(lot).name, labelLineOf(lot), lot.auctionHouse, closeDayOf(lot) ? dayText(closeDayOf(lot)) : ''].filter(Boolean).join(' · ')}
               meta={<>
                 <span className="dk-meta-fact" title={paidIsOverride ? 'Your recorded cost basis' : 'Realized price — set what you paid to override'}>
                   bought <b>{paid != null ? fmtFace(paid) : '—'}</b>{paidIsOverride ? ' · your basis' : ''}

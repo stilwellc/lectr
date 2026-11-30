@@ -252,7 +252,8 @@ interface TileFace {
 function Tile({ label, face, children }: { label: string; face: TileFace; children?: ReactNode }) {
   return (
     <>
-      <span className={styles.mkName}>{label}</span>
+      {/* the separator binds to the word before it: a second line never opens on a dot */}
+      <span className={styles.mkName} title={label}>{label.replace(/ · /g, '\u00a0· ')}</span>
       <span className={styles.mkMid}>
         <span className={styles.mkFig} data-dir={face.dir}>
           {face.fig}{face.hz && <span className={styles.mkHz}>{face.hz}</span>}
@@ -354,12 +355,15 @@ export function MarketTiles({ market, demandAll, realized, activeKey, play, door
     <LazyMotion features={domAnimation} strict>
       <div className={styles.mkGrid} data-n={n + 1}>
         {activeKey === 'all'
-          ? rows.map((r, i) => (
-            <button key={r.key} type="button" className={styles.mkTile} onClick={() => { setMarket(r.key); window.scrollTo({ top: 0 }); }}
-              aria-label={`${r.label}: open the ${r.label} page`}>
-              <Tile label={r.label} face={marketFace(r, play, i)} />
-            </button>
-          ))
+          ? rows.map((r, i) => {
+            const face = marketFace(r, play, i);
+            return (
+              <button key={r.key} type="button" className={styles.mkTile} onClick={() => { setMarket(r.key); window.scrollTo({ top: 0 }); }}
+                aria-label={`${r.label}: ${face.fig}${face.hz ? ` over ${face.hz}` : ''}, ${face.cap}. Open ${r.label}.`}>
+                <Tile label={r.label} face={face} />
+              </button>
+            );
+          })
           : subs.map((r, i) => (
             <Link key={r.slug} href={subHref(r)} className={styles.mkTile}>
               <Tile label={r.label} face={subFace(r, play, i)} />

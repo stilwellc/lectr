@@ -27,7 +27,7 @@ function CategoryTooltip({ active, payload }: { active?: boolean; payload?: Arra
         {d.category}
       </div>
       <div style={{ fontSize: 13.5, color: 'var(--color-fg)', fontWeight: 500, marginBottom: 1 }}>
-        Sales Value: {formatPrice(d.revenue)}
+        Sales value: {formatPrice(d.revenue)}
       </div>
       <div style={{ fontSize: 13.5, color: 'var(--color-text-muted)', marginBottom: 1 }}>
         {d.soldCount.toLocaleString()} sold of {d.count.toLocaleString()} total

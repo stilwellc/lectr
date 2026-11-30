@@ -3,13 +3,29 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Flick from '../Flick';
-import PlateImg from '../PlateImg';
+import NoteThumb from './NoteThumb';
+import { cutWords } from './text';
 import type { Post } from '../../blog/posts';
 
 function fmtShort(date: string): string {
   return new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 const hrefOf = (p: Post) => p.href ?? `/blog/${p.slug}`;
+
+/** the dek's opening sentence, whole — what the feature card prints */
+function firstSentence(dek: string): string {
+  const m = dek.match(/^(.+?[.!?])\s+(?=[A-Z0-9“"])/);
+  return m ? m[1] : dek;
+}
+/** a cell's one-glance line: the opening sentence if it is short, else the
+ *  dek cut at a whole word with an ellipsis (never mid-word; the note itself
+ *  prints the dek in full). A cell prints it twice, cut for a desk's measure
+ *  and for a phone's; the stylesheet shows one. */
+function teaser(dek: string, max: number): string {
+  const first = firstSentence(dek);
+  if (first.length <= max) return first;
+  return cutWords(dek, max);
+}
 
 /** the tile of a note that has no lot photo (a method note): a quiet drawn
  *  index line inside its interval — what those notes are about */
@@ -22,12 +38,14 @@ function MethodMark() {
   );
 }
 
-function Thumb({ p, cls }: { p: Post; cls: string }) {
+/** the photo hangs over the drawn mark: a photo that is blocked or missing
+ *  leaves the mark on a quiet plate, never an empty frame or a broken icon.
+ *  `first` is the feature card's photo — on the first screen, so it loads at once. */
+function Thumb({ p, cls, first }: { p: Post; cls: string; first?: boolean }) {
   return (
     <span className={cls} aria-hidden>
-      {!p.image && <MethodMark />}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {p.image && <PlateImg src={p.image} alt="" referrerPolicy="no-referrer" loading="lazy" />}
+      <MethodMark />
+      {p.image && <NoteThumb src={p.image} eager={first} />}
     </span>
   );
 }
@@ -66,21 +84,21 @@ export default function NotesShelf({ posts }: { posts: Post[] }) {
 
   return (
     <>
-      <div className="bx-filter" role="radiogroup" aria-label="Market">
+      <div className="bx-filter" role="group" aria-label="Show notes about">
         {markets.map(m => (
-          <button key={m} type="button" role="radio" aria-checked={market === m} className="lx-chip" onClick={() => setMarket(m)}>
-            {m}<i>{count(m)}</i>
+          <button key={m} type="button" aria-pressed={market === m} className="lx-chip" onClick={() => setMarket(m)}>
+            {m} <i aria-label={`${count(m)} ${count(m) === 1 ? 'note' : 'notes'}`}>{count(m)}</i>
           </button>
         ))}
       </div>
 
       {lead && (
         <Link href={hrefOf(lead)} className="bx-lead">
-          <Thumb p={lead} cls={lead.image ? 'bx-lead-img' : 'bx-lead-img bx-lead-img--mark'} />
-          <span className="bx-lead-body">
+          <Thumb p={lead} cls="bx-lead-img" first />
+          <div className="bx-lead-body">
             <span className="bx-meta"><span className="lx-chip">{lead.market}</span><span>Latest · {fmtShort(lead.date)}</span></span>
             <h2 className="bx-lead-t">{lead.title}</h2>
-            <span className="bx-lead-dek">{lead.dek}</span>
+            <span className="bx-lead-dek">{firstSentence(lead.dek)}</span>
             {lead.stats && (
               <span className="bx-lead-stats">
                 {lead.stats.map(([k, v]) => (
@@ -89,19 +107,20 @@ export default function NotesShelf({ posts }: { posts: Post[] }) {
               </span>
             )}
             <span className="lx-pill lx-pill--ink bx-lead-go">Read the note <Flick size={12} style={{ marginLeft: 0 }} /></span>
-          </span>
+          </div>
         </Link>
       )}
 
-      <div className="bx-grid">
+      <div className="bx-grid" aria-live="polite">
         {cells.map(p => (
           <Link key={p.slug} href={hrefOf(p)} className="bx-cell">
             <Thumb p={p} cls="bx-cell-img" />
-            <span className="bx-cell-body">
+            <div className="bx-cell-body">
               <span className="bx-meta"><span className="bx-meta-m">{p.market}</span><span aria-hidden>·</span><span>{fmtShort(p.date)}</span></span>
-              <h3 className="bx-cell-t">{p.title}</h3>
-              <span className="bx-cell-dek">{p.dek}</span>
-            </span>
+              <h2 className="bx-cell-t">{p.title}</h2>
+              <span className="bx-cell-dek bx-dek-l">{teaser(p.dek, 84)}</span>
+              <span className="bx-cell-dek bx-dek-s">{teaser(p.dek, 54)}</span>
+            </div>
           </Link>
         ))}
       </div>

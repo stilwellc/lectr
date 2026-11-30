@@ -1,22 +1,27 @@
 'use client';
 /**
  * CompareTray — up to four entities of ANY kind side by side (makers overhaul
- * P2): a maker beside a player beside a Pokémon. One column each: its own
- * trend (complete quarters, gaps as gaps — never rebased onto a shared axis,
- * the mix artefact that printed "Basquiat +6926%"), the year-over-year read
- * where the n gate passed, live count + flags, the 12-month median with its n
- * and scope, and its three live lots that matter most. The picks ride the URL
- * (cmp=); "See them together" opens the ledger's lots body scoped to them.
+ * P2): a maker beside a player beside a Pokémon. Docked to the bottom edge as
+ * one bar (the picks, then what to do with them); "Side by side" opens ONE
+ * table — a column per pick, a row per fact — so the same figure of every pick
+ * sits on one line at every width. Each pick keeps its own trend (complete
+ * quarters, gaps as gaps — never rebased onto a shared axis, the mix artefact
+ * that printed "Basquiat +6926%"). The picks ride the URL (cmp=).
+ *
+ * The tray measures itself (--mkc-h on <html>): the page reserves exactly that
+ * much room under its last row, and the toast clears it (components/Toast).
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { formatPrice } from '../../utils';
 import { liveBookHref } from '../../lib/lot-browser';
-import { fmtPct, lastQuarterOf, yoyDir, yoyTitle, type Row } from '../../lib/entity/ledger';
+import { fmtPct, fmtUsd, yoyDir, yoyTitle, type Row } from '../../lib/entity/ledger';
 import { Spark, sparkReadable, medianTitle, sparkTitle } from './EntityRow';
 import { LiveLotRow } from './EntityPanel';
 
-export default function CompareTray({ picked, search, onRemove, onClear, onSeeLots }: {
+const NUM_WORD = ['no', 'one', 'two', 'three', 'four'];
+
+export default function CompareTray({ picked, search, onRemove, onClear, onSeeLots, max = 4, picking = false }: {
   /** the picks that resolve, in pick order */
   picked: Row[];
   search: string;
@@ -24,83 +29,157 @@ export default function CompareTray({ picked, search, onRemove, onClear, onSeeLo
   onClear: () => void;
   /** the lots body scoped to these ids */
   onSeeLots: (ids: string[]) => void;
+  /** how many names the tray holds */
+  max?: number;
+  /** a phone's pick mode is on (the rows carry a + each) */
+  picking?: boolean;
 }) {
-  // collapsed by default: the bar + chips keep the ledger's rows visible (an
-  // open tray over two picks covered 514px of a 900px screen — QA D3); the
-  // columns open on request, capped at 40vh
+  // collapsed by default: the bar keeps the ledger's rows visible; the table
+  // opens on request, capped in height
   const [expanded, setExpanded] = useState(false);
+  const open = expanded && picked.length >= 2;
+  const root = useRef<HTMLDivElement | null>(null);
+  const toggle = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const html = document.documentElement;
+    const put = () => html.style.setProperty('--mkc-h', `${Math.round(el.getBoundingClientRect().height)}px`);
+    put();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(put) : null;
+    ro?.observe(el);
+    return () => { ro?.disconnect(); html.style.removeProperty('--mkc-h'); };
+  }, []);
+  // Escape folds the open table and hands focus back to its button
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setExpanded(false);
+      toggle.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   const liveTotal = picked.reduce((n, r) => n + r.live, 0);
+  const left = Math.max(0, max - picked.length);
+  const hint = picked.length === 0 ? `Tap + on up to ${NUM_WORD[max] ?? max} names`
+    : picked.length === 1 ? (picking ? 'Tap + on one more name' : 'Add one more name to compare')
+    : null;
+  const none = (t: string) => <span className="mkc-na">{t}</span>;
   return (
-    <div className="mkc" role="region" aria-label="Compare">
+    <div className="mkc" role="region" aria-label="Compare" ref={root} data-open={open || undefined}>
       <div className="rail mkc-bar">
-        <span className="mkc-title">Compare</span>
-        {picked.map(r => (
-          <span key={r.id} className="mkc-chip">
-            {r.label}
-            <button type="button" onClick={() => onRemove(r.id)} aria-label={`Remove ${r.label} from compare`}>×</button>
-          </span>
-        ))}
-        {picked.length < 2 && <span className="mkc-hint">Pick {2 - picked.length} more — any maker, player, Pokémon or set</span>}
-        <span className="mkc-rule" aria-hidden />
-        {picked.length > 1 && liveTotal > 0 && (
-          <button type="button" className="mkc-btn" onClick={() => onSeeLots(picked.map(r => r.id))}>
-            All {liveTotal.toLocaleString()} live lots
-          </button>
-        )}
-        {picked.length >= 2 && (
-          <button type="button" className="mkc-btn" onClick={() => setExpanded(v => !v)} aria-expanded={expanded}>
-            {expanded ? 'Collapse' : 'Side by side'}
-          </button>
-        )}
-        <button type="button" className="mkc-btn" onClick={onClear}>Clear</button>
+        <span className="mkc-title">Compare <i>{picked.length} of {max}</i></span>
+        <span className="mkc-chips">
+          {picked.map(r => (
+            <span key={r.id} className="mkc-chip">
+              <span className="mkc-chip-t">{r.label}</span>
+              <button type="button" onClick={() => onRemove(r.id)} aria-label={`Remove ${r.label} from compare`}>
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg>
+              </button>
+            </span>
+          ))}
+          {hint && <span className="mkc-hint">{hint}</span>}
+        </span>
+        <span className="mkc-acts">
+          {picked.length >= 2 && (
+            <button type="button" ref={toggle} className="mkc-btn mkc-btn-main" onClick={() => setExpanded(v => !v)} aria-expanded={open}
+              title={left > 0 ? `Room for ${NUM_WORD[left] ?? left} more` : undefined}>
+              {open ? 'Hide' : 'Side by side'}
+            </button>
+          )}
+          {picked.length > 1 && liveTotal > 0 && (
+            <button type="button" className="mkc-btn" onClick={() => onSeeLots(picked.map(r => r.id))}
+              aria-label={`See the ${liveTotal.toLocaleString('en-US')} live lots of these names together`}>
+              {liveTotal.toLocaleString('en-US')} live {liveTotal === 1 ? 'lot' : 'lots'}
+            </button>
+          )}
+          <button type="button" className="mkc-btn" onClick={onClear}>{picked.length ? 'Clear' : 'Done'}</button>
+        </span>
       </div>
-      {/* one pick is a bar and a hint — the columns open with the second,
-          so the tray never covers the rows the reader is still picking from */}
-      {expanded && picked.length >= 2 && (
-        <div className="rail mkc-body" style={{ '--n': Math.max(2, picked.length) } as React.CSSProperties}>
-          {picked.map(r => {
-            const lq = lastQuarterOf(r);
-            return (
-              <div key={r.id} className="mkc-col">
-                <div className="mkc-col-head">
-                  {r.page
-                    ? <Link href={liveBookHref(r.page, search, { land: false })} className="mkc-col-name">{r.label}</Link>
-                    : <span className="mkc-col-name">{r.label}</span>}
-                  {r.tag && <span className="mk-tag">{r.tag}</span>}
-                </div>
-                <div className="mkc-trend">
-                  {r.spark && sparkReadable(r.spark) ? <Spark values={r.spark} w={180} h={40} /> : <span className="mkc-none">No quarterly trend — fewer than six readable quarters in a row</span>}
-                  <span className="mkc-cap">
-                    {r.spark ? (r.bundle.s.sparkBasis === 'matched'
-                      // (r7) a same-items line: its height is scaled to the typical sale, so a
-                      // quarter's dollar figure is not a sale anyone made — the basis is said instead
-                      ? <>12 quarters, each the trailing year · same items, chained</>
-                      : r.bundle.s.sparkBasis === 'median'
-                        ? <>12 quarters, each the trailing year&rsquo;s median{lq ? <> · year to {lq.q.replace('-', ' ')} {formatPrice(lq.v)}</> : null}</>
-                        : <>12 complete quarters{lq ? <> · last {lq.q.replace('-', ' ')} {formatPrice(lq.v)}</> : null}</>) : null}
-                    {r.spark && r.bundle.s.sparkYoyOff != null ? <> · <span title={sparkTitle(r.bundle.s.sparkBasis, r.bundle.s.sparkYoyOff, r.yoy?.basis)}>line {fmtPct(r.bundle.s.sparkYoyOff)} over the year, outside the YoY&rsquo;s interval</span></> : null}
-                    {r.yoy ? <> · YoY <b data-dir={yoyDir(r.yoy)} title={yoyTitle(r.yoy)}>{fmtPct(r.yoy.pct)}</b> <span title={yoyTitle(r.yoy)}>{r.yoy.basis === 'matched' ? `${r.yoy.n.toLocaleString()} matched` : `n ${r.yoy.n.toLocaleString()}`}</span></> : null}
-                  </span>
-                </div>
-                <dl className="mkc-facts">
-                  <div><dt>Live</dt><dd>{r.live > 0 ? r.live.toLocaleString() : '—'}{r.flags > 0 ? <i> · {r.flags} flagged</i> : null}</dd></div>
-                  <div title={medianTitle(r)}>
-                    <dt>Median · 12 mo</dt>
-                    <dd>{r.median ? <>{formatPrice(r.median)}{r.medianN ? <i> · n {r.medianN.toLocaleString()}</i> : null}</> : '—'}</dd>
-                  </div>
-                  {r.medianScope && r.median ? <div><dt>Over</dt><dd><i>{r.medianScope}</i></dd></div> : null}
-                </dl>
-                <div className="mkc-lots">
-                  {r.liveLots.slice(0, 3).map(l => <LiveLotRow key={l.id} l={l} letter={r.label.charAt(0)} kind={r.kind} />)}
-                  {r.live > 3 && (
-                    <button type="button" className="mkx-live-more" onClick={() => onSeeLots([r.id])}>
-                      +{(r.live - 3).toLocaleString()} more live
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+      {open && (
+        <div className="rail mkc-body">
+          <table className="mkc-table" style={{ '--n': picked.length } as React.CSSProperties}>
+            <caption className="sr-only">The picked names, side by side</caption>
+            <thead>
+              <tr>
+                <td />
+                {picked.map(r => (
+                  <th key={r.id} scope="col">
+                    {r.page
+                      ? <Link href={liveBookHref(r.page, search, { land: false })} className="mkc-col-name">{r.label}</Link>
+                      : <span className="mkc-col-name">{r.label}</span>}
+                    {r.tag && <span className="mkc-col-tag">{r.tag}</span>}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="mkc-tr-trend">
+                <th scope="row" title="The last 12 complete quarters, each on its own scale">Trend</th>
+                {picked.map(r => (
+                  <td key={r.id} title={r.spark && sparkReadable(r.spark) ? sparkTitle(r.bundle.s.sparkBasis, r.bundle.s.sparkYoyOff, r.yoy?.basis) : 'Fewer than six readable quarters in a row'}>
+                    {r.spark && sparkReadable(r.spark) ? <Spark values={r.spark} w={132} h={34} /> : none('Too thin to draw')}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row" title="Median sale over the past 12 months">Typical sale</th>
+                {picked.map(r => (
+                  <td key={r.id} title={medianTitle(r)}>
+                    {r.median ? <b>{formatPrice(r.median)}</b> : none('Too few sales')}
+                    {r.median && r.medianN ? <i className="mkc-sub">{r.medianN.toLocaleString('en-US')} sales{r.medianScope ? <span className="mkc-scope"> · {r.medianScope}</span> : null}</i> : null}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row" title="Like for like, printed only where the read is clear enough to stand behind">Year on year</th>
+                {picked.map(r => (
+                  <td key={r.id} title={yoyTitle(r.yoy)}>
+                    {r.yoy ? <span className="mk-trend" data-dir={yoyDir(r.yoy)}>{fmtPct(r.yoy.pct)}</span> : none('No clear read')}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row">Live now</th>
+                {picked.map(r => (
+                  <td key={r.id}>
+                    {r.live > 0 ? <b>{r.live.toLocaleString('en-US')}</b> : none('None')}
+                    {r.flags > 0 ? <i className="mkc-sub mkc-good">{r.flags.toLocaleString('en-US')} flagged</i> : null}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row" title="Sales tracked in the last 12 months">Sold in a year</th>
+                {picked.map(r => <td key={r.id}>{r.sold12 > 0 ? r.sold12.toLocaleString('en-US') : none('None')}</td>)}
+              </tr>
+              <tr>
+                <th scope="row">Record</th>
+                {picked.map(r => <td key={r.id}>{r.record ? fmtUsd(r.record.p) : none('None tracked')}</td>)}
+              </tr>
+              {liveTotal > 0 && (
+                <tr className="mkc-tr-lots">
+                  <th scope="row">Live lots that matter</th>
+                  {picked.map(r => (
+                    <td key={r.id}>
+                      {r.liveLots.length > 0 ? (
+                        <div className="mkc-lots">
+                          {r.liveLots.slice(0, 2).map(l => <LiveLotRow key={l.id} l={l} letter={r.label.charAt(0)} kind={r.kind} />)}
+                          {r.live > 2 && (
+                            <button type="button" className="mkx-live-more" onClick={() => onSeeLots([r.id])}>
+                              See all {r.live.toLocaleString('en-US')}
+                            </button>
+                          )}
+                        </div>
+                      ) : none('None live')}
+                    </td>
+                  ))}
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

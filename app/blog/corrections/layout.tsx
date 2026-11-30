@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import { seoMeta } from '../../lib/seo';
 
 export const metadata: Metadata = seoMeta({
-  title: 'Corrections register — where a published figure was reconciled to the live build',
+  title: 'Corrections register',
   description:
-    'A public, dated log of when lectr’s published editorial figures get reconciled against the current engine. The posts quote real numbers at the time they’re written; the engine keeps moving. When a figure drifts, we log it here in full rather than quietly patch it.',
+    'A public, dated log of every published lectr figure that was reconciled to the live engine: what was printed, what it reads now, and when it changed.',
   path: '/blog/corrections',
+  image: '/og/page/blog.png',
+  imageAlt: 'lectr — notes from the desk',
 });
 
 export default function CorrectionsLayout({ children }: { children: React.ReactNode }) {

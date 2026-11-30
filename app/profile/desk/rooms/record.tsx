@@ -7,12 +7,14 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { RecordMark } from '../../../components/marks';
 import { CellGrid, Cell, ColorCell } from '../../../components/cells';
-import { formatDate, craftTitle, fmtSignedPct } from '../../../utils';
+import { fmtSignedPct } from '../../../utils';
+import { craftTitle } from '../title';
 import { fmtFace } from '../../../lib/lot-face';
 import { RoomHead } from '../../head';
 import { useDeskInternals, type DeskInternals } from '../provider';
 import type { SectionProps, SectionMeta, DeskData } from '../types';
 import { Term } from './shared';
+import { dayText } from '../words';
 
 /** THE RECORD TIMELINE — every judged call in hammer order around the
     estimate line: mint beat it, coral missed it. Height rides a sqrt scale
@@ -35,8 +37,8 @@ export function RecordTimeline({ series }: { series: { id: string; d: string; pc
           const up = x.pct > 0;
           return (
             <button key={x.id} type="button" className="ck-rec-tl-bar" aria-pressed={picked === x.id}
-              aria-label={`${fmtSignedPct(Math.round(x.pct))} vs estimate, ${formatDate(x.d)} — ${craftTitle(x.title)}`}
-              title={`${craftTitle(x.title)} — ${fmtSignedPct(Math.round(x.pct))} vs estimate · ${formatDate(x.d)}`}
+              aria-label={`${fmtSignedPct(Math.round(x.pct))} vs estimate, ${dayText(x.d)} — ${craftTitle(x.title)}`}
+              title={`${craftTitle(x.title)} — ${fmtSignedPct(Math.round(x.pct))} vs estimate · ${dayText(x.d)}`}
               onClick={() => setPicked(p => (p === x.id ? null : x.id))}>
               <i style={{
                 height: h(x.pct),
@@ -49,7 +51,7 @@ export function RecordTimeline({ series }: { series: { id: string; d: string; pc
       </div>
       <span className="ck-rec-tl-cap">
         {sel
-          ? <>{craftTitle(sel.title)} · <b style={{ color: Math.round(sel.pct) > 0 ? 'var(--color-up)' : Math.round(sel.pct) < 0 ? 'var(--color-down-text)' : 'var(--color-fg)' }}>{fmtSignedPct(Math.round(sel.pct))}</b> vs estimate · {formatDate(sel.d)} · <Link href={`/lot?id=${encodeURIComponent(sel.id)}`} className="ck-away-link">Open the lot</Link></>
+          ? <>{craftTitle(sel.title)} · <b style={{ color: Math.round(sel.pct) > 0 ? 'var(--color-up)' : Math.round(sel.pct) < 0 ? 'var(--color-down-text)' : 'var(--color-fg)' }}>{fmtSignedPct(Math.round(sel.pct))}</b> vs estimate · {dayText(sel.d)} · <Link href={`/lot?id=${encodeURIComponent(sel.id)}`} className="ck-away-link">Open the lot</Link></>
           : <>each judged call in hammer order · above the line beat its estimate · tap a bar for the lot</>}
       </span>
     </div>

@@ -12,7 +12,7 @@
 import React from 'react';
 import type { MarketData } from '../../hooks/useRayData';
 import { toneOf, fmtSignedPct } from '../../utils';
-import { FigHead, marketName, marketNameLc } from './parts';
+import { FigHead, How, marketName, marketNameLc } from './parts';
 
 const LIVE_MARKETS = ['art', 'design', 'watches', 'sports', 'tcg', 'science', 'culture'];
 const MIN_N = 40; // statistical floor — matches the pipeline's houseCal gate
@@ -58,19 +58,28 @@ export default function HouseMatrix({ marketData, scope }: {
   const cal = marketData?.houseCal;
   if (!cal) return null;
 
-  const cols = scope === 'all' ? [...LIVE_MARKETS, 'all'] : [scope];
+  const allCols = scope === 'all' ? [...LIVE_MARKETS, 'all'] : [scope];
   const houses = Object.keys(cal)
-    .filter(h => cols.some(c => (cal[h][c]?.n ?? 0) >= MIN_N))
+    .filter(h => allCols.some(c => (cal[h][c]?.n ?? 0) >= MIN_N))
     .sort((a, b) => (cal[b].all?.n ?? 0) - (cal[a].all?.n ?? 0));
   if (!houses.length) return null;
+  // a market no house clears the floor in has no column (never a column of blanks)
+  const cols = allCols.filter(c => houses.some(h => (cal[h][c]?.n ?? 0) >= MIN_N));
 
   const wide = cols.length > 2;
   const totalN = houses.reduce((sum, h) => sum + (cal[h][wide ? 'all' : cols[0]]?.n ?? 0), 0);
+  const how = (
+    <How>
+      <p>
+        The median hammer against the house&rsquo;s own estimate midpoint{wide ? ', by market' : ` in ${marketNameLc(scope)}`}, on{' '}
+        {totalN.toLocaleString()} sales. Green is a house that hammers above its estimates, red below; a cell needs {MIN_N} sales
+        to print a figure.
+      </p>
+    </How>
+  );
   const head = (
     <FigHead title="House calibration">
-      Which houses estimate low and which estimate high: the median hammer against the house&rsquo;s own estimate midpoint
-      {wide ? ', by market' : ` in ${marketNameLc(scope)}`}, on {totalN.toLocaleString()} sales. Green is a house that hammers above
-      its estimates, red below; a cell needs {MIN_N} sales to print.
+      Which houses estimate low and which estimate high: the median hammer against the house&rsquo;s own estimate midpoint.
     </FigHead>
   );
 
@@ -88,7 +97,7 @@ export default function HouseMatrix({ marketData, scope }: {
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
         {head}
         <div className="ray-hm-barhead" aria-hidden>
-          <span>House</span><span>Below estimate · above estimate</span><span>Hammer</span><span>Sales</span>
+          <span>House</span><span>Below · above estimate</span><span>Hammer</span><span>Sales</span>
         </div>
         <div className="ray-hm-bars">
           {rows.map(({ h, cell }) => {
@@ -107,6 +116,7 @@ export default function HouseMatrix({ marketData, scope }: {
             );
           })}
         </div>
+        {how}
       </figure>
     );
   }
@@ -128,7 +138,7 @@ export default function HouseMatrix({ marketData, scope }: {
               {cols.map(c => {
                 const cell = cal[h][c];
                 if (!cell || cell.n < MIN_N) {
-                  return <span key={c} className="ray-hm-cell ray-hm-empty">—</span>;
+                  return <span key={c} className="ray-hm-cell ray-hm-empty" title={`Fewer than ${MIN_N} sales: no figure`} />;
                 }
                 // HEAT: the cell's ground carries the magnitude (|pct| capped
                 // at 15 → alpha ramp) so the matrix pattern reads at a glance —
@@ -157,6 +167,7 @@ export default function HouseMatrix({ marketData, scope }: {
           ))}
         </div>
       </div>
+      {how}
     </figure>
   );
 }

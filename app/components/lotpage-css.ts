@@ -69,22 +69,57 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 .lectr-lot-shead .ns-kicker,.lectr-lot-shead .lx-kicker{margin-bottom:4px}
 .lectr-lot-h2{font-size:clamp(20px,2.2vw,24px);font-weight:350;letter-spacing:-0.015em;line-height:1.2;color:var(--color-fg);margin:0}
 .lectr-lot-shctx{font-size:var(--t-cap, 12.5px);line-height:1.45;color:var(--color-text-muted);padding-bottom:2px;max-width:46ch}
-.lectr-lot-more{display:inline-flex;align-items:center;gap:4px;min-height:40px;margin-top:6px;padding:4px 0;background:none;border:none;font:inherit;font-size:var(--t-ui, 14px);font-weight:450;color:var(--color-fg);cursor:pointer;text-decoration:underline;text-decoration-color:var(--color-border-mid);text-underline-offset:4px}
+.lectr-lot-more{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin-top:6px;padding:4px 0;background:none;border:none;font:inherit;font-size:var(--t-ui, 14px);font-weight:450;color:var(--color-fg);cursor:pointer;text-decoration:underline;text-decoration-color:var(--color-border-mid);text-underline-offset:4px}
 .lectr-lot-more:hover{text-decoration-color:currentColor}
 
 /* ── THE LOT PAGE (lot-only from here) ── */
 .lectr-lot{padding-block:20px 56px}
 .lectr-lot-grid{display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);column-gap:56px;row-gap:24px;align-items:start}
 .lectr-lot-cola,.lectr-lot-colb{min-width:0}
-@media (min-width:900px){
+@media (min-width:700px){
   .lectr-lot-cola{position:sticky;top:calc(var(--lx-top, 64px) + 24px);align-self:start}
 }
 /* the photograph: contain, on a white plate */
 .lp-photo{margin:0}
-.lp-photo-plate{position:relative;display:flex;align-items:center;justify-content:center;min-height:380px;padding:28px;border-radius:16px;background:#fff;border:1px solid var(--lx-line);overflow:hidden}
-.lp-photo-plate img{display:block;width:100%;height:auto;max-height:min(64vh,600px);object-fit:contain}
-.lp-photo-plate.is-mono{background:var(--lx-raised);min-height:300px;flex-direction:column;gap:14px}
-.lp-photo-plate.lectr-lot-skel-block{min-height:440px;border-radius:16px;border-color:transparent}
+/* ONE PLATE for every photograph: a square (never taller than the screen
+   leaves room for), the image contained and centred — a tall card, a wide
+   autograph and a house thumbnail all sit on the same frame, and nothing
+   moves when the photograph lands */
+.lp-photo-plate{position:relative;box-sizing:border-box;display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;max-height:max(300px,calc(100vh - var(--lx-top, 64px) - 250px));width:100%;padding:28px;border-radius:16px;background:#fff;border:1px solid var(--lx-line);overflow:hidden}
+.lp-photo-plate img{display:block;flex:none;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}
+.lp-photo-plate.is-mono{background:var(--lx-raised);aspect-ratio:3/2;flex-direction:column;gap:14px}
+.lp-photo-ghost{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:300;line-height:1;color:#DDD9D4;pointer-events:none}
+.lp-photo-plate img{position:relative}
+.lp-photo-plate.lectr-lot-skel-block{border-radius:16px;border-color:transparent;background:var(--color-bg-elevated)}
+/* dark: the photograph keeps its white ground (most are shot on white) but
+   the plate and the picture dim together, so nothing glares and no seam shows */
+html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-block),html:not([data-lectr-light]) .lp-rel-img{filter:brightness(.88);border-color:transparent}
+/* the desk's side card: the call and the two actions, under the photograph
+   once the actions row has scrolled away */
+.lp-side{display:none}
+@media (min-width:769px){
+  .lp-side{display:block;margin-top:14px;padding:14px 16px 16px;border:1px solid var(--lx-line);border-radius:16px;background:var(--lx-raised)}
+}
+@media (min-width:769px) and (prefers-reduced-motion: no-preference){
+  .lp-side{animation:lpSideIn .2s ease both}
+  @keyframes lpSideIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+.lp-side-call{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 9px;margin:0;font-size:15px;line-height:1.3;color:var(--lx-ink)}
+.lp-side-call b{font-family:var(--font-mono),monospace;font-size:22px;font-weight:500;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}
+.lp-side-call[data-tone=good] b{color:var(--lx-good)}
+.lp-side-call[data-tone=bad] b{color:var(--lx-bad)}
+.lp-side-status{margin:5px 0 0;font-size:13px;line-height:1.4;color:var(--lx-ink-2);text-wrap:pretty}
+.lp-side-status.is-good{color:var(--lx-good)}
+.lp-side-status.is-bad{color:var(--lx-bad)}
+.lp-side-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.lp-side-acts .lx-pill{min-height:44px;padding:0 16px}
+.lp-side-acts .lx-pill--ink{flex:1 1 auto;min-width:0}
+.lp-side-acts .lx-pill--ink>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp-side .lp-watch[aria-pressed=true]{background:color-mix(in srgb, var(--lx-ink) 8%, transparent);border-color:transparent}
+.lp-side .lp-max{margin-top:12px;padding:12px 0 0;border:0;border-top:1px solid var(--lx-line);border-radius:0;background:none}
+.lp-side .lp-max-row{flex-wrap:wrap}
+.lp-side .lp-max-field{flex:1 1 100%}
+.lp-side .lp-max-row .lx-pill{flex:1 1 0}
 .lp-mono{width:68px;height:68px;border-radius:50%;border:1px solid var(--color-border-mid, var(--lx-line));display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:300;line-height:1;color:var(--lx-ink-3)}
 .lp-mono-note{font-size:12.5px;color:var(--lx-ink-3)}
 .lp-photo-cap{margin-top:12px;font-size:12.5px;line-height:1.45;color:var(--lx-ink-3);text-wrap:pretty}
@@ -98,13 +133,17 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 .lectr-lot-title.lectr-lot-title-long{font-size:clamp(22px,2.3vw,28px);line-height:1.18;text-wrap:pretty}
 .lectr-lot-title.lectr-lot-title-xlong{font-size:clamp(18px,1.6vw,21px);font-weight:350;letter-spacing:-0.01em;line-height:1.3;text-wrap:pretty}
 .lectr-lot-medium{font-size:var(--t-ui, 14px);color:var(--color-text-muted);line-height:1.5;margin:4px 0 0;max-width:68ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.lectr-lot .lectr-lot-title[data-open],.lectr-lot .lectr-lot-medium[data-open],.lectr-lot .lp-meta-m[data-open]{display:block;-webkit-line-clamp:unset;white-space:normal;overflow:visible}
 /* THE FACTS: one compact two-column strip */
 .lp-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;margin:20px 0 0;padding:0;border-top:1px solid var(--lx-line)}
 .lp-fact{min-width:0;margin:0;padding:11px 0 12px;border-bottom:1px solid var(--lx-line);display:flex;flex-direction:column;gap:2px}
 .lp-fact-k{font-size:12.5px;line-height:1.3;color:var(--lx-ink-3)}
 .lp-fact-v{font-size:15px;font-weight:450;line-height:1.3;color:var(--lx-ink);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .lp-fact dd{margin:0}
-.lp-fact-s{font-size:12.5px;line-height:1.3;color:var(--lx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* a sold lot's result card already carries the price, the estimate and the day: the strip keeps the house and the category */
+.lp-facts.is-sold>.lp-fact:nth-child(-n+2){display:none}
+.lp-fact-s.is-soon{color:var(--lx-ink);font-weight:500}
+.lp-fact-s{font-size:12.5px;line-height:1.35;color:var(--lx-ink-3);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-wrap:pretty}
 /* ── THE VERDICT: a decision card. The head is the signal (green good for
    the reader, red bad, ink for a value with no call); the body is the money. ── */
 .lp-v{margin:20px 0 0;border-radius:16px;border:1px solid var(--lx-line);background:var(--lx-raised);overflow:hidden}
@@ -152,7 +191,7 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 .lp-how{margin-top:12px;border-top:1px solid var(--lx-line)}
 .lp-how>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;list-style:none;font-size:13px;color:var(--lx-ink-2)}
 .lp-how>summary::-webkit-details-marker{display:none}
-.lp-how>summary::after{content:"";flex:none;width:7px;height:7px;margin-right:4px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .18s ease}
+.lp-how>summary::after{content:"";flex:none;width:7px;height:7px;margin-right:4px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
 .lp-how[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
 .lp-how>summary:hover{color:var(--lx-ink)}
 .lp-how>summary:focus-visible{outline:2px solid var(--lx-ink);outline-offset:2px;border-radius:6px}
@@ -170,6 +209,13 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 /* Follow (FollowButton, a shared component) wears the same quiet pill here */
 .lectr-lot-ctas .ray-call-btn{min-height:44px;padding:0 12px;border:1px solid var(--color-border-mid, var(--hairline));border-radius:999px;background:var(--color-bg-elevated, var(--color-bg)) !important;color:var(--color-fg) !important;box-shadow:none !important;font-size:var(--t-ui, 14px);font-weight:450;letter-spacing:0;line-height:1;white-space:nowrap;justify-content:center}
 .lectr-lot-ctas .ray-call-btn:hover,.lectr-lot-ctas .lx-pill:not(.lx-pill--ink)[aria-pressed=true],.lectr-lot-ctas .ray-call-btn[aria-pressed=true]{background:var(--color-hover-item, rgba(28,25,23,.04)) !important}
+/* every control answers the keyboard and the press */
+.lectr-lot a:focus-visible,.lectr-lot button:focus-visible,.lp-actionbar a:focus-visible,.lp-actionbar button:focus-visible{outline:2px solid var(--lx-ink);outline-offset:2px;border-radius:8px}
+.lectr-lot .lx-pill:focus-visible,.lp-actionbar .lx-pill:focus-visible,.lectr-lot .lectr-lot-copy:focus-visible,.lectr-lot .ray-call-btn:focus-visible,.lectr-lot .lp-trail-btn:focus-visible{border-radius:999px}
+.lectr-lot .lp-v-mine:focus-visible,.lectr-lot .lp-rel-card:focus-visible{border-radius:12px}
+.lp-trail-btn:active,.lp-v-mine:active,.lp-ctx-back:active,.lectr-lot .lectr-lot-comp:active,.lp-rel-card:active,.lp-max-stop:active,.lectr-lot-more:active{opacity:.6}
+.lp-max-field:focus-within{box-shadow:0 0 0 3px color-mix(in srgb, var(--lx-ink) 12%, transparent)}
+.lp-max-row .lx-pill:disabled{opacity:.4;pointer-events:none}
 /* the phone action bar (fixed above the tab bar) */
 .lp-actionbar,.lp-barspace{display:none}
 /* ── THE FLOWS (round 2) ── */
@@ -200,8 +246,10 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 .lp-max-field input{flex:1;min-width:0;width:100%;border:0;outline:0;padding:0;background:none;font-family:var(--font-mono),monospace;font-size:17px;font-weight:500;color:var(--lx-ink);font-variant-numeric:tabular-nums}
 .lp-max-row .lx-pill{flex:none;min-height:48px;padding:0 16px;font-size:14.5px}
 .lp-max-f{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12.5px;line-height:1.35;color:var(--lx-ink-3)}
-.lp-max-stop{flex:none;min-height:36px;padding:0;border:0;background:none;font:inherit;color:var(--lx-ink-2);text-decoration:underline;text-decoration-color:var(--color-border-mid);text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+.lp-max-err{color:var(--lx-bad)}
+.lp-max-stop{flex:none;min-height:44px;padding:0;border:0;background:none;font:inherit;color:var(--lx-ink-2);text-decoration:underline;text-decoration-color:var(--color-border-mid);text-underline-offset:3px;cursor:pointer;white-space:nowrap}
 .lp-max-stop:hover{color:var(--lx-ink)}
+.lp-max-acts{flex:none;display:inline-flex;align-items:center;gap:16px}
 /* the same step, from the verdict card */
 .lp-v-mine{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;margin:12px 0 0;padding:8px 8px 8px 14px;border:1px solid var(--lx-line);border-radius:12px;background:var(--lx-ground);font-family:var(--font-sans),sans-serif;font-size:14.5px;line-height:1.3;color:var(--lx-ink);text-align:left;cursor:pointer}
 .lp-v-mine>span{min-width:0}
@@ -242,7 +290,7 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 .lp-row-v.down{color:var(--lx-bad)}
 .lp-row-v a{color:inherit;text-decoration:none}
 .lp-row-v a:hover{text-decoration:underline;text-underline-offset:3px}
-.lp-nums-more{display:none}
+.lp-nums-more{display:none;min-height:44px}
 /* the evidence sections */
 .lectr-lot-comps{margin-top:40px}
 .lectr-lot .lectr-lot-shead{padding-top:0;align-items:baseline}
@@ -252,13 +300,14 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 .lectr-lot .lectr-lot-comp:hover .lectr-lot-comp-title{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--color-border-mid)}
 .lectr-lot .lectr-lot-comp-thumb{width:52px;height:52px;border-radius:10px;background:var(--lx-raised);border-color:var(--lx-line)}
 .lectr-lot .lectr-lot-comp-thumb img{object-fit:contain}
-.lectr-lot .lectr-lot-comp-title{font-size:14.5px;font-weight:450}
+/* a long comp title: two lines, cut at a word (never mid-word); the whole of it is the row's own page */
+.lectr-lot .lectr-lot-comp-title{font-size:14.5px;font-weight:450;white-space:normal;display:-webkit-box !important;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;text-wrap:pretty}
 .lectr-lot .lectr-lot-comp-p{font-size:14px}
 .lectr-lot .lectr-lot-comp.is-median{margin-inline:-10px;padding-inline:10px;border-radius:12px;border-bottom-color:transparent;background:color-mix(in srgb, var(--lx-ink) 5%, transparent)}
 .lectr-lot .lectr-lot-comp-tag{display:inline-flex;align-items:center;justify-content:center;margin:5px 0 0 auto;padding:2px 8px;border-radius:999px;background:var(--lx-ink);color:var(--lx-ground);font-size:11px;font-weight:450;line-height:1.4}
 .lectr-lot .lectr-lot-comp-p{display:flex;flex-direction:column;align-items:flex-end}
 .lectr-lot .lectr-lot-comp.is-bare{min-height:56px}
-.lp-showall{margin-top:14px;width:100%}
+.lp-showall{margin-top:14px;width:100%;min-height:44px}
 .lp-nums:has(.lp-nums-list:empty){display:none}
 .lectr-lot-ow{padding-top:22px}
 .lectr-lot-ow:first-child{padding-top:10px}
@@ -269,23 +318,30 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 .lp-rel-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
 .lp-rel-card{display:flex;flex-direction:column;gap:4px;min-width:0;text-decoration:none;color:inherit}
 .lp-rel-img{position:relative;aspect-ratio:4/3;margin-bottom:6px;border-radius:12px;background:#fff;border:1px solid var(--lx-line);overflow:hidden;display:flex;align-items:center;justify-content:center}
-.lp-rel-img>span{font-size:22px;font-weight:300;color:#B5AFA8}
-.lp-rel-img img{position:absolute;inset:0;width:100%;height:100%;padding:12px;box-sizing:border-box;object-fit:contain;transition:transform .25s ease}
-.lp-rel-card:hover .lp-rel-img img{transform:scale(1.03)}
+.lp-rel-img>span{font-size:22px;font-weight:300;color:#A8A29B}
+.lp-rel-img img{position:absolute;inset:0;width:100%;height:100%;padding:12px;box-sizing:border-box;object-fit:contain}
+@media (prefers-reduced-motion: no-preference){.lp-how>summary::after{transition:transform .18s ease}.lp-rel-img img{transition:transform .25s ease}}
+@media (hover:hover){.lp-rel-card:hover .lp-rel-img img{transform:scale(1.03)}}
 .lp-rel-t{font-size:14px;font-weight:450;line-height:1.35;color:var(--lx-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .lp-rel-m{font-size:12.5px;line-height:1.4;color:var(--lx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lp-rel-card .lx-signal{align-self:flex-start;margin-top:4px}
 @media (min-width:641px){.lp-rel-card:nth-child(n+5){display:none}}
+/* TABLET (700–899): still two columns — the photograph on a narrower plate
+   beside the decision, so the call is on the first screen */
 @media (max-width:899px){
   .lectr-lot{padding-block-start:12px}
-  .lectr-lot-grid{grid-template-columns:minmax(0,1fr);row-gap:20px}
+  .lectr-lot-grid{grid-template-columns:minmax(0,38fr) minmax(0,62fr);column-gap:28px;row-gap:20px}
   .lectr-lot-grid>*{min-width:0}
-  .lp-photo-plate{min-height:0;padding:20px}
-  .lp-photo-plate img{max-height:46vh}
-  .lp-photo-plate.is-mono{min-height:200px}
-  .lp-photo-plate.lectr-lot-skel-block{min-height:300px}
+  .lp-photo-plate{padding:18px}
+  .lectr-lot-title{font-size:clamp(24px,3.6vw,30px)}
   .lp-rel-row{grid-template-columns:repeat(3,minmax(0,1fr))}
   .lp-rel-card:nth-child(n+4){display:none}
+  .lp-bar-cap>span:first-child{display:none}
+}
+@media (max-width:699px){
+  .lectr-lot-grid{grid-template-columns:minmax(0,1fr)}
+  .lp-photo-plate{aspect-ratio:auto;height:min(44vh,400px);max-height:none;padding:20px}
+  .lp-photo-plate.is-mono{height:200px}
 }
 /* where the shell shows its tab bar: the primary action and Save ride a bar
    fixed above it (the shell's --lx-tabbar-h), and leave the in-flow row */
@@ -294,7 +350,10 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
   .lp-actionbar{display:flex;flex-direction:column;gap:10px;position:fixed;left:0;right:0;bottom:var(--lx-tabbar-h, calc(60px + env(safe-area-inset-bottom, 0px)));z-index:41;padding:10px 16px;background:var(--lx-ground);border-top:1px solid var(--lx-line)}
   .lp-actionbar-row{display:flex;align-items:center;gap:8px}
   .lp-actionbar .lx-pill{min-height:48px}
-  .lp-actionbar-row .lx-pill--ink{flex:1 1 0;min-width:0;font-size:15.5px}
+  .lp-actionbar-row .lx-pill--ink{flex:1 1 0;min-width:0;padding:0 14px;font-size:15.5px}
+  /* a long house name ("Bid at Huggins & Scott") prints whole: a size down, the Watch pill a little tighter */
+  .lp-actionbar-row .lx-pill--ink[data-long]{font-size:14px;padding:0 10px;letter-spacing:-0.01em}
+  .lp-actionbar-row .lx-pill--ink[data-long]+.lp-actionbar-save{padding:0 14px}
   .lp-actionbar-row .lx-pill--ink>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lp-actionbar .lp-actionbar-save{flex:none;padding:0 18px;gap:9px}
   .lp-watch-2{display:flex;flex-direction:column;align-items:flex-start;gap:3px;line-height:1}
@@ -324,22 +383,23 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 @media (max-width:640px){
   .lectr-lot{padding-block:8px 12px}
   .lp-cat-main{display:none}
-  .lp-meta-m{display:block;margin:5px 0 0;font-size:13px;line-height:1.4;color:var(--lx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lp-meta-m{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin:5px 0 0;font-size:13px;line-height:1.4;color:var(--lx-ink-3);overflow:hidden;text-wrap:pretty}
   .lp-fact-wide{display:none}
   .lp-bar-cap>span:first-child{display:none}
-  .lp-row-k small{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .lp-row-k small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .lp-row[data-whole] .lp-row-k small{display:block}
   .lp-v-mine{font-size:14px}
   .lp-over{margin-top:14px;padding:14px 16px 16px}
   .lp-dead{padding:20px 0 64px}
   .lectr-lot-grid{row-gap:14px}
-  .lp-photo-plate{padding:12px;border-radius:14px}
-  .lp-photo-plate img{max-height:31vh}
+  .lp-photo-plate{height:28vh;min-height:190px;padding:12px;border-radius:14px}
+  /* a sold lot's result card already carries the price and the day */
+  .lp-facts.is-sold{display:none}
   .lp-photo-plate.is-mono{min-height:0;height:132px;flex-direction:row}
-  .lp-photo-plate.lectr-lot-skel-block{min-height:0;height:31vh}
   .lp-mono{width:48px;height:48px;font-size:19px}
   .lp-photo-cap{display:none}
   .lp-head{margin-bottom:4px}
+  .lp-head a{display:inline-block;padding:13px 0;margin:-13px 0}
   .lectr-lot-title{margin-bottom:2px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .lectr-lot-title.lectr-lot-title-xlong{font-size:18px !important;line-height:1.28 !important}
   .lectr-lot-medium{font-size:13.5px;-webkit-line-clamp:2}
@@ -347,7 +407,7 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
   .lp-fact{padding:8px 0 9px;gap:1px}
   .lp-fact-k{font-size:12px}
   .lp-fact-v{font-size:14.5px;-webkit-line-clamp:1;display:block;white-space:nowrap;text-overflow:ellipsis}
-  .lp-fact-s{font-size:12px}
+  .lp-fact-s{font-size:12px;-webkit-line-clamp:1}
   .lp-v{margin-top:14px}
   .lp-v-top{padding:14px 16px 16px}
   .lp-v-call{margin-top:8px;gap:2px 10px}

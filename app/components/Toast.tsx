@@ -48,6 +48,10 @@ export default function ToastHost() {
   const [lift, setLift] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
+  // a pointer resting on the toast, or keyboard focus inside it, holds it:
+  // its link is never pulled out from under a hand that is reaching for it
+  const hold = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
+  const release = () => { hold(); timer.current = setTimeout(() => setItem(null), LIFE_MS / 2); };
 
   useEffect(() => {
     const close = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; setItem(null); };
@@ -62,7 +66,11 @@ export default function ToastHost() {
     window.addEventListener(TOAST_EVENT, onToast);
     // a Back / Forward leaves the page the toast was about
     window.addEventListener('popstate', close);
+    // Escape dismisses it (only when no dialog is open: theirs comes first)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[role="dialog"]')) close(); };
+    window.addEventListener('keydown', onKey);
     return () => {
+      window.removeEventListener('keydown', onKey);
       window.removeEventListener(TOAST_EVENT, onToast);
       window.removeEventListener('popstate', close);
       if (timer.current) clearTimeout(timer.current);
@@ -73,7 +81,7 @@ export default function ToastHost() {
     // the live region is always in the page, so a screen reader hears each one
     <div className="lx-toast-host" role="status" aria-live="polite" aria-atomic="true" style={{ bottom: lift }}>
       {item && (
-        <div className="lx-toast" key={item.key}>
+        <div className="lx-toast" key={item.key} onPointerEnter={e => { if (e.pointerType === 'mouse') hold(); }} onPointerLeave={e => { if (e.pointerType === 'mouse') release(); }} onFocus={hold} onBlur={release}>
           <span className="lx-toast-text">{item.text}</span>
           {item.href && (
             <Link href={item.href} className="lx-toast-link" onClick={() => setItem(null)}>

@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore — a plain .mjs CI script (no types)
 import { listFiles, topDirs, byExtension, verdictOf, parseArgs, run, PAGES_FILE_CAP, DEFAULT_BUDGET, DEFAULT_WARN } from '../ci/count-published-files.mjs';
 import { postingBytes, splitPrefixes, SPLIT_BYTES } from '../emit-search-index';

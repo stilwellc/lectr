@@ -25,8 +25,9 @@ import type { MarketData, SubMarketRead } from '../../hooks/useRayData';
 import HeroChart, { HeroLine } from '../../preview/terminal/HeroChart';
 import { LAYER_PALETTE } from '../../lib/heroLayers';
 import Link from 'next/link';
-import { ChartCard, usePhone } from './parts';
+import { ChartCard, ChartText, usePhone } from './parts';
 import { signedPct, dirOf } from '../../lib/signed';
+import { formatPrice } from '../../utils';
 
 type DrillRow = SubMarketRead & { parent: string };
 
@@ -56,8 +57,8 @@ interface Curated {
 
 const ANCHOR_INK = 'var(--color-fg, #E8EAED)';
 
-const fmtUsd = (n: number) =>
-  n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `$${Math.round(n / 1000)}K` : `$${Math.round(n).toLocaleString()}`;
+// one money format with the sub-market pages and tiles ($369 · $1.2K · $12K · $1.20M)
+const fmtUsd = formatPrice;
 
 const fmtLots = (n: number) => `${n.toLocaleString()} lots`;
 
@@ -103,12 +104,12 @@ function eraChart(md: MarketData, forAll: boolean): Curated | null {
     anchor: line(rebased[0], ANCHOR_INK),
     layers: rebased.slice(1).map((x, i) => line(x, LAYER_PALETTE[i % LAYER_PALETTE.length])),
     method: `card era indexes · repeat-sale, rebased to ${commonStart}`,
-    short: `Card prices by era since ${commonStart}, from the same card selling twice.`,
+    short: `${forAll ? 'Sports card' : 'Card'} prices by era since ${commonStart}, from the same card selling twice.`,
     says: `Price change since ${commonStart} for cards of each era, from the same card selling twice (repeat-sale index, quarterly), on ${rebased.reduce((s, x) => s + x.row.lots, 0).toLocaleString()} lots.`,
     axis: `change since ${commonStart}, in percent; 0% is the starting level`,
     legend,
     caption: forAll
-      ? 'Shown for Total: the corpus’s strongest long-memory read — the card era divergence. Switch markets for each vertical’s own long series.'
+      ? 'Shown on the total view because it is the longest like-for-like series on file. Each market shows its own long series.'
       : undefined,
   };
 }
@@ -181,37 +182,56 @@ function cultureChart(md: MarketData): Curated | null {
   };
 }
 
-/** science — the collections' quarterly sold counts. Volume facts only. */
+/** science — the collections' sold counts, BY YEAR. Volume facts only.
+    (Nov 30) The quarterly counts drew a sawtooth: the big science sales fall
+    in the same two quarters every year, so the line was the auction calendar,
+    not the market. Each line is now the year's total; the year in progress
+    (and a first year that starts mid-year) is left out, and the card says so. */
 function scienceChart(md: MarketData): Curated | null {
   const pool = md.subMarkets?.science?.length ? md.subMarkets.science : md.drills?.science || [];
-  const rows = pool
+  const picked = pool
     .filter(r => r.volSeries && r.volSeries.length >= 8)
     .sort((a, b) => b.lots - a.lots)
     .slice(0, 5);
+  if (picked.length < 2) return null;
+  const latest = picked.map(r => r.volSeries![r.volSeries!.length - 1].period).sort().pop()!;
+  const openYear = /Q4/i.test(latest) ? '' : latest.slice(0, 4);
+  const yearly = (r: SubMarketRead): { period: string; value: number; n: number }[] => {
+    const ser = r.volSeries!;
+    const firstYear = /Q1/i.test(ser[0].period) ? '' : ser[0].period.slice(0, 4);
+    const by = new Map<string, number>();
+    for (const p of ser) {
+      const y = p.period.slice(0, 4);
+      if (y === openYear || y === firstYear) continue;
+      by.set(y, (by.get(y) || 0) + p.n);
+    }
+    return Array.from(by.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([period, n]) => ({ period, value: n, n }));
+  };
+  const rows = picked.map(r => ({ r, points: yearly(r) })).filter(x => x.points.length >= 3);
   if (rows.length < 2) return null;
-  const line = (r: SubMarketRead, color: string): HeroLine => ({
-    key: r.slug, label: r.label, color, unit: 'count',
-    points: r.volSeries!.map(p => ({ period: p.period, value: p.n, n: p.n })),
+  const line = (x: (typeof rows)[number], color: string): HeroLine => ({
+    key: x.r.slug, label: x.r.label, color, unit: 'count', points: x.points,
   });
-  const legend: LegendRow[] = rows.map((r, i) => {
-    const last = r.volSeries![r.volSeries!.length - 1];
+  const legend: LegendRow[] = rows.map((x, i) => {
+    const last = x.points[x.points.length - 1];
     return {
-      key: r.slug,
-      label: r.label,
+      key: x.r.slug,
+      label: x.r.label,
       color: i === 0 ? ANCHOR_INK : LAYER_PALETTE[(i - 1) % LAYER_PALETTE.length],
-      num: `${last.n.toLocaleString()}/qtr`,
+      num: `${last.n.toLocaleString()} in ${last.period}`,
       dir: null,
       pct: false,
-      sub: `${last.period} · ${fmtLots(r.lots)}`,
+      sub: fmtLots(x.r.lots),
     };
   });
+  const total = rows.reduce((s, x) => s + x.r.lots, 0).toLocaleString();
   return {
     anchor: line(rows[0], ANCHOR_INK),
-    layers: rows.slice(1).map((r, i) => line(r, LAYER_PALETTE[i % LAYER_PALETTE.length])),
-    method: 'sales volume · quarterly · counts, not prices',
-    short: `Lots sold per quarter in the ${rows.length} largest collections: counts, not prices.`,
-    says: `Lots sold per quarter in the ${rows.length} largest collections, on ${rows.reduce((s, r) => s + r.lots, 0).toLocaleString()} lots. These are counts, not prices.`,
-    axis: 'lots sold per quarter',
+    layers: rows.slice(1).map((x, i) => line(x, LAYER_PALETTE[i % LAYER_PALETTE.length])),
+    method: 'sales volume · yearly totals · counts, not prices',
+    short: `Lots sold each year in the ${rows.length} largest collections: counts, not prices.`,
+    says: `Lots sold each year in the ${rows.length} largest collections, on ${total} lots. These are counts, not prices${openYear ? `; ${openYear}, the year in progress, is left out` : ''}.`,
+    axis: 'lots sold per year',
     legend,
   };
 }
@@ -261,11 +281,15 @@ export default function LongHorizon({ marketData, scope }: {
       )}
     >
       <div className="an-chart">
-        <HeroChart anchor={curated.anchor} layers={curated.layers} play height={phone ? 220 : 240} compact hideLineLabels zeroNote="" />
+        <HeroChart anchor={curated.anchor} layers={curated.layers} play={false} height={phone ? 220 : 240} compact hideLineLabels zeroNote="" />
+        <ChartText
+          lines={[curated.anchor, ...curated.layers].map(l => ({ label: l.label, points: l.points }))}
+          fmt={curated.anchor.unit === 'money' ? fmtUsd : isPct ? (v => `${v > 0 ? '+' : ''}${Math.round(v)}%`) : (v => Math.round(v).toLocaleString())}
+        />
       </div>
       {/* the key names the lines; each line's figure is in the ledger below
           (a count or a price the ledger does not carry stays beside its name) */}
-      <div className="an-key">
+      <div className={`an-key${isPct ? '' : ' an-key--cols an-key--one an-key--vals'}`}>
         {curated.legend.map(l => (
           // each line is a sub-market: its name opens its page
           l.key.includes(':') ? (

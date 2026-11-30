@@ -84,6 +84,8 @@ const NO_COUNTS: Record<string, number> = {};
 const MARKET_LABEL: Record<string, string> = Object.fromEntries(MARKETS.map(m => [m.key, m.key === 'tcg' ? 'TCG' : m.label]));
 
 const NO_SUB = () => () => {};
+/** a reader who asked for less motion gets a jump, not a glide */
+const calm = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 /** (W30) the entity pages' first-paint step: ~640 static pages each render
  *  every step into their HTML at build time, so they step at 40 minutes
  *  (≈1.1GB of steps folded, not ≈2.2GB) — W27's pages keep 20 */
@@ -207,14 +209,14 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
   const onLive = useCallback((lens: string) => {
     const i = lens.indexOf(':');
     setFilters(f => ({ ...f, cat: lens.slice(0, i) as CatKey, sub: lens.slice(i + 1), tab: 'all' }));
-    document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(anchorId)?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
   }, [setFilters, anchorId]);
 
   // the header's "N below market": the live book narrowed to exactly those lots,
   // so the count the header prints is the count of rows the reader lands on
   const showFlagged = useCallback(() => {
     setFilters(f => ({ ...f, belowOnly: true, tab: 'all' }));
-    document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(anchorId)?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
   }, [setFilters, anchorId]);
 
   // FOLLOWING, AS A STEP ON A PATH (Nov 30, the flows): the pill answers in
@@ -309,6 +311,9 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
     return detail.lensSplit.find(l => ml === l.key || ml.startsWith(`${l.key}:`))?.key ?? null;
   })();
   const pending = summaryPending || (!summary && !detail && detailLoading);
+  // with nothing live, the cell says when one last sold (the newest row of the sold book)
+  const lastSoldDay = detail?.recent.reduce<string>((d, r) => (r.d && r.d > d ? r.d : d), '') || '';
+  const lastSold = lastSoldDay ? formatDate(lastSoldDay, { month: 'short', year: 'numeric' }) : '';
   // THE HERO's photographs: the record, then up to four live lots (the ones
   // priced below their comparables first), else the top results
   const heroTiles: HeroTile[] = [];
@@ -388,7 +393,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
         {!headerHeld && name ? (
           <div className="dz-stick" data-on={stuck || undefined}>
             <div className="rail dz-stick-in">
-              <button type="button" className="dz-stick-name" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} title="Back to the top">{name}</button>
+              <button type="button" className="dz-stick-name" onClick={() => window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' })} title="Back to the top">{name}</button>
               {live.length > 0 && !booting ? <a href={`#${anchorId}`} className="dz-stick-live">{nf(live.length)} live</a> : null}
               {followBtn}
             </div>
@@ -450,7 +455,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
                     flags
                       ? <button type="button" className="nsp-stat-act dz-below" onClick={showFlagged} title="Show only the lots priced below their comparables">{flags} below market</button>
                       : <>{liveHouses} {liveHouses === 1 ? 'house' : 'houses'}</>
-                  ) : 'nothing up for sale today'}
+                  ) : lastSold ? `last sale ${lastSold}` : 'nothing up for sale today'}
                 </span>
               </div>
               {/* (r8, QA3 N7) the YoY and the verified index are two reads on two
@@ -531,16 +536,16 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
             ) : liveBook || (partial ? null : (
               /* NOTHING LIVE is not a dead end: follow to hear, or read what sold */
               <section id={anchorId} className="dz-sec dz-live dz-none" aria-label="On the block now">
-                <p className="dz-none-t">Nothing live</p>
                 <p className="dz-none-s">
                   {following
                     ? <>You follow {name}: the next lot lands on your desk.</>
-                    : followBtn ? <>Follow to hear when something lands.</> : <>No lot is up for sale today.</>}
+                    : followBtn
+                      ? <>{detail || detailLoading ? 'Nothing is live.' : 'Nothing is live and no sale is on file yet.'} Follow {name} to hear when a lot lands.</>
+                      : <>Nothing is live under {name} today.</>}
                 </p>
                 <div className="dz-none-acts">
-                  {followBtn}
+                  {following ? <Link href="/profile" className="lx-pill lx-pill--sm">See your desk</Link> : followBtn}
                   {detail?.recent.length || detail?.top.length ? <a href="#results" className="lx-pill lx-pill--sm">Latest sales</a> : null}
-                  {following ? <Link href="/profile" className="lx-pill lx-pill--sm">See your desk</Link> : null}
                 </div>
               </section>
             ))}
@@ -560,7 +565,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
             <Results detail={detail} sold={summary?.sold ?? null} name={name} onEvery={ref.kind === 'maker' && !every ? () => setEvery(true) : null} />
           </>
         )}
-        {!detail && !booting && !partial && !detailLoading && !pending && (
+        {!detail && live.length > 0 && !booting && !partial && !detailLoading && !pending && (
           <p className="dz-empty" style={{ marginTop: 28 }}>No sold history is filed under {name} yet — the live book above is the whole record.</p>
         )}
         {/* §6 CONTEXT */}

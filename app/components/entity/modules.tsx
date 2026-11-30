@@ -23,7 +23,6 @@ import type { MarketData, SubMarketRead } from '../../hooks/useRayData';
 import { useRefs, refsForMaker } from '../../hooks/useRefs';
 import { encodeRefPath } from '../../ref/ref-path';
 import { closeCut, formatDate, formatPrice, httpsImg, isShouting, sizedImg, refLabel, tidyTitle, unshoutTitle } from '../../utils';
-import PlateImg from '../PlateImg';
 import { signedPct, dirOf } from '../SubMarketDirectory';
 import type { Market } from '../../constants';
 import { shortLens, drillSlugOf } from '../../lib/entity/lens';
@@ -33,7 +32,7 @@ import { usesLogScale } from './DossierChart';
 import { setTrail } from '../../lib/lot-trail';
 export { shortLens, drillSlugOf };
 
-const DossierChart = dynamic(() => import('./DossierChart'), { ssr: false, loading: () => <div style={{ height: 244 }} aria-hidden /> });
+const DossierChart = dynamic(() => import('./DossierChart'), { ssr: false, loading: () => <div className="nsp-plot" aria-hidden /> });
 
 type Cat = EntityDetail['cats'][number];
 
@@ -112,7 +111,7 @@ export function HeroStrip({ tiles, ready, show }: { tiles: HeroTile[]; ready: bo
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={sizedImg(httpsImg(t.img)!, 640)} alt="" referrerPolicy="no-referrer"
+              src={sizedImg(httpsImg(t.img)!, 640)} alt="" referrerPolicy="no-referrer" decoding="async"
               onError={() => mark(t.key, 'dead')}
               onLoad={e => mark(t.key, e.currentTarget.naturalWidth === 0 ? 'dead' : 'ok')}
               ref={el => { if (el && el.complete) mark(t.key, el.naturalWidth === 0 ? 'dead' : 'ok'); }}
@@ -122,7 +121,7 @@ export function HeroStrip({ tiles, ready, show }: { tiles: HeroTile[]; ready: bo
         );
         const cls = `dz-hero-tile${first ? ' is-lead' : ''}${ok ? '' : ' is-pending'}`;
         return t.href
-          ? <Link key={t.key} href={t.href} className={cls} title={t.title} onClick={t.onOpen} tabIndex={ok ? undefined : -1} aria-hidden={ok ? undefined : true}>{body}</Link>
+          ? <Link key={t.key} href={t.href} className={cls} title={t.title} aria-label={[t.cap, t.fig, t.title].filter(Boolean).join(', ')} onClick={t.onOpen} tabIndex={ok ? undefined : -1} aria-hidden={ok ? undefined : true}>{body}</Link>
           : <span key={t.key} className={cls} title={t.title} aria-hidden={ok ? undefined : true}>{body}</span>;
       })}
       {Array.from({ length: wait }, (_, i) => <span key={`w${i}`} className={`dz-hero-tile is-wait${seen === 0 && i === 0 ? ' is-lead' : ''}`} aria-hidden />)}
@@ -130,17 +129,39 @@ export function HeroStrip({ tiles, ready, show }: { tiles: HeroTile[]; ready: bo
   );
 }
 
+/** A photograph on its plate. Until the photo has pixels — still loading, none
+ *  on file, or its host refused it — the plate is a quiet monogram on the
+ *  page's own ground; it turns to a white plate only under a real photograph,
+ *  which fades in. (Christie's and a few others answer a hotlink with nothing:
+ *  no error event, just an image that never has a width.) */
+export function PhotoPlate({ img, initial, w = 400, className = 'dz-plate', eager }: { img: string | null | undefined; initial: string; w?: number; className?: string; eager?: boolean }) {
+  const src = httpsImg(img ?? null) ?? null;
+  const [fate, setFate] = useState<{ src: string | null; f: 'ok' | 'dead' } | null>(null);
+  const f = fate && fate.src === src ? fate.f : null;
+  const mark = (v: 'ok' | 'dead') => setFate(c => (c && c.src === src && c.f === v ? c : { src, f: v }));
+  return (
+    <span className={className} data-photo={f === 'ok' ? '' : undefined} aria-hidden>
+      <span>{initial}</span>
+      {src && f !== 'dead' ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={sizedImg(src, w)} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer"
+          onError={() => mark('dead')}
+          onLoad={e => mark(e.currentTarget.naturalWidth === 0 ? 'dead' : 'ok')}
+          ref={el => { if (el && el.complete) mark(el.naturalWidth === 0 ? 'dead' : 'ok'); }}
+        />
+      ) : null}
+    </span>
+  );
+}
+
 /** a sale (or a live lot) as a photo cell: the plate, the price, the title on
  *  two lines, one line of meta. `initial`: the page's own name, for the plate
  *  of a row with no photo. */
 export function SaleCell({ img, price, title, meta, href, initial, onOpen }: { img: string | null | undefined; price: string; title: string; meta: string; href: string | null; initial: string; onOpen?: () => void }) {
-  const src = httpsImg(img ?? null);
   const body = (
     <>
-      <span className="dz-plate" aria-hidden>
-        <span>{initial}</span>
-        {src && <PlateImg src={sizedImg(src, 400)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-      </span>
+      <PhotoPlate img={img} initial={initial} />
       <span className="dz-cell-p">{price}</span>
       <span className="dz-cell-t">{title}</span>
       <span className="dz-cell-m">{meta}</span>
@@ -287,14 +308,20 @@ export function KindModule({ id, kind, subKind, market, slug, label, detail, mar
   // one line under the ledger — named, with its n, never dropped
   const shown = rows.filter(r => r.med != null || r.n >= FOLD_N || r.live);
   const folded = rows.filter(r => !shown.includes(r));
+  // every cut is thin: say so in the open — an empty grid under a head is not a section
+  const allThin = rows.length >= 2 && shown.length === 0;
   const notes: string[] = [];
-  if (folded.length) notes.push(`Also ${folded.map(r => `${r.label} (${r.n.toLocaleString()} ${r.n === 1 ? 'sale' : 'sales'})`).join(', ')} — too few in the past 12 months to typify.`);
+  if (folded.length && !allThin) notes.push(`Also ${folded.map(r => `${r.label} (${r.n.toLocaleString()} ${r.n === 1 ? 'sale' : 'sales'})`).join(', ')} — too few in the past 12 months to typify.`);
   for (const g of facets) if (g.basis === 'matched') notes.push(`${ladderNote(g)}.`);
   if (id.startsWith('mk:') && market === 'art') notes.push('Each medium is its own median — a print and a painting never share one. The page’s typical sale reads the medium that sold most this year.');
   return (
     <section className="dz-sec" aria-label={head.kicker}>
-      <SectionHead title={head.title} ctx="typical sale = median of the past 12 months" />
-      {rows.length >= 2 && <SplitTiles rows={shown} onLive={onLive} noun={head.noun} />}
+      <SectionHead title={head.title} ctx={allThin && !facets.length ? undefined : 'typical sale = median of the past 12 months'} />
+      {allThin ? (
+        <p className="dz-empty">
+          {folded.map(r => `${r.label} (${r.n.toLocaleString()} ${r.n === 1 ? 'sale' : 'sales'})`).join(', ')}: too few sold in the past 12 months to print a typical price for any of them.
+        </p>
+      ) : rows.length >= 2 ? <SplitTiles rows={shown} onLive={onLive} noun={head.noun} /> : null}
       {facets.map((g, i) => (
         <div key={g.key}>
           {rows.length >= 2 || i > 0 || g.label !== head.kicker ? (
@@ -340,7 +367,17 @@ function WatchModule({ slug, label, marketData }: { slug: string; label: string;
         {failed ? (
           <p className="dz-empty">The reference book didn&rsquo;t load. <button type="button" className="nsp-stat-act" onClick={retry}>Try again</button></p>
         ) : refs === null ? (
-          <p className="dz-empty">Loading the reference book&hellip;</p>
+          /* the book is on its way: plates in the shape of what lands, so nothing below moves */
+          <div className="dz-tiles is-photo" aria-busy="true" aria-label="Loading the reference book">
+            {Array.from({ length: 6 }, (_, i) => (
+              <span key={i} className="dz-t is-photo is-skel" aria-hidden>
+                <span className="dz-plate" />
+                <span className="dz-t-name">&nbsp;</span>
+                <span className="dz-t-fig">&nbsp;</span>
+                <span className="dz-t-sub">&nbsp;</span>
+              </span>
+            ))}
+          </div>
         ) : rows.length ? (
           <>
             <div className="dz-tiles is-photo">
@@ -348,10 +385,7 @@ function WatchModule({ slug, label, marketData }: { slug: string; label: string;
                 const img = httpsImg(r.recent.find(x => x.img)?.img ?? null);
                 return (
                   <Link key={r.key} href={`/ref/${slug}/${encodeRefPath(r.ref)}`} className="dz-t is-photo">
-                    <span className="dz-plate" aria-hidden>
-                      <span>{label.trim().charAt(0).toUpperCase()}</span>
-                      {img && <PlateImg src={sizedImg(img, 400)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-                    </span>
+                    <PhotoPlate img={img} initial={label.trim().charAt(0).toUpperCase()} />
                     <span className="dz-t-name">{refLabel(r.ref)}</span>
                     <span className="dz-t-fig" title="Median, all sales">{formatPrice(r.medianUsd)}</span>
                     <span className="dz-t-sub" title={`${r.line ? `${refLabel(r.line)} · ` : ''}${r.n.toLocaleString()} sales · ${r.houses.length} ${r.houses.length === 1 ? 'house' : 'houses'}`}>{r.n.toLocaleString()} sales</span>
@@ -464,7 +498,9 @@ export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail
         </figure>
       ) : (
         <p className="dz-empty">
-          Too few years with five or more sales to draw a line for this cut.
+          {points.length === 1
+            ? `One full year with five or more sales so far: ${points[0].period}, a median of ${formatPrice(points[0].value)} over ${points[0].n.toLocaleString()} sales. A line needs two.`
+            : 'Too few years with five or more sales to draw a line for this cut.'}
           {partialSay ? ` ${partialSay}.` : ''}
         </p>
       )}
@@ -475,9 +511,17 @@ export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail
 /* ── §5 RESULTS ────────────────────────────────────────────────────── */
 
 /** a house title set in capitals reads as shouting in a list: cased like the rest */
-const rowTitle = (raw: string | null | undefined): string => {
-  const t = tidyTitle(raw);
-  return isShouting(t) ? unshoutTitle(t) : t;
+const rowTitle = (raw: string | null | undefined, name?: string): string => {
+  let t = tidyTitle(raw);
+  // a house that files the maker and their dates ahead of the work ("PABLO
+  // PICASSO (1881-1973) Le repas frugal"): on the maker's own page the work is the title
+  if (name) {
+    const esc = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = esc ? t.match(new RegExp(`^${esc}\\s*(?:\\((?:b\\.\\s*|born\\s+)?\\d{4}(?:\\s*[-–]\\s*\\d{4})?\\)\\s*[,:|–-]?|[:|])\\s*(.{3,})$`, 'i')) : null;
+    if (m) t = m[1];
+  }
+  // capitals read as shouting in a list, an all-lowercase feed title as a typo: cased like the rest
+  return isShouting(t) || (t && t === t.toLowerCase() && /[a-z]/.test(t)) ? unshoutTitle(t) : t;
 };
 const titleKey = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '');
 /** One sale, one row: two houses' feeds (or one feed twice) can file the same
@@ -546,7 +590,7 @@ export function Results({ detail, sold, name, onEvery }: { detail: EntityDetail;
       </div>
       <div className="dz-cells">
         {visible.map((r, i) => {
-          const t = rowTitle(r.t);
+          const t = rowTitle(r.t, name);
           const href = r.id ? linkOf(r.id) : null;
           return (
             <SaleCell
@@ -602,7 +646,7 @@ export function Context({ name, detail, marketData, sportKey, discipline, market
   if (!rows.length) return null;
   return (
     <section className="dz-sec" aria-label="The markets it trades in">
-      <SectionHead title="The markets it trades in" ctx={`every lot in the sub-market, not ${name}'s own figures`} />
+      <SectionHead title="The markets it trades in" ctx={`every lot in the sub-market, not just ${name && name.length <= 28 ? name : 'this name'}`} />
       <div className="dz-tiles" data-n={rows.length}>
         {rows.map(r => <DrillTile key={r.slug} r={r} />)}
       </div>

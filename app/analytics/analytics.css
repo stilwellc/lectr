@@ -286,3 +286,96 @@
   .an-card-foot .an-how > summary { min-height: 44px; }
   .an-key .an-key-a { min-height: 32px; }
 }
+
+/* ── PERFECT (Nov 30): no dash ever prints ─────────────────────────────────── */
+/* a key figure that is a word ("None yet"), and one still waiting on its data */
+.an-kpi-v.is-words { font-size: 22px; font-weight: 400; letter-spacing: -0.01em; line-height: 1.6; color: var(--lx-ink-2); }
+.an-kpi-wait { display: block; width: 72px; height: 12px; margin: 12px 0; border-radius: 6px; background: color-mix(in srgb, var(--lx-ink) 9%, transparent); }
+/* a closed row's note wraps (two lines at most), never cut mid-word */
+.an-fold-n { white-space: normal; overflow: visible; text-overflow: clip; text-wrap: pretty; }
+.an-fold-t { text-wrap: balance; }
+.an-h1 { text-wrap: balance; }
+@media (max-width: 640px) {
+  .an-kpi-v.is-words { font-size: 19px; line-height: 1.4; }
+  .an-kpi-wait { margin: 9px 0; }
+}
+/* inside an opened row the older panels speak the cards' scale: a section is
+   24px, a figure 19px — never a 40px headline under a 17px row title */
+.an-fold-body .lx-h2 { font-size: 24px; letter-spacing: -0.015em; line-height: 1.2; }
+.an-fold-body .lx-h3 { font-size: 19px; letter-spacing: -0.01em; line-height: 1.25; font-weight: 400; }
+.an-fold-body .lx-figure-head p, .an-fold-body .lx-sec-note { max-width: 72ch; }
+/* a plain table in an opened row starts on the rail, like its heading */
+.an-fold-body .an-vm thead th:first-child, .an-fold-body .an-vm tbody td:first-child { padding-left: 0; }
+.an-fold-body .an-vm thead th:last-child, .an-fold-body .an-vm tbody td:last-child { padding-right: 0; }
+/* press states: every door answers a tap at once */
+.an-kpi:active, .an-fold-row:active, .an-ledger tbody tr:active td { background: var(--color-hover-item, rgba(28, 25, 23, 0.05)); }
+.an-card-go:active, .an-link:active { opacity: 0.7; }
+.an-how > summary:active { color: var(--lx-ink); }
+@media (max-width: 640px) {
+  /* touch targets: 44px, or a 44px pitch for the links of a key */
+  .an-card .an-seg .lx-chip { min-height: 44px; }
+  .an-how > summary { min-height: 44px; }
+  .an-key .an-key-a { min-height: 40px; }
+  .an-card .an-key--cols { row-gap: 4px; }
+}
+@media (max-width: 700px) {
+  .an-l-sorts .lx-chip { min-height: 44px; }
+  .an-ledger tbody tr:active { background: var(--color-hover-item, rgba(28, 25, 23, 0.05)); }
+}
+@media (max-width: 640px) {
+  /* a card's head on a phone: the title keeps one line; the figure sits on
+     the right with what it is under it */
+  .an-card-fig { flex-direction: column-reverse; align-items: flex-end; gap: 3px; }
+  .an-card-vn { white-space: normal; text-align: right; max-width: 150px; line-height: 1.25; }
+  .an-card-head { align-items: flex-start; }
+  .an-card-h { padding-top: 3px; }
+}
+/* the key figures share their rows (label / figure / basis), so a label that
+   needs two lines on a small phone wraps whole and the figures still line up:
+   nothing is cut with an ellipsis */
+@supports (grid-template-rows: subgrid) {
+  .an-kpi { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 6px; min-height: 0; }
+  .an-kpi dt, .an-kpi-s { white-space: normal; overflow: visible; text-overflow: clip; text-wrap: balance; }
+  .an-kpi dt { padding-right: 14px; }
+  .an-kpi-v { align-self: end; }
+  @media (max-width: 640px) { .an-kpi { row-gap: 4px; min-height: 0; } }
+}
+/* the methods read as sentences */
+.an-methods .ns-ledger-row .val::first-letter { text-transform: uppercase; }
+/* the skeleton cards stand at the heights of the cards that replace them */
+.an-skel--lead { height: 596px; }
+.an-skel--half { height: 518px; }
+.an-skel--long { height: 460px; }
+.an-skel--ledger { height: 760px; }
+@media (max-width: 640px) {
+  .an-skel--lead { height: 720px; }
+  .an-skel--half { height: 470px; }
+  .an-skel--long { height: 470px; }
+  .an-skel--ledger { height: 840px; }
+}
+.an-fold-h { margin: 0; font: inherit; }
+@supports (grid-template-rows: subgrid) {
+  /* a wrapped label breaks where its parts meet, not to balance two ragged halves */
+  .an-kpi dt, .an-kpi-s { text-wrap: wrap; }
+}
+@media (max-width: 640px) {
+  /* a line's name in the key wraps whole; it is never cut to "Cohort in…" */
+  .an-key em { white-space: normal; overflow: visible; text-overflow: clip; }
+}
+/* a chosen chip stays readable under the pointer and after a tap (the shared
+   hover rule paints ink on the ink ground) */
+.an-page .lx-chip[aria-pressed="true"], .an-page .lx-chip[aria-pressed="true"]:hover { color: var(--lx-ground); border-color: transparent; }
+/* the market file did not arrive */
+.an-fail-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: var(--s-4); }
+@media (max-width: 640px) {
+  /* the maker-moves table on a phone: figures keep one line, the name takes what is left */
+  .an-fold-body .an-vm { table-layout: auto; }
+  .an-fold-body .an-vm thead th:first-child { width: auto; }
+  .an-fold-body .an-vm td.num, .an-fold-body .an-vm th.num { white-space: nowrap; font-size: 12px; }
+  .an-fold-body .an-vm thead th, .an-fold-body .an-vm tbody td { padding-right: 10px; }
+}
+/* a key that carries a figure per line (counts, prices): names left, figures right */
+.an-card .an-key--vals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.an-key--vals .an-key-a { width: 100%; }
+.an-key--vals .an-key-a .v { margin-left: auto; white-space: nowrap; }
+@media (max-width: 640px) { .an-card .an-key--vals { grid-template-columns: minmax(0, 1fr); } }

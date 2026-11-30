@@ -84,7 +84,7 @@ export default function Q2Art() {
         Warhol is the clean case study for why we separate a headline from a market. Three Warhols
         cleared the block for real money — <em>Double Elvis [Ferus Type]</em> at $27.1M, <em>Do It
         Yourself (Violin)</em> at $25.9M, and <em>Brigitte Bardot</em> at $24.8M, the last of which
-        beat its high estimate by better than a third. And yet <B>Warhol&rsquo;s demand read sits −7%</B>
+        beat its high estimate by better than a third. And yet <B>Warhol&rsquo;s demand read sits −7%</B>{' '}
         across 125 sales this quarter: the median Warhol lot hammered under its own estimate. The
         paintings are not the market; the market is the hundreds of prints and editions beneath them,
         and that cohort softened even as the canvases set the ceiling. His all-time record — the $195M

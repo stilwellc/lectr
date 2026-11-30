@@ -101,12 +101,20 @@ function estimateFace(lot: AuctionLot): string {
   return formatEstimate(lot);
 }
 
+/** "Dec 9" inside the reader's year, "Dec 9, 2025" outside it */
+export function dayText(iso: string): string {
+  const s = formatDate(iso);
+  return s.replace(new RegExp(`, ${new Date().getFullYear()}$`), '');
+}
+
 // (W27) re-exported for importers that still read it from here
 export { LOTPAGE_CSS };
 
 const SITE = 'https://lectr.bid';
 export function lotPermalink(id: string): string {
-  return `${SITE}/lot?id=${encodeURIComponent(id)}`;
+  // the canonical address: the path form the page itself keeps in the address
+  // bar (app/lot/page.tsx) and the one link previews are served on
+  return `${SITE}/lot/${encodeURIComponent(id)}`;
 }
 
 /** The share affordance: copies the universal permalink, confirms for 1.5s.
@@ -143,6 +151,7 @@ export function CopyLinkButton({ id, style, compact }: {
       document.body.removeChild(ta);
     }
     setCopied(true);
+    say('Link copied');
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setCopied(false), 1500);
   };
@@ -213,6 +222,7 @@ function BackToDesk({ fallback = null }: { fallback?: React.ReactNode }) {
      sessionStorage — restored when the reader comes BACK to the lot (from a
      comp, the public record, a maker), never on a fresh visit.
    · THE WATCH FLOW: Watch → My max (the walk-away offered) → a toast → Bid. */
+type MaxAt = 'bar' | 'row' | 'side';
 const lotHrefOf = (id: string) => `/lot?id=${encodeURIComponent(id)}`;
 
 /** the one toast (the shell's host, app/components/Toast) */
@@ -323,7 +333,7 @@ function TrailRow({ id, when, house, title, img, price, note }: {
       {(img || title) && (
         <span className="lectr-lot-comp-thumb" aria-hidden>
           <span>{(craftTitle(title || '') || '?').charAt(0)}</span>
-          {img && <PlateImg src={sizedImg(httpsImg(img), 160)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+          {img && <PlateImg src={sizedImg(httpsImg(img), 160)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
         </span>
       )}
       <span className="lectr-lot-comp-t">
@@ -426,7 +436,7 @@ function RefDossierLink({ maker, reference, selfId, compIds }: {
     and") ends at its last separator, never on a dangling connective; a whole
     name prints whole */
 const DANGLING = /(?:[,;:&—–-]|\b(?:and|or|of|the|for|with|from|featuring|including))\s*$/i;
-function saleNameWhole(raw: string | null | undefined): string {
+export function saleNameWhole(raw: string | null | undefined): string {
   let s = cleanText(raw || '').replace(/[\s.…]+$/, '').trim();
   if (!s || !DANGLING.test(s)) return s;
   const cut = Math.max(s.lastIndexOf(', '), s.lastIndexOf('; '), s.lastIndexOf(': '), s.lastIndexOf(' — '), s.lastIndexOf(' – '), s.lastIndexOf(' - '), s.lastIndexOf(' | '));
@@ -467,6 +477,66 @@ function marksOf({ ask, askAdjusted, walk, bid, bidCap, comps }: {
   return pts.map(p => ({ ...p, x: pct2(((p.usd - a0) / (a1 - a0)) * 100) }));
 }
 
+/** THE COLLISION CASE. Two figures that are equal or near (an ask and a
+    walk-away both at $1.1K) used to print one glyph through the other. Each
+    marker keeps its true place in dollars until two would touch; then the
+    touching ones stand side by side, in dollar order, centred on the place
+    they share. Measured in pixels (the track is 280px on a small phone, 560px
+    on a desk), so nothing moves that does not have to. */
+const MARK_GAP = 17;
+function PositionBar({ marks, bidTone }: { marks: Mark[]; bidTone: 'good' | 'bad' | null }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [dx, setDx] = useState<Partial<Record<MarkKey, number>>>({});
+  const shape = marks.map(m => `${m.key}:${m.x}`).join('|');
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const lay = () => {
+      const w = el.clientWidth;
+      if (!w) return;
+      const pts = marks.map((m, i) => ({ key: m.key, i, px: (m.x / 100) * w })).sort((a, b) => a.px - b.px || a.i - b.i);
+      let groups = pts.map(p => ({ items: [p], c: p.px }));
+      for (let merged = true; merged;) {
+        merged = false;
+        for (let g = 0; g < groups.length - 1; g++) {
+          const A = groups[g], B = groups[g + 1];
+          const aRight = A.c + ((A.items.length - 1) / 2) * MARK_GAP, bLeft = B.c - ((B.items.length - 1) / 2) * MARK_GAP;
+          if (bLeft - aRight < MARK_GAP) {
+            const items = [...A.items, ...B.items];
+            groups = [...groups.slice(0, g), { items, c: items.reduce((s, p) => s + p.px, 0) / items.length }, ...groups.slice(g + 2)];
+            merged = true;
+            break;
+          }
+        }
+      }
+      const next: Partial<Record<MarkKey, number>> = {};
+      for (const g of groups) {
+        const half = ((g.items.length - 1) / 2) * MARK_GAP;
+        const c = Math.min(Math.max(g.c, half), Math.max(half, w - half));
+        g.items.forEach((p, j) => { const d = Math.round(c - half + j * MARK_GAP - p.px); if (d) next[p.key] = d; });
+      }
+      setDx(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    lay();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(lay) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+    // the marks are read through `shape` (their keys and places)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shape]);
+  const walk = marks.find(m => m.key === 'walk') || null;
+  return (
+    <div className="lp-bar" data-rail aria-hidden ref={ref}>
+      <span className="lp-bar-track" />
+      {walk && <span className="lp-bar-room" style={{ width: `calc(${walk.x}% + ${6 + (dx.walk || 0)}px)` }} />}
+      {marks.map(m => (
+        <span key={m.key} className="lp-bar-mark" data-tick={m.key} style={{ left: dx[m.key] ? `calc(${m.x}% + ${dx[m.key]}px)` : `${m.x}%` }}>
+          <i className={`lp-g is-${m.key}${m.key === 'bid' && bidTone ? ` is-${bidTone}` : ''}`} />
+        </span>
+      ))}
+    </div>
+  );
+}
 
 /** the ladder rung a card lot sits on ("PSA 8") — the build's own key
     (gradeCo + gradeNum off the title, scripts/build-market) */
@@ -486,7 +556,9 @@ export function LotPageSkeleton() {
   return (
     <div className="lectr-lot rail" aria-busy="true" aria-label="Loading lot">
       <style dangerouslySetInnerHTML={{ __html: LOTPAGE_CSS }} />
-      <div className="lectr-lot-grid" style={{ paddingTop: 8 }}>
+      {/* the context row's place (a desk; a phone's way back rides the top bar) */}
+      <div className="lp-ctx" aria-hidden />
+      <div className="lectr-lot-grid">
         <div className="lectr-lot-cola">
           <div className="lp-photo-plate lectr-lot-skel-block" />
         </div>
@@ -496,7 +568,7 @@ export function LotPageSkeleton() {
           {bar('54%', 30, 0)}
           <div className="lp-facts" aria-hidden>
             {[0, 1, 2, 3].map(i => (
-              <div key={i} className="lp-fact">{bar(54, 10, 5)}{bar(i % 2 ? 96 : 122, 14)}</div>
+              <div key={i} className={`lp-fact${i > 1 ? ' lp-fact-wide' : ''}`}>{bar(54, 10, 5)}{bar(i % 2 ? 96 : 122, 14)}</div>
             ))}
           </div>
           <div className="lp-v" aria-hidden>
@@ -559,6 +631,13 @@ export default function LotPage({ lotId, initialLot }: {
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
   const [imgFailed, setImgFailed] = useState(false);
+  const [imgNat, setImgNat] = useState<{ w: number; h: number } | null>(null);
+  // a clamped title / description opens whole on a tap (a phone has no hover for the title attribute)
+  const [headOpen, setHeadOpen] = useState(false);
+  // a desk has no fixed action bar: once the actions row scrolls away, the
+  // call and the two actions ride under the photograph
+  const ctasRef = useRef<HTMLDivElement>(null);
+  const [ctasGone, setCtasGone] = useState(false);
 
   const live = useMemo(() => allLots.find(l => l.id === lotId) || null, [allLots, lotId]);
 
@@ -1061,9 +1140,24 @@ export default function LotPage({ lotId, initialLot }: {
 
   // ── THE WATCH FLOW: where the My max control is open ('bar' = the phone's
   // action bar, 'row' = under the actions on a desk), and its field ──
-  const [maxAt, setMaxAt] = useState<null | 'bar' | 'row'>(null);
+  const [maxAt, setMaxAt] = useState<null | MaxAt>(null);
   const [maxVal, setMaxVal] = useState('');
   const [maxBad, setMaxBad] = useState(false);
+  // on a desk the field takes the keyboard at once, its figure selected (Enter
+  // sets it); a phone keeps its keyboard down until the field is tapped — the
+  // walk-away is already in it, and "Set max" is one tap
+  const maxInput = useRef<HTMLInputElement>(null);
+  const lastMaxAt = useRef<null | MaxAt>(null);
+  useEffect(() => {
+    if (maxAt === 'row' || maxAt === 'side') { const el = maxInput.current; if (el) { el.focus({ preventScroll: true }); el.select(); } }
+    // closed (Set, Not now, Escape): the keyboard goes back to the Watch control that opened it
+    const was = lastMaxAt.current;
+    lastMaxAt.current = maxAt;
+    if (!maxAt && was && was !== 'bar') {
+      const btn = document.querySelector<HTMLElement>(was === 'side' ? '.lp-side .lp-watch' : '.lectr-lot-ctas .lp-watch');
+      btn?.focus({ preventScroll: true });
+    }
+  }, [maxAt]);
   // a phone keyboard covers a bar fixed to the bottom edge: lift it over the keyboard
   const [kb, setKb] = useState(0);
   useEffect(() => {
@@ -1074,6 +1168,13 @@ export default function LotPage({ lotId, initialLot }: {
     vv.addEventListener('resize', on); vv.addEventListener('scroll', on);
     return () => { vv.removeEventListener('resize', on); vv.removeEventListener('scroll', on); };
   }, [maxAt]);
+  useEffect(() => {
+    const el = ctasRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => { if (e) setCtasGone(!e.isIntersecting && e.boundingClientRect.top < 120); }, { rootMargin: '-72px 0px 0px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasLot]);
   // ── related lots, from the tape already in memory (no fetch): the same
   // named maker's other live lots, else the lots beside this one in its sale
   const related = useMemo(() => {
@@ -1101,8 +1202,28 @@ export default function LotPage({ lotId, initialLot }: {
     if (!lot || !mounted || !closeIsTimed(lot)) return null;
     const ms = houseCloseMs(lot);
     // (Oct 29 parity) the same clock string the desk row and the paper print ("7:00 PM")
-    return ms == null ? null : new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    // (Nov 30) with the reader's zone ("7:00 PM EST"): the clock is theirs, and says so
+    return ms == null ? null : new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   }, [lot, mounted]);
+  // THE LAST DAY: a timed close inside 24 hours counts down ("in 3h 12m",
+  // "in 42 min", "closing now"), ticking twice a minute. A live sale's stamp
+  // is when the room opens, not when this lot hammers — it says "starts".
+  const closeAt = useMemo(() => (lot && closeIsTimed(lot) ? houseCloseMs(lot) : null), [lot]);
+  const [nowMs, setNowMs] = useState(0);
+  useEffect(() => {
+    if (closeAt == null) return;
+    const left = closeAt - Date.now();
+    if (left > 36 * 3600e3 || left < -6 * 3600e3) return;
+    setNowMs(Date.now());
+    const t = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(t);
+  }, [closeAt]);
+  const leftMs = closeAt != null && nowMs ? closeAt - nowMs : null;
+  const liveSale = lot?.closeKind === 'session';
+  const countdown = leftMs == null || leftMs > 24 * 3600e3 ? null
+    : leftMs <= 0 ? (liveSale ? 'under way' : 'closing now')
+    : leftMs < 3600e3 ? `in ${Math.max(1, Math.round(leftMs / 60_000))} min`
+    : `in ${Math.floor(leftMs / 3600e3)}h ${Math.floor((leftMs % 3600e3) / 60_000)}m`;
 
   const poolPartial = !!called && !corpusSettled
     && (!engineCalled || (called.pool.length > 0 && called.n > called.pool.length));
@@ -1248,7 +1369,7 @@ export default function LotPage({ lotId, initialLot }: {
         <span className="lectr-lot-comp-thumb" aria-hidden>
           <span>{(craftTitle(comp.title) || '?').charAt(0)}</span>
           {comp.imageUrl && (
-            <PlateImg src={sizedImg(httpsImg(comp.imageUrl), 160)} alt="" loading="lazy" referrerPolicy="no-referrer" />
+            <PlateImg src={sizedImg(httpsImg(comp.imageUrl), 160)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
           )}
         </span>
       )}
@@ -1430,13 +1551,13 @@ export default function LotPage({ lotId, initialLot }: {
   // a toast with the next step → Bid at the house. One control, opened where
   // the reader tapped (the phone's bar, or under the actions on a desk).
   const suggestUsd = isActionable && walkUsd != null ? Math.floor(walkUsd) : null;
-  const openMax = (at: 'bar' | 'row') => {
+  const openMax = (at: MaxAt) => {
     setMaxVal(myMax != null ? String(myMax) : suggestUsd != null ? String(suggestUsd) : '');
     setMaxBad(false);
     setMaxAt(at);
   };
   const whereMax = (): 'bar' | 'row' => (typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches ? 'bar' : 'row');
-  const onWatch = (at: 'bar' | 'row') => {
+  const onWatch = (at: MaxAt) => {
     if (maxAt) { setMaxAt(null); return; }
     if (!watching) {
       toggle(lot.id, lot);
@@ -1456,6 +1577,7 @@ export default function LotPage({ lotId, initialLot }: {
     say(n != null ? `Watching · max ${fmtFace(n)}` : 'Watching · no max set', '/profile', 'Your desk');
   };
   const skipMax = () => { setMaxAt(null); say(myMax != null ? `Watching · max ${fmtFace(myMax)}` : 'Watching', '/profile', 'Your desk'); };
+  const clearMax = () => { setSavedFields(watchKey, { maxUsd: null }); setMaxAt(null); say('Watching · max cleared', '/profile', 'Your desk'); };
   const stopWatching = () => { toggle(watchKey, lot); setMaxAt(null); say('No longer watching'); };
   const maxWords = myMaxText(lot, myMax);
   const maxOver = overMax(lot, myMax);
@@ -1479,7 +1601,7 @@ export default function LotPage({ lotId, initialLot }: {
       <div className="lp-max-row">
         <label className="lp-max-field" data-bad={maxBad || undefined}>
           <i aria-hidden>$</i>
-          <input inputMode="decimal" autoComplete="off" enterKeyHint="done" placeholder="e.g. 18k" aria-label="My max, in US dollars" aria-invalid={maxBad || undefined}
+          <input ref={maxInput} inputMode="decimal" autoComplete="off" enterKeyHint="done" placeholder="e.g. 18k" aria-label="My max, in US dollars" aria-invalid={maxBad || undefined}
             value={maxVal} onChange={e => { setMaxVal(e.target.value); setMaxBad(false); }}
             onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); setMaxAt(null); } }} />
         </label>
@@ -1487,8 +1609,13 @@ export default function LotPage({ lotId, initialLot }: {
         <button type="button" className="lx-pill lx-pill--quiet" onClick={skipMax}>Not now</button>
       </div>
       <div className="lp-max-f">
-        <span>{maxBad ? 'A dollar figure: 1100, 1.1k, 2m.' : 'Your desk tracks the bid against it and grades it after the hammer.'}</span>
-        <button type="button" className="lp-max-stop" onClick={stopWatching}>Stop watching</button>
+        {maxBad
+          ? <span className="lp-max-err" role="alert">Enter a dollar figure, like 1100, 1.1k or 2m.</span>
+          : <span>Your desk tracks the bid against it and grades it after the hammer.</span>}
+        <span className="lp-max-acts">
+          {myMax != null && <button type="button" className="lp-max-stop" onClick={clearMax}>Clear max</button>}
+          <button type="button" className="lp-max-stop" onClick={stopWatching}>Stop watching</button>
+        </span>
       </div>
     </form>
   );
@@ -1498,9 +1625,9 @@ export default function LotPage({ lotId, initialLot }: {
       <span>
         {!watching
           ? (suggestUsd != null ? <>Watch it and set My max <small>walk-away {fmtFace(suggestUsd)}</small></> : <>Watch it and set My max</>)
-          : maxWords ? <>{maxWords}</> : <>Watching. Set My max</>}
+          : maxWords ? <>{maxWords}</> : (suggestUsd != null ? <>Watching. Set My max <small>walk-away {fmtFace(suggestUsd)}</small></> : <>Watching. Set My max</>)}
       </span>
-      <i aria-hidden>{!watching ? 'Watch' : 'Edit'}</i>
+      <i aria-hidden>{!watching ? 'Watch' : myMax != null ? 'Edit' : 'Set'}</i>
     </button>
   );
   // THE WAYS ON from a lot that is over (sold, bought in, closed-pending,
@@ -1526,8 +1653,18 @@ export default function LotPage({ lotId, initialLot }: {
       ? { tone: 'bad' as const, text: `It went past your max by ${fmtFace(Math.round(soldHammer - myMax))}.` }
       : { tone: 'good' as const, text: 'You’d have won at your max.' })
     : null;
+  const soldN = (soldRead ? 1 : 0) + (hasEst ? 1 : 0) + (compsMed != null ? 1 : 0);
   const houseHref = safeHref(lot.url);
+  const callText = sig ? (face?.call?.text ?? signalMagnitude(sig.label, sig.pct)) : null;
   const houseCta = isActionable && !bidPassed ? `Bid at ${lot.auctionHouse}` : `View at ${lot.auctionHouse}`;
+  // the call in brief, for the desk's side card
+  const sideCall: { tone: 'good' | 'bad' | 'ink'; big: string; words: string } | null = isSold
+    ? (lot.status === 'sold' && lot.priceUsd ? { tone: 'ink', big: fmtFace(lot.priceUsd), words: 'realized' } : { tone: 'ink', big: 'Unsold', words: 'no sale' })
+    : plateKind === 'call' && sig && callText
+      ? { tone: sig.label === 'Below Market' ? 'good' : 'bad', big: callText, words: signalWords('', sig.label).trim() }
+      : plateKind === 'value' && face?.value
+        ? { tone: 'ink', big: face.value.text, words: FACE_LABEL.value }
+        : null;
   const saveIcon = (
     <svg width="11" height="13" viewBox="0 0 12 14" fill="none" aria-hidden="true" style={{ marginRight: 1 }}>
       <path
@@ -1550,6 +1687,9 @@ export default function LotPage({ lotId, initialLot }: {
     : isWithdrawn ? 'Result'
     : isPastPending ? ((lot.currentBid || 0) > 0 && !(lot.estimateLow && lot.estimateHigh) ? 'Last bid seen' : 'Estimate')
     : lot.auctionHouse === 'Goldin' || (!(lot.estimateLow && lot.estimateHigh) && (lot.currentBid || 0) > 0) ? 'Current bid' : 'Ask';
+  // a house that quotes another currency: the page prints US dollars throughout, and says so once
+  const fxNote = !isSold && !isWithdrawn && lot.currency && lot.currency !== 'USD' && (lot.estimateLow || lot.estimateHigh)
+    ? `US dollars · quoted in ${lot.currency}` : null;
   const onRemind = () => {
     if (!addLotToCalendar(lot)) return;
     setReminded(true);
@@ -1577,15 +1717,7 @@ export default function LotPage({ lotId, initialLot }: {
           <span className="sr-only">
             One money axis, at the hammer: {[...marks].sort((a, b) => a.usd - b.usd).map(m => `${m.long} ${m.text}`).join('; ')}.
           </span>
-          <div className="lp-bar" data-rail aria-hidden>
-            <span className="lp-bar-track" />
-            {walkMark && <span className="lp-bar-room" style={{ width: `calc(${walkMark.x}% + 6px)` }} />}
-            {marks.map(m => (
-              <span key={m.key} className="lp-bar-mark" data-tick={m.key} style={{ left: `${m.x}%` }}>
-                <i className={`lp-g is-${m.key}${m.key === 'bid' && bidTone ? ` is-${bidTone}` : ''}`} />
-              </span>
-            ))}
-          </div>
+          <PositionBar marks={marks} bidTone={bidTone} />
           <div className="lp-bar-cap">
             <span>{walkMark ? 'Green is the room under the walk-away.' : 'One axis, in dollars.'}</span>
             <span>At the hammer, before premium</span>
@@ -1618,6 +1750,8 @@ export default function LotPage({ lotId, initialLot }: {
   if (plateKind && compsHammer != null && compsHammer > 0) {
     how.push(<><b>Comps:</b> the weighted median of the comparable sales{compsMed != null ? ` (${fmtFace(compsMed)} all-in)` : ''}. Every figure on the bar is at the hammer, before premium.</>);
   }
+  // the house's habit with its estimates (it was a hover title on the House cell alone: a phone could never read it)
+  if (how.length > 0 && houseIntel) how.push(<><b>{lot.auctionHouse}:</b> {houseIntel}.</>);
   const howBlock = how.length > 0 && (
     <details className="lp-how" open={howOpen} onToggle={e => setHowOpen(e.currentTarget.open)}>
       <summary>How this is measured</summary>
@@ -1641,18 +1775,29 @@ export default function LotPage({ lotId, initialLot }: {
             <figure className="lp-photo" onTouchStart={trail ? onSwipeStart : undefined} onTouchEnd={trail ? onSwipeEnd : undefined}>
               {imgOk ? (
                 <div className="lp-photo-plate">
+                  {/* until the photograph lands (some houses serve slowly): the maker's initial, quiet, never an empty frame */}
+                  {!imgNat && <span className="lp-photo-ghost" aria-hidden>{monogram}</span>}
                   <img
-                    src={httpsImg(lot.imageUrl)}
+                    src={sizedImg(httpsImg(lot.imageUrl), 1200)}
                     alt={craftTitle(lot.title, lot.auctionHouse)}
                     referrerPolicy="no-referrer"
+                    decoding="async"
+                    fetchPriority="high"
+                    // a small photograph (a house that publishes a thumbnail) is
+                    // never blown up past 1.5x: it sits centred on the plate
+                    style={imgNat ? { maxWidth: Math.round(imgNat.w * 1.5), maxHeight: Math.round(imgNat.h * 1.5) } : undefined}
                     onError={() => setImgFailed(true)}
                     // a response the browser blocked before it became an image
                     // (a house's hotlink policy) fires load with nothing in it:
                     // the monogram plate, never an empty white frame
-                    onLoad={e => { if (e.currentTarget.naturalWidth === 0) setImgFailed(true); }}
+                    onLoad={e => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; if (w === 0) setImgFailed(true); else setImgNat({ w, h }); }}
                     // cache hits never fire onError — complete with zero
                     // naturalWidth at attach is a cached failure
-                    ref={el => { if (el && el.complete && el.naturalWidth === 0) setImgFailed(true); }}
+                    ref={el => {
+                      if (!el || !el.complete) return;
+                      if (el.naturalWidth === 0) setImgFailed(true);
+                      else if (!imgNat) setImgNat({ w: el.naturalWidth, h: el.naturalHeight });
+                    }}
                   />
                 </div>
               ) : (
@@ -1663,6 +1808,26 @@ export default function LotPage({ lotId, initialLot }: {
               )}
               <figcaption className="lp-photo-cap">{caption}</figcaption>
             </figure>
+            {(ctasGone || maxAt === 'side') && (
+              <aside className="lp-side" aria-label="This lot, in brief">
+                {sideCall && (
+                  <p className="lp-side-call" data-tone={sideCall.tone}><b>{sideCall.big}</b> <span>{sideCall.words}</span></p>
+                )}
+                {status && !isSold && <p className={`lp-side-status${status.tone ? ` is-${status.tone}` : ''}`}>{status.node}</p>}
+                <div className="lp-side-acts">
+                  {houseHref && (
+                    <a className="lx-pill lx-pill--ink" href={houseHref} target="_blank" rel="noopener noreferrer">
+                      <span>{houseCta}</span> <Flick size={11} style={{ marginLeft: 2 }} />
+                    </a>
+                  )}
+                  <button type="button" className="lx-pill lp-watch" onClick={() => onWatch('side')} aria-pressed={watching} aria-expanded={isActionable ? maxAt === 'side' : undefined} title={watchTitle}>
+                    {saveIcon}
+                    {watchLabel}
+                  </button>
+                </div>
+                {maxAt === 'side' && maxPanel}
+              </aside>
+            )}
           </div>
 
           {/* the decision column — title, facts, the verdict, the actions,
@@ -1684,30 +1849,30 @@ export default function LotPage({ lotId, initialLot }: {
                 description the house poured into the title field rides
                 beneath as prose — a runaway title (cut with an ellipsis)
                 prints whole, in the h1, a size down */}
-            <h1 className={titleClass} title={titleText}>{titleText}</h1>
-            {!titleWhole && titleParts.rest && <p className="lectr-lot-medium">{titleParts.rest}</p>}
+            <h1 className={titleClass} title={titleText} data-open={headOpen || undefined} onClick={() => setHeadOpen(o => !o)}>{titleText}</h1>
+            {!titleWhole && titleParts.rest && <p className="lectr-lot-medium" data-open={headOpen || undefined} onClick={() => setHeadOpen(o => !o)}>{titleParts.rest}</p>}
             {(lot.year || lot.medium) && (
-              <p className="lectr-lot-medium">
+              <p className="lectr-lot-medium" data-open={headOpen || undefined} onClick={() => setHeadOpen(o => !o)}>
                 {[lot.year, lot.medium && !/^dummy\b/i.test(lot.medium.trim()) ? deglue(cleanText(lot.medium)) : null, lot.dimensions].filter(Boolean).join(' · ')}
               </p>
             )}
 
             {/* a phone prints the house, the category and the sale as one line here (the two cells below are a desk's) */}
-            <p className="lp-meta-m">{[lot.auctionHouse, catSubLine.split(' · ').pop(), badgeLine, saleName].filter(Boolean).join(' · ')}</p>
+            <p className="lp-meta-m" data-open={headOpen || undefined} onClick={() => setHeadOpen(o => !o)}>{[lot.auctionHouse, catSubLine.split(' · ').pop(), badgeLine, saleName].filter(Boolean).join(' · ')}</p>
             {/* AFTER THE HAMMER — the result first (ahead of the facts): against
                 its estimate, against the call when the engine made one, against
                 My max when the reader set one; then the ways on */}
             {isSold && (
               <section className="lp-v lectr-lot-read" data-tone={soldRead && soldRead.landed != null ? (soldRead.landed ? 'good' : 'bad') : 'ink'} aria-label="The result">
                 <div className="lp-v-top">
-                  <span className="lp-v-label">{lot.status === 'bought_in' ? 'Bought in' : 'Sold'} · {formatDate(closeDayOf(lot))} · {lot.auctionHouse}</span>
+                  <span className="lp-v-label">{lot.status === 'bought_in' ? 'Bought in' : 'Sold'} · {dayText(closeDayOf(lot))} · {lot.auctionHouse}</span>
                   <div className="lp-v-call">
                     <span className="lectr-lot-read-stat">{lot.status === 'sold' && lot.priceUsd ? fmtFace(lot.priceUsd) : 'Unsold'}</span>
                     <span className="lp-v-words">{lot.status === 'sold' && lot.priceUsd ? 'realized' : 'no sale'}</span>
                   </div>
                 </div>
                 <div className="lp-v-body" style={{ paddingBottom: 18 }}>
-                  <dl className="lp-v-nums" data-n={1 + (soldRead ? 1 : 0) + (compsMed != null ? 1 : 0)} style={{ '--lp-n': 1 + (soldRead ? 1 : 0) + (compsMed != null ? 1 : 0) } as React.CSSProperties}>
+                  {soldN > 0 && <dl className="lp-v-nums" data-n={soldN} style={{ '--lp-n': soldN } as React.CSSProperties}>
                     {soldRead && (
                       <div className="lp-v-num">
                         <dt className="lp-v-num-k">Hammer</dt>
@@ -1715,11 +1880,13 @@ export default function LotPage({ lotId, initialLot }: {
                         <dd className="lp-v-num-s">before premium</dd>
                       </div>
                     )}
-                    <div className="lp-v-num">
-                      <dt className="lp-v-num-k">Estimate</dt>
-                      <dd className="lp-v-num-v">{lot.estimateLow || lot.estimateHigh ? estimateFaceOnly(lot) : '—'}</dd>
-                      <dd className="lp-v-num-s">{lot.estimateLow || lot.estimateHigh ? 'the house’s' : 'none published'}</dd>
-                    </div>
+                    {hasEst && (
+                      <div className="lp-v-num">
+                        <dt className="lp-v-num-k">Estimate</dt>
+                        <dd className="lp-v-num-v">{estimateFaceOnly(lot)}</dd>
+                        <dd className="lp-v-num-s">the house&rsquo;s</dd>
+                      </div>
+                    )}
                     {compsMed != null && (
                       <div className="lp-v-num">
                         <dt className="lp-v-num-k">Comps</dt>
@@ -1727,7 +1894,7 @@ export default function LotPage({ lotId, initialLot }: {
                         <dd className="lp-v-num-s">median, all-in</dd>
                       </div>
                     )}
-                  </dl>
+                  </dl>}
                   {/* against the reader's own max: green when it would have won, red when the room went past it */}
                   {maxRead && (
                     <p className={`lp-v-status is-${maxRead.tone}`} role="note">
@@ -1754,14 +1921,14 @@ export default function LotPage({ lotId, initialLot }: {
                 two-sided estimate is missing and live bids exist (RR runs
                 bid sales too), and "Ask" over a bid reading is a mislabel;
                 sold lots print the realized price, never ask-forward. */}
-            <dl className="lectr-lot-byline lp-facts">
+            <dl className={`lectr-lot-byline lp-facts${isSold ? ' is-sold' : ''}`}>
               <div className="lp-fact lectr-lot-fact-money">
                 <dt className="lp-fact-k">{moneyKey}</dt>
                 <dd className="lp-fact-v">
                   {isSold
-                    ? (lot.status === 'bought_in' ? 'bought in' : lot.priceUsd ? fmtFace(lot.priceUsd) : '—')
-                    : isWithdrawn ? 'withdrawn'
-                    : (estimateFace(lot) || '—')}
+                    ? (lot.status === 'bought_in' ? 'Bought in' : lot.priceUsd ? fmtFace(lot.priceUsd) : 'Not published')
+                    : isWithdrawn ? 'Withdrawn'
+                    : (estimateFace(lot) || 'No estimate published')}
                 </dd>
                 {isWithdrawn && (lot.estimateLow || lot.estimateHigh) ? (
                   <dd className="lp-fact-s">{estimateFaceOnly(lot)} est.</dd>
@@ -1772,11 +1939,12 @@ export default function LotPage({ lotId, initialLot }: {
                 {isSold && (lot.estimateLow || lot.estimateHigh) ? (
                   <dd className="lp-fact-s">{estimateFace(lot)}</dd>
                 ) : null}
+                {fxNote && <dd className="lp-fact-s" title={`${lot.auctionHouse} quotes this sale in ${lot.currency}; every figure on this page is converted to US dollars.`}>{fxNote}</dd>}
               </div>
               <div className="lp-fact">
                 {/* (W11) a withdrawn lot never went under the hammer */}
-                <dt className="lp-fact-k">{isWithdrawn ? 'Sale' : isSold || isPastPending ? 'Closed' : 'Closes'}</dt>
-                <dd className="lp-fact-v">{formatDate(mounted ? closeDayOf(lot) : lot.saleDate)}</dd>
+                <dt className="lp-fact-k">{isWithdrawn ? 'Sale' : isSold || isPastPending ? 'Closed' : liveSale ? 'Live sale' : 'Closes'}</dt>
+                <dd className="lp-fact-v">{dayText(mounted ? closeDayOf(lot) : lot.saleDate)}</dd>
                 {isWithdrawn
                   ? <dd className="lp-fact-s">withdrawn before the sale</dd>
                   : isPastPending
@@ -1784,7 +1952,7 @@ export default function LotPage({ lotId, initialLot }: {
                   ? <dd className="lp-fact-s">result pending{savedId ? ' · the result lands on your desk under Record' : ''}</dd>
                   : !isSold && mounted && !isNaN(new Date(closeDayOf(lot)).getTime())
                     // the house's published close, on the reader's clock
-                    ? <dd className="lp-fact-s">{daysWord(closeDayOf(lot))}{closeClock ? ` · ${closeClock}` : ''}</dd>
+                    ? <dd className={`lp-fact-s${countdown && leftMs != null && leftMs < 3600e3 ? ' is-soon' : ''}`}>{countdown ?? daysWord(closeDayOf(lot))}{closeClock ? ` · ${liveSale ? 'starts ' : ''}${closeClock}` : ''}</dd>
                     : null}
               </div>
               <div className="lp-fact lp-fact-wide" title={houseIntel ? `${lot.auctionHouse}: ${houseIntel}` : undefined}>
@@ -1818,7 +1986,7 @@ export default function LotPage({ lotId, initialLot }: {
                 <div className="lp-v-top">
                   <span className="lp-v-label">{sig.label === 'Below Market' ? 'Below market · comps sold over the ask' : 'Above market · comps sold under the ask'}</span>
                   <div className="lp-v-call">
-                    <span className="lectr-lot-read-stat">{face?.call?.text ?? signalMagnitude(sig.label, sig.pct)}</span>
+                    <span className="lectr-lot-read-stat">{callText}</span>
                     <span className="lp-v-words">{signalWords('', sig.label).trim()}</span>
                   </div>
                 </div>
@@ -1863,7 +2031,7 @@ export default function LotPage({ lotId, initialLot }: {
               <p className="lx-note lectr-lot-noread" role="note">
                 {ctx?.rows.length
                   ? 'No engine read on this lot. The sales listed below are context, not a call.'
-                  : 'No engine read — no comparable sales clear the gates.'}
+                  : 'No engine read. Too few comparable sales to price this lot.'}
               </p>
             )}
 
@@ -1879,7 +2047,7 @@ export default function LotPage({ lotId, initialLot }: {
               </div>
             )}
 
-            <div className="lectr-lot-ctas">
+            <div className="lectr-lot-ctas" ref={ctasRef}>
               {/* scheme-allowlisted (safe-href): a crawler-faulted URL means
                   no house CTA — Watch and Copy link still carry the row.
                   THE primary (the one ink pill): "Bid at" while there is room
@@ -1926,9 +2094,7 @@ export default function LotPage({ lotId, initialLot }: {
                 <span>medians, never means</span>
               </div>
               <div className="lp-nums-list" data-open={numsOpen}>
-              {isSold && (lot.estimateLow || lot.estimateHigh) ? (
-                <LeaderRow k="Estimate" v={estimateFace(lot)} />
-              ) : null}
+              {/* (Nov 30) a sold lot's estimate prints once, in the result card above */}
 
               {/* the comps median is all-in realized; the rail and the call
                   read it before premium — the row names both, so the
@@ -2268,8 +2434,8 @@ export default function LotPage({ lotId, initialLot }: {
               <div style={{ marginTop: 6 }}>
                 {cardSales.map((s, i) => (
                   <TrailRow key={`${s.d}-${i}`} price={s.p}
-                    when={s.d ? formatDate(s.d, { month: 'long', day: 'numeric', year: 'numeric' }) : 'date not published'}
-                    note={cardUsed[i] ? 'same card, same grade · in the last year · in the value' : undefined} />
+                    when={s.d ? dayText(s.d) : 'Date not published'}
+                    note={cardUsed[i] ? 'same card, same grade · in the lectr value' : undefined} />
                 ))}
               </div>
               {face?.card?.window === 'year' && face.card.allTime && (face.card.n < (lot.cardComps?.n || 0)) && (
@@ -2360,7 +2526,7 @@ export default function LotPage({ lotId, initialLot }: {
                   <Link key={l.id} href={lotHrefOf(l.id)} className="lp-rel-card" onClick={() => setTrail(related.lots.map(x => x.id), related.title, lotHrefOf(lot.id))}>
                     <span className="lp-rel-img">
                       <span aria-hidden>{(craftTitle(l.title, l.auctionHouse).replace(/^[^A-Za-z0-9\u00C0-\u024F]+/, '') || '?').charAt(0)}</span>
-                      <PlateImg src={sizedImg(httpsImg(l.imageUrl), 480)} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                      <PlateImg src={sizedImg(httpsImg(l.imageUrl), 480)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
                     </span>
                     <span className="lp-rel-t">{craftTitle(l.title, l.auctionHouse)}</span>
                     <span className="lp-rel-m">{estimateFace(l)}{l.lotNumber != null ? ` · Lot ${l.lotNumber}` : ''}</span>
@@ -2382,7 +2548,7 @@ export default function LotPage({ lotId, initialLot }: {
         {maxAt === 'bar' && maxPanel}
         <div className="lp-actionbar-row">
           {houseHref && (
-            <a className="lx-pill lx-pill--ink" href={houseHref} target="_blank" rel="noopener noreferrer">
+            <a className="lx-pill lx-pill--ink" data-long={houseCta.length > 19 || undefined} href={houseHref} target="_blank" rel="noopener noreferrer">
               <span>{houseCta}</span> <Flick size={11} style={{ marginLeft: 2 }} />
             </a>
           )}

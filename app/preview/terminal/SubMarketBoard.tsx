@@ -195,7 +195,7 @@ function resolveRows(market: MarketData | null, activeKey: Market): SubMarketRea
 function tapeTag(r: SubMarketRead): string {
   if (r.readType === 'index') return r.indexMethod === 'repeat-sale' ? 'Repeat-sale index' : 'Hedonic index';
   if (r.readType === 'demand') return 'Demand read';
-  return 'Descriptive — no index';
+  return 'Descriptive, no index';
 }
 
 // signed integer for CI terminals: +79 / −4
@@ -303,12 +303,12 @@ function Monument({ r, play }: { r: SubMarketRead; play: boolean }) {
     <div className={styles.monBody}>
       <m.div className={styles.monFigureRow} {...stamp}>
         <span className={`${styles.monFigure} ${styles.monFigureDesc}`}>
-          <span className={styles.monDescLabel}>Typical</span>{' '}
-          {r.typicalUsd != null ? fmtMoneyCompact(r.typicalUsd) : '—'}
+          <span className={styles.monDescLabel}>{r.typicalUsd != null ? 'Typical' : 'On file'}</span>{' '}
+          {r.typicalUsd != null ? fmtMoneyCompact(r.typicalUsd) : `${fmtInt(r.lots)} ${r.lots === 1 ? 'lot' : 'lots'}`}
         </span>
       </m.div>
       {r.record && <div className={styles.monRecordLine}>Record {fmtMoneyCompact(r.record.usd)}</div>}
-      <div className={styles.monChip} data-abstain="true">Descriptive market — no index published</div>
+      <div className={styles.monChip} data-abstain="true">Descriptive market, no index published</div>
     </div>
   );
 }
@@ -513,9 +513,7 @@ function TapeRow({ r, active, onPick }: { r: SubMarketRead; active: boolean; onP
           <CIBeam lo={r.index!.ciLoPct} hi={r.index!.ciHiPct} point={r.index!.changePct} dir={dir} mini play={false} />
         ) : r.readType === 'demand' && r.demandSeries.length >= 2 ? (
           <DemandLine series={r.demandSeries} mini />
-        ) : (
-          <span className={styles.tapeAbstain}>—</span>
-        )}
+        ) : null}
       </span>
       <button type="button" className={styles.tapeRight} aria-pressed={active}
         style={{ background: 'none', border: 0, padding: 0, margin: 0, font: 'inherit', color: 'inherit', cursor: 'pointer' }}>
@@ -541,15 +539,15 @@ function TapeRow({ r, active, onPick }: { r: SubMarketRead; active: boolean; onP
               </span>
             )}
             <span className={styles.tapeSub}>
-              {demandWord(r.demandNow) === 'at estimate' ? 'median sale' : `demand, ${demandWord(r.demandNow)}`} · {fmtInt(r.lots)} lots
+              {demandWord(r.demandNow) === 'at estimate' ? 'median sale' : <><span className={styles.tapeSubPre}>demand, </span>{demandWord(r.demandNow)}</>} · {fmtInt(r.lots)} {r.lots === 1 ? 'lot' : 'lots'}
             </span>
           </>
         ) : (
           <>
             <span className={styles.tapeFigureDesc}>
-              {r.typicalUsd != null ? `Typical ${fmtMoneyCompact(r.typicalUsd)}` : '—'}
+              {r.typicalUsd != null ? `Typical ${fmtMoneyCompact(r.typicalUsd)}` : `${fmtInt(r.lots)} ${r.lots === 1 ? 'lot' : 'lots'}`}
             </span>
-            <span className={styles.tapeSub}>{r.record ? `record ${fmtMoneyCompact(r.record.usd)} · ` : ''}{fmtInt(r.lots)} lots</span>
+            <span className={styles.tapeSub}>{r.record ? `record ${fmtMoneyCompact(r.record.usd)}${r.typicalUsd != null ? ' · ' : ''}` : ''}{r.typicalUsd != null ? `${fmtInt(r.lots)} ${r.lots === 1 ? 'lot' : 'lots'}` : r.record ? '' : 'on file'}</span>
           </>
         )}
       </button>
@@ -637,7 +635,14 @@ export default function SubMarketBoard({
       } else if (active === last || !inside) { e.preventDefault(); first.focus(); }
     };
     window.addEventListener('keydown', trapTab);
-    return () => { window.removeEventListener('keydown', trapTab); previouslyFocused?.focus(); };
+    // the page behind the read does not scroll while it is open
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', trapTab);
+      document.body.style.overflow = prevOverflow;
+      previouslyFocused?.focus();
+    };
   }, [readOpen]);
 
   /* ════ ROOM A — Plate & Tape (the home's paper room) ════ */
@@ -650,7 +655,9 @@ export default function SubMarketBoard({
     const capped = rows.slice(0, CAP);
     const mobileRows = capped.filter((r) => r.readType === 'index');
     const shown = expanded ? rows
-      : variant === 'mobile' && mobileRows.length > 0 ? mobileRows
+      // (one certified row over "Show 203 more" read as an empty board: under
+      // three, the phone shows the capped list like any other market)
+      : variant === 'mobile' && mobileRows.length >= 3 ? mobileRows
       : capped;
     return (
       <LazyMotion features={domAnimation} strict>
@@ -717,8 +724,8 @@ export default function SubMarketBoard({
                   ))}
                 </div>
                 {rows.length > shown.length || expanded ? (
-                  <button type="button" className={styles.tapeMore} onClick={() => setExpanded((v) => !v)}>
-                    {expanded ? 'Show less' : `Show ${rows.length - shown.length} more`}
+                  <button type="button" className={styles.tapeMore} aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+                    {expanded ? 'Show less' : `Show ${fmtInt(rows.length - shown.length)} more`}
                   </button>
                 ) : null}
               </div>

@@ -134,20 +134,37 @@ export function Fold({ id, title, note, children, bare = false }: {
     if (window.location.hash === `#${id}`) setOpen(true);
   }, [id, setOpen]);
   const row = (
-    <button type="button" className="an-fold-row" aria-expanded={open} onClick={() => setOpen(!open)}>
+    // the accordion pattern: the row's title is a heading, the button sits inside it
+    <h2 className="an-fold-h">
+    <button type="button" className="an-fold-row" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen(!open)}>
       <span className="an-fold-t">{title}</span>
       {note ? <span className="an-fold-n">{note}</span> : null}
       <svg className="an-fold-c" width="14" height="14" viewBox="0 0 14 14" aria-hidden>
         <path d="M3 5.25 7 9.25l4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </button>
+    </h2>
   );
   return (
     <div className="an-fold" id={id} data-open={open ? '' : undefined}>
       <div className="rail">{row}</div>
-      {open ? (bare ? <div className="an-fold-body">{children}</div> : <div className="rail an-fold-body">{children}</div>) : null}
+      {open ? (bare ? <div className="an-fold-body" id={`${id}-body`}>{children}</div> : <div className="rail an-fold-body" id={`${id}-body`}>{children}</div>) : null}
     </div>
   );
+}
+
+/** a chart's text equivalent, for a reader who cannot see the plot: each
+    line's first and latest reading and its range (screen readers only) */
+export function ChartText({ lines, fmt }: {
+  lines: { label: string; points: { period: string; value: number }[] }[];
+  fmt: (v: number) => string;
+}) {
+  const said = lines.filter(l => l.points.length > 0).map(l => {
+    const a = l.points[0], z = l.points[l.points.length - 1];
+    const vs = l.points.map(p => p.value);
+    return `${l.label}: ${fmt(a.value)} in ${a.period}, ${fmt(z.value)} in ${z.period}; lowest ${fmt(Math.min(...vs))}, highest ${fmt(Math.max(...vs))}, over ${l.points.length} readings`;
+  });
+  return said.length ? <p className="sr-only">{said.join('. ')}.</p> : null;
 }
 
 /** money at three significant figures, one rule for every size:

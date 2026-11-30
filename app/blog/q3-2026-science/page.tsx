@@ -94,7 +94,7 @@ export default function Q3Science() {
         What we can read is where lots settled against the auctioneer&rsquo;s number.
         <B> Fossils at +79%</B> over estimate (35 lots, all at Sotheby&rsquo;s) is the hottest read
         in the vertical. <B>Space ran +50%</B> across 126 lots, and the like-for-like version is
-        sharper: Sotheby&rsquo;s space lots, nearly all from its July space sale, settled a median
+        sharper: Sotheby&rsquo;s space lots, nearly all from its July space sale, settled a median{' '}
         <B>+78% over estimate this year against +4% last July</B>, on almost the same number of sold lots (74 against 76).
         Scientific instruments read +83%, but on 11 lots, so treat that as a small sample.
         <B> Meteorites are the soft spot at −15%</B>. Only 8 of 34 sold lots beat the high

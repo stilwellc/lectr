@@ -59,6 +59,11 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_US',
   },
+  // Add to Home Screen: a standalone app named "lectr" (the manifest carries
+  // the icons). The status bar keeps the system's own dark-on-light text: the
+  // default theme is light, and the top bar pads itself by the safe area.
+  appleWebApp: { capable: true, title: 'lectr', statusBarStyle: 'default' },
+  formatDetection: { telephone: false, date: false, address: false, email: false },
   twitter: {
     card: 'summary_large_image',
     title: 'lectr — auction intelligence',

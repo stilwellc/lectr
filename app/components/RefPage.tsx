@@ -42,7 +42,7 @@ import { useLotLinks } from '../lib/lot-resolve';
 import { useBackScroll, ROW_ATTR } from '../lib/use-back-scroll';
 import { useMediaQuery } from '../preview/terminal/hooks';
 import { encodeRefPath } from '../ref/ref-path';
-import { SectionHead, How } from './entity/modules';
+import { SectionHead, How, PhotoPlate } from './entity/modules';
 import '../northstar-pages.css';
 
 export type { RefEntry };
@@ -72,7 +72,7 @@ const REF_CSS = `
 /* the lead: one photograph, one figure, one basis line */
 .rf-lead { margin-top: var(--s-5); border: 1px solid var(--lx-line); border-radius: var(--r-card, 16px); background: var(--lx-raised); overflow: hidden; }
 .rf-lead-main { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
-.rf-lead-photo { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 1; margin: 14px; border-radius: 12px; background: var(--dz-plate, var(--lx-ground)); border: 1px solid var(--lx-line); overflow: hidden; color: inherit; text-decoration: none; }
+.rf-lead-photo { position: relative; display: flex; align-items: center; justify-content: center; align-self: center; aspect-ratio: 1; margin: 14px; border-radius: 12px; background: var(--dz-plate, var(--lx-ground)); border: 1px solid var(--lx-line); overflow: hidden; color: inherit; text-decoration: none; }
 .rf-lead-photo > span:first-child { font-size: 22px; color: var(--lx-ink-3); opacity: 0.5; }
 .rf-lead-photo img { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); object-fit: contain; display: block; }
 .rf-lead-fig { display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; padding: 18px 20px 18px 6px; }
@@ -99,8 +99,7 @@ const REF_CSS = `
 .rf-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; border-top: 1px solid var(--lx-line); }
 .rf-rows[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
 .rf-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--lx-line); color: inherit; text-decoration: none; min-height: 68px; }
-.rf-plate { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: 12px; background: var(--dz-plate, var(--lx-ground)); border: 1px solid var(--lx-line); overflow: hidden; transition: border-color .18s ease; }
-.rf-plate > span { font-size: 14px; color: var(--lx-ink-3); opacity: 0.5; }
+.rf-plate { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--lx-line); overflow: hidden; }
 .rf-plate img { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; display: block; }
 a:hover > .rf-plate { border-color: var(--color-border-mid, var(--lx-line)); }
 .rf-row-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--t-body); line-height: 1.32; color: var(--lx-ink); }
@@ -156,7 +155,9 @@ a:hover > .rf-plate { border-color: var(--color-border-mid, var(--lx-line)); }
 }
 @media (max-width: 640px) {
   .rf-top { margin-top: -10px; }
-  .rf-up { font-size: 15px; }
+  /* the phone's top bar already carries the way up: the crumb alone, from the left */
+  .rf-up { display: none; }
+  .rf-top { justify-content: flex-start; }
   .rf-crumb { font-size: 12.5px; }
   .rf-head { margin-top: 0; }
   .rf-sub { font-size: 13px; margin-top: 6px; }
@@ -175,7 +176,7 @@ a:hover > .rf-plate { border-color: var(--color-border-mid, var(--lx-line)); }
   .rf-sec.is-first { margin-top: 26px; }
   .rf-rows { grid-template-columns: minmax(0, 1fr); }
   .rf-row { grid-template-columns: 88px minmax(0, 1fr) auto; gap: 12px; }
-  .rf-row-t { font-size: 15px; }
+  .rf-row-t { font-size: 15px; -webkit-line-clamp: 3; }
   .rf-quiet { margin-top: var(--s-4); }
   .rf-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
   /* content cards swipe, the next one peeking; never a control */
@@ -217,13 +218,7 @@ function RefLine({ yearly, name }: { yearly: RefEntry['yearly']; name: string })
 
 /** a photo on its plate; the maker's initial stands in when there is none */
 function Plate({ img, initial, w = 400 }: { img: string | null | undefined; initial: string; w?: number }) {
-  const src = httpsImg(img ?? null);
-  return (
-    <span className="rf-plate" aria-hidden>
-      <span>{initial}</span>
-      {src && <PlateImg src={sizedImg(src, w)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-    </span>
-  );
+  return <PhotoPlate img={img} initial={initial} w={w} className="rf-plate" />;
 }
 
 /* what the reader had open on this page, kept for the tab (per path): going
@@ -323,7 +318,7 @@ export default function RefPage({ refKey }: { refKey: string }) {
             {top}
             <div className="rf-head"><h1 className="nsp-h1">{label}</h1></div>
             <p className="rf-sub">{makerName} · reading the reference book&hellip;</p>
-            <div className="rf-skel" style={{ height: phone ? 196 : 250, marginTop: 20 }} aria-hidden />
+            <div className="rf-skel" style={{ height: phone ? 258 : 294, marginTop: phone ? 16 : 20 }} aria-hidden />
             <div className="rf-skel" style={{ height: 68, marginTop: 20 }} aria-hidden />
             <div className="rf-skel" style={{ height: 260, marginTop: 36 }} aria-hidden />
           </div>
@@ -493,7 +488,7 @@ export default function RefPage({ refKey }: { refKey: string }) {
                       <span className="rf-row-m">{l.auctionHouse} · closes {formatDate(closeDayOf(l), { month: 'short', day: 'numeric' })}</span>
                       {call ? (
                         <span className={`rf-row-sig ${call.label === 'Below Market' ? 'is-good' : 'is-bad'}`}>
-                          {call.text} {call.label === 'Below Market' ? 'under comps' : 'over comps'}
+                          {call.text.replace(/^[+−-]/, '')} {call.label === 'Below Market' ? 'under comps' : 'over comps'}
                         </span>
                       ) : null}
                     </span>
@@ -539,7 +534,7 @@ export default function RefPage({ refKey }: { refKey: string }) {
           </div>
           <div className="rf-after">
             {sales.length < entry.recent.length ? (
-              <button type="button" className="lx-pill lx-pill--sm" aria-expanded={false} onClick={() => setUi(u => ({ ...u, sales: true }))}>Show all {entry.recent.length} latest sales</button>
+              <button type="button" className="lx-pill lx-pill--sm" aria-expanded={false} onClick={() => setUi(u => ({ ...u, sales: true }))}>Show all {entry.recent.length} {entry.recent.length < entry.n ? 'latest sales' : 'sales'}</button>
             ) : null}
             {entry.recent.length < entry.n ? (
               <Link href={`${makerUrl}#results`} className="lx-pill lx-pill--sm">Earlier sales, in {makerName}&rsquo;s results</Link>

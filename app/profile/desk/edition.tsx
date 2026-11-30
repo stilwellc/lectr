@@ -16,6 +16,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDesk, useDeskInternals } from './provider';
 import { loadEntityDetail } from '../../hooks/useEntities';
+import { useDialogFocus } from '../../components/useDialogFocus';
+import { useBackClose } from '../../lib/use-lot-modal';
 import type { EditionSource } from './edition-model';
 
 /** the paper's module, loaded once per page on the first click */
@@ -76,7 +78,13 @@ export function EditionButton() {
 
 function EditionSheet({ html, state, dateLabel, onClose }: { html: string | null; state: SheetState; dateLabel: string; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const blobRef = useRef<string | null>(null);
+  // the sheet is a modal like the desk's others: Tab stays inside it, focus
+  // goes back to "Today's edition" when it closes, and a phone's Back closes
+  // the sheet instead of leaving the desk
+  useDialogFocus(true, sheetRef, { initial: 'none' });
+  useBackClose(onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -96,7 +104,7 @@ function EditionSheet({ html, state, dateLabel, onClose }: { html: string | null
   }, [html]);
   if (typeof document === 'undefined') return null;
   return createPortal(
-    <div className="ck-edition" role="dialog" aria-modal="true" aria-label="Today’s edition of the Daily Desk">
+    <div ref={sheetRef} className="ck-edition" role="dialog" aria-modal="true" aria-label="Today’s edition of the Daily Desk">
       <div className="ck-edition-bar">
         <span className="ck-edition-title"><b>Today’s edition</b> · {dateLabel}</span>
         <span className="ck-edition-sub">the paper as the morning email prints it, built from your desk right now</span>

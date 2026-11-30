@@ -2,86 +2,94 @@ import Link from 'next/link';
 import ArtistNav from '../../components/ArtistNav';
 import Flick from '../../components/Flick';
 import { Colophon } from '../../components/Terminal';
-import Masthead from '../../components/Masthead';
+import JsonLd from '../../components/JsonLd';
+import { breadcrumbLd } from '../../lib/seo';
+import { EditorialStyle } from '../../components/blog/Editorial';
+import { NoteHead } from '../../components/blog/Note';
 
-/* NORTH STAR editorial grammar (docs/NORTHSTAR_UI.md): 17px prose on a
-   ~680px measure, light display head, quiet sentence-case kickers. */
-const wrap: React.CSSProperties = { maxWidth: 688, margin: '0 auto', padding: '0 clamp(16px, 4vw, 24px)' };
-const p: React.CSSProperties = { fontSize: 17, lineHeight: 1.55, color: 'var(--color-text-secondary)', margin: '0 0 16px' };
-const strong: React.CSSProperties = { color: 'var(--color-fg)', fontWeight: 600 };
-
-/* the register head goes light — the masthead's inline 640 weight needs the
-   later-in-cascade important to yield (same pattern as the blog index) */
-const HEAD_CSS = `
-.ray-blog-head .ray-masthead-h1{font-weight:320 !important;letter-spacing:-0.02em !important;font-size:clamp(34px,4.6vw,44px) !important;line-height:1.08 !important}
-@media (max-width:480px){.ray-blog-head .ray-masthead-h1{font-size:clamp(28px,8vw,34px) !important}}
+/* The corrections register reads as a note (Editorial.tsx, nt-*): the same
+   head, measure and prose as every other note on the shelf. Each
+   reconciliation is one card: where it was printed, what was printed, what it
+   reads now — two labelled rows, so the change never rests on a strike-through
+   or a colour alone. Injected via __html per the blog convention. */
+const REG_CSS = `
+.cr-date{margin:var(--s-7) 0 6px;font-size:13px;line-height:1.4;color:var(--lx-ink-3);font-variant-numeric:tabular-nums}
+.cr-date + .nt-h2{margin-top:0}
+.cr-list{list-style:none;margin:var(--s-5) 0 0;padding:0;display:grid;gap:12px}
+.cr-rec{padding:16px;border:1px solid var(--lx-line);border-radius:var(--r-card);background:var(--lx-raised)}
+.cr-where{margin:0 0 12px;font-family:var(--font-sans),sans-serif;font-size:15px;font-weight:450;line-height:1.3;letter-spacing:-0.005em;color:var(--lx-ink)}
+.cr-rows{margin:0;display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px 12px}
+.cr-rows dt{font-size:12.5px;line-height:1.75;color:var(--lx-ink-3)}
+.cr-rows dd{margin:0;font-size:14.5px;line-height:1.5;color:var(--lx-ink)}
+.cr-rows dd.cr-was{color:var(--lx-ink-3);text-decoration:line-through;text-decoration-thickness:1px;text-decoration-color:var(--color-border-mid,var(--lx-line))}
+.cr-end{margin:var(--s-7) 0 0;padding-top:var(--s-5);border-top:1px solid var(--lx-line)}
+.cr-end .nt-h2{margin-top:0}
+.cr-end .nt-p:last-of-type{margin-bottom:0}
+@media (max-width:640px){
+  .cr-date{margin-top:var(--s-6)}
+  .cr-page .nt-h2{font-size:21px;margin-bottom:12px}
+  .cr-rec{padding:14px}
+  .cr-rows{grid-template-columns:52px minmax(0,1fr);gap:8px 10px}
+  .cr-rows dd{font-size:14px}
+  .cr-end{margin-top:var(--s-6)}
+}
 `;
 
 /** the fixed date this register was first swept — every entry below is dated */
 const SWEPT = '2026-08-02';
 function fmtLong(date: string): string {
-  return new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  return new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
-/* ── a single reconciliation, as a certificate line: the claim struck through
-      into the current truth. The arrow is the ledger's own mono voice. ── */
+/* one reconciliation: where it was printed, what was printed, what it reads now */
 function Rec({ where, claim, truth }: { where: string; claim: React.ReactNode; truth: React.ReactNode }) {
   return (
-    <li style={{ margin: '0 0 18px', listStyle: 'none' }}>
-      <span className="lx-kicker" style={{ margin: '0 0 6px' }}>{where}</span>
-      <span style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--color-text-secondary)', display: 'block' }}>
-        <span style={{ color: 'var(--color-text-muted)', textDecoration: 'line-through', textDecorationColor: 'var(--color-border-mid)' }}>{claim}</span>
-        <span aria-hidden style={{ fontFamily: 'var(--font-mono), monospace', color: 'var(--color-text-faint)', padding: '0 8px' }}>&rarr;</span>
-        <span style={strong}>{truth}</span>
-      </span>
+    <li className="cr-rec">
+      <h3 className="cr-where">{where}</h3>
+      <dl className="cr-rows">
+        <dt>Printed</dt>
+        <dd className="cr-was">{claim}</dd>
+        <dt>Now</dt>
+        <dd>{truth}</dd>
+      </dl>
     </li>
   );
 }
 
 export default function CorrectionsRegister() {
   return (
+    <>
+    <JsonLd data={[breadcrumbLd([['lectr', '/'], ['Notes from the desk', '/blog'], ['Corrections register', '/blog/corrections']])]} />
     <div className="terminal-shell" style={{ minHeight: '100vh', background: 'var(--color-bg)', color: 'var(--color-fg)', fontFamily: 'var(--font-sans), sans-serif' }}>
-      <style dangerouslySetInnerHTML={{ __html: HEAD_CSS }} />
+      <EditorialStyle />
+      <style dangerouslySetInnerHTML={{ __html: REG_CSS }} />
       <ArtistNav activeSlug="blog" />
-      <div style={{ paddingTop: 28, paddingBottom: 60 }}>
-        <div className="ray-blog-head" style={{ ...wrap, marginBottom: 26 }}>
-          <p style={{ margin: '0 0 18px' }}>
-            <Link href="/blog" className="lx-pill lx-pill--sm">
-              <Flick size={11} style={{ transform: 'scaleX(-1)', marginLeft: 0 }} /> All notes
-            </Link>
+      <div className="nt-page cr-page">
+        <NoteHead title="We keep the receipts." market="Corrections" date={`Last reconciled ${fmtLong(SWEPT)}`}>
+          <p className="nt-dek">
+            A standing, dated log of when a published figure gets reconciled against the live engine.
+            The engine refits nightly; editorial is periodic; when the two drift apart, the gap is
+            logged here rather than quietly patched.
           </p>
-          {/* the certificate masthead — dated the day of the sweep */}
-          <Masthead
-            kicker="Notes from the desk · Corrections register"
-            serial={SWEPT}
-            title={<>We keep the receipts.</>}
-            sub={<>
-              A standing, dated log of when a published figure gets reconciled against the live engine.
-              The engine refits nightly; editorial is periodic; when the two drift apart, the gap is
-              logged here rather than quietly patched.
-            </>}
-          />
-          <p style={{ ...p, fontSize: 16, marginTop: 18 }}>
+        </NoteHead>
+
+        <article className="nt-wrap nt-art">
+          <p className="nt-p">
             Our posts quote real numbers from the engine at the time they&rsquo;re written, and the engine
             keeps moving. That is a feature, not a defect — but it means a figure printed in April can read
             differently in August. Rather than silently edit the old copy, we sweep every published figure
             against the current build and log what changed, in full, on the date we did it.
           </p>
-        </div>
 
-        <article style={wrap}>
-          <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 20 }}>
-            <p className="lx-kicker" style={{ margin: '0 0 10px' }}>{fmtLong(SWEPT)}</p>
-            <h2 style={{ fontFamily: 'var(--font-sans), sans-serif', fontSize: 'clamp(24px, 6vw, 28px)', fontWeight: 350, letterSpacing: '-0.02em', margin: '0 0 14px', lineHeight: 1.15 }}>
-              Reconciled the editorial figures to the live build
-            </h2>
-            <p style={p}>
+          <section aria-labelledby="cr-h-1">
+            <p className="cr-date"><time dateTime={SWEPT}>{fmtLong(SWEPT)}</time></p>
+            <h2 id="cr-h-1" className="nt-h2">Reconciled the editorial figures to the live build</h2>
+            <p className="nt-p">
               On this date we swept every published figure across the notes and the systems pages against
               the current engine and updated the ones that had drifted. Each reconciliation below is stated
               as the original claim reconciled to the current truth — neutral, and exact.
             </p>
-
-            <ul style={{ padding: 0, margin: '22px 0 0' }}>
+            <ul className="cr-list">
               <Rec
                 where="Quarterly notes · index cards"
                 claim="the art quarter carried $240M at 56% sell-through"
@@ -108,21 +116,27 @@ export default function CorrectionsRegister() {
                 truth="both intervals now span zero, so the copy was changed to say the engine abstains — we would rather print “we can’t call this yet” than a stale number"
               />
             </ul>
-          </div>
+          </section>
 
           {/* the standing note — what this register is, going forward */}
-          <div style={{ marginTop: 40, paddingTop: 22, borderTop: '1px solid var(--hairline)' }}>
-            <p className="lx-kicker" style={{ margin: '0 0 10px' }}>Standing note</p>
-            <p style={{ ...p, marginBottom: 0 }}>
+          <section className="cr-end" aria-labelledby="cr-h-2">
+            <h2 id="cr-h-2" className="nt-h2">Standing note</h2>
+            <p className="nt-p">
               This register updates whenever a published figure is reconciled. The engine refits nightly,
               editorial is periodic, and the gap between them is logged here — dated, in full — rather than
-              quietly patched. <span style={strong}>The confidence is in the openness:</span> a figure that
+              quietly patched. <span className="nt-b">The confidence is in the openness:</span> a figure that
               drifts is not an error to hide, it&rsquo;s a receipt to keep.
             </p>
-          </div>
+            <div className="nt-next-pills">
+              <Link href="/blog" className="lx-pill lx-pill--sm"><Flick size={11} style={{ transform: 'scaleX(-1)', marginLeft: 0 }} /> All notes</Link>
+              <Link href="/blog/how-we-built-the-pricing-engine" className="lx-pill lx-pill--sm">How the engine works</Link>
+              <Link href="/receipts" className="lx-pill lx-pill--sm lx-pill--ink">The public record</Link>
+            </div>
+          </section>
         </article>
       </div>
       <Colophon record={null} />
     </div>
+    </>
   );
 }

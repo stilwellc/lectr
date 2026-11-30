@@ -1132,7 +1132,7 @@ button.bfStat:disabled { cursor: default; }
 }
 .bfNone p { flex: 1 1 220px; margin: 0; font-size: var(--t-body, 15px); line-height: 1.4; color: var(--lx-ink-2); }
 .bfNone :global(.lx-pill) { flex: none; background: var(--lx-raised); }
-.bfNone :global(.lx-pill)::after { content: '\2192'; margin-left: 6px; }
+.bfNone a:global(.lx-pill)::after { content: '\2192'; margin-left: 6px; }
 /* a market with no call: its closing-next strip follows at once */
 .bfSec[data-calls='true']:has(.bfNone) + .bfSec { margin-top: var(--s-5, 24px); }
 
@@ -1212,7 +1212,6 @@ a.bfFeature:hover { border-color: var(--color-border-mid, var(--lx-line)); }
 .bfFeatureCall .bfGap b { font-size: 44px; font-weight: 300; }
 .bfFeatureBody .bfFacts { grid-column: 1 / -1; gap: var(--s-6, 32px); }
 .bfFeatureBody .bfFactV { font-size: var(--t-prose, 17px); }
-.bfFeature[data-skeleton='true'] .bfFeatureBody { display: flex; flex-direction: column; gap: 8px; }
 
 /* ── closing soon: a strip of photographs ── */
 .bfStrip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-4, 16px); }
@@ -1439,4 +1438,286 @@ a.bfFeature:hover { border-color: var(--color-border-mid, var(--lx-line)); }
   .bfPath[data-done='true'] .bfPathText { font-size: 13px; }
   .bfPath[data-done='true'] :global(.lx-pill) { min-height: 40px; padding: 0 14px; font-size: 13px; }
   .bfPath[data-done='true'] .bfPathGo::after { margin-left: 5px; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   ROUND 3 — every viewport, every state.
+   360 / 390 phone · 768 tablet · 1280 / 1440 desk · 1920 wide; both grounds;
+   loading, empty, one, many. One block so the decisions read together.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── holding a place: bars the size of the words they stand for ── */
+.root .bfSk {
+  display: inline-block; vertical-align: middle; max-width: 100%; border-radius: 6px;
+  background: color-mix(in srgb, var(--lx-ink) 9%, transparent);
+}
+.root .bfSkPlate { background: color-mix(in srgb, var(--lx-ink) 6%, transparent); box-shadow: none; }
+.root .bfSk:global(.ray-sk)::after, .root .bfSkPlate:global(.ray-sk)::after, .root .bfPathHold:global(.ray-sk)::after {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--lx-ground) 55%, transparent), transparent);
+}
+.bfStatV[data-hold='true'] { overflow: visible; }
+.bfStatV[data-hold='true'] .bfSk { width: 2.2em; height: 0.72em; vertical-align: baseline; }
+.bfSr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.root [data-skeleton='true'] { pointer-events: none; }
+.bfPlate:not([data-fit='none']):not([data-fit='wait']) .bfMono { display: none; }
+.bfCall[data-skeleton='true'] .bfGap .bfSk { vertical-align: bottom; }
+.bfPath[data-skeleton='true'] .bfTicks i { background: color-mix(in srgb, var(--lx-ink) 9%, transparent); }
+.root .bfPathHold { width: 196px; border-color: transparent; background: color-mix(in srgb, var(--lx-ink) 9%, transparent); }
+.bfPathHold::after { content: none; }
+.feedHead p > .bfSk { vertical-align: baseline; }
+
+/* ── the photograph ── a light plate on both grounds (auction photographs are
+   shot on white); `multiply` lays a white-backed photograph INTO the plate
+   instead of leaving its rectangle on it ── */
+.bfPlate, .bfSoonPlate { isolation: isolate; }
+.bfPlate img, .bfSoonPlate img { background: none; mix-blend-mode: multiply; }
+/* a thumbnail far smaller than its plate sits at its own size, centred */
+.bfPlate[data-fit='small'] img {
+  position: static; inset: auto; width: auto; height: auto; max-width: 70%; max-height: 70%; padding: 0;
+  border-radius: 6px; box-shadow: 0 1px 2px rgba(28, 25, 23, 0.08), 0 8px 24px rgba(28, 25, 23, 0.08);
+}
+.bfPlate[data-fit='small'] .bfMono { display: none; }
+/* no photograph: the monogram, drawn on purpose — small, in a quiet ring */
+.bfMono {
+  display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #1C1917 12%, transparent);
+  font-size: 19px; font-weight: 350; color: color-mix(in srgb, #1C1917 46%, transparent);
+}
+/* the feature with no photograph does not hold a 4:3 hole open for a letter */
+/* (only a lot with no photograph at all — one that fails to load keeps its
+   plate, so nothing moves) */
+.bfFeature .bfPlate[data-empty='true'] { aspect-ratio: auto; height: 168px; }
+
+/* the reader's marks sit at the plate's foot: the place tag keeps the top
+   to itself at every card width (they collided on a 300px card) */
+.bfMarks { top: auto; bottom: 10px; right: 10px; left: 10px; justify-content: flex-end; }
+.bfTag { max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; }
+
+/* ── press, on every door ── */
+a.bfCall:active, a.bfFeature:active, .mkTile:active, .bfRecordLink:active, .bfDesk:active { transform: scale(0.992); }
+a.bfStat:active, button.bfStat:not(:disabled):active, .bfDoor:active { background: color-mix(in srgb, var(--lx-ink) 7%, transparent); }
+.bfSoon:active .bfSoonPlate { transform: scale(0.985); }
+.bfSoonPlate, .mkTile, .bfRecordLink, .bfDesk, .bfFeature { transition: transform 0.15s ease, border-color 0.18s ease, background 0.18s ease; }
+a.bfFeature:hover .bfPlate img, a.bfCall:hover .bfPlate img { transform: scale(1.015); }
+.bfPlate img { transition: transform 0.25s ease, opacity 0.2s ease; }
+.bfPlate[data-fit='small'] img { transform: none !important; }
+.bfMore:active { color: var(--lx-ink); }
+.bfPersonal:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; border-radius: 6px; }
+
+/* ── the three figures: numbers on one baseline, labels on one line ── */
+.bfStat { justify-content: flex-end; }
+.bfStatV[data-words='true'] { font-size: 22px; letter-spacing: -0.015em; }
+.bfHero .bfLede { text-wrap: pretty; }
+
+/* ── closing soon: every card's words on one grid ── */
+.bfSoonTitle { min-height: calc(2 * 1.38em); text-wrap: pretty; }
+.bfSoonMeta { display: flex; flex-wrap: wrap; column-gap: 0; height: 1.35em; white-space: normal; text-overflow: clip; }
+.bfSoonMeta > span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bfSoonMeta > span + span::before { content: '\00a0·\00a0'; }
+.bfSoon .bfSoonSignal {
+  position: absolute; z-index: 1; left: 8px; bottom: 8px; max-width: calc(100% - 16px); margin: 0; min-height: 24px; padding: 0 9px;
+  overflow: hidden; font-size: 12px; color: #136A3C; background: #E6F3EB;
+}
+.bfSoon[data-skeleton='true'] { gap: 4px; }
+
+/* ── today's calls on a desk: one or two cards are laid on their side, so a
+   thin day is a composed row and never one card beside two holes ── */
+@media (min-width: 701px) {
+  .bfCalls[data-n='1'] { grid-template-columns: minmax(0, 1fr); }
+  .bfCalls[data-n='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bfCalls[data-n='1'] .bfCall { flex-direction: row; align-items: stretch; padding: 8px; gap: 8px; }
+  .bfCalls[data-n='1'] .bfPlate { flex: 0 0 min(34%, 340px); aspect-ratio: 3 / 2; height: auto; align-self: center; }
+  .bfCalls[data-n='1'] .bfBody { flex: 1; justify-content: center; padding: 8px 14px; max-width: 520px; }
+  .bfCalls[data-n='1'] .bfCall .bfGap { margin-top: 8px; padding-top: 0; }
+  /* two: side by side, each with a wider, shorter plate */
+  .bfCalls[data-n='2'] .bfPlate { aspect-ratio: 2 / 1; }
+}
+@media (min-width: 1041px) {
+  /* two on a desk: each laid on its side */
+  .bfCalls[data-n='2'] .bfCall { flex-direction: row; align-items: stretch; padding: 8px; gap: 8px; }
+  .bfCalls[data-n='2'] .bfPlate { flex: 0 0 44%; aspect-ratio: 1; height: auto; align-self: center; }
+  .bfCalls[data-n='2'] .bfBody { flex: 1; justify-content: center; padding: 8px 14px; }
+  .bfCalls[data-n='2'] .bfCall .bfGap { margin-top: 8px; padding-top: 0; }
+}
+
+/* ── the tiles: a name that needs two lines takes them ── */
+.mkName { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-wrap: balance; }
+.mkDoor .mkName { display: block; white-space: nowrap; }
+.mkFig { font-variant-numeric: tabular-nums; }
+
+/* ── the record ── */
+.bfRecordLead { text-wrap: balance; }
+.bfRecordFig { min-width: 3.4em; }
+
+/* ── the page that could not load, and the market with nothing on the block ── */
+.bfError {
+  position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3, 12px);
+  max-width: 1200px; margin: 0 auto; padding: clamp(48px, 10vh, 120px) var(--gutter);
+}
+.bfError :global(.lx-h2) { font-size: 26px; line-height: 1.15; }
+.bfError p { margin: 0; max-width: 52ch; font-size: var(--t-body, 15px); line-height: 1.5; color: var(--lx-ink-2); }
+.bfErrorActions { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px); margin-top: var(--s-2, 8px); }
+.bfNone :global(.lx-pill):active { transform: scale(0.98); }
+
+/* ── LAPTOP (1041–1279): the feature column gives the headline its room ── */
+@media (min-width: 1041px) and (max-width: 1279px) {
+  .bfHero[data-feature='true'] { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 40px; }
+  .bfTitle { font-size: clamp(38px, 4vw, 48px); }
+  .bfFeatureCall .bfGap b { font-size: 38px; }
+}
+
+/* ── TABLET (701–1040): one column; the feature is laid on its side so the
+   head, the call and the first row of the briefing share one screen ── */
+@media (min-width: 701px) and (max-width: 1040px) {
+  .bfHero { gap: var(--s-5, 24px); padding-top: var(--s-5, 24px); }
+  .bfTitle, .bfHero:not([data-feature='true']) .bfTitle { max-width: 22ch; font-size: clamp(34px, 5vw, 44px); }
+  .bfLede { max-width: 60ch; }
+  .bfStats { margin-top: var(--s-5, 24px); }
+  .bfFeature { flex-direction: row; align-items: stretch; gap: 6px; padding: 10px; }
+  .bfFeature .bfPlate { flex: 0 0 46%; aspect-ratio: 4 / 3; height: auto; align-self: center; }
+  .bfFeature .bfPlate[data-empty='true'] { flex-basis: 30%; aspect-ratio: 1; height: auto; }
+  .bfFeatureBody { flex: 1; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 14px; padding: 8px 14px; }
+  .bfFeatureCall { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; }
+  .bfFeatureCall .bfGap b { font-size: 36px; }
+  .bfFeatureBody .bfFacts { margin-top: 0; gap: var(--s-5, 24px); }
+  .bfSec { margin-top: var(--s-6, 32px); }
+  .bfRecord { margin-top: var(--s-6, 32px); }
+  .mkGrid, .mkGrid[data-n] { --mk-cols: 3; }
+  .mkGrid[data-n='8'], .mkGrid[data-n='4'] { --mk-cols: 4; }
+  .mkGrid[data-n='8'] .mkTile { padding-inline: 13px; }
+  .mkGrid[data-n='8'] .mkSpark { display: none; }
+}
+
+/* ── PHONE ── */
+@media (max-width: 700px) {
+  .bfStat { justify-content: center; }
+  .bfStatV[data-words='true'] { font-size: 17px; }
+  .bfSoon { flex: 0 0 156px; }
+  .bfSoon[data-skeleton='true'] { flex: 0 0 156px; }
+  .bfMarks { bottom: 8px; right: 8px; left: 8px; }
+  .bfError { padding-block: 56px; }
+  .bfError :global(.lx-h2) { font-size: 21px !important; }
+  .bfErrorActions :global(.lx-pill), .bfNone :global(.lx-pill) { min-height: 44px; }
+  .bfPathHold { width: 172px; min-height: 44px; }
+  .bfCall .bfPlate[data-fit='none'] .bfMono, .bfCall .bfPlate .bfMono { width: 44px; height: 44px; font-size: 17px; }
+}
+/* the small phone (360): the row's card keeps its peek, the figures their room */
+@media (max-width: 374px) {
+  .bfDate { font-size: 24px; }
+  .bfStat { padding-inline: 10px; }
+  .bfStatV { font-size: 19px; }
+  .bfStatV[data-words='true'] { font-size: 15.5px; }
+  .bfStatK { font-size: 11.5px; }
+  .bfPathText { font-size: 13px; }
+  .bfPath :global(.lx-pill) { padding: 0 14px; }
+  .bfTicks i { width: 12px; }
+  .mkTile { padding-inline: 11px; }
+  .mkFig { font-size: 17px; }
+  .bfRecordLink { gap: 6px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.bfCall:active, a.bfFeature:active, .mkTile:active, .bfRecordLink:active, .bfDesk:active, .bfSoon:active .bfSoonPlate { transform: none; }
+  a.bfFeature:hover .bfPlate img, a.bfCall:hover .bfPlate img { transform: none; }
+  .bfTicks i, .bfPlate img, .bfSoonPlate img { transition: none; }
+  .root .bfSk:global(.ray-sk)::after, .root .bfSkPlate:global(.ray-sk)::after { animation: none; }
+}
+@media (hover: none) {
+  a.bfCall:hover, a.bfFeature:hover .bfPlate img, a.bfCall:hover .bfPlate img, .bfSoon:hover .bfSoonPlate img { transform: none; }
+}
+
+/* a market with no sub-market reads prints no "Inside …" head over nothing */
+.bfMarkets:not(:has(.mkGrid)) { display: none; }
+.fullBoard:not(:has(.roomA)) { display: none; }
+
+/* ── the call card's words ── the title takes two lines before it gives up
+   (it was one line cut mid-word); the facts turn into two ledger rows on a
+   narrow card instead of cutting "Comps median" short ── */
+.bfCall .bfWhat { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-wrap: pretty; }
+.bfCall .bfBody { flex: 1; container-type: inline-size; }
+/* the call and its facts sit at the card's foot, so a row of cards reads on one line */
+.bfCall .bfGap { margin-top: auto; padding-top: 8px; }
+@container (max-width: 236px) {
+  .bfFacts { flex-direction: column; gap: 5px; }
+  .bfFact { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .bfFactK { flex: none; }
+}
+@media (min-width: 701px) {
+  /* in a row of cards every title holds two lines, so the figures line up */
+  .bfCalls:not([data-n='1']) .bfCall .bfWhat { min-height: calc(2 * 1.4em); }
+}
+.bfFeatureName .bfWhat { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-wrap: pretty; }
+
+/* the closing door tile, alone on the last row, is a slim row (it stood a
+   full tile tall across the whole width) */
+@media (min-width: 1041px) {
+  .mkGrid[data-n='5'] .mkDoor, .mkGrid[data-n='9'] .mkDoor, .mkGrid[data-n='13'] .mkDoor {
+    flex-direction: row; align-items: center; min-height: 56px;
+  }
+  .mkGrid[data-n='5'] .mkDoor .mkCap, .mkGrid[data-n='9'] .mkDoor .mkCap, .mkGrid[data-n='13'] .mkDoor .mkCap { margin-top: 0; }
+}
+@media (min-width: 701px) and (max-width: 1040px) {
+  .mkGrid[data-n='7'] .mkDoor, .mkGrid[data-n='10'] .mkDoor, .mkGrid[data-n='13'] .mkDoor, .mkGrid[data-n='5'] .mkDoor, .mkGrid[data-n='9'] .mkDoor {
+    flex-direction: row; align-items: center; min-height: 56px;
+  }
+  .mkGrid[data-n='7'] .mkDoor .mkCap, .mkGrid[data-n='10'] .mkDoor .mkCap, .mkGrid[data-n='13'] .mkDoor .mkCap, .mkGrid[data-n='5'] .mkDoor .mkCap, .mkGrid[data-n='9'] .mkDoor .mkCap { margin-top: 0; }
+}
+
+/* tiles in a row keep their figures on one line whatever the name's length */
+.mkTile:not(.mkDoor) .mkMid { margin-top: auto; }
+.mkTile:not(.mkDoor) .mkCap { margin-top: 0; }
+
+/* the feature's call column is one height with or without a call, so the card
+   (and the head beside it) does not move when the book names the lot */
+@media (min-width: 1041px) {
+  .bfFeatureCall { min-height: 96px; justify-content: center; }
+}
+/* the error page holds the screen the loading line held: the footer stays put */
+.bfError { min-height: calc(100dvh - 180px); justify-content: flex-start; }
+/* the small phone: a shorter plate keeps the path's next step on the first screen */
+@media (max-width: 374px) {
+  .bfCall .bfPlate { aspect-ratio: 2 / 1; }
+  .bfCall .bfPlate img { padding: 10px; }
+}
+
+/* ── THE BRIEFING, HOLDING ITS PLACE (the page before its book) ── */
+.root .bfSk[data-em='true'] { height: 0.72em; vertical-align: baseline; }
+.deskShell[data-loading='true'] { min-height: 100vh; min-height: 100dvh; }
+@media (max-width: 700px) {
+  /* the phone's head has no sentence, buttons or feature: the calls row leads */
+  .deskShell[data-loading='true'] .bfLede, .deskShell[data-loading='true'] .bfCtas, .deskShell[data-loading='true'] .bfFeature { display: none; }
+}
+
+/* the phone's call card: a 2:1 plate, so the card and the path's next step
+   share the first screen even with the watch line above them */
+@media (max-width: 700px) {
+  .bfCall .bfPlate { aspect-ratio: 2 / 1; }
+}
+
+/* a closing-soon photograph that has not landed yet: the initial, centred */
+.bfSoonPlate .bfMono { position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; font-size: 16px; }
+/* …and only after a beat, so a photograph that lands at once never flashes it */
+.bfSoonPlate .bfMono { animation: bfMonoIn 0.25s ease 1.6s both; }
+@keyframes bfMonoIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bfSoonPlate .bfMono { animation: none; } }
+
+/* the full board on a phone: the name keeps one line; the basis under the
+   figure takes two when it must (the name used to break instead) */
+@media (max-width: 700px) {
+  .roomA[data-bare='true'] .tapeRow { grid-template-columns: minmax(44%, 1fr) minmax(0, auto); align-items: start; padding: 12px 14px; }
+  .roomA[data-bare='true'] .tapeSub { white-space: normal; text-align: right; text-wrap: balance; line-height: 1.35; }
+  .roomA[data-bare='true'] .tapeLabel { font-size: 15.5px; }
+  .roomA[data-bare='true'] .tapeTag { font-size: 12.5px; }
+  .roomA[data-bare='true'] .tapeSub { font-size: 12.5px; }
+}
+
+/* the closing door, whatever width the last row leaves it: name and count on
+   one line when there is room, stacked and centred when there is not */
+.mkGrid .mkDoor { flex-flow: row wrap; align-items: center; align-content: center; justify-content: space-between; gap: 4px 12px; }
+.mkGrid .mkDoor .mkCap { margin-top: 0; }
+
+@media (max-width: 700px) {
+  /* the tag on the left already says "Demand read" */
+  .tapeSubPre { display: none; }
+  .roomA[data-bare='true'] .tapeRow { grid-template-columns: minmax(40%, 1fr) minmax(0, auto); }
 }

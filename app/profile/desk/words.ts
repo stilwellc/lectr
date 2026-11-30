@@ -16,6 +16,8 @@ export function myMaxText(lot: Pick<AuctionLot, 'currentBid' | 'currency' | 'fxR
   if (max == null || !(max > 0)) return null;
   const usd = lot.priceUsd == null ? liveBidUsd(lot) : null;
   if (usd != null && usd > max) return `My max ${fmtFace(max)} · bid passed it`;
+  // a bid within a dollar of the max has no room left to print ("$0 of room" read as a bug)
+  if (usd != null && max - usd < 1) return `My max ${fmtFace(max)} · the bid is at it`;
   if (usd != null) return `My max ${fmtFace(max)} · ${fmtFace(max - usd)} of room`;
   return `My max ${fmtFace(max)}`;
 }
@@ -28,4 +30,31 @@ export const signedPct = (x: number): string => `${x > 0 ? '+' : x < 0 ? '−' :
 export function vsMaxText(price: number, max: number | null | undefined): string | null {
   if (max == null || !(max > 0) || !(price > 0)) return null;
   return `${signedPct((price / max - 1) * 100)} vs your max ${fmtFace(max)}`;
+}
+
+/** a calendar day in the desk's one form: "Dec 9" inside the reader's current
+ *  year, "Dec 9, 2025" outside it. A date-only stamp ("2026-12-09") is its own
+ *  day everywhere; a full timestamp is read on the reader's clock. Anything
+ *  unreadable prints nothing (never "Invalid Date"). */
+export function dayText(stamp: string | null | undefined, nowMs: number = Date.now()): string {
+  if (!stamp) return '';
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(stamp);
+  const d = new Date(dateOnly ? `${stamp}T12:00:00Z` : stamp);
+  if (isNaN(d.getTime())) return '';
+  const tz = dateOnly ? { timeZone: 'UTC' } : {};
+  const year = Number(d.toLocaleDateString('en-US', { year: 'numeric', ...tz }));
+  const sameYear = year === new Date(nowMs).getFullYear();
+  return d.toLocaleDateString('en-US', sameYear ? { month: 'short', day: 'numeric', ...tz } : { month: 'short', day: 'numeric', year: 'numeric', ...tz });
+}
+
+/** when the book was last read, against the reader's own day: "today",
+ *  "yesterday", else the day ("Nov 27"). The crawl is stamped in UTC, so a US
+ *  evening read "Nov 30" on Nov 29 — a date from tomorrow. */
+export function readText(stamp: string | null | undefined, nowMs: number = Date.now()): string {
+  if (!stamp) return '';
+  const d = new Date(stamp);
+  if (isNaN(d.getTime())) return '';
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(new Date(nowMs)) - day(d)) / 864e5);
+  return diff <= 0 ? 'today' : diff === 1 ? 'yesterday' : dayText(stamp, nowMs);
 }

@@ -11,7 +11,7 @@
 import React, { useMemo } from 'react';
 import Link from 'next/link';
 import type { MarketData } from '../../hooks/useRayData';
-import type { Market } from '../../constants';
+import { MAKER_MARKETS, type Market } from '../../constants';
 import { verifiedMovers, fmtPct } from '../../preview/terminal/verified';
 import { makerHref } from '../../lib/entity/retired';
 import { FigHead, marketName } from './parts';
@@ -38,6 +38,9 @@ export default function VerifiedMovers({
   const movers = useMemo(() => verifiedMovers(marketData, scope), [marketData, scope]);
   const where = !scope || scope === 'all' ? 'the market' : marketName(scope);
   const shown = movers.slice(0, 8);
+  // a market with no makers (sports, TCG, science, pop culture) has no maker
+  // moves to wait for: the figure is left out, never an empty promise
+  if (!movers.length && scope && scope !== 'all' && !MAKER_MARKETS.has(scope)) return null;
 
   return (
     <figure className="lx-figure">
@@ -63,7 +66,7 @@ export default function VerifiedMovers({
                 <td><Link href={makerHref(mv.slug)}>{mv.label}</Link></td>
                 <td className={`num ${mv.dir === 'up' ? 'is-good' : 'is-bad'}`}>{fmtPct(mv.changePct)}</td>
                 <td className="num">{mv.horizon}</td>
-                <td className="num">{mv.ciLoPct.toFixed(0)}% to {mv.ciHiPct.toFixed(0)}%</td>
+                <td className="num">{mv.ciLoPct.toFixed(0).replace('-', '−')}% to {mv.ciHiPct.toFixed(0).replace('-', '−')}%</td>
                 <td className="num an-vm-n">{mv.n ? mv.n.toLocaleString() : ''}</td>
               </tr>
             ))}
@@ -71,7 +74,7 @@ export default function VerifiedMovers({
         </table>
       ) : (
         <p className="lx-note">
-          No maker in {where} clears the 95%-confidence bar yet — we only print a move the data resolves.
+          No maker in {where} clears the 95% confidence bar yet. Only a move the data can resolve is printed.
         </p>
       )}
     </figure>

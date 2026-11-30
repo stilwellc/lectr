@@ -62,7 +62,8 @@ import { displayMakerOf } from '../../lib/maker-subjects';
 import { fmtFace, liveBidUsd, liveSignalOf, lotFace } from '../../lib/lot-face';
 import { imageOf } from '../../lib/house-images';
 import { closeMsOf } from '../../lib/priority';
-import { craftTitle, fmtSignedPct, localToday } from '../../utils';
+import { fmtSignedPct, localToday } from '../../utils';
+import { craftTitle } from './title';
 import { onBlockOf } from '../../lib/live-pool';
 import { closeDays, hammerWord, needsYouOf } from './derive';
 import { useDesk, useDeskInternals } from './provider';
@@ -422,12 +423,23 @@ export default function Cockpit() {
               {total === 0 ? 'Nothing of yours closes' : <>Your week <span aria-hidden>→</span></>}
             </button>
           </div>
-          <div className="dh-days" role="tablist" aria-label="The next 14 days, a chip per day">
+          <div className="dh-days" role="tablist" aria-label="The next 14 days, a chip per day"
+            onKeyDown={e => {
+              // the tab pattern: ← / → (and ↑ / ↓ a week, Home / End) walk the days; Tab leaves the ribbon
+              const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? 7 : e.key === 'ArrowUp' ? -7 : 0;
+              const at = strip.findIndex(d => d.day === sel);
+              const to = e.key === 'Home' ? 0 : e.key === 'End' ? strip.length - 1 : step ? at + step : -1;
+              if (to < 0 || to >= strip.length || to === at) return;
+              e.preventDefault();
+              setPicked(strip[to].day);
+              const days = e.currentTarget.querySelectorAll<HTMLElement>('.dh-day');
+              days[to]?.focus();
+            }}>
             {strip.map(d => {
               const dp = dayParts(d.day);
               const words = `${d.today ? 'Today' : dayLabel(d.day)} · ${d.n ? `${d.n} closing${d.watches !== d.n ? ` (${d.watches} ${d.watches === 1 ? 'watch' : 'watches'}, ${d.n - d.watches} ${d.picks && !d.names ? 'picks' : d.names && !d.picks ? 'of your names' : 'picks / your names'})` : ''}${d.est > 0 ? ` · ${fmtFace(d.est)} at estimate midpoint` : ''}` : 'nothing closing'}`;
               return (
-                <button key={d.day} type="button" role="tab" className="dh-day" aria-selected={d.day === sel} onClick={() => setPicked(d.day)}
+                <button key={d.day} type="button" role="tab" className="dh-day" aria-selected={d.day === sel} tabIndex={d.day === sel ? 0 : -1} onClick={() => setPicked(d.day)}
                   data-today={d.today || undefined} data-n={d.n || undefined} data-w={d.watches || undefined} title={words} aria-label={words}>
                   <span className="dh-day-dow">{d.today ? 'Today' : dp.dow}</span>
                   <span className="dh-day-num">{dp.num}</span>
@@ -448,7 +460,7 @@ export default function Cockpit() {
                         <span className="dh-cell-t">{w.title}</span>
                         <span className="dh-sub">{KIND_WORD[r.kind]}{w.meta ? ` · ${w.meta}` : ''}</span>
                       </span>
-                      <span className="dh-cell-when" data-kind={r.kind}>{r.timed ? new Date(r.closeMs).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'time TBC'}</span>
+                      <span className="dh-cell-when" data-kind={r.kind} data-tbc={r.timed ? undefined : ''} title={r.timed ? undefined : 'The house has not published a closing time'}>{r.timed ? new Date(r.closeMs).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'time TBC'}</span>
                     </Link>
                   );
                 })}
