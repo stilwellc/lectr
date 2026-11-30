@@ -1266,10 +1266,13 @@ export default function LotPage({ lotId, initialLot }: {
             {/* no printed estimate → no "vs. estimate" plate: the label would
                 name a number the page never shows (the byline prints a bid) */}
             {isUpcoming && sig && !!(lot.estimateLow || lot.estimateHigh) && (
-              <div className="ns-cell ns-cell-color lectr-lot-read" data-dir={sig.label === 'Below Market' ? 'up' : 'ink'}>
+              <div className="ns-cell ns-cell-color lectr-lot-read" data-dir={sig.label === 'Below Market' ? 'up' : 'down'}>
                 {/* "vs. estimate", not "the gap" — THE GAP is the no-estimate
                     lane's name (lanes.ts); this cell is the FLAGS read */}
-                <span className="ns-cell-label">vs. estimate · {sig.label.toLowerCase()}</span>
+                {/* (Nov 30) the number gets its noun: "+66%" under "below market" and "-42%" under "above market" each read
+                    backwards. Green is good for the reader and red is bad (the owner's rule): an above-market lot's
+                    plate is red, where it was ink. */}
+                <span className="ns-cell-label">{sig.label === 'Below Market' ? 'comps over the ask' : 'comps under the ask'} · {sig.label.toLowerCase()}</span>
                 <span className="lectr-lot-read-stat">{face?.call?.text ?? signalMagnitude(sig.label, sig.pct)}</span>
                 <span className="ns-cell-body">
                   {beatRate != null
@@ -1290,7 +1293,8 @@ export default function LotPage({ lotId, initialLot }: {
                     face?.call?.derivation ?? null,
                     face?.value ? `${FACE_LABEL.value} ${face.value.text}` : null,
                     face?.value ? `${FACE_LABEL.range} ${face.value.range}` : null,
-                    mb ? `max bid ${fmtFace(mb.hammer)}` : null,
+                    // the walk-away is the decision line's figure, directly under this plate ("worth up to ..."): printed
+                    // here too it was the same number under a second name ("max bid"), with a third in the ledger
                   ].filter((x): x is string => !!x);
                   // each figure keeps its words together — a wrap lands on a separator
                   return parts.length ? (

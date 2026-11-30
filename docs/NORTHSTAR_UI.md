@@ -118,7 +118,7 @@ one quiet accent, no glow). The north-star pass upgrades the porcelain from "lig
 done tastefully" to "technical catalogue sheet" — ElevenLabs' print-shop grammar fitted
 to an auction-intelligence desk. Standing lectr laws that SURVIVE and are in fact
 REINFORCED by the north star:
-- **THE LAMP LAW**: red = down market, green = up market, nothing else borrows them.
+- **THE LAMP LAW** (amended Nov 30 2026 by the owner: "green means good, red bad"): green is good FOR THE READER and red is bad — a lot under its comps, a rising market, the record beating its control are green; a lot over its comps, a falling market, a miss are red. Nothing decorative borrows them, and a figure that is neither (a count, a neutral ratio) stays ink. (Was: red = down market, green = up market, nothing else borrows them.)
   ElevenLabs' "color only in product art" maps perfectly: **on lectr, the market IS the
   product art.** Signals stay the only saturated voice; chrome goes even quieter.
 - **No glow / flat identification** — ElevenLabs agrees (ring-shadows ≤ 4px blur only).
