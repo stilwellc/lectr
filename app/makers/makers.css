@@ -17,7 +17,7 @@
 .mk-read b[data-dir="down"] { color: var(--color-down-text); font-weight: 700; }
 
 /* ── the bar: search · names|lots · by · display · order ── */
-.mk-bar-wrap { position: sticky; top: 54px; z-index: 30; background: color-mix(in srgb, var(--surface-mix, #0b0c0e) 88%, transparent); backdrop-filter: blur(14px); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
+.mk-bar-wrap { position: sticky; top: 54px; z-index: 30; background: var(--color-bg, #08090a); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); }
 .mk-bar { display: flex; align-items: center; gap: 8px; padding-top: 8px; padding-bottom: 8px; flex-wrap: wrap; }
 .mk-search { display: inline-flex; align-items: center; gap: 7px; flex: 0 1 300px; min-width: 160px; padding: 0 12px; height: 32px; background: var(--color-bg-elevated); border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text-faint); }
 .mk-search input { flex: 1; min-width: 0; background: none; border: none; outline: none; font-family: var(--font-sans), sans-serif; font-size: 13px; color: var(--color-fg); }
@@ -71,7 +71,7 @@
 
 /* ── group heads — rooms as framed plates, authority through lightness ── */
 .mk-group { margin-bottom: 22px; scroll-margin-top: 150px; }
-.mk-group-head { position: sticky; top: calc(54px + var(--mk-bar-h, 49px)); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0 0; background: color-mix(in srgb, var(--color-bg, #08090a) 92%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--color-border); }
+.mk-group-head { position: sticky; top: calc(54px + var(--mk-bar-h, 49px)); z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0 0; background: var(--color-bg, #08090a); border-bottom: 1px solid var(--color-border); }
 .mk-group-mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex: none; border: 1px solid var(--color-border); border-radius: 8px; color: var(--color-text-secondary); background: var(--color-bg-elevated); }
 .mk-group-name { margin: 0; font-size: 20px; font-weight: 350; letter-spacing: -0.02em; white-space: nowrap; }
 .mk-group-count { font-family: var(--font-mono), monospace; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); border: 1px solid var(--color-border); border-radius: 100px; padding: 1px 8px; flex: none; }

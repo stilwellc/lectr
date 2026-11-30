@@ -1405,7 +1405,7 @@ const DECK_CSS = `
   /* the pill era: CTAs go fully round, weight drops off bold, press = 0.98 */
   .close-cta {
     display: inline-flex; align-items: center; gap: 8px;
-    background: var(--color-butter); color: var(--color-butter-ink, #0F0E0A);
+    background: var(--color-fg); color: var(--color-bg);
     border: 1px solid transparent; border-radius: 999px; padding: 15px 28px;
     font-size: var(--d-body); font-weight: 500; text-decoration: none;
     transition: transform .25s var(--ease-ui), filter .25s var(--ease-ui);

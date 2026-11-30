@@ -11,8 +11,8 @@
    pages carry it in their first HTML. */
 export const COPY_BTN_STYLE_ID = 'lectr-lot-copy-style';
 export const COPY_BTN_CSS = `
-.lectr-lot-copy{display:inline-flex;align-items:center;gap:7px;background:none;border:1px solid var(--color-butter-deep);color:var(--color-butter-text);border-radius:12px;padding:10px 18px;font-family:var(--font-sans);font-size:13.5px;font-weight:600;letter-spacing:-0.01em;cursor:pointer;transition:background var(--duration-fast) var(--ease-signature),color var(--duration-fast) var(--ease-signature)}
-.lectr-lot-copy:hover{background:var(--color-butter-subtle)}
+.lectr-lot-copy{display:inline-flex;align-items:center;gap:7px;background:none;border:1px solid var(--color-border-mid, var(--color-border));color:var(--color-fg);border-radius:999px;padding:10px 18px;font-family:var(--font-sans);font-size:13.5px;font-weight:450;letter-spacing:-0.01em;cursor:pointer;transition:background var(--duration-fast) var(--ease-signature),color var(--duration-fast) var(--ease-signature)}
+.lectr-lot-copy:hover{background:var(--color-hover-item, rgba(0,0,0,.04))}
 .lectr-lot-copy[data-copied=true]{background:var(--color-butter-subtle);color:var(--color-butter)}
 `;
 
@@ -109,9 +109,11 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 .lectr-lot-lv{flex:none}
 /* the read as color — compact ns-cell-color face; ground = the signal */
 .lectr-lot-read{min-height:0;padding:20px 22px;border-radius:16px;margin:18px 0 4px}
+/* the lot's verdict reads from the left, across the plate (it sat in a ragged right-hand column with the left half empty) */
+.ns-cell-color.lectr-lot-read:not(.vd-call-cell){text-align:left;align-items:flex-start}
 .lectr-lot-read-stat{font-family:var(--font-mono),monospace;font-size:clamp(30px,3.2vw,40px);font-weight:500;letter-spacing:-0.02em;line-height:1;font-variant-numeric:tabular-nums;margin:10px 0 8px}
 .lectr-lot-read .ns-cell-label{font-size:13px}
-.lectr-lot-read .ns-cell-body{font-size:13px;font-weight:450;line-height:1.5;max-width:40ch}
+.lectr-lot-read .ns-cell-body{font-size:13px;font-weight:450;line-height:1.5;max-width:64ch}
 /* section heads — quiet kicker + light headline on a registration plate */
 .lectr-lot-shead{display:flex;justify-content:space-between;align-items:flex-end;gap:8px 18px;flex-wrap:wrap;padding-top:14px}
 .lectr-lot-shead .ns-kicker{margin-bottom:4px}
