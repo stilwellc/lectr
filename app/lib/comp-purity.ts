@@ -402,8 +402,8 @@ const WATCH_VARIANTS_2: [string, RegExp][] = [
   ['khanjar', /\bkhanjar\b/], ['double-signed', /\bdouble[- ]signed\b|\bretailed by\b/], ['prototype', /\bprototype\b/],
   ['unique-piece', /\bpi[eè]ce unique\b|\bunique piece\b/], ['skeleton', /\bskeleton(?:i[sz]ed)?\b|\bopenwork(?:ed)?\b/],
 ];
-let VARIANTS_2 = false;
-let SHAPE_QTY_2 = false;
+let VARIANTS_2 = true;    // served since W33
+let SHAPE_QTY_2 = true;
 /** which candidate purity rules are live (value.setEngineFlags calls this; the title caches are cleared by the callers) */
 export function setPurityRules(r: { variants2?: boolean; shapeQty2?: boolean } | null) {
   VARIANTS_2 = !!r?.variants2; SHAPE_QTY_2 = !!r?.shapeQty2;

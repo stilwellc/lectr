@@ -708,3 +708,34 @@ The served growth-curve projection (`bidProj`: bid × the close-day curve, all-i
 
 - Gap: `depth = 1 − projectedCloseOf(lot).allIn / floor`; the per-lot cell gate ships as `gapOk` (no projection is stamped). Cells validate only on `vsbid` calls marked `s: 'k'` (logged on the new projection) — the growth-curve tape validates nothing, so the lane seats nothing until a cell earns ≥50 graded calls.
 - close-board.json carries bids only (`{b, n}`); the projection is read off the fresh bid at view time. `deepValue` (built and served, rendered nowhere) is gone. `closeGrowth` is gone; the curve stays in market.json for the Lab figure.
+
+## 25 · NOV 29 2026 W33 — comps that are a different object (`2026.11.29-w33`)
+
+**Why.** An audit of the live book read the 40 largest flags against their own comp evidence: 16 pooled something else.
+A lot of four chairs against single chairs (`phillips-NY050326-34`, above 71%); nine photographs against singles; a
+Speedmaster 'Ultraman' against standard 145.012s (above 76%, confidence high); a Deepsea 'Royal Navy Clearance Diver'
+whose one same-variant comp sold at 55,480 against a pool median of 12,065; a military Seamaster 300.
+
+**What.** Two flags, both narrowing what may sit in a pool:
+- `variants2` — eleven nicknamed / issued watch variants are their own watch (comp-purity `WATCH_VARIANTS_2`).
+- `shapeQty2` — a count before a quoted name (`Four "Captain" chairs`) and a count in brackets before a plural noun
+  (`(9) Original Photographs`) are quantities (comps `lotShapeOf`).
+
+**Measured** (validate-engine, the candidate forming its own pools; 12,770 holdout lots valued by both):
+
+| | medErr | within 30% | band | flags | edge (adj) | precision (adj) |
+|---|---|---|---|---|---|---|
+| W24 | 25.7% | 55.4% | 82.8% | 2,048 | 25.6 pt | 53.8% |
+| W33 | 25.7% | 55.4% | 82.8% | 2,022 | 25.8 pt | 54.1% |
+
+Promoted. Value error does not move; 26 flags go and the ones left are slightly better.
+
+**The harness.** The first comparison printed W33 identical to W24 to the last decimal and `PROMOTE`: validate-engine
+built each lot's pool once, under the current rules, and priced it twice, so a candidate that changes pool membership
+could never differ. The candidate now forms its own pool. A no-op comparison on a pool-changing candidate is a harness
+fault, not a result.
+
+**Not in W33** (left for a later wave): watches flagged with no reference at all (30 live flags, 23 at Phillips);
+cross-form pools at RR (a cel against drawings, a photograph against paintings); the single-figure "$600+" estimate,
+which is house-normalised by kind and was left as it is.
+

@@ -220,7 +220,11 @@ export function runValidateEngine(o: ValidateOpts = {}): { failures: number } {
       const hfc = hasAnyEst(lot) ? houseFactorOf(m, lot.auctionHouse, et)?.f : undefined;
       for (const [k, f] of [['current', ENGINE_FLAGS_CURRENT], ['candidate', ENGINE_FLAGS_CANDIDATE]] as ['current' | 'candidate', EngineFlags][]) {
         setEngineFlags(f); setCalibration(calFor(f, lot.saleDate));
-        const cv = comps ? estimateValueEx(lot, comps, prep.tbl).value : null;
+        // (Nov 29 2026) the candidate forms ITS OWN pool. The pool used to be built once, under the current rules,
+        // and priced twice: a candidate whose rules change what may sit in a pool (W33: lot shape, watch variants)
+        // then compared identical to the current engine to the last decimal and "promoted" on a no-op.
+        const pool = k === 'candidate' ? compsOne(prep, lot) : comps;
+        const cv = pool ? estimateValueEx(lot, pool, prep.tbl).value : null;
         cmpRows[k].push(engineRowOf(lot, hasAnyEst(lot) ? m : `noest:${m}`, cv, hfc));
       }
       setEngineFlags(null); setCalibration(null);
