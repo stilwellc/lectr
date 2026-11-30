@@ -340,9 +340,10 @@ export interface EngineFlags {
   lowConfGap?: boolean;
   /** (measured beside W34, NOT served — the next candidate) THE SMALLEST ASKS: an estimate under FLAG_MIN_EST.usd
    *  carries no 'below' read (abstain 'flag:small'). The served record put RR's "$100+" tier at 44.6% over 1,005
-   *  flags since 2021 against 54% above it. The two holdout readings disagree on the 90 flags the rule removes: a
-   *  local replay (Oct 22 corpus) had them beating their adjusted top 54.4% of the time, the workflow on the full
-   *  corpus 38.9% (all flags: 51.5%). n = 90 — not decided. The value is unchanged either way. */
+   *  flags since 2021 against 54% above it. Two holdout readings of the ~90 flags it removes disagreed (54.4% locally,
+   *  38.9% on the workflow) because each was a different stride sample; on the whole holdout population the rule
+   *  removes 1,028 flags that beat their adjusted top 47.2% of the time against 55.0% for the ones it keeps
+   *  (docs/ENGINE_LANES.md section 26). The value is unchanged either way. */
   flagMinEst?: boolean;
   /** (W34) A WATCH WITH NO REFERENCE never claims 'high' confidence: valued off the model name alone its
    *  'high' tier ran 22.5% median error (n 389, since Oct 2023) — the referenced watches' 'low' tier (21.8%; their
@@ -537,9 +538,9 @@ export const ENGINE_FLAGS_CURRENT: EngineFlags = ENGINE_FLAGS_W34;
  *  pending — a candidate run then reports a no-op comparison. */
 export const ENGINE_FLAGS_CANDIDATE: EngineFlags = {
   ...ENGINE_FLAGS_CURRENT, version: `${ENGINE_FLAGS_CURRENT.version}+cand`,
-  // the next candidate: the smallest asks (FLAG_MIN_EST.usd). Two readings so far, 90 flags each — a local replay
-  // (Oct 22 corpus) had the removed flags at 54.4%, the workflow on the full corpus at 38.9% — so it is measured
-  // again, alone, before anything is decided (docs/ENGINE_LANES.md section 26)
+  // the smallest asks (FLAG_MIN_EST.usd). The two 90-flag readings (54.4%, 38.9%) were two stride samples of one
+  // population; on all of it the removed flags run 47.2% (n 1,028) against 55.0% kept — read the workflow's
+  // whole-population step, not the +flagMinEst sample line (docs/ENGINE_LANES.md section 26)
   flagMinEst: true,
   // the premium cliff: the undated tiered table as marginal bands (premiums.ts). A correctness rule — it moves only
   // amounts over $1M hammer at Phillips / Bonhams / undated Christie's and Sotheby's (section 27)
@@ -1267,8 +1268,9 @@ export const PARTIAL_HABIT = { fr: 0.8, s: 0.3 };
  *  open-ended estimates alone: 196 at 41.8%; ranges alone: 158 at 48.1% */
 export const LOW_CONF_GAP = { fr: 2, point: 1, band: 1 };
 /** (the next candidate) EngineFlags.flagMinEst: the estimate (mid, hammer USD) under which a lot carries no 'below'
- *  read — the harness sweep (locally 150 / 200 / 250 / 500 all removed flags no worse than the ones they kept; the
- *  full-corpus workflow read the 90 under 200 at 38.9%) */
+ *  read. Estimates sit on a grid: any floor from $101 to $200 removes exactly RR's "$100+" tier (whole holdout
+ *  population: 1,028 flags at 47.2%); $250 and up also removes the "$200+" tier, the best cell (5,298 at 57.0%).
+ *  200 is the top of the stable region (docs/ENGINE_LANES.md section 26) */
 export const FLAG_MIN_EST = { usd: 200 };
 /** (wave 4) EngineFlags.sameWork's bar */
 export const SAME_WORK = { minN: 3, maxAgeY: 3, dimTol: 0.1, w: 0.5 };
