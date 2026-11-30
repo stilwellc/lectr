@@ -1076,6 +1076,12 @@ export interface EstimateCarry {
 export const EST_CARRY = { minN: 30, maxFallbackQ: 2 };
 const prevQuarter = (q: string): string => { let y = +q.slice(0, 4), n = +q.slice(5); n--; if (n < 1) { n = 4; y--; } return `${y}Q${n}`; };
 const quartersBetween = (a: string, b: string): number => (+b.slice(0, 4) - +a.slice(0, 4)) * 4 + (+b.slice(5) - +a.slice(5));
+/** (W32) a carry on a thin or fallen-back index earns one notch less confidence. ONE function for the published
+ *  confidence and for the rules that read it before it is stamped (the W34 thin-gap rule). */
+function thinCarryConfidence(confidence: ValueResult['confidence'], carry: EstimateCarry | null): ValueResult['confidence'] {
+  if (!carry || carry.status !== 'thin' || confidence === 'low') return confidence;
+  return confidence === 'high' ? 'medium' : 'low';
+}
 /** The estimate carry of a sale in `market` on `saleDate` to the index's asOf. */
 export function estimateCarryOf(market: string | null | undefined, saleDate: string | null | undefined, ti: TimeIndex | null = TIDX): EstimateCarry {
   const q = quarterKey(saleDate);
@@ -1778,8 +1784,13 @@ export function estimateValueEx(
     // (W34) the two cells of the record where a 'below' read does not carry its claim: the smallest asks
     // (FLAGS.flagMinEst) and a small gap on a low-confidence pool (FLAGS.lowConfGap). The value stands; the call goes.
     if (signal && signal.label === SIGNAL_LABEL.below) {
+      // the rule reads the confidence the value is PUBLISHED with: a carry on a thin index (FLAGS.estCarry, below)
+      // takes one notch off after this point, and a 'medium' read demoted to 'low' kept a flag the rule exists to
+      // withdraw. estCarry is in no served or candidate set (W32, replay only), so `carry` is null and this is the
+      // same confidence on every served lot.
+      const confFinal = thinCarryConfidence(confidence, carry);
       if (FLAGS.flagMinEst && estMid < FLAG_MIN_EST.usd) { signal = null; partial = 'flag:small'; }
-      else if (FLAGS.lowConfGap && confidence === 'low' && flagRatio < LOW_CONF_GAP.fr
+      else if (FLAGS.lowConfGap && confFinal === 'low' && flagRatio < LOW_CONF_GAP.fr
         && (estKind === 'p' ? LOW_CONF_GAP.point : LOW_CONF_GAP.band)) { signal = null; partial = 'flag:thin-gap'; }
     }
   }
@@ -1830,7 +1841,7 @@ export function estimateValueEx(
     predUsd = bp.value; blendW = bp.w;
     // (W32) a carry on a thin or fallen-back index earns one notch less
     // confidence — the band widens with it (valueBand by confidence)
-    if (carry && carry.status === 'thin' && confidence !== 'low') confidence = confidence === 'high' ? 'medium' : 'low';
+    confidence = thinCarryConfidence(confidence, carry);
   } else {
     // The no-estimate market×tier bias (calibration.bias) is FITTED and
     // published but NOT applied: re-scored live (Sep 14 → 27, the same 187
