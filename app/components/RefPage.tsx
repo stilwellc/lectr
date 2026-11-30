@@ -33,8 +33,10 @@ import { useSavedLots } from '../hooks/useSavedLots';
 // never fetch refs.json twice
 import { useRefs, type RefEntry } from '../hooks/useRefs';
 import { ARTIST_LABEL } from '../constants';
-import { closeDayOf, closeCut, isOnBlock, formatPrice, formatDate, getUpcomingCounts, craftTitle, refLabel, httpsImg, sizedImg } from '../utils';
-import { fmtFace, lotFace } from '../lib/lot-face';
+import { closeDayOf, closeCut, isOnBlock, localToday, formatPrice, formatDate, getUpcomingCounts, craftTitle, refLabel, httpsImg, sizedImg } from '../utils';
+import { lotFace } from '../lib/lot-face';
+import { callWords } from '../lib/call-figures';
+import { withoutPastClose } from './entity/open-now';
 import { estimateOnly } from '../lib/estimate-text';
 import { makerHref } from '../lib/entity/retired';
 import { setTrail } from '../lib/lot-trail';
@@ -139,6 +141,8 @@ a:hover > .rf-plate { border-color: var(--color-border-mid, var(--lx-line)); }
 
 /* loading: quiet plates hold the page's shape */
 .rf-skel { border-radius: 14px; background: var(--lx-raised); border: 1px solid var(--lx-line); }
+/* the lead card's own height at each width, from the style sheet (a height set from script was the desktop one for a frame on a phone) */
+.rf-skel--lead { height: 294px; margin-top: 20px; }
 
 /* unknown reference */
 .rf-none { padding-block: 8px 40px; }
@@ -179,6 +183,7 @@ a:hover > .rf-plate { border-color: var(--color-border-mid, var(--lx-line)); }
   .rf-row-t { font-size: 15px; -webkit-line-clamp: 3; }
   .rf-quiet { margin-top: var(--s-4); }
   .rf-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
+  .rf-skel--lead { height: 258px; margin-top: 16px; }
   /* content cards swipe, the next one peeking; never a control */
   .rf-sibs { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter, 16px)); padding-inline: var(--gutter, 16px); scroll-padding-inline: var(--gutter, 16px); }
   .rf-sibs::-webkit-scrollbar { display: none; }
@@ -190,8 +195,15 @@ a:hover > .rf-plate { border-color: var(--color-border-mid, var(--lx-line)); }
 
 /** The yearly median, on the dossier's chart: a dot a year, a labelled axis,
     a year with too few sales left as a gap, a log axis when the range needs it. */
-function RefLine({ yearly, name }: { yearly: RefEntry['yearly']; name: string }) {
-  if (yearly.length < 3) return null;
+function RefLine({ yearly: every, name }: { yearly: RefEntry['yearly']; name: string }) {
+  if (every.length < 3) return null;
+  // THE YEAR STILL OPEN IS NOT DRAWN (Nov 30), as on a name's page: Ref. 1803 led its chart with "$60K · 2026 ·
+  // 5 sales" under a typical sale of $18K, because five hammers so far this year sat as the line's last point.
+  // The open year is named, with its count, under the chart; the line ends at the last full year.
+  const thisYear = Number(localToday().slice(0, 4));
+  const closed = every.filter(y => y.y < thisYear);
+  const open = closed.length >= 3 ? every.find(y => y.y === thisYear) ?? null : null;
+  const yearly = open ? closed : every;
   const points = yearly.map(p => ({ period: String(p.y), value: p.med, n: p.n }));
   const lo = yearly[0].y, hi = yearly[yearly.length - 1].y;
   const axis: string[] = [];
@@ -200,7 +212,7 @@ function RefLine({ yearly, name }: { yearly: RefEntry['yearly']; name: string })
   const gaps = axis.length - points.length;
   return (
     <section className="rf-sec" aria-label="Yearly median">
-      <SectionHead title="What it sells for" ctx={`yearly median, ${lo}–${hi}`} />
+      <SectionHead title="What it sells for" ctx={`yearly median, ${lo}–${hi}${open ? ` · ${open.y} still open` : ''}`} />
       <figure className="lx-figure dz-card">
         <DossierChart points={points} periods={axis} unit="money" height={220} label={`${name}, yearly median`} />
         <How>
@@ -209,6 +221,7 @@ function RefLine({ yearly, name }: { yearly: RefEntry['yearly']; name: string })
             {' '}Realized, buyer&rsquo;s premium included. A level that moves with the mix of what came up, not an appreciation rate.
             {usesLogScale(points) ? ' Log scale: each step up the axis is the same multiple.' : ''}
             {gaps > 0 ? ` ${gaps} ${gaps === 1 ? 'year' : 'years'} inside the span had fewer than three sales and ${gaps === 1 ? 'is' : 'are'} left as a gap.` : ''}
+            {open ? ` ${open.y} so far: ${formatPrice(open.med)} over ${open.n.toLocaleString()} ${open.n === 1 ? 'sale' : 'sales'}, not drawn until the year closes.` : ''}
           </p>
         </How>
       </figure>
@@ -240,7 +253,9 @@ const lotHref = (id: string) => `/lot?id=${encodeURIComponent(id)}`;
 const OPEN_SEARCH = 'lectr:open-ck';
 
 export default function RefPage({ refKey }: { refKey: string }) {
-  const { allLots, lastCrawl, totalLots } = useRayData();
+  const { allLots: bookLots, lastCrawl, totalLots } = useRayData();
+  // a lot past its close day is never listed as live (components/entity/open-now)
+  const allLots = useMemo(() => withoutPastClose(bookLots), [bookLots]);
   const { savedIds } = useSavedLots();
   const { refs, failed, retry } = useRefs();
   const upcomingCounts = useMemo(() => getUpcomingCounts(allLots), [allLots]);
@@ -318,7 +333,7 @@ export default function RefPage({ refKey }: { refKey: string }) {
             {top}
             <div className="rf-head"><h1 className="nsp-h1">{label}</h1></div>
             <p className="rf-sub">{makerName} · reading the reference book&hellip;</p>
-            <div className="rf-skel" style={{ height: phone ? 258 : 294, marginTop: phone ? 16 : 20 }} aria-hidden />
+            <div className="rf-skel rf-skel--lead" aria-hidden />
             <div className="rf-skel" style={{ height: 68, marginTop: 20 }} aria-hidden />
             <div className="rf-skel" style={{ height: 260, marginTop: 36 }} aria-hidden />
           </div>
@@ -389,7 +404,8 @@ export default function RefPage({ refKey }: { refKey: string }) {
 
   // SALES: a sale links to its own lot page (the id the book answers to)
   const SALES_FIRST = phone ? 4 : 6;
-  const sales = ui.sales || entry.recent.length <= SALES_FIRST + 2 ? entry.recent : entry.recent.slice(0, SALES_FIRST);
+  // whole rows only: the first row of the grid, or every sale (never a second row of one or two)
+  const sales = ui.sales || entry.recent.length <= SALES_FIRST ? entry.recent : entry.recent.slice(0, SALES_FIRST);
   const saleIds = sales.map(s => linkOf(s.id)).filter((x): x is string => !!x);
   const openSale = () => setTrail(saleIds, `${label} · sales`);
   const leadSale = entry.recent.find(r => r.img) || null;
@@ -488,7 +504,7 @@ export default function RefPage({ refKey }: { refKey: string }) {
                       <span className="rf-row-m">{l.auctionHouse} · closes {formatDate(closeDayOf(l), { month: 'short', day: 'numeric' })}</span>
                       {call ? (
                         <span className={`rf-row-sig ${call.label === 'Below Market' ? 'is-good' : 'is-bad'}`}>
-                          {call.text.replace(/^[+−-]/, '')} {call.label === 'Below Market' ? 'under comps' : 'over comps'}
+                          {callWords(call.label, call.pct)}
                         </span>
                       ) : null}
                     </span>
@@ -522,7 +538,7 @@ export default function RefPage({ refKey }: { refKey: string }) {
               const body = (
                 <>
                   <Plate img={s.img} initial={initial} />
-                  <span className="rf-cell-p">{fmtFace(s.p)}</span>
+                  <span className="rf-cell-p">{formatPrice(s.p)}</span>
                   <span className="rf-cell-t">{(s.t || '').length >= 80 ? closeCut(craftTitle(s.t), 1) : craftTitle(s.t)}</span>
                   <span className="rf-cell-m">{s.h} · {formatDate(s.d, { month: 'short', year: 'numeric' })}</span>
                 </>

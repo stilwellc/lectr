@@ -48,10 +48,15 @@ import { Thumb, SigPill, Plate } from './desk/thumb';
 import { StoryViewer } from './desk/story';
 import { useMyMax, MyMax } from './desk/mymax';
 import { DeskRow, CloseFigure, CloseFigureSub, closeFigureOf, useRowNow } from './desk/row';
+import { flagWords } from './desk/call';
 
 export interface TodayRead { key: string; tag: string; lot: AuctionLot; fact: React.ReactNode; tone?: 'up' | 'hot' }
 
 type Row = { key: string; group: 'closing' | 'top' | 'new' | 'reads'; tag: React.ReactNode; tone?: 'up' | 'hot'; lot: AuctionLot; fact: React.ReactNode;
+  /** the engine's call in words ("2.6× under comps") when the lot is flagged — the one grammar (desk/call) */
+  call?: string | null;
+  /** a watch of the reader's (else: a pick) */
+  mine?: boolean;
   /** the fact in words, for the row's accessible name (a node fact passes its words) */
   factText?: string;
   /** (N2) the pick's decision line — projected close · worth up to · gap */
@@ -134,7 +139,7 @@ function ReadRow({ r, wrap = true }: { r: Row; wrap?: boolean }) {
       tone={r.tone === 'up' ? 'up' : undefined}
       // a closing row's tag IS its clock — the figure prints it; the engine's
       // read (the same one the story ring wears) is the only tag it carries
-      tag={closing ? (r.tone === 'up' ? { text: 'Below market', tone: 'up' } : null) : { text: r.tag, tone: r.tone }}
+      tag={closing ? (r.tone === 'up' && r.call ? { text: r.call, tone: 'up' } : null) : { text: r.tag, tone: r.tone }}
       figure={<CloseFigure lot={r.lot} />} figureKind="clock" figureSub={<CloseFigureSub lot={r.lot} />}
       // the reader's ceiling, set or passed (MyMax says "bid passed it"), under the clock
       pill={max != null ? <MyMax lot={r.lot} compact /> : undefined}
@@ -142,19 +147,22 @@ function ReadRow({ r, wrap = true }: { r: Row; wrap?: boolean }) {
   );
 }
 
-/** a top pick as a photo card: the lot on a plate, the engine's flag as a
- *  chip, the title, one line of why, and when it closes (the row's clock) */
+/** a top pick: a photo card on a desk, a compact row on a phone (the photo
+ *  beside the words — three fit one screen with no sideways scroll). The
+ *  engine's call is a chip in words, then the title, one line of why, and
+ *  when it closes (the row's clock) */
 function TopCard({ r }: { r: Row }) {
   const clock = closeFigureOf(r.lot, useRowNow());
   const name = craftTitle(r.lot.title, r.lot.auctionHouse);
   const href = `/lot?id=${encodeURIComponent(r.lot.id)}`;
+  const chip = r.tone === 'up' ? r.call ?? null : null;
   return (
     <article className="dh-pick" role="listitem" data-nav-row data-pick={r.lot.id}>
       <Link href={href} className="dh-pick-photo" tabIndex={-1} aria-hidden>
         <Plate src={imageOf(r.lot)} label={r.lot.title} ratio="4 / 3" />
-        {r.tone === 'up' && <span className="lx-signal is-good dh-pick-chip">Below market</span>}
       </Link>
-      <Link href={href} className="dh-pick-t" data-nav-focus="" aria-label={[r.tone === 'up' ? 'Below market' : null, name, r.factText, `closes ${clock.main}`].filter(Boolean).join('. ')}>{name}</Link>
+      {chip && <span className="lx-signal is-good dh-pick-chip">{chip}</span>}
+      <Link href={href} className="dh-pick-t" data-nav-focus="" aria-label={[chip, name, r.factText, `closes ${clock.main}`].filter(Boolean).join('. ')}>{name}</Link>
       <span className="dh-pick-why">{r.factText}</span>
       <span className="dh-pick-price"><b>{clock.main}</b>{clock.sub ? <i>{clock.sub}</i> : null}</span>
       {r.decision && <span className="dh-pick-decision">{r.decision}</span>}
@@ -186,17 +194,23 @@ function Tonight({ rows }: { rows: Row[] }) {
   const [open, setOpen] = useState<number | null>(null);
   if (rows.length < 2) return null;
   if (!rows.some(r => !!imageOf(r.lot))) return null;
-  const stories = rows.map(r => ({ lot: r.lot, when: r.tag, pill: r.tone === 'up' ? <SigPill dir="up">Below market</SigPill> : undefined }));
+  const stories = rows.map(r => ({ lot: r.lot, when: r.tag, pill: r.tone === 'up' && r.call ? <SigPill dir="up">{r.call}</SigPill> : undefined }));
   const makers = rows.map(r => displayMakerOf(r.lot)?.name ?? null);
   const oneMaker = makers[0] && makers.every(m => m === makers[0]) ? makers[0] : null;
   const allTbc = rows.every(r => r.tag === 'Time TBC');
+  // WHOSE: the agenda's head says what of YOURS is due — this strip may be picks only, and says so
+  const mine = rows.filter(r => r.mine).length;
+  const lots = (k: number) => (k === 1 ? 'lot' : 'lots');
+  const whose = mine === rows.length ? `${mine} of your ${lots(mine)} close today`
+    : mine === 0 ? `${rows.length} picks close today`
+    : `${rows.length} lots close today · ${mine} yours, ${rows.length - mine} ${rows.length - mine === 1 ? 'pick' : 'picks'}`;
   return (
     <>
     {open != null && <StoryViewer stories={stories} start={open} onClose={() => setOpen(null)} />}
     <p className="lx-kicker dkx-tonight-k">
-      Tonight · {rows.length} lots{oneMaker ? ` · ${oneMaker}` : ''}{allTbc ? ' · time TBC' : ''}
+      {whose}{oneMaker ? ` · ${oneMaker}` : ''}{allTbc ? ' · the house has not set a time' : ''}
     </p>
-    <div className="ck-tonight" role="group" aria-label="Hammers tonight">
+    <div className="ck-tonight" role="group" aria-label="Closing today">
       {rows.map((r, n) => {
         const maker = makers[n];
         const caption = storyCaption(r.lot, maker);
@@ -287,7 +301,7 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
       // (pass 4) the ring and the tag read the engine: green only under the market
       const below = lotSignal(l)?.label === 'Below Market';
       closing.push({
-        key: `cw-${l.id}`, group: 'closing', tone: below ? 'up' : 'hot', lot: l, tag: closeTag(l),
+        key: `cw-${l.id}`, group: 'closing', tone: below ? 'up' : 'hot', lot: l, tag: closeTag(l), mine: true, call: below ? flagWords(l, true) : null,
         // the fact prints the estimate; the figure prints the close (the hour, the countdown): the line adds the rest
         decision: <DecisionLine lot={l} estimate={false} when={false} abstain="quiet" style={{ marginTop: 0 }} />,
         fact: lead(l, <>your watch{est ? <> · {est}</> : null}</>),
@@ -296,14 +310,14 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
     }
     for (const r of loop?.closing ?? []) {
       if (!take(r.lot.id)) continue;
-      closing.push({ key: `cp-${r.lot.id}`, group: 'closing', tone: r.flagged ? 'up' : 'hot', lot: r.lot, tag: closeTag(r.lot), fact: pickFact(r), factText: pickFactText(r),
+      closing.push({ key: `cp-${r.lot.id}`, group: 'closing', tone: r.flagged ? 'up' : 'hot', lot: r.lot, tag: closeTag(r.lot), fact: pickFact(r), factText: pickFactText(r), call: flagWords(r.lot, !!r.flagged),
         decision: <DecisionLine lot={r.lot} when={false} abstain="quiet" style={{ marginTop: 0 }} /> });
     }
     const picks: Row[] = [];
     for (const r of top) {
       if (!take(r.lot.id)) continue;
-      picks.push({ key: `t-${r.lot.id}`, group: 'top', lot: r.lot, tone: r.flagged ? 'up' : undefined,
-        tag: r.flagged ? 'Below market' : 'For you', fact: pickFact(r), factText: pickFactText(r),
+      picks.push({ key: `t-${r.lot.id}`, group: 'top', lot: r.lot, tone: r.flagged ? 'up' : undefined, call: flagWords(r.lot, !!r.flagged),
+        tag: r.flagged ? (flagWords(r.lot, true) ?? 'For you') : 'For you', fact: pickFact(r), factText: pickFactText(r),
         decision: <DecisionLine lot={r.lot} abstain="quiet" style={{ marginTop: 0 }} /> });
     }
     const fresh: Row[] = [];
@@ -338,8 +352,8 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
   const quietPicks = loop && !closing.length && !fresh.length
     ? <p className="ck-today-empty">
         {!since && picksN > 0
-          ? <>{picksN} {picksN === 1 ? 'pick' : 'picks'} landed in <a href="#for-you" className="ck-away-link">For you</a> · none close tonight{nextCloseText(loop).replace(' — the next closes', ' · the next closes')}.</>
-          : <>Nothing new in your picks {since ? `since ${dayWord(since)}` : 'today'}, and none close tonight{nextCloseText(loop)}.</>}
+          ? <>{picksN} {picksN === 1 ? 'pick' : 'picks'} landed in <a href="#for-you" className="ck-away-link">For you</a> · none close today{nextCloseText(loop).replace(' — the next closes', ' · the next closes')}.</>
+          : <>Nothing new in your picks {since ? `since ${dayWord(since)}` : 'today'}, and none close today{nextCloseText(loop)}.</>}
       </p>
     : null;
 
@@ -366,13 +380,13 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
   const picksList = picks.length > 0 ? (
     <div className="ck-reads" role="group" aria-label={picksLabel}>
       <Head label={picksLabel} />
-      {/* (Nov 30, the upgrade) the strongest picks are photo cards: a swipe row on a phone, three across on a desk */}
+      {/* the strongest picks: compact rows on a phone (all three in view, no sideways scroll), photo cards three across on a desk */}
       <div className="dh-picks dh-picks-today" role="list">{picks.map(r => <TopCard key={r.key} r={r} />)}</div>
     </div>
   ) : topLoading ? <TopSeat /> : null;
   const closingList = shown.closing.length > 0 ? (
-    <div className="ck-reads" role="group" aria-label="Closing tonight">
-      <Head label="Closing tonight" />
+    <div className="ck-reads" role="group" aria-label="Closing today">
+      <Head label="Closing today" />
       <div className="dk-list">{shown.closing.map(r => <ReadRow key={r.key} r={r} />)}</div>
     </div>
   ) : null;
@@ -417,8 +431,8 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
           while-you-were-away facts as the figure line */}
       <RoomHead className="ck-today-head" mark={<AwayMark size={17} />} title="Today"
         help={{ name: 'Today', body: <>
-          What is new for you today, in one list. <b>Closing tonight</b>: your watches that hammer today, then picks
-          that close before tonight ends. {picks.length > 0 && <><b>Top {picks.length} for you</b>: the strongest of your
+          What is new for you today, in one list. <b>Closing today</b>: your watches that close today, then picks
+          that close before the day ends. {picks.length > 0 && <><b>Top {picks.length} for you</b>: the strongest of your
           picks — the full list follows under Lots you may like, starting after these. </>}<b>New since your last
           visit</b>: picks first seen after you were last here. <b>Today&rsquo;s reads</b>: what the desk&rsquo;s evidence
           says about your lots today. Under a row, <b>worth up to</b> is the engine&rsquo;s walk-away and the gap to the

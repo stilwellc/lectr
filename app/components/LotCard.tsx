@@ -10,10 +10,12 @@ import { usePlayerDossiers } from '../lib/use-player-dossiers';
 import { closeDayOf, formatDate, craftTitle, formatPrice, httpsImg, sizedImg, localToday, isClosedPending } from '../utils';
 import ComparableModal from './ComparableModalLazy';
 import { useBackClose } from '../lib/use-lot-modal';
-import { FORM_LABEL, signalMagnitude } from '../lib/comps';
+import { FORM_LABEL } from '../lib/comps';
+import { callWords, compsAtHammerUsd } from '../lib/call-figures';
+import { rememberMakerPhotos, makerPhotoOf, standInAlt } from './maker-photo';
 import { safeHref } from '../lib/safe-href';
 import { cardCompsHammer } from '../lib/verdict';
-import { lotFace, fmtFace, liveSignalOf } from '../lib/lot-face';
+import { fmtFace, liveSignalOf } from '../lib/lot-face';
 import { makerHref } from '../lib/entity/retired';
 import { formatEstimate } from '../lib/estimate-text';
 import { setTrail } from '../lib/lot-trail';
@@ -60,9 +62,14 @@ export function lotSignal(lot: AuctionLot, _allLots?: readonly AuctionLot[]): Lo
 
 /** THE CALL IN WORDS (lectr-system `.lx-signal`): the engine's own magnitude
  *  (lot-face call.text — never re-derived here), then which side of its comps
- *  the ask sits on. "2.1× under comps" reads green, "−27% over comps" red. */
+ *  the ask sits on. "2.1× under comps" reads green, "27% over comps" red.
+ *  Kept for callers that already hold the magnitude; a surface holding the signal prints callText(sig).  */
 export function signalWords(magnitude: string, label: string): string {
   return `${magnitude} ${label === 'Below Market' ? 'under comps' : 'over comps'}`;
+}
+/** A lot's call in the one grammar (lib/call-figures callWords) — what the card, the row and the table print. */
+export function callText(sig: { label: string; pct: number }): string {
+  return callWords(sig.label, sig.pct);
 }
 
 /** Confidence as a compact meter: filled dots out of four. */
@@ -267,12 +274,20 @@ function LotCard({
     />
   ) : null; // faulted URL: the card still reads, it just isn't a dead link
 
-  const noImage = !lot.imageUrl || imgFailed;
+  // the photo: the lot's own; failing that, the maker's latest sold photo already in hand (a marked stand-in); else
+  // the quiet monogram
+  rememberMakerPhotos(allLots);
+  const [standInFailed, setStandInFailed] = useState(false);
+  const ownPhoto = lot.imageUrl && !imgFailed ? lot.imageUrl : null;
+  const standIn = !ownPhoto && !standInFailed ? makerPhotoOf(lot) ?? null : null;
+  const noImage = !ownPhoto && !standIn;
   // the call's basis: one quiet sentence behind the chip (title), never three lines under it
+  // (D2) the one comps figure a call may print: the pool median at the hammer (lib/call-figures)
+  const callComps = buySignal ? compsAtHammerUsd(lot) : null;
   const callBasis = buySignal
     ? `${buySignal.kind === 'edition'
         ? `${buySignal.basis} sales of this edition`
-        : `Comps median vs ask · ${buySignal.basis} ${(buySignal.form ? (FORM_LABEL as Record<string, string>)[buySignal.form] : null) || 'comps'}`} · ${confidenceMeter(buySignal.confidence).word} confidence`
+        : `Comps median vs ask · ${buySignal.basis} ${(buySignal.form ? (FORM_LABEL as Record<string, string>)[buySignal.form] : null) || 'comps'}`}${callComps != null ? ` · Comps ${fmtFace(callComps)} at the hammer` : ''} · ${confidenceMeter(buySignal.confidence).word} confidence`
     : undefined;
   const when = isPastPending ? 'result pending' : isNoSale ? null : isUpcoming ? closeWord(lot) : formatDate(closeDayOf(lot));
 
@@ -280,15 +295,16 @@ function LotCard({
     <>
       <div className="ray-lot-card ray-card-compact lx-lotcard" data-noimg={noImage || undefined}>
         {primaryAction}
-        <div className="ray-lot-img lx-plate" data-loading={!noImage || undefined}>
+        <div className="ray-lot-img lx-plate" data-loading={!noImage || undefined} data-standin={standIn ? '' : undefined}>
           {/* the monogram: the plate's face while the photo loads, and the
               permanent one when it never arrives (houses hotlink-block) */}
           <span className="lx-plate-mono" aria-hidden="true">{(lot.title || '?').charAt(0)}</span>
-          {lot.imageUrl && !imgFailed && (
+          {(ownPhoto || standIn) && (
             <img
+              key={ownPhoto ? 'own' : 'standin'}
               // a square plate in a 170–330px column: 640 is 2x the widest
-              src={sizedImg(httpsImg(lot.imageUrl), 640)}
-              alt={titleText}
+              src={sizedImg(httpsImg(ownPhoto || standIn), 640)}
+              alt={ownPhoto ? titleText : standInAlt(lot)}
               loading="lazy"
               decoding="async"
               referrerPolicy="no-referrer"
@@ -299,12 +315,14 @@ function LotCard({
                 if (el.naturalWidth > 0) {
                   el.setAttribute('data-loaded', 'true');
                   el.parentElement?.removeAttribute('data-loading');
-                } else {
+                } else if (ownPhoto) {
                   setImgFailed(true);
+                } else {
+                  setStandInFailed(true);
                 }
               }}
               onLoad={(e) => { e.currentTarget.setAttribute('data-loaded', 'true'); e.currentTarget.parentElement?.removeAttribute('data-loading'); }}
-              onError={() => setImgFailed(true)}
+              onError={() => { if (ownPhoto) setImgFailed(true); else setStandInFailed(true); }}
             />
           )}
           {/* the close, on the plate's corner: "In 4d", "Today · 7:15 PM" */}
@@ -340,7 +358,7 @@ function LotCard({
           {/* The intelligence leads: the call, in words. */}
           {buySignal && (
             <span className={`lx-signal ${buySignal.label === 'Below Market' ? 'is-good' : 'is-bad'}`} title={callBasis}>
-              {signalWords(lotFace(lot).call?.text ?? signalMagnitude(buySignal.label, buySignal.pct), buySignal.label)}
+              {callText(buySignal)}
             </span>
           )}
           <h3 className="ray-lot-title">{titleText}</h3>

@@ -25,6 +25,7 @@ import { useLastVisit, passesTriage, isTriageActive, TRIAGE_DEFAULTS, type Triag
 import { taxonOf, SUBS, SPORTS, MARKET_CATS, type CatKey } from '../lib/taxonomy';
 import { useFollows, catFollow, entityFollow, makerFollow, affinityOf } from '../lib/follows';
 import { isFlagged } from '../lib/flags';
+import { withoutPastClose } from '../components/entity/open-now';
 import { makerId, makerSlugOf, subId, subPartsOf } from '../lib/entity/model';
 import { NAME_HEAD, COLLECTION_CATS, COLLECTION_MARKETS, SUBJECT_MARKETS, isEntityFollowKey } from '../lib/entity/kinds';
 import { useLivePool, entityIdOf, nameBucketOf, catIdOf, type LiveEntry } from '../lib/entity/live';
@@ -225,7 +226,9 @@ function MakersLedger() {
   const snap = useFirstPaint();
   const live = useRayDataFirst(snap ? null : fsKey);
   const ray = snap ? snap.ray : live;
-  const { allLots, lastCrawl, loading, demand, partial } = ray;
+  const { allLots: bookLots, lastCrawl, loading, demand, partial } = ray;
+  // a lot past its close day is in no live row, count or filter here (components/entity/open-now)
+  const allLots = useMemo(() => withoutPastClose(bookLots), [bookLots]);
   const loadError = ray.error;
   // the first-paint copy already on screen is replaced in place, resolved
   const fpShown = useFirstPaintShown(fsKey);

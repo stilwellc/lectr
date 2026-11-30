@@ -26,9 +26,11 @@
  * THREE DESKS (Oct 11 review, R3#1/#2):
  *   live        watches on the block — the cells above
  *   picks-only  nothing watched, but picks / follows (a quick start, a
- *               follows-only desk): Watching says "0 watched · 24 picks live",
- *               Next hammer falls back to the soonest pick (labelled) or the
- *               soonest sale of one of your names, and the strip counts the
+ *               follows-only desk): the tile is "Picks 24 · for you" (never
+ *               "Watching" — nothing is watched), the lead card is NEXT TO
+ *               CLOSE: the soonest pick (labelled) or the soonest sale of one
+ *               of your names, whole and compact — photo, title, when it
+ *               closes, bid and estimate, the call, Watch — and the strip counts the
  *               SAME rows Your week counts (planWeek — watches bold, picks and
  *               names light), so Today, the cockpit and the week never
  *               contradict each other on one screen
@@ -55,27 +57,27 @@
 import { Plate } from './thumb';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import CloseClock from '../../components/CloseClock';
-import DecisionLine from '../../components/DecisionLine';
-import { formatEstimate, signalWords } from '../../components/LotCard';
+import { formatEstimate } from '../../components/LotCard';
 import { displayMakerOf } from '../../lib/maker-subjects';
 import { fmtFace, liveBidUsd, liveSignalOf, lotFace } from '../../lib/lot-face';
+import { callOf, openAt } from './call';
+import { closeFigureOf, useRowNow } from './row';
 import { imageOf } from '../../lib/house-images';
 import { closeMsOf } from '../../lib/priority';
 import { fmtSignedPct, localToday } from '../../utils';
 import { craftTitle } from './title';
 import { onBlockOf } from '../../lib/live-pool';
-import { closeDays, hammerWord, needsYouOf } from './derive';
+import { closeDays, needsYouOf } from './derive';
 import { useDesk, useDeskInternals } from './provider';
-import { useMyMax, overMax as bidPastMax, myMaxText } from './mymax';
 import { jump } from '../rail';
 import { mountedSections, overMaxN } from './sections';
 import { dayLabel, hammerStrip, picksLiveOf, streakOf, stripCaption } from './cockpit-logic';
 import { closingNowOf, planWeek, localDayOf, type WeekRow } from '../week/week';
 import { gradeDesk, EDGE_HIT_PCT } from '../edge/edge';
 import type { AuctionLot } from '../../types';
+import DecisionLine from '../../components/DecisionLine';
 import Agenda from './agenda';
-import { say } from './undo';
+import { say, sayUndo } from './undo';
 import { icsCalendar, eventOfRow, icsFileName } from '../week/ics';
 
 /** the selected day's closes as one .ics file (the week room's own download) */
@@ -111,48 +113,65 @@ function lotWords(lot: AuctionLot): { title: string; meta: string } {
   return { title: `${who ? `${who} · ` : ''}${craft}`, meta: [formatEstimate(lot), lot.auctionHouse].filter(Boolean).join(' · ') };
 }
 
-/** NEXT HAMMER — the lot the desk counts down to: its photo, the clock, the
- *  one line of who/what, then the reader's own ceiling against the live bid
- *  (green with room, red once the bid has passed it) and the decision line */
-function NextCard({ lot, kind, days, scope }: { lot: AuctionLot; kind: WeekRow['kind']; days: number; scope: string }) {
-  const max = useMyMax(lot.id);
+/** NEXT TO CLOSE — a desk of picks (nothing watched) leads with the soonest of
+ *  them, whole: the photo, what it is, when it closes, the bid against the
+ *  estimate, the engine's call, and the ONE action (Watch). The title is the
+ *  link (stretched over the card); the pill sits above it. */
+function NextCard({ lot, kind, scope }: { lot: AuctionLot; kind: WeekRow['kind']; scope: string }) {
+  const i = useDeskInternals();
+  const now = useRowNow();
   const w = lotWords(lot);
-  const bid = liveBidUsd(lot);
-  const maxWords = myMaxText(lot, max);
-  const past = bidPastMax(lot, max);
-  const timedToday = days === 0 && !!lot.saleDateTime;
+  const bid = lot.priceUsd == null ? liveBidUsd(lot) : null;
+  const est = formatEstimate(lot);
+  const call = callOf(lot);
+  const clock = closeFigureOf(lot, now);
+  // "Closes 6:09 AM · in 4h 28m" / "Closes today · time TBC" / "Closes tomorrow · 9:00 AM" / "Closes Dec 9"
+  const when = `Closes ${/^(Today|Tomorrow)$/.test(clock.main) ? clock.main.toLowerCase() : clock.main}${clock.sub ? ` · ${clock.sub}` : ''}`;
+  const saved = i.isSaved(lot.id);
+  const short = craftTitle(lot.title, lot.auctionHouse);
   return (
-    <Link className="dh-card dh-next" href={`/lot?id=${encodeURIComponent(lot.id)}`} title={[w.title, w.meta, scope].filter(Boolean).join(' — ')}>
-      <Plate src={imageOf(lot)} label={lot.title} className="dh-next-photo" />
-      <span className="dh-next-main">
-        <span className="dh-k">Next hammer · {KIND_WORD[kind]}</span>
-        <span className="dh-fig dh-next-clock">
-          {timedToday
-            ? <CloseClock iso={lot.saleDateTime} windowHours={24} />
-            : <>{hammerWord(days)}{lot.saleDateTime ? <small><CloseClock iso={lot.saleDateTime} windowHours={48} /></small> : null}</>}
+    <article className="dh-card dh-next" title={scope} data-trail="Your desk · next to close" data-trail-href="/profile">
+      <Plate src={imageOf(lot)} label={lot.title} className="dh-next-photo" eager />
+      <div className="dh-next-main">
+        <span className="dh-k">Next to close · {KIND_WORD[kind]}</span>
+        <Link className="dh-next-title" href={`/lot?id=${encodeURIComponent(lot.id)}`}
+          aria-label={[w.title, when, bid != null ? `bid ${fmtFace(bid)}` : null, est, lot.auctionHouse, call?.words].filter(Boolean).join('. ')}>{w.title}</Link>
+        <span className="dh-next-when">{when}</span>
+        {call && <span className={call.good ? 'lx-signal is-good dh-next-call' : 'lx-signal is-bad dh-next-call'}>{call.words}</span>}
+      </div>
+      {/* the bid against the estimate, then the one action */}
+      {/* the decision in the one grammar every surface prints (DecisionLine → decisionOf): the walk-away, no figure of this card's own */}
+      <DecisionLine lot={lot} estimate={false} when={false} abstain="quiet" className="dh-decision" />
+      <div className="dh-next-foot">
+        <span className="dh-next-money">
+          {bid != null && !est.includes('bid') && <span className="dh-pair"><i>Bid</i><b>{fmtFace(bid)}</b></span>}
+          {est && <span className="dh-pair"><b data-quiet="">{est}</b></span>}
+          {lot.auctionHouse && <span className="dh-pair"><i>{lot.auctionHouse}</i></span>}
         </span>
-        <span className="dh-next-title">{w.title}</span>
-        {w.meta && <span className="dh-sub">{w.meta}</span>}
-      </span>
-      <span className="dh-next-foot">
-        {bid != null && <span className="dh-pair"><i>Bid now</i><b>{fmtFace(bid)}</b></span>}
-        {maxWords && <span className={past ? 'lx-signal is-bad' : 'lx-signal is-good'}>{maxWords}</span>}
-        <DecisionLine lot={lot} estimate={false} when={false} abstain="quiet" className="dh-decision" />
-      </span>
-    </Link>
+        <button type="button" className={saved ? 'lx-pill lx-pill--sm dh-next-watch' : 'lx-pill lx-pill--sm lx-pill--ink dh-next-watch'} aria-pressed={saved}
+          aria-label={saved ? `Stop watching ${short}` : `Watch ${short}`}
+          onClick={() => {
+            i.toggle(lot.id, lot);
+            if (saved) say(`Stopped watching · ${short}`);
+            else sayUndo(`Watching · ${short}`, () => i.toggle(lot.id, lot));
+          }}>{saved ? 'Watching' : 'Watch'}</button>
+      </div>
+    </article>
   );
 }
 
-/** a flagged lot as a photo card (the cold desk's showcase) */
+/** a flagged lot (the cold desk's showcase): a photo card on a desk, a compact row on a phone */
 function ShowCard({ lot }: { lot: AuctionLot }) {
-  const call = lotFace(lot).call;
+  const call = callOf(lot);
   const w = lotWords(lot);
   return (
     <Link className="dh-show" href={`/lot?id=${encodeURIComponent(lot.id)}`}>
       <Plate src={imageOf(lot)} label={lot.title} ratio="4 / 3" />
-      {call && <span className="lx-signal is-good dh-show-call">{signalWords(call.text, call.label)}</span>}
-      <span className="dh-show-t">{w.title}</span>
-      {w.meta && <span className="dh-sub">{w.meta}</span>}
+      <span className="dh-show-words">
+        {call && <span className={call.good ? 'lx-signal is-good dh-show-call' : 'lx-signal is-bad dh-show-call'}>{call.words}</span>}
+        <span className="dh-show-t">{w.title}</span>
+        {w.meta && <span className="dh-sub">{w.meta}</span>}
+      </span>
     </Link>
   );
 }
@@ -180,12 +199,15 @@ export function CockpitSkeleton({ rows = 3, cold = false }: { rows?: number; col
             {[0, 1, 2, 3].map(k => (
               <span key={k} className="dh-show">
                 <i className="ray-sk dkp-sk" style={{ width: '100%', height: 'auto', aspectRatio: '4 / 3', borderRadius: 12 }} />
-                {bar(118, 26, 2)}
-                {bar('86%', 14, 4)}{bar('58%', 14, 1)}
-                {bar('44%', 12, 2)}
+                <span className="dh-show-words">
+                  {bar(118, 26, 2)}
+                  {bar('86%', 14, 4)}{bar('58%', 14, 1)}
+                  {bar('44%', 12, 2)}
+                </span>
               </span>
             ))}
           </div>
+          <span className="dh-seeall">{bar(150, 14)}</span>
         </div>
       </div>
     );
@@ -196,10 +218,10 @@ export function CockpitSkeleton({ rows = 3, cold = false }: { rows?: number; col
     <div className="ck-cockpit dh" aria-hidden="true">
       <div className="dh-today" data-lead={picks ? 'next' : 'agenda'} data-n={picks ? '3' : '4'}>
         {picks ? (
-          <div className="dh-card dh-next" style={{ minHeight: 190 }}>
+          <div className="dh-card dh-next">
             <i className="ray-sk dkp-sk dh-next-photo" style={{ height: 'auto', aspectRatio: '1 / 1', borderRadius: 12 }} />
-            <span className="dh-next-main">{bar(130, 13, 2)}{bar(110, 26, 3)}{bar('88%', 15, 4)}{bar('52%', 13, 4)}</span>
-            <span className="dh-next-foot">{bar(120, 16, 2)}</span>
+            <span className="dh-next-main">{bar(130, 13, 2)}{bar('88%', 18, 4)}{bar(150, 14, 5)}{bar('52%', 13, 4)}</span>
+            <span className="dh-next-foot">{bar(132, 28)}{bar(96, 36)}</span>
           </div>
         ) : (
         <div className="ag">
@@ -264,6 +286,8 @@ export default function Cockpit() {
     if (!cold) return [];
     const hits: { l: AuctionLot; ms: number }[] = [];
     for (const l of onBlockOf(desk.book, todayKey, desk.now)) {
+      // on the block AND still open: a lot past its close is never shown as a live flag
+      if (!openAt(l, desk.now)) continue;
       const sig = liveSignalOf(l);
       if (!sig || sig.label !== 'Below Market' || !imageOf(l)) continue;
       const conf = lotFace(l).call?.confidence;
@@ -305,7 +329,6 @@ export default function Cockpit() {
   }, [nextWatch, plan]);
   const next = nextWatch ?? nextRow?.lot ?? null;
   const nextKind: WeekRow['kind'] | null = nextWatch ? 'watch' : nextRow?.kind ?? null;
-  const nextDays = next ? closeDays(next) : NaN;
   // SCOPE (R2 a): picks and your names' sales that close TODAY before your next
   // watched hammer — the Today band prints them as "Closing tonight", so the
   // cell says so too and the first screen can't contradict itself
@@ -350,11 +373,11 @@ export default function Cockpit() {
   // a bid past your own ceiling is the one fact here that is bad for the
   // reader (red, the owner's rule); the rest are counts and stay ink
   const needsFacts = [
-    overMax > 0 ? { text: `${overMax} ${overMax === 1 ? 'bid' : 'bids'} past your max`, bad: true } : null,
-    summary.closesToday > 0 ? { text: `${summary.closesToday} ${summary.closesToday === 1 ? 'closes' : 'close'} today`, bad: false } : null,
-    i.unclaimedWins > 0 ? { text: `${i.unclaimedWins} ${i.unclaimedWins === 1 ? 'result' : 'results'} to confirm`, bad: false } : null,
-    ny.closedEarlierToday > 0 ? { text: `${ny.closedEarlierToday} closed earlier today · results pending`, bad: false } : null,
-  ].filter(Boolean) as { text: string; bad: boolean }[];
+    overMax > 0 ? { text: `${overMax} ${overMax === 1 ? 'bid' : 'bids'} past your max`, long: `${overMax} ${overMax === 1 ? 'bid is' : 'bids are'} past your max`, bad: true } : null,
+    summary.closesToday > 0 ? { text: `${summary.closesToday} ${summary.closesToday === 1 ? 'closes' : 'close'} today`, long: summary.closesToday < upcoming.length ? `${summary.closesToday} of your ${upcoming.length} lots ${summary.closesToday === 1 ? 'closes' : 'close'} today` : summary.closesToday === 1 ? 'Your lot closes today' : `All ${summary.closesToday} of your lots close today`, bad: false } : null,
+    i.unclaimedWins > 0 ? { text: `${i.unclaimedWins} ${i.unclaimedWins === 1 ? 'result' : 'results'} to confirm`, long: `${i.unclaimedWins} ${i.unclaimedWins === 1 ? 'result is' : 'results are'} in: did you win?`, bad: false } : null,
+    ny.closedEarlierToday > 0 ? { text: `${ny.closedEarlierToday} closed earlier today · results pending`, long: `${ny.closedEarlierToday} of your lots closed earlier today · results pending`, bad: false } : null,
+  ].filter(Boolean) as { text: string; long: string; bad: boolean }[];
   const showNeeds = live || needs > 0 || ny.closedEarlierToday > 0;
   const nCells = cold ? 3 : showNeeds ? 4 : 3;
   // THE LEAD CELL (Nov 30): what needs the reader today leads the row — the
@@ -364,13 +387,16 @@ export default function Cockpit() {
 
   // ── the cards' words (every figure is the provider's, the week's or edge's) ──
   const watchingFig = upcoming.length > 0 ? upcoming.length.toLocaleString() : picksOnly ? picksLive.toLocaleString() : null;
-  const watchingUnit = upcoming.length > 0 ? (upcoming.length === 1 ? 'live lot' : 'live lots') : picksOnly ? (picksLive === 1 ? 'pick live' : 'picks live') : null;
+  const watchingUnit = upcoming.length > 0 ? (upcoming.length === 1 ? 'live lot' : 'live lots') : picksOnly ? 'for you' : null;
   const watchingLine = upcoming.length > 0
     ? (summary.totalEst > 0
-        ? `${fmtFace(summary.totalEst)} at estimate midpoint · ${summary.priced} of ${upcoming.length} priced`
-        : (upcoming.length === 1 ? 'no two-sided estimate' : 'no two-sided estimates to sum'))
+        ? `${fmtFace(summary.totalEst)} at ${summary.priced === 1 ? 'its estimate' : 'their estimates'}${summary.priced < upcoming.length ? ` · ${summary.priced} of ${upcoming.length} ${summary.priced === 1 ? 'has' : 'have'} one` : ''}`
+        : (upcoming.length === 1 ? 'no estimate range published' : 'no estimate ranges to add up'))
     : picksOnly
-      ? (plan.nameRows > 0 ? `nothing watched · ${plan.nameRows} ${plan.nameRows === 1 ? 'sale' : 'sales'} of your names` : 'nothing watched yet')
+      // a desk of picks: the tile counts PICKS and says what makes one a watch
+      ? (picksLive === 0
+          ? (plan.nameRows > 0 ? `${plan.nameRows} ${plan.nameRows === 1 ? 'sale' : 'sales'} of your names coming up` : 'New lots land with every read of the block.')
+          : plan.nameRows > 0 ? `Watch one to track it · ${plan.nameRows} ${plan.nameRows === 1 ? 'sale' : 'sales'} of your names` : 'Watch one and it tracks here.')
       : 'Nothing live on the block.';
   const watchingTip = summary.totalEst > 0 && summary.oneSided > 0 ? `${summary.oneSided} from one bound, not summed` : undefined;
 
@@ -432,6 +458,8 @@ export default function Cockpit() {
               <div className="dh-scroller" role="group" aria-label="Lots the engine reads under their comps, closing soonest first">
                 {showcase.map(l => <ShowCard key={l.id} lot={l} />)}
               </div>
+              {/* a phone lists the first three as rows; the rest are one tap away, already filtered */}
+              <Link href="/value" className="dh-seeall">See all flagged lots <span aria-hidden>→</span></Link>
             </div>
           )}
         </>
@@ -447,7 +475,7 @@ export default function Cockpit() {
               <span className="dh-k">Needs you</span>
               {needs > 0
                 ? <span className="dh-fig dh-fig-lead">{needs.toLocaleString()}<small>waiting on you today</small></span>
-                : <span className="dh-fig dh-fig-word">All clear</span>}
+                : <span className="dh-fig dh-fig-word">Nothing due</span>}
               {needsFacts.length > 0
                 ? <span className="dh-chips">{needsFacts.map(f => <span key={f.text} className={f.bad ? 'lx-signal is-bad' : 'dh-chip'}>{f.text}</span>)}</span>
                 : <span className="dh-sub">No bid past your max, nothing closing today, no result waiting.</span>}
@@ -456,14 +484,14 @@ export default function Cockpit() {
 
           {/* 2 · NEXT HAMMER — the soonest pick (else the soonest sale of one of your names) */}
           {live ? null : next && nextKind
-            ? <NextCard lot={next} kind={nextKind} days={nextDays}
+            ? <NextCard lot={next} kind={nextKind}
                 scope={nextKind === 'watch' ? `your next watched hammer${scopeLine}` : `${nextKind === 'pick' ? 'nothing watched — your soonest pick' : 'nothing watched — the soonest sale of one of your names'}${scopeLine}`} />
             : (
               <div className="dh-card dh-next" data-empty="">
                 <span className="dh-next-main">
-                  <span className="dh-k">Next hammer</span>
-                  <span className="dh-fig dh-fig-word">None scheduled</span>
-                  <span className="dh-sub">No watch is on a hammer clock right now.</span>
+                  <span className="dh-k">Next to close</span>
+                  <span className="dh-fig dh-fig-word">Nothing scheduled</span>
+                  <span className="dh-sub">None of your picks or names has a sale on the calendar yet.</span>
                 </span>
               </div>
             )}
@@ -472,12 +500,12 @@ export default function Cockpit() {
           <div className="dh-tiles">
             <Card className="dh-card dh-tile" href={upcoming.length > 0 ? '#watching' : picksOnly ? '#for-you' : undefined}>
               {/* a desk of picks and no watches: the figure is the picks', so the tile says whose it is */}
-              <span className="dh-k">{upcoming.length === 0 && picksOnly ? 'For you' : 'Watching'}</span>
-              {watchingFig
+              <span className="dh-k">{upcoming.length === 0 && picksOnly ? 'Picks' : 'Watching'}</span>
+              {watchingFig && !(picksOnly && picksLive === 0)
                 ? <span className="dh-fig">{watchingFig}<small>{watchingUnit}</small></span>
-                : <span className="dh-fig dh-fig-word">None live</span>}
+                : <span className="dh-fig dh-fig-word">{picksOnly ? 'None yet' : 'None live'}</span>}
               <span className="dh-sub" title={watchingTip}>{watchingLine}</span>
-              {summary.flagged > 0 && <span className="lx-signal is-good">{summary.flagged} below market</span>}
+              {summary.flagged > 0 && <span className="lx-signal is-good">{summary.flagged} under comps</span>}
             </Card>
             <Card className="dh-card dh-tile" href={calls.href}>
               <span className="dh-k">{calls.k}</span>

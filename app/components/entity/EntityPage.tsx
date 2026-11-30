@@ -51,6 +51,8 @@ import { catFollow, entityFollow, makerFollow, useFollows } from '../../lib/foll
 import { setTrail } from '../../lib/lot-trail';
 import { lotSubjectOf } from '../../lib/maker-subjects';
 import { isFlagged } from '../../lib/flags';
+import { withoutPastClose } from './open-now';
+import { callWords } from '../../lib/call-figures';
 import { taxonOf, SPORTS, type CatKey } from '../../lib/taxonomy';
 import { ARTIST_LABEL, ARTIST_MARKET, MAKER_MARKETS, MARKETS, type Market } from '../../constants';
 import { closeDayOf, formatDate, formatPrice, getUpcomingCounts, httpsImg, tidyTitle, trueSaleDay, unshoutTitle } from '../../utils';
@@ -103,7 +105,9 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
   const snap = useFirstPaint();
   const liveRay = useRayDataFirst(snap ? null : fsKey);
   const ray = snap ? snap.ray : liveRay;
-  const { allLots, lastCrawl, totalLots, sources, market: marketData, loading: booting, partial } = ray;
+  const { allLots: bookLots, lastCrawl, totalLots, sources, market: marketData, loading: booting, partial } = ray;
+  // a lot past its close day is never in the live book (./open-now)
+  const allLots = useMemo(() => withoutPastClose(bookLots), [bookLots]);
   // the first-paint copy already on screen is replaced in place, resolved
   const fpShown = useFirstPaintShown(fsKey);
   const fromCache = ray.fromCache || fpShown;
@@ -316,6 +320,8 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
   const lastSold = lastSoldDay ? formatDate(lastSoldDay, { month: 'short', year: 'numeric' }) : '';
   // THE HERO's photographs: the record, then up to four live lots (the ones
   // priced below their comparables first), else the top results
+  // the strip shows five; three more stand by to take the slot of a photo whose host refuses it
+  const HERO_POOL = 8;
   const heroTiles: HeroTile[] = [];
   if (rec && recImg) heroTiles.push({ key: `rec:${recImg}`, img: recImg, href: recId ? `/lot?id=${encodeURIComponent(recId)}` : null, cap: 'Record', fig: formatPrice(rec.p), title: recTitle || undefined });
   {
@@ -324,7 +330,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
     const trailLive = () => setTrail(live.map(l => l.id), name || 'Live lots', `${window.location.pathname}${window.location.search}#${anchorId}`);
     const pick = (img: string | null | undefined, t: Omit<HeroTile, 'img'>) => {
       const u = httpsImg(img ?? null);
-      if (!u || seen.has(u) || heroTiles.length >= 5) return;
+      if (!u || seen.has(u) || heroTiles.length >= HERO_POOL) return;
       seen.add(u);
       heroTiles.push({ ...t, img: u });
     };
@@ -336,13 +342,13 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
     const turns: AuctionLot[] = [];
     for (let i = 0; i < 5; i++) byHouse.forEach(ls => { if (ls[i]) turns.push(ls[i]); });
     for (const l of [...withImg.filter(isFlagged).slice(0, 2), ...turns]) {
-      if (heroTiles.length >= 5) break;
+      if (heroTiles.length >= HERO_POOL) break;
       const good = isFlagged(l);
-      pick(l.imageUrl, { key: l.id, href: `/lot?id=${encodeURIComponent(l.id)}`, onOpen: trailLive, cap: good ? 'Below market' : `Live · ${formatDate(closeDayOf(l), { month: 'short', day: 'numeric' })}`, good, title: tidyTitle(l.title) });
+      pick(l.imageUrl, { key: l.id, href: `/lot?id=${encodeURIComponent(l.id)}`, onOpen: trailLive, cap: good ? (l.signal && typeof l.signal.pct === 'number' ? callWords(l.signal.label, l.signal.pct) : 'Under comps') : `Live · ${formatDate(closeDayOf(l), { month: 'short', day: 'numeric' })}`, good, title: tidyTitle(l.title) });
     }
     if (!live.length && detail) {
       for (const r of detail.top) {
-        if (heroTiles.length >= 5) break;
+        if (heroTiles.length >= HERO_POOL) break;
         if (rec && Math.round(r.p) === Math.round(rec.p) && r.d === rec.d) continue;
         const soldId = r.id ? recLinkOf(r.id) : null;
         pick(r.img, { key: `top:${r.id}`, href: soldId ? `/lot?id=${encodeURIComponent(soldId)}` : null, cap: r.d ? r.d.slice(0, 4) : 'Sold', fig: formatPrice(r.p), title: tidyTitle(r.t) });
@@ -379,7 +385,9 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
   // (W30) a first-paint step keeps the live book and what follows it while
   // the page holds its slice (the loading plate) — the copy is the page's
   // own partial render of that span, so it is replaced in place
-  if (snap) return <>{liveBook}<RayLoading /></>;
+  if (snap) return <>{liveBook}<RayLoading shape="list" rows={6} /></>;
+  // the live count is not claimed either way until the book that could contradict it is in
+  const liveHeld = booting || (partial && live.length === 0);
   // (W30) a page without the build's header (the query routes) holds the
   // header and the live book together until its facts are in — a ledger
   // that fills in piece by piece pushed the live book down twice
@@ -431,7 +439,8 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
                 priced below their comparables first), else what sold highest.
                 (W30) photos wait for the page's JS: printed in the HTML they
                 took the slow pipe from the scripts */}
-            <HeroStrip tiles={heroTiles} show={mounted} ready={mounted && !booting && !partial && (!!detail || !detailLoading)} />
+            <HeroStrip tiles={heroTiles} show={mounted} ready={mounted && !booting && !partial && (!!detail || !detailLoading)}
+              settled={mounted && !booting && (sd ? true : (!!detail || !detailLoading) && !summaryPending)} />
 
             {/* THE HEADER FIGURES — one card, four cells, ONE short basis line
                 each; the rest is behind "How these are measured". Green and red
@@ -448,12 +457,12 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
               </div>
               <div className="dz-stat">
                 <span className="lx-stat-k">On the block</span>
-                <span className="lx-stat-v">{booting ? ' ' : live.length ? <a href={`#${anchorId}`}>{nf(live.length)} live</a> : <span className="lx-stat-v is-words">None live</span>}</span>
+                <span className="lx-stat-v">{liveHeld ? ' ' : live.length ? <a href={`#${anchorId}`}>{nf(live.length)} live</a> : <span className="lx-stat-v is-words">None live</span>}</span>
                 {/* (W30) nothing claimed while the book loads: a held line */}
                 <span className="lx-stat-s">
-                  {booting ? ' ' : live.length ? (
+                  {liveHeld ? ' ' : live.length ? (
                     flags
-                      ? <button type="button" className="nsp-stat-act dz-below" onClick={showFlagged} title="Show only the lots priced below their comparables">{flags} below market</button>
+                      ? <button type="button" className="nsp-stat-act dz-below" onClick={showFlagged} title="Show only the lots priced below their comparables">{flags} under comps</button>
                       : <>{liveHouses} {liveHouses === 1 ? 'house' : 'houses'}</>
                   ) : lastSold ? `last sale ${lastSold}` : 'nothing up for sale today'}
                 </span>
@@ -528,12 +537,16 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
             {/* §2 THE LIVE BOOK — (W30) while the page boots, the build's copy of
                 it (the gated W27 first paint) or the loading plate, which holds
                 everything below off the first screen until the rows land */}
+            {/* (Nov 30) the first slice in hand but no live lot in it yet is still a wait, not "nothing live":
+                the rows hold the screen until the whole book answers (the page used to collapse for a frame and
+                print "None live" before the lots landed) */}
             {booting ? (
               <>
                 <FirstPaintIsland fsKey={fsKey} stepMin={FP_ENTITY_STEP_MIN} render={() => <EntityPage id={id} seed={seed} />} />
-                <RayLoading />
+                {/* under a real header the wait is the live book's own shape: rows, not a second page title */}
+                <RayLoading shape="list" rows={8} />
               </>
-            ) : liveBook || (partial ? null : (
+            ) : liveBook || (partial ? <RayLoading shape="list" rows={8} /> : (
               /* NOTHING LIVE is not a dead end: follow to hear, or read what sold */
               <section id={anchorId} className="dz-sec dz-live dz-none" aria-label="On the block now">
                 <p className="dz-none-s">
@@ -569,7 +582,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
           <p className="dz-empty" style={{ marginTop: 28 }}>No sold history is filed under {name} yet — the live book above is the whole record.</p>
         )}
         {/* §6 CONTEXT */}
-        {booting ? null : partial ? <RayLoading /> : <Context name={name} detail={detail} marketData={marketData} sportKey={sportKey} discipline={summary?.discipline ?? null} market={market} />}
+        {booting ? null : partial ? <RayLoading shape="band" /> : <Context name={name} detail={detail} marketData={marketData} sportKey={sportKey} discipline={summary?.discipline ?? null} market={market} />}
         <div className="nsp-links">
           <Link href={`/makers/m/${market}`} className="lx-pill">The {MARKET_LABEL[market] || market} roster</Link>
           <Link href={market === 'all' ? '/' : `/${market}`} className="lx-pill">The {MARKET_LABEL[market] || market} market</Link>

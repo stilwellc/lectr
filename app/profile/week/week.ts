@@ -183,7 +183,12 @@ export function rowOf(lot: AuctionLot, kind: WeekKind, now: number, today: strin
   if (closeMs == null || closeMs <= now) return null;
   if (!isOnBlock(lot, today, now)) return null;
   const timed = closeIsTimed(lot);
-  return { lot, kind, name, owned: ownedN > 0, ownedN, closeMs, timed, day: weekDayOf(lot, closeMs, timed), estMid: estMidOf(lot), conflictWith: [] };
+  const day = weekDayOf(lot, closeMs, timed);
+  // (Nov 30) a date-only sale dated before the reader's today is not a close AHEAD: its day ends later where it is
+  // held (a West Coast sale at 2 AM in New York), but the reader's calendar says yesterday and its row would read
+  // "result pending" — it was the desk's "next to close"
+  if (day < today) return null;
+  return { lot, kind, name, owned: ownedN > 0, ownedN, closeMs, timed, day, estMid: estMidOf(lot), conflictWith: [] };
 }
 
 /** the reader's watched lots as rows, soonest first (every live watch — no window) */

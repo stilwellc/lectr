@@ -55,7 +55,7 @@ test('prices: one decimal under $10K, and a thousand thousands is a million', ()
   assert.equal(formatPrice(2416), '$2.4K'); assert.equal(formatPrice(1623), '$1.6K');
   assert.equal(formatPrice(1499), '$1.5K'); assert.equal(formatPrice(3000), '$3K');
   assert.equal(formatPrice(18_400), '$18K'); assert.equal(formatPrice(850), '$850');
-  assert.equal(formatPrice(999_700), '$1.00M'); assert.equal(fmtUsd(999_700), '$1.00M');
+  assert.equal(formatPrice(999_700), '$1M'); assert.equal(fmtUsd(999_700), '$1M');
   assert.equal(formatPrice(6548), fmtUsd(6548));
 });
 

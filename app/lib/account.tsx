@@ -513,7 +513,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
         if (typeof window !== 'undefined') {
           window.setTimeout(() => {
             try {
-              window.dispatchEvent(new CustomEvent('lectr:toast', { detail: { text: 'Kept on this device. Sign in to keep your desk everywhere.', href: '/profile', hrefLabel: 'Your desk' } }));
+              window.dispatchEvent(new CustomEvent('lectr:toast', { detail: { text: 'On this device only · Sign in to sync', href: '/profile', hrefLabel: 'Your desk' } }));
             } catch { /* no toast host: nothing to say */ }
           }, 4200);
         }

@@ -5,14 +5,16 @@ import type { AuctionLot } from '../../types';
 import { makerLineOf } from '../../lib/lot-labels';
 import { closeDayOf, formatPrice, httpsImg, sizedImg, craftTitle } from '../../utils';
 import { lotFace } from '../../lib/lot-face';
+import { callWords as callWordsOf } from '../../lib/call-figures';
 import { daysWord } from '../../components/Terminal';
 import styles from './style.module.css';
 
 /* ============================================================
    CLOSING SOON (was "Tonight's wall") — the photographed lots
-   that hammer next. A strip of small image cards: swipe on a
-   phone, six across on a desk. Clicking a card opens the same
-   comps modal as the feed.
+   that hammer next. Six small image cards across on a desk; on
+   a phone three compact rows and "See all closing" (it was a
+   sideways row). Clicking one opens the same comps modal as the
+   feed.
 
    HONESTY RULES (kept): only lots whose image actually LOADS are
    shown — onError drops the card and the next candidate takes
@@ -31,19 +33,11 @@ export interface WallItem {
   call?: boolean;
 }
 
-// R18 — the ONE signal grammar for home's gap text: comps sell at {X}× this
-// ask. Below Market caps at the honest 5×+ floor (extreme ratios are where
-// data faults live); Above Market reads as a sub-1× multiple, never a bare −%.
-export function gapMultiple(pct: number): string {
-  return pct > 400 ? '5×+' : `${(pct / 100 + 1).toFixed(1)}×`;
-}
-/** THE CALL IN WORDS — what the system's `.lx-signal` prints on a card:
- *  "3.6× under comps". The magnitude is lib/lot-face's (the lot page's, the
- *  modal's), with the wall's own capped multiple as the fallback. */
-export function callWords(lot: AuctionLot, pct: number): string {
+/** THE CALL IN WORDS — what the system's `.lx-signal` prints on a card: "3.6× under comps". One grammar
+ *  (lib/call-figures callWords), on the lot page's own call (lib/lot-face) so a card and its page agree. */
+function callWords(lot: AuctionLot, pct: number): string {
   const c = lotFace(lot).call;
-  const mag = c && c.label === 'Below Market' ? c.text : gapMultiple(pct);
-  return `${mag.replace(/^[+−-]/, '')} under comps`;
+  return callWordsOf('Below Market', c && c.label === 'Below Market' ? c.pct : pct);
 }
 
 function estLine(lot: AuctionLot): string {
@@ -64,7 +58,10 @@ export default function TonightsWall({
   title,
   note,
   pending = false,
+  onSeeAll,
 }: {
+  /** the phone's "See all closing": the live book below, soonest first */
+  onSeeAll?: () => void;
   /** ranked candidates — MORE than the cap, so failures backfill */
   items: WallItem[];
   onOpen: (lot: AuctionLot) => void;
@@ -79,8 +76,9 @@ export default function TonightsWall({
   // which photographs have landed: until one has, its plate carries the
   // maker's initial instead of standing blank (a host that hangs never errors)
   const [landed, setLanded] = useState<ReadonlySet<string>>(new Set());
-  // six across on a desk; a swipe row of up to ten on a phone
-  const cap = variant === 'mobile' ? 10 : 6;
+  // six across on a desk; three compact rows on a phone
+  const mobile = variant === 'mobile';
+  const cap = mobile ? 3 : 6;
   // AUCTION-NIGHT MODE — after 6pm LOCAL the strip re-ranks by soonest to
   // close. The clock is read post-mount so prerender and hydration agree.
   const [evening, setEvening] = useState(false);
@@ -97,15 +95,27 @@ export default function TonightsWall({
     return (
       <section className={styles.bfSec} aria-hidden>
         <div className={styles.bfHead}><h2 className="lx-h2">{title}</h2></div>
-        <div className={styles.bfStrip}>
-          {Array.from({ length: variant === 'mobile' ? 4 : 6 }, (_, i) => (
+        {mobile ? (
+          <div className={styles.bfMinis}>
+            {Array.from({ length: 3 }, (_, i) => (
+              <span key={i} className={styles.bfMini} data-skeleton="true">
+                <span className={`${styles.bfMiniPlate} ray-sk`} />
+                <span className={styles.bfMiniBody}>
+                  <span className={styles.bfMiniTitle}><span className={`${styles.bfSk} ray-sk`} style={{ width: '78%', height: 13 }} /></span>
+                  <span className={styles.bfMiniFoot}><span className={`${styles.bfSk} ray-sk`} style={{ width: 120, height: 11 }} /></span>
+                </span>
+              </span>
+            ))}
+          </div>
+        ) : <div className={styles.bfStrip}>
+          {Array.from({ length: 6 }, (_, i) => (
             <span key={i} className={styles.bfSoon} data-skeleton="true">
               <span className={`${styles.bfSoonPlate} ${styles.bfSkPlate} ray-sk`} />
               <span className={styles.bfSoonTitle}><span className={`${styles.bfSk} ray-sk`} style={{ width: '84%', height: 12 }} /></span>
               <span className={styles.bfSoonMeta}><span className={`${styles.bfSk} ray-sk`} style={{ width: '56%', height: 11 }} /></span>
             </span>
           ))}
-        </div>
+        </div>}
       </section>
     );
   }
@@ -124,7 +134,7 @@ export default function TonightsWall({
         <h2 className="lx-h2">{title}</h2>
         {note && <span className={styles.bfHeadNote}>{note}</span>}
       </div>
-      <div className={styles.bfStrip}>
+      <div className={mobile ? styles.bfMinis : styles.bfStrip}>
         {shown.map((it) => {
           const name = makerLineOf(it.lot).name;
           const what = craftTitle(it.lot.title, it.lot.auctionHouse);
@@ -134,6 +144,37 @@ export default function TonightsWall({
           const label = name && !what.toLowerCase().startsWith(name.toLowerCase()) ? `${name} · ${what}` : what;
           const signal = it.flagged && it.pct != null ? callWords(it.lot, it.pct) : null;
           const when = closes ? closes.charAt(0).toUpperCase() + closes.slice(1) : null;
+          if (mobile) {
+            // the phone's row: the photograph (64px), the title, the call as a chip (or the estimate), when it closes
+            return (
+              <button
+                key={it.lot.id}
+                type="button"
+                className={styles.bfMini}
+                onClick={() => onOpen(it.lot)}
+                aria-haspopup="dialog"
+                aria-label={[label, signal, when ? `closes ${closes}` : null, est || null].filter(Boolean).join(', ')}
+              >
+                <span className={styles.bfMiniPlate}>
+                  <img
+                    src={sizedImg(httpsImg(it.lot.imageUrl!), 240)}
+                    alt="" width={64} height={64} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                    onError={() => drop(it.lot.id)}
+                    onLoad={(e) => { if (e.currentTarget.naturalWidth < 4) drop(it.lot.id); }}
+                  />
+                </span>
+                <span className={styles.bfMiniBody}>
+                  <span className={styles.bfMiniTitle}>{label}</span>
+                  <span className={styles.bfMiniFoot}>
+                    {signal
+                      ? <span className={`lx-signal is-good ${styles.bfMiniSignal}`}>{signal}</span>
+                      : est ? <span className={styles.bfMiniEst}>{est}</span> : null}
+                    {when && <span className={styles.bfMiniWhen}>{when}</span>}
+                  </span>
+                </span>
+              </button>
+            );
+          }
           return (
             <button
               key={it.lot.id}
@@ -172,6 +213,11 @@ export default function TonightsWall({
           );
         })}
       </div>
+      {mobile && onSeeAll && (
+        <div className={styles.bfMiniMore}>
+          <button type="button" className="lx-pill" onClick={onSeeAll}>See all closing</button>
+        </div>
+      )}
     </section>
   );
 }

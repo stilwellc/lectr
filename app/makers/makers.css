@@ -295,10 +295,13 @@ button.mkx-live-more { width: 100%; background: none; border: none; border-top: 
    Each market's rows sit in one raised card; the order, the row filters and the
    live-lot lenses fold behind one "Filter" control on a phone. ════ */
 
-/* the year-on-year chip: green up, red down, grey when the move is not clear */
+/* the year-on-year chip: green for a rise, red for a fall, ink for no change (the sign of the figure it prints);
+   the arrow is drawn only when the move is clear of no change at its 90% interval */
 .mk-trend { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--lx-ink) 6%, transparent); color: var(--lx-ink-2); font-family: var(--font-mono), monospace; font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
 .mk-trend[data-dir]::before { content: ''; width: 0; height: 0; border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; }
-.mk-trend[data-dir="up"] { background: var(--lx-good-wash); color: var(--lx-good); }
+.mk-trend[data-sign="up"], .mk-trend[data-dir="up"] { background: var(--lx-good-wash); color: var(--lx-good); }
+.mk-trend[data-sign="down"] { background: var(--lx-bad-wash); color: var(--lx-bad); }
+.mk-trend[data-sign="flat"] { color: var(--lx-ink); }
 .mk-trend[data-dir="up"]::before { border-bottom: 5px solid currentColor; }
 .mk-trend[data-dir="down"] { background: var(--lx-bad-wash); color: var(--lx-bad); }
 .mk-trend[data-dir="down"]::before { border-top: 5px solid currentColor; }

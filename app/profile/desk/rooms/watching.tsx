@@ -37,7 +37,8 @@ import { fmtFace } from '../../../lib/lot-face';
 import { fromText, liveBidUsd } from '../priced';
 import { displayMakerOf } from '../../../lib/maker-subjects';
 import { RoomHead } from '../../head';
-import { closeDays, hammerWord, sigText, type LiveSignal } from '../derive';
+import { closeDays, hammerWord, type LiveSignal } from '../derive';
+import { callOf, sigWords } from '../call';
 import { useDeskInternals } from '../provider';
 import type { SectionProps, SectionMeta, DeskData, DeskActions } from '../types';
 import type { DeskInternals } from '../provider';
@@ -79,6 +80,8 @@ function RowDossier({ lot, meta, sig, allLots, act, onRemove, onClose, id }: {
   // a client appraisal over the loaded slice
   const appr = useMemo(() => { const vd = lotVerdict(lot); return vd ? { value: vd.expectedAllIn, n: vd.compN } : null; }, [lot]);
   const comps = useMemo(() => contextComps(lot, allLots), [lot, allLots]);
+  // the comps figure beside the call is the one it was measured on: at the hammer (lib/call-figures)
+  const compsFig = callOf(lot)?.comps ?? null;
   const call = signalCallOf(meta);
   const days = closeDays(lot);
   const hasEst = (lot.estimateLow || 0) > 0 || (lot.estimateHigh || 0) > 0;
@@ -97,7 +100,7 @@ function RowDossier({ lot, meta, sig, allLots, act, onRemove, onClose, id }: {
       <div className="dk-dossier-pills" role="list" aria-label="The lot's facts">
         {sig && (
           <span className="dk-fact" role="listitem" title={`${GLOSSARY['signal now']}${sig.basis != null && sig.basis > 0 ? ` · ${sig.basis} comps` : ''}`}>
-            <SigPill dir={sig.label === 'Below Market' ? 'up' : 'down'} label={`${sig.label}, ${sigText(sig)}`}>{sigText(sig)}</SigPill> vs comps{sig.basis != null && sig.basis > 0 ? ` · ${sig.basis}` : ''}
+            <SigPill dir={sig.label === 'Below Market' ? 'up' : 'down'}>{sigWords(sig)}</SigPill>{compsFig ? ` · comps ${compsFig} at the hammer` : ''}{sig.basis != null && sig.basis > 0 ? ` · ${sig.basis} ${sig.basis === 1 ? 'sale' : 'sales'}` : ''}
           </span>
         )}
         {hasEst && (
@@ -284,7 +287,7 @@ export default function WatchingRoom(_p: SectionProps) {
         sub={<>
           {upcoming.length} live {upcoming.length === 1 ? 'lot' : 'lots'}
           {summary.closesToday > 0 && <> · {summary.closesToday} {summary.closesToday === 1 ? 'closes' : 'close'} today</>}
-          {summary.flagged > 0 && <> · {summary.flagged} below market</>}
+          {summary.flagged > 0 && <> · {summary.flagged} under comps</>}
           {summary.totalEst > 0 && <><span className="ck-wide"> · {fmtFace(summary.totalEst)} at estimate midpoint{summary.priced < upcoming.length && <> · {summary.priced} of {upcoming.length} priced</>}</span></>}
           {closingNow.live > 0 && closingNow.rows.length === 0 && (
             <> · none close in the next 24h{cnNext ? <> · next: <Link href={`/lot?id=${encodeURIComponent(cnNext.lot.id)}`} className="ck-away-link">{craftTitle(cnNext.lot.title, cnNext.lot.auctionHouse)}</Link>, {offsetWord(dayOffsetOf(cnNext.day, desk.now)) ?? `${dayWords(cnNext.day).wd}, ${dayWords(cnNext.day).md}`}{cnNext.timed ? ` at ${localClock(cnNext.closeMs)}` : ''}</> : null}</>
@@ -367,7 +370,7 @@ export default function WatchingRoom(_p: SectionProps) {
                     <span className="dk-meta-fact" style={days >= 0 && days <= 1 ? { color: 'var(--color-fg)' } : undefined}>{hammer}</span>
                     {sig && (
                       <span title={GLOSSARY['signal now']}>
-                        <SigPill dir={sig.label === 'Below Market' ? 'up' : 'down'} label={`${sig.label}, ${sigText(sig)} vs comps`}>{sigText(sig)}</SigPill>
+                        <SigPill dir={sig.label === 'Below Market' ? 'up' : 'down'}>{sigWords(sig)}</SigPill>
                       </span>
                     )}
                     {(flipped || (dPP != null && dPP !== 0)) && (

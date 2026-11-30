@@ -44,6 +44,8 @@ import { vsMaxText, dayText } from './words';
 import { Plate } from './thumb';
 import { closeFigureOf, countdownOf, lotHref, priceFigureOf, useRowNow } from './row';
 import { say, sayUndo } from './undo';
+import { flagWords, openAt } from './call';
+import { picksLiveOf } from './cockpit-logic';
 
 /** rows a group opens on (the rest are one tap, in place) */
 const OPEN = 3;
@@ -60,6 +62,10 @@ export interface AgendaRead {
   /** the picks are new since the last visit (else: the day's strongest) */
   picksFresh: boolean;
   results: AuctionLot[];
+  /** watches inside 24 hours of their close */
+  closingSoonN: number;
+  /** picks that close before today ends */
+  picksClosingToday: number;
 }
 
 /** the agenda's three groups, read from the desk — the Today band reads the
@@ -72,13 +78,17 @@ export function useAgenda(): AgendaRead {
     const today = localDayOf(desk.now);
     const closing = cn.rows.length ? cn.rows : cn.next ? [cn.next] : [];
     const closingLabel = cn.rows.length
-      ? (cn.rows.some(r => r.day === today) ? 'Closing today' : 'Closing soon')
+      // "today" only when every row is today's (the head counts today's closes: the two must agree)
+      ? (cn.rows.every(r => r.day === today) ? 'Closing today' : 'Closing within 24 hours')
       : 'Next to close';
     const fresh = i.deal.loop?.fresh ?? [];
     const picksFresh = fresh.length > 0;
-    const picks = (picksFresh ? fresh : i.todayTop).filter(r => !desk.savedIds.has(r.lot.id));
+    // a pick is a lot that can still be bid on (call.openAt): one past its close is never "new for you" or a top pick
+    const picks = (picksFresh ? fresh : i.todayTop).filter(r => !desk.savedIds.has(r.lot.id) && openAt(r.lot, desk.now));
     const results = i.sold.filter(l => l.status === 'sold' && !desk.ownedIds.has(i.savedIdOf(l.id)) && !desk.ownedIds.has(l.id) && !i.metaFor(l.id)?.dismissed);
-    return { closing, closingLabel, picks, picksLabel: picksFresh ? 'New for you' : 'Top picks today', picksFresh, results };
+    // picks (not watches) that close before today ends — the Today band lists them; the head counts them
+    const picksClosingToday = (i.deal.loop?.closing ?? []).filter(r => !desk.savedIds.has(r.lot.id) && openAt(r.lot, desk.now)).length;
+    return { closing, closingLabel, closingSoonN: cn.rows.length, picksClosingToday, picks, picksLabel: picksFresh ? 'New for you' : 'Top picks today', picksFresh, results };
   }, [desk.saved, desk.now, desk.savedIds, desk.ownedIds, i.deal.loop, i.todayTop, i.sold, i.savedIdOf, i.metaFor]);
 }
 
@@ -145,11 +155,12 @@ function PickRow({ rec, watching, onWatch, onLess }: { rec: Rec<AuctionLot>; wat
   const price = priceFigureOf(lot);
   const title = craftTitle(lot.title, lot.auctionHouse);
   const why = rec.short || rec.reason;
+  const chip = flagWords(lot, !!rec.flagged);
   return (
     <article className="ag-row" data-pick={lot.id}>
       <span className="ag-photo" aria-hidden><Plate src={imageOf(lot)} label={lot.title} px={200} /></span>
       <div className="ag-main">
-        <Link href={lotHref(lot)} className="ag-t" title={title} aria-label={[rec.flagged ? 'Below market' : null, title, why, `${price.sub ?? ''} ${price.fig}`.trim()].filter(Boolean).join('. ')}>{title}</Link>
+        <Link href={lotHref(lot)} className="ag-t" title={title} aria-label={[chip, title, why, `${price.sub ?? ''} ${price.fig}`.trim()].filter(Boolean).join('. ')}>{title}</Link>
         <span className="ag-meta" title={rec.reason}>{[whoOf(lot), why].filter(Boolean).join(' · ')}</span>
       </div>
       <div className="ag-right">
@@ -157,7 +168,7 @@ function PickRow({ rec, watching, onWatch, onLess }: { rec: Rec<AuctionLot>; wat
         <span className="ag-figsub">{price.sub}</span>
       </div>
       <div className="ag-acts">
-        {rec.flagged && <span className="lx-signal is-good">Below market</span>}
+        {chip && <span className="lx-signal is-good">{chip}</span>}
         <button type="button" className={watching ? 'lx-pill lx-pill--sm ag-watch' : 'lx-pill lx-pill--sm lx-pill--ink ag-watch'} aria-pressed={watching} onClick={onWatch}
           aria-label={watching ? `Stop watching ${title}` : `Watch ${title}`}>{watching ? 'Watching' : 'Watch'}</button>
         {!watching && <button type="button" className="ag-quiet" onClick={onLess} aria-label={`Not for me: ${title}`}>Not for me</button>}
@@ -212,9 +223,10 @@ export default function Agenda({ edge, needs, facts }: {
   edge: EdgeReport | null;
   /** the Needs-you count and its facts (derive.needsYouOf — the cockpit's) */
   needs: number;
-  facts: { text: string; bad: boolean }[];
+  facts: { text: string; long?: string; bad: boolean }[];
 }) {
   const i = useDeskInternals();
+  const { desk } = useDesk();
   const a = useAgenda();
   const [allClosing, setAllClosing] = useState(false);
   const [allResults, setAllResults] = useState(false);
@@ -224,7 +236,8 @@ export default function Agenda({ edge, needs, facts }: {
   const [seats, setSeats] = useState<Rec<AuctionLot>[] | null>(null);
   const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
   useEffect(() => { if (!seats && a.picks.length) setSeats(a.picks.slice(0, OPEN)); }, [seats, a.picks]);
-  const picks = (seats ?? a.picks.slice(0, OPEN)).filter(r => !gone.has(r.lot.id));
+  // a seat is kept for the visit, but never past its lot's close
+  const picks = (seats ?? a.picks.slice(0, OPEN)).filter(r => !gone.has(r.lot.id) && openAt(r.lot, desk.now));
 
   const watch = (r: Rec<AuctionLot>) => {
     const was = i.isSaved(r.lot.id);
@@ -262,14 +275,27 @@ export default function Agenda({ edge, needs, facts }: {
     ? `${hits} of ${edge.n} calls within ±${EDGE_HIT_PCT}%${edge.streak.current >= 2 ? ` · ${edge.streak.current} hits in a row` : ''}`
     : null;
 
+  const n = (k: number, one: string, many: string) => `${k.toLocaleString()} ${k === 1 ? one : many}`;
+  // one fact is the statement itself ("3 of your lots close today"); several are counted, their chips beside
+  const lone = facts.length === 1 ? facts[0] : null;
+  const due: React.ReactNode = lone
+    ? <span className={lone.bad ? 'ag-top-bad' : undefined}>{lone.long ?? lone.text}</span>
+    : needs > 0
+    ? <><b>{needs.toLocaleString()}</b> {needs === 1 ? 'thing needs' : 'things need'} you</>
+    : a.closingSoonN > 0
+      ? <>{n(a.closingSoonN, 'of your lots closes', 'of your lots close')} within 24 hours</>
+      : a.picksClosingToday > 0
+        ? <>Nothing of yours closes today · <a href="#today" className="ag-top-link">{n(a.picksClosingToday, 'pick closes', 'picks close')} today</a></>
+        : <>Nothing of yours is due today</>;
+  const picksLive = picksLiveOf(desk);
+
   return (
     <div className="ag" aria-label="Today on your desk">
       <div className="ag-top">
         <span className="ag-top-k">Today</span>
-        {needs > 0
-          ? <span className="ag-top-n"><b>{needs.toLocaleString()}</b> {needs === 1 ? 'thing needs' : 'things need'} you</span>
-          : <span className="ag-top-n">All clear</span>}
-        {facts.length > 0 && <span className="ag-facts">{facts.map(f => <span key={f.text} className={f.bad ? 'lx-signal is-bad' : 'ag-chip'}>{f.text}</span>)}</span>}
+        {/* ONE statement of what is due: what needs you; else what closes within a day (yours, then picks); "nothing due" only when nothing does */}
+        <span className="ag-top-n">{due}</span>
+        {facts.length > 1 && <span className="ag-facts">{facts.map(f => <span key={f.text} className={f.bad ? 'lx-signal is-bad' : 'ag-chip'}>{f.text}</span>)}</span>}
       </div>
 
       {a.closing.length > 0 && (
@@ -286,7 +312,7 @@ export default function Agenda({ edge, needs, facts }: {
 
       {picks.length > 0 && (
         <Group label={a.picksLabel} n={a.picksFresh ? a.picks.length : undefined} trail="Your desk · picks"
-          right={<a href="#for-you" className="ag-more">All picks <span aria-hidden>→</span></a>}>
+          right={<a href="#for-you" className="ag-more">{picksLive > picks.length ? `See all ${picksLive.toLocaleString()}` : 'All picks'} <span aria-hidden>→</span></a>}>
           {picks.map(r => <PickRow key={r.lot.id} rec={r} watching={i.isSaved(r.lot.id)} onWatch={() => watch(r)} onLess={() => less(r)} />)}
         </Group>
       )}

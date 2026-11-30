@@ -15,9 +15,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { formatPrice } from '../../utils';
 import { liveBookHref } from '../../lib/lot-browser';
-import { fmtPct, fmtUsd, yoyDir, yoyTitle, type Row } from '../../lib/entity/ledger';
+import { fmtPct, yoyDir, yoyTitle, type Row } from '../../lib/entity/ledger';
 import { Spark, sparkReadable, medianTitle, sparkTitle } from './EntityRow';
 import { LiveLotRow } from './EntityPanel';
+import { yoySign } from './EntityRow';
 
 const NUM_WORD = ['no', 'one', 'two', 'three', 'four'];
 
@@ -139,7 +140,7 @@ export default function CompareTray({ picked, search, onRemove, onClear, onSeeLo
                 <th scope="row" title="Like for like, printed only where the read is clear enough to stand behind">Year on year</th>
                 {picked.map(r => (
                   <td key={r.id} title={yoyTitle(r.yoy)}>
-                    {r.yoy ? <span className="mk-trend" data-dir={yoyDir(r.yoy)}>{fmtPct(r.yoy.pct)}</span> : none('No clear read')}
+                    {r.yoy ? <span className="mk-trend" data-dir={yoyDir(r.yoy)} data-sign={yoySign(r.yoy)}>{fmtPct(r.yoy.pct)}</span> : none('No clear read')}
                   </td>
                 ))}
               </tr>
@@ -158,7 +159,7 @@ export default function CompareTray({ picked, search, onRemove, onClear, onSeeLo
               </tr>
               <tr>
                 <th scope="row">Record</th>
-                {picked.map(r => <td key={r.id}>{r.record ? fmtUsd(r.record.p) : none('None tracked')}</td>)}
+                {picked.map(r => <td key={r.id}>{r.record ? formatPrice(r.record.p) : none('None tracked')}</td>)}
               </tr>
               {liveTotal > 0 && (
                 <tr className="mkc-tr-lots">

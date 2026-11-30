@@ -82,18 +82,28 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
       }),
     };
     const startPeriod = win[0].period;
-    const windowLayer = (l: HeroLayer): { line: HeroLine; last: number; kind: HeroLayer['kind'] } | null => {
+    const windowLayer = (l: HeroLayer): { line: HeroLine; last: number; kind: HeroLayer['kind']; mix: boolean } | null => {
       let pts = l.points.filter(p => p.period >= startPeriod);
       if (pts.length < 2) return null;
+      let mix = false;
       if (l.kind === 'index') {
         const b = pts[0].value;
         if (!(b > 0)) return null;
+        // the same guard as the anchor's (3, below): an index line that reaches four times its starting level
+        // (or a quarter of it) anywhere in the window is its book's mix changing, not a price move
+        mix = pts.some(p => p.value / b > 4 || p.value / b < 0.25);
         pts = pts.map(p => ({ ...p, value: ((p.value / b) - 1) * 100 }));
       }
-      return { line: { key: l.key, label: l.label, color: l.color, unit: l.kind === 'volume' ? 'count' : 'pct', points: pts }, last: pts[pts.length - 1].value, kind: l.kind };
+      return { line: { key: l.key, label: l.label, color: l.color, unit: l.kind === 'volume' ? 'count' : 'pct', points: pts }, last: pts[pts.length - 1].value, kind: l.kind, mix };
     };
-    const main = layerDefs.main.map(windowLayer).filter((x): x is NonNullable<typeof x> => !!x);
-    const sub = layerDefs.sub.map(windowLayer).filter((x): x is NonNullable<typeof x> => !!x);
+    const mainAll = layerDefs.main.map(windowLayer).filter((x): x is NonNullable<typeof x> => !!x);
+    const subAll = layerDefs.sub.map(windowLayer).filter((x): x is NonNullable<typeof x> => !!x);
+    // (3) A LAYER LINE UNDER THE SAME GUARD (Nov 30): on the all-market chart the TCG line ran to +400% in three
+    // years and flattened every other market against the axis. Such a line is not drawn; the key still names it
+    // (and still opens its page) and says "mix change" where its figure would be.
+    const mixed = [...mainAll, ...subAll].filter(x => x.mix);
+    const main = mainAll.filter(x => !x.mix);
+    const sub = subAll.filter(x => !x.mix);
     // PRESENTATION GUARDS (Nov 30 2026). (1) A series shorter than the window
     // asked for is "since <its first quarter>", never "3Y". (2) A cohort index
     // that multiplies or divides by four inside the window is not a price
@@ -104,7 +114,7 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
     const endRatio = win[win.length - 1].value / base;
     const short = q !== Infinity && idx.length - 1 < q;
     const suspect = !hasHedonic && (endRatio > 4 || endRatio < 0.25);
-    return { anchor, main, sub, anchorLast: anchor.points[anchor.points.length - 1].value, short, suspect };
+    return { anchor, main, sub, mixed, anchorLast: anchor.points[anchor.points.length - 1].value, short, suspect };
   }, [idx, tf, layerDefs, hasHedonic]);
 
   // thin history: keep the card (a silent gap reads as a bug) and say why
@@ -189,6 +199,12 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
             {hasDemandLayer ? <>; a sub-market line with no index of its own is its demand, percent against estimate</> : null}.
             Figures in the key are each line at {lastPt.period}.
           </p>
+          {built.mixed.length > 0 && (
+            <p>
+              {built.mixed.map(x => x.line.label).join(' and ')} {built.mixed.length === 1 ? 'is' : 'are'} not drawn: {built.mixed.length === 1 ? 'its index moves' : 'their indices move'} more
+              than fourfold inside this window, which is the mix of what sold changing (new houses, new kinds of lot), not a price move anyone paid.
+            </p>
+          )}
         </>
       )}
     >
@@ -218,6 +234,11 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
           : key(indexName, '', built.anchorLast, 'anchor')}
         {built.main.map(x => key(x.line.label, x.line.color, x.last, x.kind, x.line.key))}
         {built.sub.map(x => key(x.line.label, x.line.color, x.last, x.kind, x.line.key))}
+        {built.mixed.map(x => {
+          const href = hrefOf(x.line.key);
+          const body = <><i className="is-off" aria-hidden /><em>{x.line.label}</em><span className="v" title="This index moves more than fourfold inside the window: the mix of what sold changing, not prices. It is not drawn.">mix change, not drawn</span></>;
+          return href ? <Link key={x.line.label} href={href} className="an-key-a">{body}</Link> : <span key={x.line.label}>{body}</span>;
+        })}
       </div>
     </ChartCard>
   );

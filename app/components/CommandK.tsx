@@ -19,7 +19,9 @@ import { makerHref, retiredTarget } from '../lib/entity/retired';
 import { loadEntities } from '../hooks/useEntities';
 import { entityIdOf } from '../lib/entity/live';
 import { pageHrefOf } from '../lib/entity/kinds';
-import { isOnBlock, localToday } from '../utils';
+import { isOnBlock, localToday, closeDayOf, formatDate } from '../utils';
+import { makerLineOf } from '../lib/lot-labels';
+import { formatEstimate } from '../lib/estimate-text';
 import { recordSignal } from '../lib/recs-signals';
 import { setTrail } from '../lib/lot-trail';
 
@@ -312,6 +314,26 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
     return m;
   }, [open, upcomingLots]);
 
+  // (Nov 30) five "Rolex · Chronograph · on the block" rows were one row five times: a lot's second line carries what
+  // tells it from its neighbours — the maker, its reference or model, the estimate (or the live bid), the close day
+  const lotHint = useMemo(() => {
+    const m = new Map<string, string>();
+    if (!open) return m;
+    const today = localToday();
+    for (const l of upcomingLots) {
+      const maker = makerLineOf(l).name;
+      const ref = l.reference ? refLabel(l.reference) : null;
+      const money = formatEstimate(l);
+      const day = closeDayOf(l);
+      const when = !day || !/^\d{4}-\d{2}-\d{2}/.test(day) ? null
+        : day.slice(0, 10) === today ? 'closes today'
+        : `closes ${formatDate(day, day.slice(0, 4) === today.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' })}`;
+      const bits = [maker, ref && !(maker || '').toLowerCase().includes(ref.toLowerCase()) ? ref : null, money && money !== '—' ? money : null, when, l.auctionHouse].filter(Boolean);
+      if (bits.length) m.set(`/lot?id=${encodeURIComponent(l.id)}`, bits.join(' · '));
+    }
+    return m;
+  }, [open, upcomingLots]);
+
   const browsing = q.trim() === '';
   // keyboard nav + Enter index into the SAME flat list that renders
   const shown = useMemo(() => (browsing ? browseItems : sections.flatMap(s => s.rows)), [browsing, browseItems, sections]);
@@ -457,6 +479,7 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
         role="option"
         aria-selected={i === idx}
         className={className}
+        data-kind={item.kind}
         data-active={i === idx}
         onMouseEnter={() => setIdx(i)}
         onClick={() => go(item)}
@@ -473,7 +496,7 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
         )}
         <span className="ray-ck-text">
           <span className="ray-ck-label">{item.label}</span>
-          <span className="ray-ck-hint">{item.hint}</span>
+          <span className="ray-ck-hint">{(item.kind === 'lot' && lotHint.get(item.path)) || item.hint}</span>
         </span>
       </button>
     );

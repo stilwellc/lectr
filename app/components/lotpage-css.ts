@@ -9,7 +9,7 @@
  * decision card (the call on a coloured head; bid / ask / walk-away / comps in
  * one row; one position bar; one status sentence), "The numbers" card, the
  * comparable sales as a photo list, and a related row. On a phone the primary
- * action rides a bar fixed above the tab bar. The shared comp-row grammar
+ * action rides the one bar fixed to the foot of the screen. The shared comp-row grammar
  * (.lectr-lot-comp*, -shead, -h2, the -row family) other pages print is kept;
  * everything new is lot-only (.lp-*, or scoped under .lectr-lot).
  */
@@ -31,7 +31,37 @@ export const COPY_BTN_CSS = `
    <style> children with quotes break hydration on prerendered pages
    (see RecordBand/ComparableModal); __html serializes raw, deterministic. */
 // exported for RefPage, which reuses the comp-row ledger grammar
-export const LOTPAGE_CSS = COPY_BTN_CSS + `
+/* THE FIGURES AND THE POSITION BAR — the decision card's money row (one cell per figure, each with its glyph) and
+   the one track under it. The comps sheet (ComparableModal) prints the same row, so the rules ship on their own. */
+export const FIGURES_CSS = `
+.lp-v-nums{display:grid;grid-template-columns:repeat(var(--lp-n, 3),minmax(0,1fr));gap:8px 14px;margin:0;padding:0}
+.lp-v-num{display:flex;flex-direction:column;gap:4px;min-width:0;margin:0}
+.lp-v-num-k{display:flex;align-items:center;gap:6px;font-size:12.5px;line-height:1.2;color:var(--lx-ink-2);white-space:nowrap}
+.lp-v-num-v{font-family:var(--font-mono),monospace;font-size:22px;font-weight:500;letter-spacing:-0.02em;line-height:1.1;color:var(--lx-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lp-v-num-v.is-good{color:var(--lx-good)}
+.lp-v-num-v.is-bad{color:var(--lx-bad)}
+.lp-v-num-s{font-size:11.5px;line-height:1.25;color:var(--lx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the glyphs: one per figure, the same on the bar */
+.lp-gk{flex:none;width:12px;height:14px;display:inline-flex;align-items:center;justify-content:center}
+.lp-g{display:block;flex:none;box-sizing:border-box;color:var(--lx-ink)}
+.lp-g.is-bid{width:11px;height:11px;border-radius:50%;background:currentColor}
+.lp-g.is-comps{width:11px;height:11px;border-radius:50%;border:2px solid currentColor;background:var(--lx-raised)}
+.lp-g.is-walk{width:3px;height:14px;border-radius:1.5px;background:currentColor}
+.lp-g.is-ask{width:8px;height:8px;border:2px solid currentColor;background:var(--lx-raised);transform:rotate(45deg)}
+.lp-g.is-good{color:var(--lx-good)}
+.lp-g.is-bad{color:var(--lx-bad)}
+/* the position bar: one track in dollars, the room under the walk-away in green */
+.lp-bar{position:relative;height:26px;margin:16px 6px 0}
+.lp-bar-track{position:absolute;left:-6px;right:-6px;top:10px;height:6px;border-radius:3px;background:color-mix(in srgb, var(--lx-ink) 10%, transparent)}
+.lp-bar-room{position:absolute;left:-6px;top:10px;height:6px;border-radius:3px 0 0 3px;background:color-mix(in srgb, var(--lx-good) 42%, transparent)}
+.lp-bar-mark{position:absolute;top:13px;width:0;height:0;display:flex;align-items:center;justify-content:center}
+.lp-bar-mark .lp-g.is-walk{height:22px}
+.lp-bar-mark .lp-g.is-bid{width:13px;height:13px;box-shadow:0 0 0 2px var(--lx-raised)}
+.lp-bar-mark[data-tick=bid]{z-index:2}
+.lp-bar-cap{display:flex;justify-content:space-between;gap:12px;margin-top:4px;font-size:11.5px;line-height:1.35;color:var(--lx-ink-3)}
+`;
+
+export const LOTPAGE_CSS = COPY_BTN_CSS + FIGURES_CSS + `
 /* ── SHARED with Ref / Sub / entity / book pages: do not rename ── */
 /* the -row/-k/-v/-fill/-sub family serves PlayerPage */
 .lectr-lot-row{display:flex;align-items:baseline;gap:10px;padding:10px 0;font-size:var(--t-ui, 14px)}
@@ -97,10 +127,10 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
 /* the desk's side card: the call and the two actions, under the photograph
    once the actions row has scrolled away */
 .lp-side{display:none}
-@media (min-width:769px){
+@media (min-width:700px){
   .lp-side{display:block;margin-top:14px;padding:14px 16px 16px;border:1px solid var(--lx-line);border-radius:16px;background:var(--lx-raised)}
 }
-@media (min-width:769px) and (prefers-reduced-motion: no-preference){
+@media (min-width:700px) and (prefers-reduced-motion: no-preference){
   .lp-side{animation:lpSideIn .2s ease both}
   @keyframes lpSideIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 }
@@ -108,6 +138,7 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
 .lp-side-call b{font-family:var(--font-mono),monospace;font-size:22px;font-weight:500;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}
 .lp-side-call[data-tone=good] b{color:var(--lx-good)}
 .lp-side-call[data-tone=bad] b{color:var(--lx-bad)}
+.lp-side-call[data-plain] b{font-family:var(--font-sans),sans-serif;font-size:17px;font-weight:500;letter-spacing:-0.01em}
 .lp-side-status{margin:5px 0 0;font-size:13px;line-height:1.4;color:var(--lx-ink-2);text-wrap:pretty}
 .lp-side-status.is-good{color:var(--lx-good)}
 .lp-side-status.is-bad{color:var(--lx-bad)}
@@ -157,32 +188,11 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
 .lp-v-call{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin-top:10px}
 .lp-v .lectr-lot-read-stat{font-family:var(--font-mono),monospace;font-size:44px;font-weight:500;letter-spacing:-0.03em;line-height:1;font-variant-numeric:tabular-nums;margin:0;color:#FDFCFC}
 .lp-v-words{font-size:21px;font-weight:350;letter-spacing:-0.01em;line-height:1.1;color:#FDFCFC}
+.lp-v-say{font-size:28px;font-weight:400;letter-spacing:-0.02em;line-height:1.12;color:#FDFCFC;text-wrap:balance}
+.lp-v-fact{margin:8px 0 0;font-size:14px;line-height:1.45;color:rgba(253,252,252,.8);text-wrap:pretty}
+.lp-v-fact b{font-weight:500;color:#FDFCFC;white-space:nowrap}
+.lp-v-skel .lp-v-body{background:var(--lx-raised)}
 .lp-v-body{padding:18px 22px 6px}
-.lp-v-nums{display:grid;grid-template-columns:repeat(var(--lp-n, 3),minmax(0,1fr));gap:8px 14px;margin:0;padding:0}
-.lp-v-num{display:flex;flex-direction:column;gap:4px;min-width:0;margin:0}
-.lp-v-num-k{display:flex;align-items:center;gap:6px;font-size:12.5px;line-height:1.2;color:var(--lx-ink-2);white-space:nowrap}
-.lp-v-num-v{font-family:var(--font-mono),monospace;font-size:22px;font-weight:500;letter-spacing:-0.02em;line-height:1.1;color:var(--lx-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.lp-v-num-v.is-good{color:var(--lx-good)}
-.lp-v-num-v.is-bad{color:var(--lx-bad)}
-.lp-v-num-s{font-size:11.5px;line-height:1.25;color:var(--lx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* the glyphs: one per figure, the same on the bar */
-.lp-gk{flex:none;width:12px;height:14px;display:inline-flex;align-items:center;justify-content:center}
-.lp-g{display:block;flex:none;box-sizing:border-box;color:var(--lx-ink)}
-.lp-g.is-bid{width:11px;height:11px;border-radius:50%;background:currentColor}
-.lp-g.is-comps{width:11px;height:11px;border-radius:50%;border:2px solid currentColor;background:var(--lx-raised)}
-.lp-g.is-walk{width:3px;height:14px;border-radius:1.5px;background:currentColor}
-.lp-g.is-ask{width:8px;height:8px;border:2px solid currentColor;background:var(--lx-raised);transform:rotate(45deg)}
-.lp-g.is-good{color:var(--lx-good)}
-.lp-g.is-bad{color:var(--lx-bad)}
-/* the position bar: one track in dollars, the room under the walk-away in green */
-.lp-bar{position:relative;height:26px;margin:16px 6px 0}
-.lp-bar-track{position:absolute;left:-6px;right:-6px;top:10px;height:6px;border-radius:3px;background:color-mix(in srgb, var(--lx-ink) 10%, transparent)}
-.lp-bar-room{position:absolute;left:-6px;top:10px;height:6px;border-radius:3px 0 0 3px;background:color-mix(in srgb, var(--lx-good) 42%, transparent)}
-.lp-bar-mark{position:absolute;top:13px;width:0;height:0;display:flex;align-items:center;justify-content:center}
-.lp-bar-mark .lp-g.is-walk{height:22px}
-.lp-bar-mark .lp-g.is-bid{width:13px;height:13px;box-shadow:0 0 0 2px var(--lx-raised)}
-.lp-bar-mark[data-tick=bid]{z-index:2}
-.lp-bar-cap{display:flex;justify-content:space-between;gap:12px;margin-top:4px;font-size:11.5px;line-height:1.35;color:var(--lx-ink-3)}
 .lp-v-status{margin:14px 0 0;padding:10px 14px;border-radius:10px;background:color-mix(in srgb, var(--lx-ink) 5%, transparent);font-size:15px;line-height:1.4;color:var(--lx-ink);text-wrap:pretty}
 .lp-v-status.is-bad{background:var(--lx-bad-wash);color:var(--lx-bad)}
 .lp-v-status.is-good{background:var(--lx-good-wash);color:var(--lx-good)}
@@ -212,11 +222,11 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
 /* every control answers the keyboard and the press */
 .lectr-lot a:focus-visible,.lectr-lot button:focus-visible,.lp-actionbar a:focus-visible,.lp-actionbar button:focus-visible{outline:2px solid var(--lx-ink);outline-offset:2px;border-radius:8px}
 .lectr-lot .lx-pill:focus-visible,.lp-actionbar .lx-pill:focus-visible,.lectr-lot .lectr-lot-copy:focus-visible,.lectr-lot .ray-call-btn:focus-visible,.lectr-lot .lp-trail-btn:focus-visible{border-radius:999px}
-.lectr-lot .lp-v-mine:focus-visible,.lectr-lot .lp-rel-card:focus-visible{border-radius:12px}
-.lp-trail-btn:active,.lp-v-mine:active,.lp-ctx-back:active,.lectr-lot .lectr-lot-comp:active,.lp-rel-card:active,.lp-max-stop:active,.lectr-lot-more:active{opacity:.6}
+.lectr-lot .lp-rel-card:focus-visible{border-radius:12px}
+.lp-trail-btn:active,.lp-ctx-back:active,.lectr-lot .lectr-lot-comp:active,.lp-rel-card:active,.lp-max-stop:active,.lectr-lot-more:active{opacity:.6}
 .lp-max-field:focus-within{box-shadow:0 0 0 3px color-mix(in srgb, var(--lx-ink) 12%, transparent)}
 .lp-max-row .lx-pill:disabled{opacity:.4;pointer-events:none}
-/* the phone action bar (fixed above the tab bar) */
+/* the phone action bar (the one thing fixed to the foot of the screen) */
 .lp-actionbar,.lp-barspace{display:none}
 /* ── THE FLOWS (round 2) ── */
 /* the context row: the list this lot was opened from, the place in it, Previous / Next */
@@ -224,6 +234,11 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
 .lp-ctx-back{display:inline-flex;align-items:center;gap:7px;min-width:0;min-height:44px;padding:0;border:0;background:none;cursor:pointer;font-family:var(--font-sans),sans-serif;font-size:13.5px;font-weight:450;line-height:1.2;color:var(--lx-ink-2);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lp-ctx-back:hover{color:var(--lx-ink)}
 .lp-ctx-back>span{font-size:18px;line-height:1;transform:translateY(-1px)}
+/* the way back is said ONCE: where the shell's top bar prints "‹ <parent>" (a phone), the page does not repeat it
+   (the page reads which, after mount: data-lp-shellback; the width rule is the first paint's guess) */
+@media (max-width:600px){.lp-ctx-back{display:none}}
+[data-lp-shellback="1"] .lp-ctx-back{display:none}
+[data-lp-shellback="0"] .lp-ctx-back{display:inline-flex}
 .lp-trailnav{display:flex;align-items:center;gap:6px;flex:none}
 .lp-trail-n{padding:0 10px;font-family:var(--font-mono),monospace;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--lx-ink-3);white-space:nowrap}
 .lp-trail-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid var(--color-border-mid, var(--lx-line));border-radius:999px;background:var(--lx-ground);font-size:13.5px;font-weight:450;line-height:1;color:var(--lx-ink);text-decoration:none;white-space:nowrap}
@@ -250,16 +265,6 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
 .lp-max-stop{flex:none;min-height:44px;padding:0;border:0;background:none;font:inherit;color:var(--lx-ink-2);text-decoration:underline;text-decoration-color:var(--color-border-mid);text-underline-offset:3px;cursor:pointer;white-space:nowrap}
 .lp-max-stop:hover{color:var(--lx-ink)}
 .lp-max-acts{flex:none;display:inline-flex;align-items:center;gap:16px}
-/* the same step, from the verdict card */
-.lp-v-mine{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;margin:12px 0 0;padding:8px 8px 8px 14px;border:1px solid var(--lx-line);border-radius:12px;background:var(--lx-ground);font-family:var(--font-sans),sans-serif;font-size:14.5px;line-height:1.3;color:var(--lx-ink);text-align:left;cursor:pointer}
-.lp-v-mine>span{min-width:0}
-.lp-v-mine small{display:block;margin-top:2px;font-size:12.5px;color:var(--lx-ink-3)}
-.lp-v-mine i{flex:none;display:inline-flex;align-items:center;height:34px;padding:0 16px;border-radius:999px;background:var(--lx-ink);color:var(--lx-ground);font-style:normal;font-size:13.5px;font-weight:450}
-.lp-v-mine:hover{border-color:var(--color-border-mid, var(--lx-line))}
-.lp-v-mine:focus-visible{outline:2px solid var(--lx-ink);outline-offset:2px}
-.lp-v-mine.is-good{border-color:transparent;background:var(--lx-good-wash);color:var(--lx-good)}
-.lp-v-mine.is-bad{border-color:transparent;background:var(--lx-bad-wash);color:var(--lx-bad)}
-.lp-v-mine.is-good i,.lp-v-mine.is-bad i{background:none;color:inherit;box-shadow:inset 0 0 0 1px currentColor}
 .lp-how-rec{display:inline-flex;align-items:center;gap:5px;min-height:44px;margin:-8px 0 4px;font-size:13px;font-weight:450;color:var(--lx-ink);text-decoration:underline;text-decoration-color:var(--color-border-mid);text-underline-offset:4px}
 .lp-how-rec:hover{text-decoration-color:currentColor}
 /* the ways on: after the hammer, a withdrawn lot, a lot that is not on the book */
@@ -343,11 +348,12 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
   .lp-photo-plate{aspect-ratio:auto;height:min(44vh,400px);max-height:none;padding:20px}
   .lp-photo-plate.is-mono{height:200px}
 }
-/* where the shell shows its tab bar: the primary action and Save ride a bar
-   fixed above it (the shell's --lx-tabbar-h), and leave the in-flow row */
-@media (max-width:768px){
+/* PHONE CHROME (one column). Two slim bars and nothing else: the place in the list (Previous · 3 of 24 · Next)
+   sticks under the top bar, and the action bar (Bid / View + Watch) is the only thing fixed to the foot of the
+   screen. The shell hides its tab bar on a lot, so --lx-tabbar-h is 0 here. */
+@media (max-width:699px){
   .lectr-lot-ctas>.lp-in-bar{display:none}
-  .lp-actionbar{display:flex;flex-direction:column;gap:10px;position:fixed;left:0;right:0;bottom:var(--lx-tabbar-h, calc(60px + env(safe-area-inset-bottom, 0px)));z-index:41;padding:10px 16px;background:var(--lx-ground);border-top:1px solid var(--lx-line)}
+  .lp-actionbar{display:flex;flex-direction:column;gap:10px;position:fixed;left:0;right:0;bottom:var(--lx-tabbar-h, 0px);z-index:41;padding:8px 16px calc(8px + env(safe-area-inset-bottom, 0px));background:var(--lx-ground);border-top:1px solid var(--lx-line)}
   .lp-actionbar-row{display:flex;align-items:center;gap:8px}
   .lp-actionbar .lx-pill{min-height:48px}
   .lp-actionbar-row .lx-pill--ink{flex:1 1 0;min-width:0;padding:0 14px;font-size:15.5px}
@@ -358,28 +364,33 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
   .lp-actionbar .lp-actionbar-save{flex:none;padding:0 18px;gap:9px}
   .lp-watch-2{display:flex;flex-direction:column;align-items:flex-start;gap:3px;line-height:1}
   .lp-watch-2 b{font-size:13.5px;font-weight:500}
-  .lp-watch-2 small{font-family:var(--font-mono),monospace;font-size:11.5px;color:var(--lx-ink-2);font-variant-numeric:tabular-nums}
-  .lp-barspace{display:block;height:69px}
+  .lp-watch-2 small{font-size:11.5px;color:var(--lx-ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .lp-barspace{display:block;height:calc(65px + env(safe-area-inset-bottom, 0px))}
   /* My max, opened in the bar */
-  .lp-actionbar .lp-max{margin:0;padding:4px 0 6px;border:0;border-radius:0;background:none;border-bottom:1px solid var(--lx-line)}
+  .lp-actionbar .lp-max{margin:0;padding:6px 0 6px;border:0;border-radius:0;background:none;border-bottom:1px solid var(--lx-line)}
   .lp-actionbar .lp-max-row .lx-pill{padding:0 14px}
   [data-lp-maxing] .lp-actionbar{box-shadow:0 -12px 32px rgba(28,25,23,.10)}
-  /* the trail: a slim row docked on the action bar (thumb reach, never over the content) */
-  .lp-trailnav{position:fixed;left:0;right:0;bottom:calc(var(--lx-tabbar-h, calc(60px + env(safe-area-inset-bottom, 0px))) + 58px);z-index:40;height:44px;gap:0;padding:0 6px;justify-content:space-between;background:var(--lx-ground);border-top:1px solid var(--lx-line)}
-  .lp-trail-btn{flex:1 1 0;justify-content:flex-start;min-height:44px;padding:0 10px;border:0;border-radius:0;background:none;font-size:14.5px}
+  /* the place in the list: a 36px bar under the top bar (it rises to the screen's edge when the top bar slides away) */
+  .lp-ctx{position:sticky;top:var(--lx-top, 52px);z-index:30;gap:8px;min-height:0;height:36px;margin:-8px 0 10px;transition:top 260ms cubic-bezier(0.2, 0.7, 0.2, 1)}
+  .lp-ctx::before{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 50vw);right:calc(50% - 50vw);z-index:-1;background:var(--lx-ground);border-bottom:1px solid var(--lx-line)}
+  .lp-ctx:empty{display:none}
+  .lp-ctx-back{min-height:36px;font-size:13px}
+  .lp-trailnav{flex:1 1 auto;gap:0;justify-content:space-between;margin-inline:-8px}
+  [data-lp-shellback="0"] .lp-ctx-back+.lp-trailnav{flex:none;margin-inline:0 -8px}
+  .lp-trail-btn{position:relative;min-height:36px;padding:0 8px;border:0;border-radius:8px;background:none;font-size:14px}
+  /* a 44px target on a 36px bar */
+  .lp-trail-btn::after{content:"";position:absolute;inset:-4px 0}
   .lp-trail-btn:hover{background:none}
-  .lp-trail-btn.is-next{justify-content:flex-end;font-weight:500}
-  .lp-trail-n{flex:none;font-size:12.5px}
-  [data-lp-trail] .lp-actionbar{border-top:0;padding-top:0}
-  [data-lp-trail] .lp-barspace{height:102px}
-  [data-lp-maxing] .lp-trailnav{display:none}
-  /* the shell's top bar carries the way back ("‹ <list>" / "‹ <parent>") on a phone */
-  .lp-ctx{min-height:0;margin:0}
-  .lp-ctx-back{display:none}
-  [data-lp-maxing] .lp-actionbar{border-top:1px solid var(--lx-line);padding-top:10px}
+  .lp-trail-btn.is-next{font-weight:500}
+  .lp-trail-n{flex:none;padding:0 8px;font-size:12.5px}
 }
+@media (min-width:601px) and (max-width:699px){.terminal-shell:not([data-lp-shellback]) .lp-ctx-back+.lp-trailnav{flex:none;margin-inline:0 -8px}}
+/* no list and the way back in the top bar: the row has nothing to say */
+@media (max-width:600px){.terminal-shell:not([data-lp-trail]) .lp-ctx{display:none}}
+.terminal-shell[data-lp-shellback="1"]:not([data-lp-trail]) .lp-ctx{display:none}
+.terminal-shell[data-lp-shellback="0"]:not([data-lp-trail]) .lp-ctx{display:flex}
 /* ── PHONE, designed: the photograph, the title, the facts and the call in
-   the first screen; the primary action on a bar above the tab bar ── */
+   the first screen; the primary action on the one bar at the foot ── */
 @media (max-width:640px){
   .lectr-lot{padding-block:8px 12px}
   .lp-cat-main{display:none}
@@ -388,7 +399,6 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
   .lp-bar-cap>span:first-child{display:none}
   .lp-row-k small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .lp-row[data-whole] .lp-row-k small{display:block}
-  .lp-v-mine{font-size:14px}
   .lp-over{margin-top:14px;padding:14px 16px 16px}
   .lp-dead{padding:20px 0 64px}
   .lectr-lot-grid{row-gap:14px}
@@ -412,6 +422,8 @@ html:not([data-lectr-light]) .lp-photo-plate:not(.is-mono):not(.lectr-lot-skel-b
   .lp-v-top{padding:14px 16px 16px}
   .lp-v-call{margin-top:8px;gap:2px 10px}
   .lp-v-words{font-size:18px}
+  .lp-v-say{font-size:22px}
+  .lp-v-fact{font-size:13.5px}
   .lp-v-body{padding:16px 16px 4px}
   .lp-v-nums{display:flex;justify-content:space-between;gap:8px 10px}
   .lp-v-nums[data-n="1"],.lp-v-nums[data-n="2"]{justify-content:flex-start;gap:8px 40px}

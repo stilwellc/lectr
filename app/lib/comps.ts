@@ -1251,11 +1251,19 @@ export function signalMagnitude(label: string, pct: number): string {
   // past 5× the ask the precise multiple stops being credible (extreme ratios
   // are where data faults live, and the measured beat-rate DROPS out there) —
   // print the honest floor instead of a broken-looking "60.8×"
+  // (Nov 30) ONE GRAMMAR. A below-market call is always the multiple of the ask its comps sold at ("1.9×", never
+  // "+95%" on one page and "1.9×" on another for the same lot); an above-market call is the share by which the ask
+  // stands over its comps ("42%"), with no sign — the words beside it ("under comps" / "over comps") carry the direction.
   if (label === 'Below Market') {
     if (pct > 400) return '5×+';
-    return pct > 100 ? `${(pct / 100 + 1).toFixed(1)}×` : `+${pct}%`;
+    return `${(pct / 100 + 1).toFixed(1)}×`;
   }
-  return `−${Math.min(pct, 99)}%`;
+  return `${Math.min(pct, 99)}%`;
+}
+
+/** The call in words, the one way every surface prints it: "2.6× under comps" / "42% over comps". */
+export function callWords(label: string, pct: number): string {
+  return `${signalMagnitude(label, pct)} ${label === 'Below Market' ? 'under' : 'over'} comps`;
 }
 
 /** THE ONE FLAGGED RANKING — calibrated odds first (the engine's measured

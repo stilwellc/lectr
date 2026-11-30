@@ -49,6 +49,7 @@ import {
   bidPlan, budgetBuys, marketTease, readerMarkets, winTotals, basisMix, nightLabel, isoDayOf, rowTag,
   BASIS_TEXT, BUYS_WINDOW_DAYS, TEASE_MIN_N, type BidPlan, type PlanRow, type PlanNight, type BuyRow, premiumText } from './budget';
 import { oneSidedText } from './priced';
+import { callWords, compsAtHammerUsd } from '../../lib/call-figures';
 import './budget.css';
 
 export const SECTION_ID = 'budget';
@@ -239,15 +240,20 @@ function BuyRowView({ r, now, saved, onWatch }: { r: BuyRow; now: number; saved:
   const comps = r.face.comps;
   const short = shortTitle(r.lot.title, r.lot.auctionHouse);
   const price = priceFigureOf(r.lot);
+  // the comps figure beside the call is the one the call was measured on: at the hammer (lib/call-figures)
+  const atHammer = compsAtHammerUsd(r.lot);
+  const compsLine = comps
+    ? `${atHammer != null ? `comps ${fmtFace(atHammer)} at the hammer · ` : ''}${comps.n.toLocaleString('en-US')} ${comps.n === 1 ? 'sale' : 'sales'}`
+    : null;
   return (
     <DeskRow lot={r.lot} tone="up" wrap
-      attrs={{ title: r.call.derivation ? `${r.call.text} below market: ${r.call.derivation}${r.call.net ? ` · ${r.call.net}` : ''}` : `${r.call.text} below market — the engine's flag` }}
-      tag={{ text: `${r.call.text} below`, tone: 'up' }}
+      attrs={{ title: r.call.derivation ? `${callWords(r.call.label, r.call.pct)}: ${r.call.derivation}${r.call.net ? ` · ${r.call.net}` : ''}` : `${callWords(r.call.label, r.call.pct)} — the engine's flag` }}
+      tag={{ text: callWords(r.call.label, r.call.pct), tone: 'up' }}
       sub={<>
         {who ? <>{who} · </> : null}{r.lot.auctionHouse}
-        {comps && <> · comps median {comps.text} · {comps.n.toLocaleString('en-US')} {comps.n === 1 ? 'sale' : 'sales'}</>}
+        {compsLine && <> · {compsLine}</>}
       </>}
-      subText={[who, r.lot.auctionHouse, comps ? `comps median ${comps.text} · ${comps.n.toLocaleString('en-US')} ${comps.n === 1 ? 'sale' : 'sales'}` : null].filter(Boolean).join(' · ')}
+      subText={[who, r.lot.auctionHouse, compsLine].filter(Boolean).join(' · ')}
       figure={<span data-quiet={price.quiet || undefined}>{price.fig}</span>} figureKind={price.kind} figureText={price.fig} figureSub={price.sub}
       decision={<BuyDecision lot={r.lot} now={now} />}
       action={<button type="button" className="ray-toolbar-pill ck-budget-watch" data-active={saved} aria-pressed={saved} onClick={onWatch}

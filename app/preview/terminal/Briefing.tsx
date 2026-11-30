@@ -9,7 +9,7 @@ import { cameBack } from '../../lib/use-back-scroll';
 import { lotFace } from '../../lib/lot-face';
 import { makerLineOf } from '../../lib/lot-labels';
 import { daysWord } from '../../components/Terminal';
-import { callWords } from './TonightsWall';
+import { callWords, compsAtHammerUsd } from '../../lib/call-figures';
 import styles from './style.module.css';
 
 /* ============================================================
@@ -34,14 +34,18 @@ export interface BriefLot {
   /** the photograph at card size, and at the desktop feature's size */
   img: string | null;
   imgLarge: string | null;
-  /** the call's magnitude alone ("3.6×") — null on a lot with no call */
+  /** the photograph at row size (the phone's compact rows) */
+  imgSmall: string | null;
+  /** THE CALL IN WORDS, the one way every surface prints it ("2.6× under comps") — null on a lot with no call */
+  call: string | null;
+  /** the call's magnitude alone ("2.6×") — the first word of `call` */
   gap: string | null;
   /** the ask and what it is ("Estimate" / "Current bid") */
   ask: string | null;
   askLabel: string;
-  /** the comps median and its basis ("weighted · 8 sales") */
+  /** THE COMPS FIGURE THE CALL WAS COMPUTED ON: the pool's median at the hammer, before buyer's premium
+   *  (lib/call-figures). The lot page prints the same number; the all-in median sits behind "See the comps". */
   comps: string | null;
-  compsSub: string | null;
   house: string | null;
   /** "today" / "tomorrow" / "in 6 days" — null when the day is unknown */
   closes: string | null;
@@ -58,6 +62,10 @@ export function briefOf(lot: AuctionLot, pct?: number | null): BriefLot {
     : lot.currentBid ? formatPrice(lot.currentBid) : null;
   const day = daysWord(closeDayOf(lot));
   const src = lot.imageUrl ? httpsImg(lot.imageUrl) : null;
+  // one call per lot: the lot page's own (lot-face), in the one grammar (lib/call-figures)
+  const fc = face.call;
+  const call = pct == null ? null : callWords('Below Market', fc && fc.label === 'Below Market' ? fc.pct : pct);
+  const atHammer = compsAtHammerUsd(lot);
   return {
     id: lot.id,
     lot,
@@ -67,11 +75,12 @@ export function briefOf(lot: AuctionLot, pct?: number | null): BriefLot {
     what: craftTitle(lot.title, lot.auctionHouse),
     img: src ? sizedImg(src, 640) ?? null : null,
     imgLarge: src ? sizedImg(src, 1200) ?? null : null,
-    gap: pct != null ? callWords(lot, pct).replace(/ under comps$/, '') : null,
+    imgSmall: src ? sizedImg(src, 240) ?? null : null,
+    call,
+    gap: call ? call.split(' ')[0] : null,
     ask,
     askLabel: hasEst ? 'Estimate' : 'Current bid',
-    comps: face.comps ? face.comps.text : null,
-    compsSub: face.comps ? face.comps.sub : null,
+    comps: atHammer != null ? formatPrice(atHammer) : null,
     house: lot.auctionHouse || null,
     closes: /^(today|tomorrow|in )/.test(day) ? day : null,
   };
@@ -218,15 +227,16 @@ function Plate({ item, large, tag, eager, seen, watching }: {
 }
 
 /** the call in half a second: the multiple, large and green, with its words */
-function Gap({ gap }: { gap: string }) {
+function Gap({ call }: { call: string }) {
+  const cut = call.indexOf(' ');
   return (
     <span className={styles.bfGap}>
-      <b>{gap}</b> under comps
+      <b>{cut > 0 ? call.slice(0, cut) : call}</b>{cut > 0 ? call.slice(cut) : ''}
     </span>
   );
 }
 
-function Facts({ item, sub }: { item: BriefLot; sub?: boolean }) {
+function Facts({ item }: { item: BriefLot }) {
   if (!item.ask && !item.comps) return null;
   return (
     <span className={styles.bfFacts}>
@@ -237,8 +247,8 @@ function Facts({ item, sub }: { item: BriefLot; sub?: boolean }) {
         </span>
       )}
       {item.comps && (
-        <span className={styles.bfFact} title={item.compsSub ? `Comps median, ${item.compsSub}` : undefined}>
-          <span className={styles.bfFactK}>Comps median{sub && item.compsSub ? ` · ${item.compsSub}` : ''}</span>
+        <span className={styles.bfFact} title="The median its comparable lots sold for, at the hammer (before buyer’s premium): the figure the call is measured on">
+          <span className={styles.bfFactK}>Comps <span className={styles.bfFactS}>at the hammer</span></span>
           <span className={styles.bfFactV}>{item.comps}</span>
         </span>
       )}
@@ -272,10 +282,53 @@ export function CallCard({ item, lead, eager, path, place }: {
           {item.closes && <span className={styles.bfWhen}><span className={styles.bfSr}>Closes </span>{item.closes.charAt(0).toUpperCase() + item.closes.slice(1)}</span>}
         </span>
         <span className={styles.bfWhat}>{item.what}</span>
-        {item.gap && <Gap gap={item.gap} />}
+        {item.call && <Gap call={item.call} />}
         <Facts item={item} />
       </span>
     </a>
+  );
+}
+
+/** A CALL AS A COMPACT ROW — the phone's second and third calls: the photograph (64px), the title, the call as a
+ *  green chip, when it closes. The whole row is the link. */
+export function CallMini({ item, path }: { item: BriefLot; path?: CallsPath }) {
+  const seen = !!path && path.seen.has(item.id);
+  const watching = !!path && path.isWatching(item.id);
+  const [ok, setOk] = useState(true);
+  const title = item.who && !item.what.toLowerCase().startsWith(item.who.toLowerCase()) ? `${item.who} · ${item.what}` : item.what;
+  return (
+    <a className={styles.bfMini} href={item.href} data-call-id={item.id} data-seen={seen ? 'true' : undefined} onClick={() => openCall(path, item.id)}>
+      <span className={styles.bfMiniPlate}>
+        {!(item.imgSmall && ok) && <span className={styles.bfMono} aria-hidden>{(item.who || '?').trim().charAt(0).toUpperCase() || '?'}</span>}
+        {item.imgSmall && ok && (
+          <img src={item.imgSmall} alt="" width={64} height={64} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+            onError={() => setOk(false)} onLoad={(e) => { if (e.currentTarget.naturalWidth < 4) setOk(false); }} />
+        )}
+      </span>
+      <span className={styles.bfMiniBody}>
+        <span className={styles.bfMiniTitle}>{title}</span>
+        <span className={styles.bfMiniFoot}>
+          {item.call && <span className={`lx-signal is-good ${styles.bfMiniSignal}`}>{item.call}</span>}
+          <span className={styles.bfMiniWhen}>
+            {watching ? 'Watching' : seen ? 'Seen' : null}
+            {(watching || seen) && item.closes ? ' · ' : null}
+            {item.closes && <><span className={styles.bfSr}>closes </span>{watching || seen ? item.closes : item.closes.charAt(0).toUpperCase() + item.closes.slice(1)}</>}
+          </span>
+        </span>
+      </span>
+    </a>
+  );
+}
+/** a compact row's place while the book loads */
+export function MiniSkeleton() {
+  return (
+    <span className={styles.bfMini} data-skeleton="true" aria-hidden>
+      <span className={`${styles.bfMiniPlate} ray-sk`} />
+      <span className={styles.bfMiniBody}>
+        <span className={styles.bfMiniTitle}><Sk w="78%" h={13} /></span>
+        <span className={styles.bfMiniFoot}><Sk w={132} h={24} r={999} /><Sk w={56} h={11} /></span>
+      </span>
+    </span>
   );
 }
 
@@ -311,10 +364,10 @@ export function FeatureCard({ item, label, path, onOpen }: {
           )}
         </span>
         <span className={styles.bfFeatureCall}>
-          {item.gap && <Gap gap={item.gap} />}
+          {item.call && <Gap call={item.call} />}
           <span className="lx-pill lx-pill--ink">Open the lot</span>
         </span>
-        <Facts item={item} sub />
+        <Facts item={item} />
       </span>
     </a>
   );
@@ -407,11 +460,14 @@ function PathBar({ items, path, allHref }: { items: BriefLot[]; path: CallsPath;
 
 const ROW_X = 'lectr:calls-x:';
 
-/** TODAY'S CALLS — a swipe row on a phone, three across on a desk.
+/** TODAY'S CALLS — three across on a desk. On a phone (`stack`): the first call as a full card, the next two as
+ *  compact rows, then the path bar ("Review all N calls") — it was a sideways row that hid six of seven calls.
  *  `skip` leaves out the leading card when the hero already carries it. */
 export function CallsRow({
-  items, pending, total, allHref, noneLine, noneAction, title, titleHold = false, skip = 0, cap, path,
+  items, pending, total, allHref, noneLine, noneAction, title, titleHold = false, skip = 0, cap, path, stack = false,
 }: {
+  /** the phone's composition: one card, then compact rows */
+  stack?: boolean;
   items: BriefLot[];
   /** the book is still loading: hold the row's place with skeletons */
   pending: boolean;
@@ -430,7 +486,8 @@ export function CallsRow({
   cap: number;
   path: CallsPath;
 }) {
-  const shown = items.slice(skip, skip + cap);
+  const shown = items.slice(skip, skip + (stack ? 1 : cap));
+  const minis = stack ? items.slice(skip + 1, skip + 3) : [];
   const empty = !pending && items.length === 0;
 
   // RETURNING: Back from a lot lands the swipe row where it was left. The
@@ -493,7 +550,7 @@ export function CallsRow({
         </div>
       ) : (
         <>
-          <div ref={rowRef} className={styles.bfCalls} data-n={Math.min(3, Math.max(1, shown.length || 3))}>
+          <div ref={rowRef} className={styles.bfCalls} data-stack={stack ? 'true' : undefined} data-n={stack ? 1 : Math.min(3, Math.max(1, shown.length || 3))}>
             {shown.map((it, i) => (
               <CallCard
                 key={it.id}
@@ -504,8 +561,14 @@ export function CallsRow({
                 place={n > 1 ? `${skip + i + 1} of ${n}` : null}
               />
             ))}
-            {pending && Array.from({ length: Math.max(0, Math.min(cap, 3) - shown.length) }, (_, i) => <CallSkeleton key={`sk${i}`} />)}
+            {pending && Array.from({ length: Math.max(0, (stack ? 1 : Math.min(cap, 3)) - shown.length) }, (_, i) => <CallSkeleton key={`sk${i}`} />)}
           </div>
+          {stack && (minis.length > 0 || pending) && (
+            <div className={styles.bfMinis}>
+              {minis.map(it => <CallMini key={it.id} item={it} path={path} />)}
+              {pending && Array.from({ length: Math.max(0, 2 - minis.length) }, (_, i) => <MiniSkeleton key={`msk${i}`} />)}
+            </div>
+          )}
           {pending
             ? (
               <div className={styles.bfPath} data-skeleton="true" aria-hidden>

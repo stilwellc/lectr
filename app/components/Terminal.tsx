@@ -9,7 +9,8 @@ import { makerLineOf } from '../lib/lot-labels';
 import { craftTitle, formatDate, httpsImg, localToday, fmtSignedPct, isLiveUpcoming, trueSaleDay } from '../utils';
 import { lotSignal, confidenceMeter, formatEstimate, estimateOnly } from './LotCard';
 import { dealScore, callEdgeUsd, lotFitsMarket, signalMagnitude } from '../lib/comps';
-import { lotFace, FACE_LABEL } from '../lib/lot-face';
+import { lotFace, fmtFace, FACE_LABEL } from '../lib/lot-face';
+import { compsAtHammerUsd } from '../lib/call-figures';
 import { safeHref } from '../lib/safe-href';
 import Flick from './Flick';
 import CloseClock from './CloseClock';
@@ -233,6 +234,7 @@ export function CallPlate({
   // (The plate used to rebuild a comps median from estMid × (1 + pct) when
   // the signal carried none — a number the engine never made.)
   const face = lotFace(lot);
+  const compsHammer = compsAtHammerUsd(lot);
   const gapText = face.call ? face.call.text : signalMagnitude(signal!.label, signal!.pct);
   const gapSub = face.call?.derivation ?? 'comps over ask';
   const leaders = (
@@ -241,7 +243,8 @@ export function CallPlate({
           the live bid (formatEstimate's bid form on a one-sided estimate
           printed "$200 bid" over a 4.0× read against the $300 estimate) */}
       <LeaderRow k="Ask" v={lot.estimateLow || lot.estimateHigh ? `${estimateOnly(lot)} est.` : formatEstimate(lot)} />
-      <LeaderRow k={FACE_LABEL.comps} v={face.comps ? face.comps.text : '—'} sub={face.comps ? face.comps.sub : undefined} />
+      {/* (Nov 30, D2) the comps figure beside a call is the one the call was computed on — the pool's median at the hammer */}
+      <LeaderRow k="Comps" v={compsHammer != null ? fmtFace(compsHammer) : face.comps ? face.comps.text : '—'} sub={compsHammer != null ? 'at the hammer' : face.comps ? `all-in · ${face.comps.sub}` : undefined} />
       <LeaderRow k="The gap" v={gapText} up sub={gapSub} />
       {face.value && (
         <LeaderRow k={FACE_LABEL.value} v={face.value.text} sub={`${FACE_LABEL.valueSub} · ${FACE_LABEL.range} ${face.value.range}`} />

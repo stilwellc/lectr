@@ -16,7 +16,7 @@ import MarketIcon from './MarketIcon';
  *     under it. No box, no cells.
  *   · a phone: a 4 × 2 grid of eight equal cells, every market on screen at
  *     once (a control you must scroll sideways to find is a control you do
- *     not know exists). 40px tall, 13px names ("Culture" for Pop Culture),
+ *     not know exists). Two rows of 32px cells, 13px names ("Culture" for Pop Culture),
  *     the chosen one filled with ink. No counts: the page under it prints them.
  * It was a hairline-framed band of eight fused cells, then a row of pills
  * that scrolled sideways.
@@ -121,17 +121,19 @@ ${R}[data-lit] .ray-rail-cell[data-active=true] { box-shadow: none; }
   ${R} .ray-rail-cell:not([data-active=true]) .ray-rail-read { display: none; }
 }
 @media (max-width: 899px) {
-  /* the phone: eight equal cells, four to a row, nothing off screen */
+  /* the phone: eight equal cells, four to a row, nothing off screen. COMPACT (Nov 30, round 5): two rows of 32px
+     cells on a 6px gap = 70px in all. It was 40px cells in a padded band, about a ninth of a phone screen on every
+     page that mounts it. */
   ${R} {
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-    width: 100%; margin-inline: 0; padding: 2px 0; box-shadow: none; background: none; overflow: visible;
+    width: 100%; margin-inline: 0; padding: 0; box-shadow: none; background: none; overflow: visible;
   }
   ${R} .ray-rail-cell, ${R} .ray-rail-anchor {
-    width: auto; min-width: 0; height: 40px; min-height: 40px; padding: 0 4px; justify-content: center;
+    width: auto; min-width: 0; height: 32px; min-height: 32px; padding: 0 4px; justify-content: center;
     border: 1px solid var(--lx-line); border-radius: 999px; background: var(--lx-raised);
     transition: background .18s ease, border-color .18s ease, transform .12s ease;
   }
-  /* a 40px cell with a 46px touch target (the 6px gap is shared) */
+  /* a 32px cell whose touch target takes the whole gap around it (38px tall, the full column wide) */
   ${R} .ray-rail-cell::after { content: ''; position: absolute; inset: -3px; }
   ${R} .ray-rail-cell::before { display: none; }
   ${R} .ray-rail-cell:active { transform: scale(0.97); }
@@ -153,11 +155,7 @@ ${R}[data-lit] .ray-rail-cell[data-active=true] { box-shadow: none; }
 /* a tablet: all eight on one line */
 @media (min-width: 600px) and (max-width: 899px) {
   ${R} { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-}
-/* the small phone */
-@media (max-width: 374px) {
-  ${R} { gap: 5px; }
-  ${R} .ray-rail-name { font-size: 12.5px; }
+  ${R} .ray-rail-cell, ${R} .ray-rail-anchor { height: 36px; min-height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
   ${R} .ray-rail-cell, ${R} .ray-rail-anchor { transition: none; }

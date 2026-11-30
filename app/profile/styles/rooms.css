@@ -850,17 +850,7 @@ html:not([data-lectr-light]) .dh-plate > img { background: transparent; }
 /* the keys legend is for a keyboard: a touch-only device does not carry its chip */
 @media (hover: none) and (pointer: coarse) { .ck-page .ck-account .ck-head-row > .ck-helpbtn, .ck-page .dk-keys { display: none; } }
 
-/* 11 · A TABLET (760–899px) reads the agenda two groups across — what closes
-   beside what is picked — instead of one stretched phone column; a third group
-   (results) runs the full width under them */
-@media (min-width: 760px) and (max-width: 899.98px) {
-  .ck-page .ag { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ck-page .ag > :is(.ag-top, .ag-empty) { grid-column: 1 / -1; }
-  .ck-page .ag > .ag-top + .ag-group:last-child,
-  .ck-page .ag > .ag-top + .ag-group + .ag-group + .ag-group { grid-column: 1 / -1; }
-  .ck-page .ag > .ag-group:nth-child(3) { border-left: 1px solid var(--lx-line); }
-  .ck-page .ag > .ag-group { min-width: 0; }
-}
+/* 11 · (round 5) the tablet's agenda is the dashboard's left column — see ROUND 5 at the foot */
 
 /* 12 · the bid pill names the house where there is room, and is "Bid ↗" where
    My max shares its row (a phone, a tablet's half-width group) */
@@ -946,3 +936,142 @@ html:not([data-lectr-light]) .ck-page .pf-tile-ph { background: color-mix(in srg
 .dh-cell-t { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; }
 /* (r4) the loader's day chips are the ribbon's own height */
 .ck-page .dkp-sk-day { height: 67px; }
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ROUND 5 (Nov 30 2026) — one call grammar, true closes, a complete first
+   screen at every width. Overrides only; every colour is a role token.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* 1 · NEXT TO CLOSE (a desk of picks): a compact, complete card — photo, what
+   it is, when it closes, bid and estimate, the call, one action. The title is
+   the link, stretched over the card; the Watch pill sits above it. */
+.ck-page .dh-next { position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px 14px; align-items: start; }
+.ck-page .dh-next[data-empty] { grid-template-columns: minmax(0, 1fr); }
+.ck-page .dh-next-photo { width: 88px; }
+.ck-page .dh-next-main { gap: 3px; }
+.ck-page .dh-next-title { font-size: 16px; line-height: 1.3; text-decoration: none; }
+.ck-page .dh-next-title::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.ck-page .dh-next:hover .dh-next-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.ck-page .dh-next-title:focus-visible { outline: none; }
+.ck-page .dh-next-title:focus-visible::after { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+.ck-page .dh-next:hover { border-color: var(--color-border-mid, var(--lx-ink-3)); }
+.dh-next-when { margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--lx-ink); font-variant-numeric: tabular-nums; }
+.ck-page .dh-next-foot { justify-content: space-between; pointer-events: none; position: relative; z-index: 1; }
+.ck-page .dh-next-foot > .dh-next-watch { pointer-events: auto; margin-left: auto; min-width: 104px; justify-content: center; }
+@media (min-width: 760px) {
+  .ck-page .dh-today[data-lead='next'] { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: stretch; }
+  .ck-page .dh-today[data-lead='next'] > .dh-next { grid-column: 1; grid-template-columns: 148px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: 20px; align-content: start; }
+  .ck-page .dh-today[data-lead='next'] > .dh-next[data-empty] { grid-template-columns: minmax(0, 1fr); }
+  .ck-page .dh-today[data-lead='next'] > .dh-next > .dh-next-photo { width: 148px; grid-row: 1 / span 2; }
+  .ck-page .dh-today[data-lead='next'] > .dh-next > .dh-next-foot { grid-column: 2; border-top: 0; padding-top: 4px; align-self: end; }
+  .ck-page .dh-today[data-lead='next'] > .dh-tiles { grid-column: 2; grid-template-columns: minmax(0, 1fr); }
+  .ck-page .dh-today[data-lead='next'] .dh-tile { padding: 14px 16px; flex: 1; }
+  .ck-page .dh-next-title { font-size: 18px; }
+}
+
+/* 2 · the agenda's head: the one statement of what is due */
+.ag-top-link { color: var(--lx-ink-2); text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--lx-line)); text-underline-offset: 3px; }
+.ag-top-link:hover { color: var(--lx-ink); text-decoration-color: var(--lx-ink); }
+
+/* 3 · PICKS ON A PHONE (D7): compact rows — the photo beside the words — so the
+   first three are whole on one screen with nothing to swipe. The band's fold
+   cuts after them; its "Show all N" opens the rest in place. */
+.dh-pick-chip { pointer-events: none; }
+@media (max-width: 639.98px) {
+  .ck-page .dh-picks { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); gap: 0; overflow: visible; margin-inline: 0; padding: 0; scroll-snap-type: none; }
+  .ck-page .dh-picks > .dh-pick, .ck-page .dh-picks:not(.dh-picks-today) > .dh-pick {
+    display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; row-gap: 3px; align-items: start; align-content: start;
+    padding: 14px 0; border-top: 1px solid var(--lx-line);
+  }
+  .ck-page .dh-picks > .dh-pick:first-child { border-top: 0; padding-top: 6px; }
+  .ck-page .dh-pick > .dh-pick-photo { grid-column: 1; grid-row: 1 / span 7; margin: 0; }
+  .ck-page .dh-pick > :not(.dh-pick-photo) { grid-column: 2; }
+  .ck-page .dh-pick > .dh-pick-chip { position: static; justify-self: start; max-width: 100%; margin-bottom: 2px; }
+  .ck-page .dh-pick > .dh-pick-chip:not(.is-good) { background: color-mix(in srgb, var(--lx-ink) 5%, transparent); color: var(--lx-ink-2); box-shadow: none; }
+  .ck-page .dh-pick > .dh-pick-chip.is-good { background: var(--lx-good-wash, color-mix(in srgb, var(--lx-good) 12%, transparent)); }
+  .ck-page .dh-pick-t { min-height: 0; }
+  .ck-page .dh-pick .dh-pick-acts { margin-top: 4px; padding-top: 0; }
+  .ck-page .dh-picks > [role='status'] { padding: 14px 0; border-top: 1px solid var(--lx-line); }
+  /* the fold shows the room's head and its first three rows */
+  .ck-page .dt-band[data-group='for-you'] .dk-fold { --fold-max: 740px; }
+}
+/* 640–899: the Today strip's three picks stay three across (it was a swipe row until 760) */
+@media (min-width: 640px) and (max-width: 759.98px) {
+  .ck-page .dh-picks.dh-picks-today { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 14px; overflow: visible; margin-inline: 0; padding-inline: 0; }
+}
+
+/* 4 · THE COLD DESK'S FLAGGED LOTS on a phone: the first three as rows, then
+   "See all flagged lots" (the value desk) — nothing to swipe */
+.dh-show-words { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dh-seeall { display: none; }
+@media (max-width: 639.98px) {
+  .ck-page .dh-scroller { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); gap: 0; overflow: visible; margin-inline: 0; padding-inline: 0; scroll-snap-type: none; }
+  .ck-page .dh-show { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--lx-line); }
+  .ck-page .dh-show:first-child { border-top: 0; padding-top: 4px; }
+  .ck-page .dh-show:nth-child(n + 4) { display: none; }
+  .ck-page .dh-show .dh-show-t { margin-top: 0; font-size: 15px; }
+  .ck-page .dh-show .dh-show-call { margin-top: 0; }
+  .ck-page .dh-seeall { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-top: 1px solid var(--lx-line); font-size: 14px; color: var(--lx-ink); text-decoration: none; }
+}
+@media (min-width: 640px) and (max-width: 759.98px) {
+  .ck-page .dh-scroller { grid-auto-columns: calc((100% - 24px) / 3); margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; }
+}
+
+/* 5 · A TABLET IS A TWO-COLUMN DASHBOARD (760–1099): the agenda on the left,
+   the two figures and the 14-day ribbon stacked on the right — the desktop's
+   own arrangement at tablet proportions, not a stretched phone column */
+@media (min-width: 760px) and (max-width: 1099.98px) {
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; gap: 12px;
+  }
+  .ck-page .ck-cockpit.dh > .dh-today[data-lead='agenda'] { display: contents; }
+  .ck-page .ck-cockpit.dh > .dh-today[data-lead='agenda'] > .ag { grid-column: 1; grid-row: 1 / span 3; }
+  .ck-page .ck-cockpit.dh > .dh-today[data-lead='agenda'] > .dh-tiles { grid-column: 2; grid-row: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) > .dh-week { grid-column: 2; grid-row: 2; padding: 14px 12px 6px; }
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) > .dh-week > :is(.dh-row-head, .dh-daylist) { padding-inline: 4px; }
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) > .dh-week .dh-days { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-inline: 0; padding-inline: 0; overflow: visible; }
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) > .dh-week .dh-daylist { grid-template-columns: minmax(0, 1fr); }
+  .ck-page .ck-cockpit.dh:has(> .dh-today[data-lead='agenda']) .dh-tile { padding: 14px; }
+  .ck-page .ag-top, .ck-page .ag-group { padding-inline: 16px; }
+  .ck-page .ag-acts { grid-column: 1 / -1; }
+}
+
+/* 6 · the next card's foot: the bid against the estimate on the left, the one action on the right */
+.dh-next-money { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; flex: 1 1 0; }
+.dh-next-money .dh-pair b[data-quiet] { font-weight: 400; }
+.ck-page .dh-next-call { align-self: flex-start; margin-top: 4px; }
+.ck-page .dh-next-foot { flex-wrap: nowrap; align-items: center; }
+.ag-top-bad { color: var(--lx-bad); }
+
+/* 7 · the next card on a wide desk: the two figures sit side by side beside it, so the card is as tall as its
+   photo and no taller (stacked, they stretched it and left a hole under the words) */
+@media (min-width: 1100px) {
+  .ck-page .dh-today[data-lead='next'] { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .ck-page .dh-today[data-lead='next'] > .dh-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* the estimate is words and a range: sans, one line */
+.ck-page .dh-next-money .dh-pair { white-space: nowrap; }
+.ck-page .dh-next-money .dh-pair b[data-quiet] { font: 400 13.5px/1.3 var(--font-sans), sans-serif; color: var(--lx-ink-2); letter-spacing: 0; }
+
+/* 8 · DARK PLATES: the dark well with the lot's initial until the photo has arrived, then the photo on its
+   (dimmed) light plate — never a pale empty square, never a black one (thumb.tsx data-loaded) */
+.dh-plate > img { transition: opacity 160ms ease; }
+html:not([data-lectr-light]) .dh-plate:has(> img):not([data-loaded]) { background: color-mix(in srgb, var(--lx-ink) 7%, var(--lx-raised)); }
+html:not([data-lectr-light]) .dh-plate:not([data-loaded]) > img { opacity: 0; }
+html:not([data-lectr-light]) .dh-plate:not([data-loaded]) .dh-plate-l { color: var(--lx-ink-3); }
+html:not([data-lectr-light]) .dh-plate:not(:has(> img)) { background: color-mix(in srgb, var(--lx-ink) 7%, var(--lx-raised)); }
+@media (prefers-reduced-motion: reduce) { .dh-plate > img { transition: none; } }
+
+/* 9 · the cold desk's flagged lots from a tablet up: one whole row, nothing clipped at the edge and nothing to
+   scroll sideways — four across on a tablet, six on a desk; "All flagged lots" in the head carries the rest */
+@media (min-width: 640px) {
+  .ck-page .dh-scroller { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; overflow: visible; margin-inline: 0; padding-inline: 0; scroll-snap-type: none; }
+  .ck-page .dh-scroller > .dh-show:nth-child(n + 5) { display: none; }
+}
+@media (min-width: 1100px) {
+  /* auto-fit: five flagged lots share the row as five, never six seats with a hole at the end */
+  .ck-page .dh-scroller { grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); }
+  .ck-page .dh-scroller > .dh-show:nth-child(n + 5) { display: flex; }
+  .ck-page .dh-scroller > .dh-show:nth-child(n + 7) { display: none; }
+}

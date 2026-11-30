@@ -6,10 +6,11 @@ import ArtistNav from '../components/ArtistNav';
 import Flick from '../components/Flick';
 import { Colophon } from '../components/Terminal';
 import { MARKETS, MAKER_MARKETS, ARTIST_MARKET, type Market } from '../constants';
-import { craftTitle } from '../utils';
+import { craftTitle, formatPrice } from '../utils';
 import meta from '../../public/data/ray/meta.json';
 import backtest from '../../public/data/ray/backtest.json';
 import { recordCoverage } from '../lib/record-lead';
+import { callWords } from '../lib/call-figures';
 import market from '../../public/data/ray/market.json';
 import refs from '../../public/data/ray/refs.json';
 import proof from './proof-cases.json';
@@ -59,6 +60,13 @@ const day = (v: unknown): string => {
 };
 /** how far under the value a lot sold, to the whole percent (the cards printed "36.3%") */
 const under = (n: number) => Math.round(Math.abs(n));
+/** A proof lot's gap in the one call grammar (lib/call-figures callWords): its comps value over the price it sold
+ *  for, as the multiple every live call prints — "sold 2.2× under comps". (It read "55% under", a second unit for
+ *  the same idea.) A lot that sold at or over its value keeps the plain percentage. */
+const soldUnder = (c: { ourValueUsd: number; realizedUsd: number; discountPct: number }): string =>
+  c.realizedUsd > 0 && c.ourValueUsd > c.realizedUsd
+    ? `sold ${callWords('Below Market', Math.round((c.ourValueUsd / c.realizedUsd - 1) * 100))}`
+    : `sold ${under(c.discountPct)}% ${c.discountPct <= 0 ? 'under' : 'over'} the value`;
 const pct = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}%`;
 
 /* ── figures, all read from the shipped payloads ─────────────────────────── */
@@ -428,7 +436,7 @@ function CompTable({ comps, pool, label }: { comps: CompRow[]; pool: number; lab
                     : <span>{craftTitle(r.title)}</span>}
                   <i>{r.house}</i>
                 </td>
-                <td className="comp-num">${fmt(r.priceUsd)}</td>
+                <td className="comp-num" title={`$${fmt(r.priceUsd)}`}>{formatPrice(r.priceUsd)}</td>
               </tr>
             ))}
           </tbody>
@@ -512,10 +520,11 @@ function ProofMini({ c }: { c: typeof proof.cases[number] }) {
         <span className="ab-proof-meta">{c.market} · {c.house} · {day(c.saleDate)}</span>
         <h3 className="ab-proof-title"><Link href={`/lot?id=${encodeURIComponent(c.id)}`}>{title}</Link></h3>
         <p className="ab-proof-line">
-          lectr value <b>${fmt(c.ourValueUsd)}</b> → sold <b>${fmt(c.realizedUsd)}</b>
+          Comps <b>{formatPrice(c.ourValueUsd)}</b> → sold <b>{formatPrice(c.realizedUsd)}</b>
+          <i>the median of {c.comps} earlier sales</i>
         </p>
         <div className="ab-proof-foot">
-          <span className="lx-signal is-good">{under(c.discountPct)}% under</span>
+          <span className="lx-signal is-good">{soldUnder(c)}</span>
           {/* Always render the tier, never only the flattering one. */}
           <span className="ab-proof-conf">{c.confidence} confidence{c.houseEstLow == null ? ' · no house estimate' : ''}</span>
         </div>
@@ -592,7 +601,7 @@ export default function AboutPage() {
               {HERO_ART.map((c, i) => (
                 <span key={c.id} className="ab-art" data-i={i}>
                   {c.imageUrl && <PlateImg src={sizedImg(httpsImg(c.imageUrl), 640)} alt="" loading={i === 0 ? 'eager' : 'lazy'} referrerPolicy="no-referrer" />}
-                  <span className="lx-signal is-good">sold {under(c.discountPct)}% under</span>
+                  <span className="lx-signal is-good">{soldUnder(c)}</span>
                 </span>
               ))}
             </div>
@@ -629,14 +638,14 @@ export default function AboutPage() {
                 <li>
                   <h3>Price it from what sold</h3>
                   <p>
-                    <b className="ab-fig">${fmt(EX.ourValueUsd)}</b> from {EX.comps} comparable sales, a recency-weighted median, every one dated before this lot sold.
+                    Comps <b className="ab-fig">{formatPrice(EX.ourValueUsd)}</b>, the recency-weighted median of {EX.comps} comparable sales, every one dated before this lot sold.
                   </p>
                 </li>
                 <li>
                   <h3>Grade it at the hammer</h3>
                   <p>
-                    It sold for <b className="ab-fig">${fmt(EX.realizedUsd)}</b>{' '}
-                    <span className="lx-signal is-good">{under(EX.discountPct)}% under the value</span>
+                    It sold for <b className="ab-fig">{formatPrice(EX.realizedUsd)}</b>{' '}
+                    <span className="lx-signal is-good">{soldUnder(EX).replace(/^sold /, '')}</span>
                   </p>
                 </li>
               </ol>
@@ -1875,6 +1884,7 @@ const DECK_CSS = `
   .ab-proof-title { margin: 0; font-size: 15.5px; font-weight: 450; line-height: 1.35; letter-spacing: -0.005em; color: var(--color-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.7em; }
   .ab-proof-line { margin: 0; font-size: 13.5px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
   .ab-proof-line b { font-family: var(--font-mono), monospace; font-weight: 400; color: var(--color-fg); }
+  .ab-proof-line i { display: block; margin-top: 2px; font-style: normal; font-size: 12.5px; color: var(--color-text-muted); }
   .ab-proof-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .ab-proof-conf { font-size: 12.5px; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ab-proof .comp-disc { margin-top: 4px; border-top: 1px solid var(--hairline); }

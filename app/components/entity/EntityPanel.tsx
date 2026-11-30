@@ -15,6 +15,7 @@ import { formatEstimate } from '../LotCard';
 import CloseClock from '../CloseClock';
 import Flick from '../Flick';
 import { isFlagged } from '../../lib/flags';
+import { callWords } from '../../lib/call-figures';
 import { reasonOf } from '../../lib/priority';
 import { makerLineOf, labelLineOf } from '../../lib/lot-labels';
 import { subLabelOf } from '../../lib/taxonomy';
@@ -24,7 +25,7 @@ import { ladderNote } from '../../lib/entity/facets';
 import type { RowKind } from '../../lib/entity/kinds';
 import type { LiveSort } from '../../lib/entity/view-state';
 import { useEntity } from '../../hooks/useEntities';
-import { fmtUsd, lineSearchOf, needleOf, type Row } from '../../lib/entity/ledger';
+import { lineSearchOf, needleOf, type Row } from '../../lib/entity/ledger';
 import { useRefs, refsForMaker } from '../../hooks/useRefs';
 import { readWatchKey, splitWatchRef } from '../../lib/watch-ref';
 import { refHref } from '../../lib/search-index';
@@ -74,7 +75,7 @@ function PanelLadder({ det }: { det: EntityDetail }) {
             : `${r.label}: ${r.n12.toLocaleString()} sold in 12 mo${r.med12m != null ? ` · median ${formatPrice(r.med12m)}` : ' — under 5, no median'}`}>
             <span className="mkx-house-name">{r.label} · n {r.n12.toLocaleString()}</span>
             <span className="mkx-house-track" aria-hidden><span style={{ width: `${r.med12m != null ? Math.max(2, Math.round((r.med12m / Math.max(1, lad.top)) * 100)) : 0}%` }} /></span>
-            <span className="mkx-house-n">{r.med12m != null ? fmtUsd(r.med12m) : <span className="sr-only">under five sales</span>}</span>
+            <span className="mkx-house-n">{r.med12m != null ? formatPrice(r.med12m) : <span className="sr-only">under five sales</span>}</span>
           </div>
         ))}
       </div>
@@ -168,7 +169,7 @@ export function LiveLotRow({ l, letter, kind, note, onOpen }: { l: AuctionLot; l
         <span className="mkx-lot-title">{craftTitle(l.title, l.auctionHouse)}</span>
         <span className="mkx-lot-sub">
           {lotSubLine(l, kind)}
-          {isFlagged(l) && <span className="mkx-lot-flag"> · flagged under comps</span>}
+          {isFlagged(l) && <span className="mkx-lot-flag"> · {l.signal && typeof l.signal.pct === 'number' ? callWords(l.signal.label, l.signal.pct) : 'flagged under comps'}</span>}
           {(() => {
             // the flag already says "below market" — the reason never repeats it
             const why = note && isFlagged(l) ? note.split(' · ').filter(p => p !== 'Below market').join(' · ') : note;
@@ -310,7 +311,7 @@ export default function EntityPanel({
           </button>
         )}
         {r.revenue > 0 && (
-          <span className="mkx-act-note">{fmtUsd(r.revenue)} settled, all time</span>
+          <span className="mkx-act-note">{formatPrice(r.revenue)} settled, all time</span>
         )}
       </div>
     </>
