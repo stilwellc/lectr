@@ -19,7 +19,7 @@ import { lotFace, fmtFace, medianRowId } from '../lot-face';
 import { recordLead, recordScope } from '../record-lead';
 import { engineFlagOf, signalMagnitude } from '../comps';
 import { enginePoolOf } from '../engine-pool';
-import { lotHammerFromAllIn } from '../premiums';
+import { stampHammerFromAllIn } from '../premiums';
 import { lotVerdict } from '../verdict';
 import type { AuctionLot } from '../../types';
 
@@ -164,7 +164,7 @@ test('live book: every valued lot prints the engine stamp, through one function'
 
     // THE RATIO is computed from the printed comps median
     if (f.call && f.call.ratio != null && f.call.compsHammer != null && f.call.askAdj) {
-      assert.equal(f.call.compsHammer, Math.round(lotHammerFromAllIn(lot, f.comps!.med)), lot.id);
+      assert.equal(f.call.compsHammer, Math.round(stampHammerFromAllIn((lot.value as { engineVersion?: string } | null | undefined)?.engineVersion, lot, f.comps!.med)), lot.id);
       const r = f.call.compsHammer / f.call.askAdj;
       assert.ok(Math.abs(r / f.call.ratio - 1) < 0.01, `${lot.id}: ${r.toFixed(3)} from printed numbers vs flag ratio ${f.call.ratio}`);
     }
