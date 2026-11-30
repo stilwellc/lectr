@@ -118,6 +118,7 @@ export default function CalibrationCurve({ backtest, bare = false, flagThreshold
   return (
     <ChartCard
       className="ray-calibration"
+      go={{ href: '/receipts', label: 'Every call in the record' }}
       title="What a flag is worth"
       says={<>The share of lots that beat their high estimate, by how far comparable sales run over the ask.</>}
       value={typeof atFlag === 'number' ? `${atFlag}%` : undefined}

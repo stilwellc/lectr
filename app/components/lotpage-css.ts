@@ -172,6 +172,59 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
 .lectr-lot-ctas .ray-call-btn:hover,.lectr-lot-ctas .lx-pill:not(.lx-pill--ink)[aria-pressed=true],.lectr-lot-ctas .ray-call-btn[aria-pressed=true]{background:var(--color-hover-item, rgba(28,25,23,.04)) !important}
 /* the phone action bar (fixed above the tab bar) */
 .lp-actionbar,.lp-barspace{display:none}
+/* ── THE FLOWS (round 2) ── */
+/* the context row: the list this lot was opened from, the place in it, Previous / Next */
+.lp-ctx{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:-10px 0 6px}
+.lp-ctx-back{display:inline-flex;align-items:center;gap:7px;min-width:0;min-height:44px;padding:0;border:0;background:none;cursor:pointer;font-family:var(--font-sans),sans-serif;font-size:13.5px;font-weight:450;line-height:1.2;color:var(--lx-ink-2);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-ctx-back:hover{color:var(--lx-ink)}
+.lp-ctx-back>span{font-size:18px;line-height:1;transform:translateY(-1px)}
+.lp-trailnav{display:flex;align-items:center;gap:6px;flex:none}
+.lp-trail-n{padding:0 10px;font-family:var(--font-mono),monospace;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--lx-ink-3);white-space:nowrap}
+.lp-trail-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid var(--color-border-mid, var(--lx-line));border-radius:999px;background:var(--lx-ground);font-size:13.5px;font-weight:450;line-height:1;color:var(--lx-ink);text-decoration:none;white-space:nowrap}
+.lp-trail-btn>span{font-size:16px;line-height:1;transform:translateY(-1px)}
+.lp-trail-btn:hover{background:var(--color-hover-item, rgba(28,25,23,.04))}
+.lp-trail-btn:focus-visible{outline:2px solid var(--lx-ink);outline-offset:2px}
+.lp-trail-btn[aria-disabled=true]{opacity:.32;pointer-events:none}
+/* Watch, pressed */
+.lectr-lot-ctas .lp-watch[aria-pressed=true],.lp-actionbar .lp-watch[aria-pressed=true]{background:color-mix(in srgb, var(--lx-ink) 8%, transparent) !important;border-color:transparent}
+.lectr-lot-ctas .lp-watch[aria-pressed=true]{flex:1.7 1 0}
+/* MY MAX: one inline control — the field (the walk-away offered), Set max, Not now */
+.lp-max{display:flex;flex-direction:column;gap:10px;margin:12px 0 0;padding:14px 16px 10px;border:1px solid var(--lx-line);border-radius:16px;background:var(--lx-raised)}
+.lp-max-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;font-size:12.5px;line-height:1.35;color:var(--lx-ink-3)}
+.lp-max-h b{font-size:15px;font-weight:500;color:var(--lx-ink)}
+.lp-max-row{display:flex;align-items:center;gap:8px}
+.lp-max-field{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:6px;height:48px;padding:0 14px;border:1px solid var(--color-border-mid, var(--lx-line));border-radius:12px;background:var(--lx-ground);cursor:text}
+.lp-max-field:focus-within{border-color:var(--lx-ink)}
+.lp-max-field[data-bad]{border-color:var(--lx-bad)}
+.lp-max-field i{font-style:normal;font-family:var(--font-mono),monospace;font-size:16px;color:var(--lx-ink-3)}
+.lp-max-field input{flex:1;min-width:0;width:100%;border:0;outline:0;padding:0;background:none;font-family:var(--font-mono),monospace;font-size:17px;font-weight:500;color:var(--lx-ink);font-variant-numeric:tabular-nums}
+.lp-max-row .lx-pill{flex:none;min-height:48px;padding:0 16px;font-size:14.5px}
+.lp-max-f{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12.5px;line-height:1.35;color:var(--lx-ink-3)}
+.lp-max-stop{flex:none;min-height:36px;padding:0;border:0;background:none;font:inherit;color:var(--lx-ink-2);text-decoration:underline;text-decoration-color:var(--color-border-mid);text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+.lp-max-stop:hover{color:var(--lx-ink)}
+/* the same step, from the verdict card */
+.lp-v-mine{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;margin:12px 0 0;padding:8px 8px 8px 14px;border:1px solid var(--lx-line);border-radius:12px;background:var(--lx-ground);font-family:var(--font-sans),sans-serif;font-size:14.5px;line-height:1.3;color:var(--lx-ink);text-align:left;cursor:pointer}
+.lp-v-mine>span{min-width:0}
+.lp-v-mine small{display:block;margin-top:2px;font-size:12.5px;color:var(--lx-ink-3)}
+.lp-v-mine i{flex:none;display:inline-flex;align-items:center;height:34px;padding:0 16px;border-radius:999px;background:var(--lx-ink);color:var(--lx-ground);font-style:normal;font-size:13.5px;font-weight:450}
+.lp-v-mine:hover{border-color:var(--color-border-mid, var(--lx-line))}
+.lp-v-mine:focus-visible{outline:2px solid var(--lx-ink);outline-offset:2px}
+.lp-v-mine.is-good{border-color:transparent;background:var(--lx-good-wash);color:var(--lx-good)}
+.lp-v-mine.is-bad{border-color:transparent;background:var(--lx-bad-wash);color:var(--lx-bad)}
+.lp-v-mine.is-good i,.lp-v-mine.is-bad i{background:none;color:inherit;box-shadow:inset 0 0 0 1px currentColor}
+.lp-how-rec{display:inline-flex;align-items:center;gap:5px;min-height:44px;margin:-8px 0 4px;font-size:13px;font-weight:450;color:var(--lx-ink);text-decoration:underline;text-decoration-color:var(--color-border-mid);text-underline-offset:4px}
+.lp-how-rec:hover{text-decoration-color:currentColor}
+/* the ways on: after the hammer, a withdrawn lot, a lot that is not on the book */
+.lp-next{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.lp-next .lx-pill{min-height:44px;padding:0 18px}
+.lp-over{margin-top:20px;padding:16px 18px 18px;border:1px solid var(--lx-line);border-radius:16px;background:var(--lx-raised)}
+.lp-over p{margin:0;font-size:15px;line-height:1.45;color:var(--lx-ink);text-wrap:pretty}
+.lp-dead{max-width:520px;padding:40px 0 96px}
+.lp-dead h1{margin:0 0 8px;font-size:clamp(22px,3vw,30px);font-weight:340;letter-spacing:-0.02em;line-height:1.15;color:var(--lx-ink)}
+.lp-dead p{margin:0;font-size:15px;line-height:1.5;color:var(--lx-ink-2)}
+.lp-dead .lp-next{margin-top:22px}
+.lp-meta-m{display:none}
+.lp-row[data-whole]{cursor:default}
 /* ── sections under the verdict ── */
 .lp-sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:4px 16px;flex-wrap:wrap;margin:0 0 12px}
 .lp-sec-h h2{margin:0;font-size:20px;font-weight:350;letter-spacing:-0.015em;line-height:1.25;color:var(--lx-ink)}
@@ -238,17 +291,47 @@ export const LOTPAGE_CSS = COPY_BTN_CSS + `
    fixed above it (the shell's --lx-tabbar-h), and leave the in-flow row */
 @media (max-width:768px){
   .lectr-lot-ctas>.lp-in-bar{display:none}
-  .lp-actionbar{display:flex;align-items:center;gap:8px;position:fixed;left:0;right:0;bottom:var(--lx-tabbar-h, calc(60px + env(safe-area-inset-bottom, 0px)));z-index:40;padding:10px 16px;background:var(--lx-ground);border-top:1px solid var(--lx-line)}
+  .lp-actionbar{display:flex;flex-direction:column;gap:10px;position:fixed;left:0;right:0;bottom:var(--lx-tabbar-h, calc(60px + env(safe-area-inset-bottom, 0px)));z-index:41;padding:10px 16px;background:var(--lx-ground);border-top:1px solid var(--lx-line)}
+  .lp-actionbar-row{display:flex;align-items:center;gap:8px}
   .lp-actionbar .lx-pill{min-height:48px}
-  .lp-actionbar .lx-pill--ink{flex:1 1 auto;min-width:0;font-size:15.5px;overflow:hidden;text-overflow:ellipsis}
-  .lp-actionbar .lp-actionbar-save{flex:none;padding:0 18px}
+  .lp-actionbar-row .lx-pill--ink{flex:1 1 0;min-width:0;font-size:15.5px}
+  .lp-actionbar-row .lx-pill--ink>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lp-actionbar .lp-actionbar-save{flex:none;padding:0 18px;gap:9px}
+  .lp-watch-2{display:flex;flex-direction:column;align-items:flex-start;gap:3px;line-height:1}
+  .lp-watch-2 b{font-size:13.5px;font-weight:500}
+  .lp-watch-2 small{font-family:var(--font-mono),monospace;font-size:11.5px;color:var(--lx-ink-2);font-variant-numeric:tabular-nums}
   .lp-barspace{display:block;height:69px}
+  /* My max, opened in the bar */
+  .lp-actionbar .lp-max{margin:0;padding:4px 0 6px;border:0;border-radius:0;background:none;border-bottom:1px solid var(--lx-line)}
+  .lp-actionbar .lp-max-row .lx-pill{padding:0 14px}
+  [data-lp-maxing] .lp-actionbar{box-shadow:0 -12px 32px rgba(28,25,23,.10)}
+  /* the trail: a slim row docked on the action bar (thumb reach, never over the content) */
+  .lp-trailnav{position:fixed;left:0;right:0;bottom:calc(var(--lx-tabbar-h, calc(60px + env(safe-area-inset-bottom, 0px))) + 58px);z-index:40;height:44px;gap:0;padding:0 6px;justify-content:space-between;background:var(--lx-ground);border-top:1px solid var(--lx-line)}
+  .lp-trail-btn{flex:1 1 0;justify-content:flex-start;min-height:44px;padding:0 10px;border:0;border-radius:0;background:none;font-size:14.5px}
+  .lp-trail-btn:hover{background:none}
+  .lp-trail-btn.is-next{justify-content:flex-end;font-weight:500}
+  .lp-trail-n{flex:none;font-size:12.5px}
+  [data-lp-trail] .lp-actionbar{border-top:0;padding-top:0}
+  [data-lp-trail] .lp-barspace{height:102px}
+  [data-lp-maxing] .lp-trailnav{display:none}
+  /* the shell's top bar carries the way back ("‹ <list>" / "‹ <parent>") on a phone */
+  .lp-ctx{min-height:0;margin:0}
+  .lp-ctx-back{display:none}
+  [data-lp-maxing] .lp-actionbar{border-top:1px solid var(--lx-line);padding-top:10px}
 }
 /* ── PHONE, designed: the photograph, the title, the facts and the call in
    the first screen; the primary action on a bar above the tab bar ── */
 @media (max-width:640px){
   .lectr-lot{padding-block:8px 12px}
   .lp-cat-main{display:none}
+  .lp-meta-m{display:block;margin:5px 0 0;font-size:13px;line-height:1.4;color:var(--lx-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lp-fact-wide{display:none}
+  .lp-bar-cap>span:first-child{display:none}
+  .lp-row-k small{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .lp-row[data-whole] .lp-row-k small{display:block}
+  .lp-v-mine{font-size:14px}
+  .lp-over{margin-top:14px;padding:14px 16px 16px}
+  .lp-dead{padding:20px 0 64px}
   .lectr-lot-grid{row-gap:14px}
   .lp-photo-plate{padding:12px;border-radius:14px}
   .lp-photo-plate img{max-height:31vh}

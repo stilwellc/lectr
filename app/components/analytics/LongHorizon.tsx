@@ -24,6 +24,7 @@ import React, { useMemo } from 'react';
 import type { MarketData, SubMarketRead } from '../../hooks/useRayData';
 import HeroChart, { HeroLine } from '../../preview/terminal/HeroChart';
 import { LAYER_PALETTE } from '../../lib/heroLayers';
+import Link from 'next/link';
 import { ChartCard, usePhone } from './parts';
 import { signedPct, dirOf } from '../../lib/signed';
 
@@ -266,11 +267,20 @@ export default function LongHorizon({ marketData, scope }: {
           (a count or a price the ledger does not carry stays beside its name) */}
       <div className="an-key">
         {curated.legend.map(l => (
-          <span key={l.key}>
-            <i style={{ background: l.color }} aria-hidden />
-            <em>{l.label}</em>
-            {!isPct ? <span className="v">{l.num}</span> : null}
-          </span>
+          // each line is a sub-market: its name opens its page
+          l.key.includes(':') ? (
+            <Link key={l.key} href={`/sub/${l.key.replace(':', '/')}`} className="an-key-a">
+              <i style={{ background: l.color }} aria-hidden />
+              <em>{l.label}</em>
+              {!isPct ? <span className="v">{l.num}</span> : null}
+            </Link>
+          ) : (
+            <span key={l.key}>
+              <i style={{ background: l.color }} aria-hidden />
+              <em>{l.label}</em>
+              {!isPct ? <span className="v">{l.num}</span> : null}
+            </span>
+          )
         ))}
       </div>
     </ChartCard>

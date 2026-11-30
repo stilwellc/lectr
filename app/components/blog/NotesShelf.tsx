@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Flick from '../Flick';
 import PlateImg from '../PlateImg';
@@ -38,8 +38,28 @@ function Thumb({ p, cls }: { p: Post; cls: string }) {
  *  chosen market shows that market's notes as cells only. `posts` arrives
  *  newest first. */
 export default function NotesShelf({ posts }: { posts: Post[] }) {
-  const [market, setMarket] = useState<string>('All');
+  const [market, setMarketState] = useState<string>('All');
   const markets = ['All', ...Array.from(new Set(posts.map(p => p.market)))];
+  // the chosen market lives in the address (?m=Watches): Back from a note
+  // returns to the shelf as it was left, and the filtered shelf can be shared
+  useEffect(() => {
+    const read = () => {
+      const m = new URLSearchParams(window.location.search).get('m');
+      setMarketState(m && posts.some(p => p.market === m) ? m : 'All');
+    };
+    read();
+    window.addEventListener('popstate', read);
+    return () => window.removeEventListener('popstate', read);
+  }, [posts]);
+  const setMarket = (m: string) => {
+    setMarketState(m);
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (m === 'All') sp.delete('m'); else sp.set('m', m);
+      const q = sp.toString();
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${q ? `?${q}` : ''}${window.location.hash}`);
+    } catch { /* the filter still works; it just is not kept */ }
+  };
   const count = (m: string) => (m === 'All' ? posts.length : posts.filter(p => p.market === m).length);
   const lead = market === 'All' ? posts[0] : null;
   const cells = market === 'All' ? posts.slice(1) : posts.filter(p => p.market === market);

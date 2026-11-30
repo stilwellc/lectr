@@ -40,6 +40,8 @@ import ForYourCollection from '../../collection';
 import { useStalled } from '../../stall';
 import { useDeskInternals, useDesk, type Deal, type DeskInternals } from '../provider';
 import { jump } from '../../rail';
+import { openTasteFlow } from '../taste';
+import { say, sayUndo } from '../undo';
 import type { SectionProps, SectionMeta, DeskData } from '../types';
 
 export function RecsRoom({ book, deal, compLots, taste, ready, isSaved, onToggleSave, compact = false, top }: {
@@ -174,7 +176,11 @@ export function RecsRoom({ book, deal, compLots, taste, ready, isSaved, onToggle
           </div>
         ) : cold ? (
           // the cold start and the Tune editor sit on the room's own spacing (rooms.css .dk-tune)
-          <div className="dk-tune"><QuickStart book={book} mode="cold" surface="profile" /></div>
+          // (Nov 30) the cold start is the three-step flow (../taste): one tap opens it, the end is a desk with picks
+          <div className="dk-tune dk-cold">
+            <p className="dk-cold-p">Nothing to go on yet, so nothing is picked. Three quick steps and lots tied to what you collect land here — no account needed.</p>
+            <button type="button" className="lx-pill lx-pill--ink" onClick={openTasteFlow}>Tell lectr what you collect</button>
+          </div>
         ) : editing ? (
           <div ref={editRef} className="dk-tune">
             <QuickStart book={book} mode="edit" surface="profile" onClose={() => setEditing(false)} />
@@ -223,7 +229,11 @@ export function RecsRoom({ book, deal, compLots, taste, ready, isSaved, onToggle
                   <span className="dh-pick-price"><b data-quiet={price.quiet || undefined}>{price.fig}</b>{price.sub ? <i>{price.sub}</i> : null}{r.lot.auctionHouse ? <i>{r.lot.auctionHouse}</i> : null}</span>
                   <DecisionLine lot={r.lot} estimate={false} abstain="quiet" className="dh-pick-decision" />
                   <span className="dh-pick-acts">
-                    <button type="button" className={saved ? 'lx-pill lx-pill--sm dh-watch' : 'lx-pill lx-pill--sm lx-pill--ink dh-watch'} data-active={saved} aria-pressed={saved} onClick={() => onToggleSave(r.lot.id, r.lot)}
+                    <button type="button" className={saved ? 'lx-pill lx-pill--sm dh-watch' : 'lx-pill lx-pill--sm lx-pill--ink dh-watch'} data-active={saved} aria-pressed={saved} onClick={() => {
+                        onToggleSave(r.lot.id, r.lot);
+                        if (saved) say(`Stopped watching · ${name}`);
+                        else sayUndo(`Watching · ${name}`, () => onToggleSave(r.lot.id, r.lot));
+                      }}
                       aria-label={saved ? `Stop watching ${name}` : `Watch ${name}`}>
                       {saved ? 'Watching' : 'Watch'}
                     </button>

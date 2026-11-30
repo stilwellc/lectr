@@ -4,6 +4,7 @@ import { Suspense, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import RefPage from '../components/RefPage';
 import BookIndex from '../components/BookIndex';
+import { useRefs } from '../hooks/useRefs';
 import { encodeRefPath } from './ref-path';
 
 /**
@@ -11,7 +12,7 @@ import { encodeRefPath } from './ref-path';
  * (static, per-dossier metadata; audit-urls §3–4; <key> is the ref half
  * through the ref-path codec — '/' and 'è' occur in real keys). Cloudflare
  * `_redirects` cannot match query strings, so this client redirector IS the
- * migration path: a well-formed ?id= is router.replace()'d to the path form;
+ * migration path: an ?id= that is in the book is router.replace()'d to the path form;
  * keep for at least one crawl cycle. No/malformed id keeps the old inline
  * not-found rendering (RefPage's own empty state).
  */
@@ -24,17 +25,22 @@ function RefFromQuery() {
   const i = id.indexOf(':');
   const maker = i > 0 ? id.slice(0, i) : '';
   const ref = i > 0 ? id.slice(i + 1) : '';
-  const target = /^[a-z0-9-]+$/.test(maker) && ref
-    ? `/ref/${maker}/${encodeRefPath(ref)}`
-    : null;
+  const shaped = /^[a-z0-9-]+$/.test(maker) && !!ref;
+  // only a reference that is in the book has a static page to go to; an
+  // unknown one stays here and gets the dossier's own "not in the book"
+  // state (its maker, the search, the roster) instead of a 404
+  const { refs, failed } = useRefs(shaped);
+  const known = shaped && !!refs?.some(r => r.key === id);
+  const pending = shaped && refs === null && !failed;
+  const target = known ? `/ref/${maker}/${encodeRefPath(ref)}` : null;
 
   useEffect(() => {
     if (target) router.replace(target);
   }, [target, router]);
 
-  if (target) {
-    // redirect in flight — hold the rail-padded placeholder, never a flash
-    // of the dossier that is about to be replaced
+  if (target || pending) {
+    // redirect in flight (or the book still loading) — hold the rail-padded
+    // placeholder, never a flash of a page that is about to be replaced
     return <div className="rail" aria-busy="true" style={{ paddingTop: 28, paddingBottom: 40, minHeight: '60vh' }} />;
   }
   // bare /ref is the reference directory; a malformed id keeps the dossier's own empty state

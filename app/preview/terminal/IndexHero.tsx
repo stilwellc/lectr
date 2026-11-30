@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { Market } from '../../constants';
-import { FeatureCard, CallSkeleton, type BriefLot } from './Briefing';
+import { FeatureCard, CallSkeleton, type BriefLot, type CallsPath } from './Briefing';
 import { fmtInt } from './hooks';
 import styles from './style.module.css';
 
@@ -69,8 +69,19 @@ interface Props {
   /** (perf W13) the page painted from a first-screen slice: onBlock and
    *  belowMkt are counts over the whole live book, not known yet — '—' */
   countsPending?: boolean;
-  /** the market's below-market lens — the flagged figure opens the feed */
-  onOpenBelow: () => void;
+  /** the value desk scoped to this market — the flagged figure's list */
+  belowHref: string;
+  /** SINCE THE LAST VISIT (counts the page already holds; 0 = say nothing):
+   *  flagged lots that are new, and lots that are new, in this market */
+  newFlags?: number;
+  newLots?: number;
+  /** lots in this market whose sale is today (0 once the day's sales have all closed) */
+  closeToday?: number;
+  /** each figure opens exactly its list in the live book below */
+  onOpenToday: () => void;
+  onOpenNext: (c: ClosingHouse) => void;
+  onOpenNew: () => void;
+  onOpenLive: () => void;
   /** the live book's nearest closes, per house (soonest first) */
   closingNext?: ClosingHouse[];
   /** mobile gets its own composition (no feature card: the calls row leads) */
@@ -81,36 +92,68 @@ interface Props {
   featureLabel?: string;
   /** the feature is not known yet: hold its place */
   featurePending?: boolean;
+  /** the calls row the feature leads, and the trail of a feature that is not a call */
+  path?: CallsPath;
+  onFeatureOpen?: () => void;
 }
 
 export default function IndexHero({
   activeKey, dateLine, totalLots, onBlock, belowMkt, countsPending = false,
-  onOpenBelow, closingNext, isMobile, feature, featureLabel = 'Today’s call', featurePending = false,
+  belowHref, newFlags = 0, newLots = 0, closeToday = 0, onOpenToday, onOpenNext, onOpenNew, onOpenLive,
+  closingNext, isMobile, feature, featureLabel = 'Today’s call', featurePending = false, path, onFeatureOpen,
 }: Props) {
   const next = (closingNext || [])[0];
   const flagged = !countsPending && belowMkt > 0;
+  const fresh = !countsPending && newLots > 0;
 
+  // THREE FIGURES, EACH A DOOR TO EXACTLY ITS LIST — what is under its comps
+  // (the value desk, this market), what closes today (the live book, today
+  // only; on a day with no close, the next sale), and what is new since the
+  // reader was last here (the live book, new only; with nothing new, the
+  // whole book). A figure with no list behind it is not a link.
   const stats = (
     <div className={styles.bfStats} role="group" aria-label="The live book">
-      <a href="#on-the-block" className={styles.bfStat}>
-        <span className={styles.bfStatV}>{countsPending ? '—' : fmtInt(onBlock)}</span>
-        <span className={styles.bfStatK}>{onBlock === 1 && !countsPending ? 'lot live' : 'lots live'}</span>
-      </a>
       {flagged ? (
-        <button type="button" className={styles.bfStat} data-below="true" onClick={onOpenBelow}>
-          <span className={`${styles.bfStatV} is-good`}>{fmtInt(belowMkt)}</span>
+        <Link href={belowHref} className={styles.bfStat} data-below="true">
+          <span className={`${styles.bfStatV} is-good`}>
+            {fmtInt(belowMkt)}
+            {newFlags > 0 && <span className={styles.bfStatNew}>+{fmtInt(newFlags)} new</span>}
+          </span>
           <span className={styles.bfStatK}>under comps</span>
-        </button>
+        </Link>
       ) : (
         <span className={styles.bfStat} data-below="true">
           <span className={styles.bfStatV}>{countsPending ? '—' : '0'}</span>
           <span className={styles.bfStatK}>under comps</span>
         </span>
       )}
-      <a href="#on-the-block" className={styles.bfStat}>
-        <span className={styles.bfStatV} data-words="true">{countsPending || !next ? '—' : relDay(next.when, next.tonight)}</span>
-        <span className={styles.bfStatK}>{!countsPending && next ? `${next.house} closes` : 'next close'}</span>
-      </a>
+      {!countsPending && closeToday > 0 ? (
+        <button type="button" className={styles.bfStat} onClick={onOpenToday}>
+          <span className={styles.bfStatV}>{fmtInt(closeToday)}</span>
+          <span className={styles.bfStatK}>{closeToday === 1 ? 'hammers today' : 'hammer today'}</span>
+        </button>
+      ) : !countsPending && next ? (
+        <button type="button" className={styles.bfStat} onClick={() => onOpenNext(next)}>
+          <span className={styles.bfStatV} data-words="true">{relDay(next.when, next.tonight)}</span>
+          <span className={styles.bfStatK}>{next.house} closes</span>
+        </button>
+      ) : (
+        <span className={styles.bfStat}>
+          <span className={styles.bfStatV}>—</span>
+          <span className={styles.bfStatK}>next close</span>
+        </span>
+      )}
+      {fresh ? (
+        <button type="button" className={styles.bfStat} onClick={onOpenNew}>
+          <span className={styles.bfStatV}>{fmtInt(newLots)}</span>
+          <span className={styles.bfStatK}>{newLots === 1 ? 'new lot' : 'new lots'}</span>
+        </button>
+      ) : (
+        <button type="button" className={styles.bfStat} onClick={onOpenLive} disabled={countsPending}>
+          <span className={styles.bfStatV}>{countsPending ? '—' : fmtInt(onBlock)}</span>
+          <span className={styles.bfStatK}>{onBlock === 1 && !countsPending ? 'lot live' : 'lots live'}</span>
+        </button>
+      )}
     </div>
   );
 
@@ -131,12 +174,12 @@ export default function IndexHero({
         {!isMobile && (
           <div className={styles.bfCtas}>
             <a href="#on-the-block" className={`lx-pill${feature && feature.gap ? '' : ' lx-pill--ink'}`}>See what&rsquo;s on the block</a>
-            <Link href="/value" className="lx-pill">Open the value desk</Link>
+            <Link href={belowHref} className="lx-pill">Open the value desk</Link>
           </div>
         )}
       </div>
       {!isMobile && (feature
-        ? <FeatureCard item={feature} label={featureLabel} />
+        ? <FeatureCard item={feature} label={featureLabel} path={path} onOpen={onFeatureOpen} />
         : featurePending ? <CallSkeleton feature /> : null)}
     </section>
   );

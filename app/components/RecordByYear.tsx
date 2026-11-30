@@ -41,13 +41,21 @@ export default function RecordByYear({ backtest, compact = false }: { backtest: 
         .rby-compact { margin: 0; }
         .rby-compact .rby-legend { padding: 8px 0 0 2px; }
         .rby-compact figcaption { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--color-text-muted); }
+        .rby-meas > summary {
+          display: inline-flex; align-items: center; min-height: 36px; cursor: pointer; list-style: none; color: var(--color-text-muted);
+          text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--hairline)); text-underline-offset: 3px;
+        }
+        .rby-meas > summary::-webkit-details-marker { display: none; }
+        .rby-meas[open] > summary, .rby-meas > summary:hover { color: var(--color-fg); }
+        .rby-meas > summary:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 4px; }
+        .rby-meas > p { margin: 0 0 4px; color: var(--color-text-secondary); }
         @media (max-width: 640px) { .rby-compact { margin-inline: -6px; } .rby-compact figcaption, .rby-compact .rby-legend { margin-inline: 6px; } }
       `;
   const chart = (
     <>
         <div style={{ height: compact ? 220 : 240 }}>
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={data} margin={{ top: 6, right: compact ? 62 : 70, left: 0, bottom: 2 }}>
+            <ComposedChart data={data} margin={{ top: 6, right: compact ? 72 : 70, left: 0, bottom: 2 }}>
               <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
               <XAxis
                 dataKey="year"
@@ -99,9 +107,18 @@ export default function RecordByYear({ backtest, compact = false }: { backtest: 
       <figure className="rby-compact">
         <style dangerouslySetInnerHTML={{ __html: css }} />
         {chart}
-        <figcaption title={`Every flag that sold, at every house: n = ${nAll.toLocaleString()}${nAll !== headN ? ` (a wider set than the headline record, n = ${headN.toLocaleString()})` : ''}. Replayed weekly${last?.year ? `, through ${last.year}` : ''}.`}>
+        <figcaption>
           Median result against the estimate, all-in, by hammer year. Flagged beat unflagged
           in {raw.length - lostYears.length} of {raw.length} years{lostYears.length ? ` (not ${lostYears.join(', ')})` : ''}.
+          {/* the chart's own basis, opened in place (it used to sit in a hover title a phone never shows) */}
+          <details className="rby-meas">
+            <summary>How this is measured</summary>
+            <p>
+              Every flag that sold, at every house: n = {nAll.toLocaleString()}
+              {nAll !== headN ? <> (a wider set than the headline record, n = {headN.toLocaleString()}, which counts only houses that also publish what did not sell)</> : null}.
+              The whole history is replayed weekly{last?.year ? `, through ${last.year}` : ''}.
+            </p>
+          </details>
         </figcaption>
       </figure>
     );

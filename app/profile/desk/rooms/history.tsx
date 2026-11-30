@@ -168,7 +168,7 @@ export default function HistoryRoom(_p: SectionProps) {
             <span className="ck-fold-n">{other.length}</span>
           </summary>
           <p className="ck-fold-dek">
-            Saved lots that closed without a published hammer, were bought in, or are awaiting results.
+            Watched lots that closed without a published hammer, were bought in, or are awaiting results.
           </p>
           <div className="ray-saved-grid" style={{ display: 'grid' }}>
             {other.map((lot, idx) => (
@@ -206,7 +206,7 @@ export default function HistoryRoom(_p: SectionProps) {
             <span className="ck-fold-n">{goneOrphans.length}</span>
           </summary>
           <p className="ck-fold-dek">
-            Saved lots the crawl no longer carries — withdrawn, relisted or purged by the house.
+            Watched lots the crawl no longer carries — withdrawn, relisted or purged by the house.
           </p>
         <div className="glass glass-quiet">
           {goneOrphans.map(id => {

@@ -355,7 +355,7 @@ export function MarketTiles({ market, demandAll, realized, activeKey, play, door
       <div className={styles.mkGrid} data-n={n + 1}>
         {activeKey === 'all'
           ? rows.map((r, i) => (
-            <button key={r.key} type="button" className={styles.mkTile} onClick={() => setMarket(r.key)}
+            <button key={r.key} type="button" className={styles.mkTile} onClick={() => { setMarket(r.key); window.scrollTo({ top: 0 }); }}
               aria-label={`${r.label}: open the ${r.label} page`}>
               <Tile label={r.label} face={marketFace(r, play, i)} />
             </button>

@@ -251,7 +251,10 @@ function TopSeat() {
   );
 }
 
-export default function TodayBand({ loop, closingWatches, reads, away, top = [], topLoading = false, phoneRows = PER_COL, picksN = 0, results }: {
+export default function TodayBand({ loop, closingWatches, reads, away, top = [], topLoading = false, phoneRows = PER_COL, picksN = 0, results, skip }: {
+  /** lots the agenda at the top of the desk already lists (desk/agenda): they
+   *  keep their place in the Tonight strip and leave the rows to it */
+  skip?: ReadonlySet<string>;
   loop: ReturnLoop | null;
   /** live watches that hammer today, soonest first */
   closingWatches: AuctionLot[];
@@ -273,7 +276,7 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
 }) {
   const narrow = useNarrow();
   const [all, setAll] = useState(false);
-  const { closing, picks, fresh, rest } = useMemo(() => {
+  const raw = useMemo(() => {
     const used = new Set<string>();
     const take = (id: string) => (used.has(id) ? false : (used.add(id), true));
     const closing: Row[] = [];
@@ -316,11 +319,17 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
     }
     return { closing, picks, fresh, rest };
   }, [loop, closingWatches, reads, top]);
+  // the Tonight strip keeps every lot that hammers tonight; the rows leave the agenda's lots to it
+  const stories = raw.closing;
+  const { closing, picks, fresh, rest } = useMemo(() => {
+    const out = (xs: Row[]) => (skip?.size ? xs.filter(r => !skip.has(r.lot.id)) : xs);
+    return { closing: out(raw.closing), picks: out(raw.picks), fresh: out(raw.fresh), rest: out(raw.rest) };
+  }, [raw, skip]);
 
   // the picks strip is never folded (it is why the band carries it) and
   // never counted in "+N more today"
   const total = closing.length + fresh.length + rest.length;
-  if (!total && !picks.length && !away && !loop && !topLoading) return null;
+  if (!total && !picks.length && !away && !loop && !topLoading && stories.length < 2) return null;
 
   const since = loop?.since && loop.since < localToday() ? loop.since : null;
   const newLabel = since ? `New since your last visit · ${dayWord(since)}` : 'New today in your picks';
@@ -416,7 +425,7 @@ export default function TodayBand({ loop, closingWatches, reads, away, top = [],
           sold) or could not price — no value is implied, high or low. A lot prints in one group only.
         </> }}
         sub={away ? <span className="ck-away-line">{away}</span> : null} />
-      <Tonight rows={closing} />
+      <Tonight rows={stories} />
       {results}
       {(leftCol || rightCol) && (
         <div className="ck-today-cols" data-split={leftCol && rightCol ? 'two' : 'one'}>

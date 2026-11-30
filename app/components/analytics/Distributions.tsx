@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { usePersisted } from './return-state';
 import dynamic from 'next/dynamic';
 import { AuctionLot, MarketStats } from '../../types';
 import type { Market } from '../../constants';
@@ -44,10 +45,10 @@ export default function Distributions({ allLots, statsByArtist, market, series }
   series?: MarketSeriesJson | null;
 }) {
   const an = series?.analytics;
-  const [rawTab, setTab] = useState<Tab>('category');
+  const [rawTab, setTab] = usePersisted<Tab>('an:dist:tab', 'category');
   // ≤768px the section folds behind a disclosure header — CSS-gated only,
   // the desktop DOM stays eager and identical. Collapsed is the default.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePersisted<boolean>('an:dist:open', false);
   const tabs = TAB_META.filter(t => t.key !== 'sport' || market === 'sports');
   // if the market switches away from sports while the Sport tab is up, fall
   // back to the first tab rather than rendering a blank band
@@ -116,7 +117,7 @@ export default function Distributions({ allLots, statsByArtist, market, series }
         className="ray-dist-disc"
         aria-expanded={open}
         aria-controls="ray-dist-body"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => setOpen(!open)}
       >
         <span className="ray-dist-disc-t">How the market splits</span>
         <span className="ray-dist-disc-stat">{soldN.toLocaleString()} sold lots counted</span>

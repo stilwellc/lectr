@@ -8,7 +8,9 @@
  * group's first room (its fold opens on landing, fold.tsx). While the
  * cockpit is on screen the bar stays under the nav (an IntersectionObserver
  * on the cockpit): at the top of the page the cockpit IS the bar. Phone:
- * one scrolling row, 44px tall, the current group kept in view.
+ * (Nov 30, the flows) a segmented control — at most four equal segments
+ * across the full width (Today · Watching · For you · Rooms), the current one
+ * filled; nothing scrolls sideways.
  *
  * Its real height is measured into --dt-h on .ck-page (and the root, whose
  * scroll-padding keeps Tab / j-k focus out from under the chrome) while it
@@ -208,7 +210,7 @@ export function SectionBar({ items }: { items: BarItem[] }) {
           used to cancel the container's centring, so the bar began at the
           viewport gutter while every room began at the container's edge */}
       <div className="rail dk-sbar-rail">
-        <div className="dk-sbar-in" onKeyDown={onKey}>
+        <div className="dk-sbar-in" data-n={shown.length} style={{ '--sb-n': shown.length } as React.CSSProperties} onKeyDown={onKey}>
           {shown.map(t => (
             <button key={t.id} type="button" className="dk-sbar-item" data-id={t.id} tabIndex={cur === t.id ? 0 : -1}
               aria-current={cur === t.id ? 'location' : undefined} onClick={() => jump(t.target)}>

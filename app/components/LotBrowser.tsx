@@ -17,7 +17,10 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import type { Market } from '../constants';
+import { useRouter } from 'next/navigation';
+import { MARKETS, ARTIST_LABEL, type Market } from '../constants';
+import { setTrail } from '../lib/lot-trail';
+import { toast } from './Toast';
 import type { AuctionLot } from '../types';
 import { closeDayOf, formatDate, craftTitle, httpsImg, sizedImg, localToday, trueSaleDay, isClosedPending } from '../utils';
 import LotCard, { lotSignal, confidenceMeter, signalWords, SaveGlyph } from './LotCard';
@@ -218,8 +221,11 @@ function StackRow({ lot, onOpen, tone, note, est, decision }: { lot: AuctionLot;
   );
 }
 
-export function FeedRow({ lot, onOpen, tone, note, onNote, feedback, decision, stack = false, call = null, hideMaker = false }: {
-  lot: AuctionLot; onOpen: () => void; tone?: 'up' | 'down'; note?: string | null; onNote?: () => void;
+export function FeedRow({ lot, onOpen, tone, note, onNote, feedback, decision, stack = false, call = null, hideMaker = false, href }: {
+  lot: AuctionLot; onOpen: () => void;
+  /** (Nov 30) the row IS a link to this address (a phone's list opens the lot
+   *  page itself); `onOpen` still runs on a plain tap and does the routing */
+  href?: string; tone?: 'up' | 'down'; note?: string | null; onNote?: () => void;
   /** (N2) a pick's decision line (components/DecisionLine) — under the note,
    *  never in place of it */
   decision?: React.ReactNode;
@@ -285,7 +291,7 @@ export function FeedRow({ lot, onOpen, tone, note, onNote, feedback, decision, s
     <div className="ray-feedrow lx-lotrow" onClick={onOpen} style={feedback ? { borderBottom: 'none' } : undefined}>
       {thumb}
       <span className="ray-feedrow-main">
-        <button type="button" aria-haspopup="dialog" onClick={e => { e.stopPropagation(); onOpen(); }}
+        <button type="button" aria-haspopup={href ? undefined : 'dialog'} onClick={e => { e.stopPropagation(); onOpen(); }}
           style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, background: 'none', border: 0, padding: 0, margin: 0, font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
           {lead}
         </button>
@@ -304,6 +310,22 @@ export function FeedRow({ lot, onOpen, tone, note, onNote, feedback, decision, s
         {decision}
       </span>
     </div>
+  ) : href ? (
+    // a real link: long-press / open-in-new-tab work; a plain tap routes in-app
+    <Link className="ray-feedrow lx-lotrow" href={href} prefetch={false}
+      onClick={e => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); onOpen(); }}
+      style={feedback ? { borderBottom: 'none' } : undefined}>
+      {thumb}
+      <span className="ray-feedrow-main">
+        {lead}
+        <span className="lx-lotrow-line">
+          <span className="ray-feedrow-why">{[head, tail].filter(Boolean).join(' · ')}</span>
+          {price}
+        </span>
+        {chip}
+        {decision}
+      </span>
+    </Link>
   ) : (
     <button type="button" className="ray-feedrow lx-lotrow" onClick={onOpen} aria-haspopup="dialog"
       style={feedback ? { borderBottom: 'none' } : undefined}>
@@ -417,6 +439,11 @@ export interface LotBrowserProps {
    *  is a slice, so the comps modal opens once the book lands; 'lots' —
    *  `lots` is a slice too, so every count over it prints '—' as well */
   slice?: 'lots' | 'comps' | null;
+  /** (Nov 30) what this list is called on the lot page's trail ("Back to
+   *  Rolex", "3 of 24"). Absent → "Search" under a typed query, the maker's
+   *  name on a maker's book, the page's own heading on a subject's book, the
+   *  market's name on a market page, else "On the block" */
+  trailLabel?: string;
 }
 
 export default function LotBrowser({
@@ -446,13 +473,17 @@ export default function LotBrowser({
   pageSize: pageSizeProp,
   phonePageSize,
   slice = null,
+  trailLabel,
 }: LotBrowserProps) {
+  const router = useRouter();
   const countsPending = slice === 'lots';
   const crawlDay = (lastCrawl || new Date().toISOString()).slice(0, 10);
   const savedSet = useMemo(() => new Set(savedIds ?? []), [savedIds]);
   const isSaved = isSavedProp ?? ((id: string) => savedSet.has(id));
   // passed through as-is: a stable callback keeps the memoized cards still
   const toggle = onToggleSave ?? NOOP;
+  const isSavedRef = useRef(isSaved);
+  isSavedRef.current = isSaved;
   const baselines = useMemo(() => baselinesProp ?? houseBaselines(upcoming), [baselinesProp, upcoming]);
 
   // the comps modal: the caller's (home shares one with the wall + board),
@@ -478,9 +509,22 @@ export default function LotBrowser({
   const mq = useWidthQuery(fp);
   const firstPage = !mq ? widePage : mq('(max-width: 640px)') ? phonePage : mq('(max-width: 899px)') ? narrowPage : widePage;
   const [pageSize, setPageSize] = useState(firstPage);
-  const [vis, setVis] = useState<{ sig: string; n: number }>({ sig: '', n: firstPage });
-  const visibleUpcoming = vis.sig === filterSig ? vis.n : pageSize;
   const visKey = persistKey ? `lectr-lb-vis:${persistKey}` : null;
+  // (Nov 30) RETURNING: the depth the reader paged to is read back in the
+  // FIRST render whenever this is a browser mount that is not a hydration
+  // (the feed mounts once its data is in), so Back paints the same rows at
+  // once and the scroll lands without a jump; a hydration reads it in the
+  // effect below, as before.
+  const [vis, setVis] = useState<{ sig: string; n: number }>(() => {
+    if (mq && !fp && visKey) {
+      try {
+        const v = JSON.parse(sessionStorage.getItem(visKey) || 'null');
+        if (v && typeof v.sig === 'string' && typeof v.n === 'number') return v;
+      } catch { /* storage blocked */ }
+    }
+    return { sig: '', n: firstPage };
+  });
+  const visibleUpcoming = vis.sig === filterSig ? vis.n : pageSize;
   useEffect(() => {
     if (!visKey) return;
     try {
@@ -812,6 +856,43 @@ export default function LotBrowser({
     onFiltersChange(next, 'reader');
   };
 
+  // THE TRAIL (app/lib/lot-trail): a lot opened from this list carries the
+  // list with it — its ids in the order shown, its name, and this address —
+  // so the lot page offers Previous / Next and "Back to <name>".
+  const trailRef = useRef<() => { ids: string[]; label: string; href: string }>(() => ({ ids: [], label: '', href: '' }));
+  trailRef.current = () => {
+    const h1 = scoped && !trailLabel && !scope?.maker ? (document.querySelector('h1')?.textContent || '').trim() : '';
+    const label = feedFilters.query.trim() ? 'Search'
+      : trailLabel
+      || (scope?.maker && ARTIST_LABEL[scope.maker])
+      || (h1 && h1.length <= 40 ? h1 : '')
+      || (youTab ? 'For you' : market !== 'all' ? (MARKETS.find(m => m.key === market)?.label || 'On the block') : 'On the block');
+    return {
+      ids: feed.slice(0, visibleUpcoming).map(l => l.id),
+      label,
+      href: `${window.location.pathname}${window.location.search}#${anchorId}`,
+    };
+  };
+  const trailOf = useCallback(() => trailRef.current(), []);
+  const lotHref = (lot: AuctionLot) => `/lot?id=${encodeURIComponent(lot.id)}`;
+  // A PHONE OPENS THE LOT ITSELF: one tap from the list to the lot page (its
+  // Previous / Next walk this list). A desktop keeps the comps sheet over the
+  // list — the trail is set either way, so its "lot page" link carries it.
+  const openLot = (lot: AuctionLot) => {
+    const t = trailRef.current();
+    setTrail(t.ids, t.label, t.href);
+    if (narrowView) router.push(lotHref(lot));
+    else setTableLot(lot);
+  };
+  // WATCH (one word per action) answers at once: the mark fills in place and
+  // the toast names the next step
+  const watch = useCallback((id: string, lot?: AuctionLot) => {
+    const was = isSavedRef.current(id);
+    toggle(id, lot);
+    if (toggle !== NOOP) { if (was) toast('Removed from your desk'); else toast('Watching', '/profile', 'View on your desk'); }
+  }, [toggle]);
+  const filtered = feedAll.length < onBlock.length;
+
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: GRID_CSS }} />
@@ -906,7 +987,7 @@ export default function LotBrowser({
                 <th className="num t-col-bids">Bids</th>
                 <th className="num">Estimate / bid</th>
                 <th className="t-col-sig">Signal</th>
-                <th><span className="sr-only">Save</span></th>
+                <th><span className="sr-only">Watch</span></th>
               </tr>
             </thead>
             <tbody>
@@ -932,7 +1013,7 @@ export default function LotBrowser({
                     key={lot.id}
                     data-lot-row={lot.id}
                     data-pick={youTab || undefined}
-                    onClick={() => setTableLot(lot)}
+                    onClick={() => openLot(lot)}
                     style={{ cursor: 'pointer' }}
                   >
                     <td className="t-thumb">
@@ -965,7 +1046,7 @@ export default function LotBrowser({
                       <button
                         type="button"
                         className="t-title"
-                        onClick={e => { e.stopPropagation(); setTableLot(lot); }}
+                        onClick={e => { e.stopPropagation(); openLot(lot); }}
                         aria-label={`Comps for ${craftTitle(lot.title, lot.auctionHouse)}`}
                         style={{ display: 'block', width: '100%', background: 'none', border: 0, padding: 0, fontFamily: 'inherit', textAlign: 'left', cursor: 'pointer' }}
                       >
@@ -1027,9 +1108,9 @@ export default function LotBrowser({
                     <td style={{ width: 44 }}>
                       <button
                         className="ray-save-btn ray-tbl-save"
-                        onClick={e => { e.stopPropagation(); toggle(lot.id, lot); }}
-                        aria-label={isSaved(lot.id) ? 'Remove from saved' : 'Save lot'}
-                        data-lx-tip={isSaved(lot.id) ? 'Saved' : 'Save lot'}
+                        onClick={e => { e.stopPropagation(); watch(lot.id, lot); }}
+                        aria-label={isSaved(lot.id) ? 'Watching — stop watching this lot' : 'Watch this lot'}
+                        data-lx-tip={isSaved(lot.id) ? 'Watching' : 'Watch'}
                         data-lx-tip-side="left"
                         aria-pressed={isSaved(lot.id)}
                         data-on={isSaved(lot.id) || undefined}
@@ -1051,22 +1132,22 @@ export default function LotBrowser({
             {youTab ? (
               <>
                 <p>Nothing on the block matches your desk{follows.length ? ` or what you follow (${follows.map(f => f.label).slice(0, 3).join(', ')}${follows.length > 3 ? '…' : ''})` : ''}{feedAll.length < countOf(onBlock) ? ' inside these lenses' : ''}.</p>
-                <button className="ray-toolbar-reset" onClick={() => handleFilters({ ...feedFilters, tab: 'top' })}>
-                  See what matters across the board
+                <button className="lx-pill lx-pill--sm" onClick={() => handleFilters({ ...feedFilters, tab: 'top' })}>
+                  See what matters
                 </button>
               </>
             ) : topTab && feedAll.length > 0 ? (
               <>
                 <p>Nothing here clears the shortlist bar ($2.5K+, closing this week, with an estimate or engine value).</p>
-                <button className="ray-toolbar-reset" onClick={() => handleFilters({ ...feedFilters, tab: 'all' })}>
+                <button className="lx-pill lx-pill--sm" onClick={() => handleFilters({ ...feedFilters, tab: 'all' })}>
                   See all {feedAll.length.toLocaleString()} lots
                 </button>
               </>
             ) : (
               <>
-                <p>Nothing on the block matches that.</p>
-                <button className="ray-toolbar-reset" onClick={() => handleFilters(FEED_DEFAULTS)}>
-                  Clear the lenses
+                <p>Nothing on the block matches {feedFilters.query.trim() ? <>&ldquo;{feedFilters.query.trim()}&rdquo;</> : 'these filters'}.</p>
+                <button className="lx-pill lx-pill--sm" onClick={() => handleFilters(FEED_DEFAULTS)}>
+                  Clear filters
                 </button>
               </>
             )}
@@ -1099,7 +1180,8 @@ export default function LotBrowser({
               >
                 <FeedRow
                   lot={lot}
-                  onOpen={() => setTableLot(lot)}
+                  onOpen={() => openLot(lot)}
+                  href={lotHref(lot)}
                   tone={feedTone(lot, belowIds, belowSignal.hasSig)}
                   note={noteOf(lot, true)}
                   onNote={foldOpeners.get(lot.id)}
@@ -1124,6 +1206,8 @@ export default function LotBrowser({
                   allLots={compLots}
                   saved={isSaved(lot.id)}
                   onToggleSave={toggle}
+                  trail={trailOf}
+                  openHref={narrowView ? lotHref(lot) : undefined}
                   lastCrawl={lastCrawl || undefined}
                   note={noteOf(lot)}
                   onNote={foldOpeners.get(lot.id)}
@@ -1147,6 +1231,25 @@ export default function LotBrowser({
           <button className="ray-show-more" onClick={showMore}>
             Show more <i>{remainingLots.toLocaleString()} left</i>
           </button>
+        </div>
+      )}
+      {/* THE END OF THE LIST is not a dead end: it says so, and offers the one
+          most useful next step (the whole book from a shortlist; the filters
+          off when they are on; else the value desk) */}
+      {!bare && !youColdOn && feed.length > 0 && visibleUpcoming >= feed.length && (feed.length >= 6 || filtered || topTab || youTab) && (
+        <div className="lx-listend">
+          <span>{feed.length === 1 ? 'That is the only one' : `That is all ${feed.length.toLocaleString()}`}</span>
+          {(topTab || youTab) && !countsPending && countOf(feedAll) > feed.length ? (
+            <button type="button" className="lx-pill lx-pill--sm" onClick={() => { handleFilters({ ...feedFilters, tab: 'all' }); document.getElementById(anchorId)?.scrollIntoView({ block: 'start' }); }}>
+              See all {countOf(feedAll).toLocaleString()} lots
+            </button>
+          ) : filtered && !scoped ? (
+            <button type="button" className="lx-pill lx-pill--sm" onClick={() => { handleFilters(FEED_DEFAULTS); document.getElementById(anchorId)?.scrollIntoView({ block: 'start' }); }}>
+              Clear filters
+            </button>
+          ) : (
+            <Link href="/value" className="lx-pill lx-pill--sm">See the value desk</Link>
+          )}
         </div>
       )}
     </>

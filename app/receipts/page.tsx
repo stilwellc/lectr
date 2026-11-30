@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useFullLotsOnDemand, retryFullLoad } from '../hooks/useRayData';
 import { markFallbackProjections } from '../lib/page-data';
@@ -12,6 +12,14 @@ import { ARTIST_LABEL } from '../constants';
 import { makerLineOf } from '../lib/lot-labels';
 import type { AuctionLot } from '../types';
 import { recordCoverage } from '../lib/record-lead';
+import { setTrail } from '../lib/lot-trail';
+
+/* THE TRUST PATH (Nov 30): a row opens its lot on the record's own trail (the
+   lot page's Next walks the tape), and coming Back lands on the same row —
+   the page's open state and scroll are kept for this tab. */
+const lotHref = (id: string): string => `/lot?id=${encodeURIComponent(id)}`;
+const RETURN_KEY = 'lectr:rx-return:v1';
+interface ReturnState { y: number; all: boolean; settled: boolean }
 
 /* ============================================================
    /receipts — THE RECORD. Two populations, never blended:
@@ -145,6 +153,70 @@ export default function ReceiptsPage() {
   }, [rows]);
   const [showAll, setShowAll] = useState(false);
   const shownLots = showAll ? tape60.lots : tape60.lots.slice(0, TAPE_CAP);
+  const [measOpen, setMeasOpen] = useState(false);
+
+  // ── THE WAY BACK. `canBack`: the reader arrived from another page of the
+  // site, so the page offers the way back to it. The page's own history entry
+  // carries a mark; finding it on mount means this is a return, and the open
+  // state and scroll saved for this tab are put back.
+  const [canBack, setCanBack] = useState(false);
+  const returning = useRef<boolean | null>(null);
+  const canSave = useRef(false);
+  const live = useRef({ all: false, settled: false });
+  useEffect(() => { live.current = { all: showAll, settled: fullRequested }; }, [showAll, fullRequested]);
+  const pendingY = useRef(0);
+  useEffect(() => {
+    if (returning.current != null) return;
+    const nav = (window as unknown as { navigation?: { canGoBack?: boolean } }).navigation;
+    let sameSite = false;
+    try { sameSite = !!document.referrer && new URL(document.referrer).origin === window.location.origin && new URL(document.referrer).pathname !== window.location.pathname; } catch { sameSite = false; }
+    setCanBack(nav?.canGoBack ?? sameSite);
+    returning.current = !!(window.history.state as { rxReturn?: unknown } | null)?.rxReturn;
+    try { window.history.replaceState({ ...window.history.state, rxReturn: 1 }, ''); } catch { /* ignore */ }
+    if (!returning.current) return;
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(RETURN_KEY) || 'null') as Partial<ReturnState> | null;
+      if (!saved) return;
+      if (saved.all) setShowAll(true);
+      if (saved.settled) requestFullLots();
+      pendingY.current = typeof saved.y === 'number' ? saved.y : 0;
+    } catch { /* nothing kept */ }
+    // requestFullLots is the hook's stable opener
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const saveReturn = useCallback(() => {
+    if (!canSave.current || window.location.pathname.replace(/\/+$/, '') !== '/receipts') return;
+    try { window.sessionStorage.setItem(RETURN_KEY, JSON.stringify({ y: Math.round(window.scrollY), ...live.current })); } catch { /* private mode */ }
+  }, []);
+  const tapeReady = !loading && tape !== null;
+  useEffect(() => {
+    if (!tapeReady || canSave.current) return;
+    const y = pendingY.current;
+    const done = () => { canSave.current = true; };
+    if (!(y > 0)) { done(); return; }
+    let tries = 0;
+    let timer = 0;
+    const go = () => {
+      window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
+      if (Math.abs(window.scrollY - y) > 4 && tries++ < 25) timer = window.setTimeout(go, 80);
+      else done();
+    };
+    timer = window.setTimeout(go, 30);
+    return () => window.clearTimeout(timer);
+  }, [tapeReady]);
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; saveReturn(); }); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [saveReturn]);
+  /** a row is being opened: keep the place, record the list as the trail */
+  const openFrom = (ids: string[]) => {
+    saveReturn();
+    canSave.current = false;
+    window.setTimeout(() => { canSave.current = true; }, 1500);
+    setTrail(ids, 'The record', `${window.location.pathname}${window.location.search}`);
+  };
 
   const pending = record && record.card.graded + record.vsbid.graded + (record.gap?.graded || 0) + (record.quiet?.graded || 0) === 0;
 
@@ -159,6 +231,11 @@ export default function ReceiptsPage() {
         <RayEntrance animate>
           <section className="rail ray-enter rx-page">
             <header className="rx-top">
+              {canBack && (
+                <button type="button" className="rx-back" onClick={() => window.history.back()}>
+                  <span aria-hidden="true">‹</span> Back
+                </button>
+              )}
               <h1 className="lx-h1">The public record</h1>
               <p className="lx-lede">
                 Every call is a price the engine put on a lot before it sold, logged that night, never edited, then graded against what was paid.
@@ -175,6 +252,16 @@ export default function ReceiptsPage() {
                   <span className={`rx-score-v${fH - uH > 0 ? ' is-good' : fH - uH < 0 ? ' is-bad' : ''}`}>{ptsText(fH - uH)}</span>
                   <span className="rx-score-w">the edge {ham ? 'at the hammer' : 'all-in'}, flagged over unflagged lots</span>
                   <span className="rx-score-s">n&nbsp;=&nbsp;{F.n.toLocaleString()} flags{recScope ? <> · {recScope}</> : null}</span>
+                  <button type="button" className="rx-meas" aria-expanded={measOpen} aria-controls="rx-meas" onClick={() => setMeasOpen(v => !v)}>
+                    How this is measured
+                  </button>
+                  {measOpen && (
+                    <p id="rx-meas" className="lx-note rx-meas-note">
+                      Every flag the engine would have raised is replayed over history and scored on what the lot did next:
+                      flagged lots {fmtSignedPct(fH)} against unflagged lots {fmtSignedPct(uH)}, the median {ham ? 'hammer' : 'all-in price'} vs
+                      the estimate. The edge is the difference. n&nbsp;=&nbsp;{F.n.toLocaleString()} flagged, {U.n.toLocaleString()} unflagged.
+                    </p>
+                  )}
                 </div>
                 <div className="rx-score-pair">
                   <div className="lx-stat" title={ham ? `All-in ${fmtSignedPct(F.medianPerfPct)}` : undefined}>
@@ -244,7 +331,7 @@ export default function ReceiptsPage() {
                     return (
                       <React.Fragment key={g.id}>
                         {newDay && <div className="rx-day">{g.sd ? <>Sold {formatDate(g.sd)}</> : <>Sale date not on file</>}</div>}
-                        <Link href={`/lot?id=${encodeURIComponent(g.id)}`} className="rx-lot">
+                        <Link href={lotHref(g.id)} className="rx-lot" onClick={() => openFrom(shownLots.map(x => x.id))}>
                           <span className="rx-lot-t">
                             <span>{r0.t ? craftTitle(r0.t) : g.id}</span>
                             {(r0.a || r0.h) ? <b>{[r0.a ? (ARTIST_LABEL[r0.a] || r0.a) : null, r0.h].filter(Boolean).join(' · ')}</b> : null}
@@ -386,7 +473,7 @@ export default function ReceiptsPage() {
                       <span style={{ textAlign: 'right' }}>vs estimate</span>
                     </div>
                     {settledFlags.map(({ l, sig, vsEst }) => (
-                      <Link key={l.id} href={`/lot?id=${encodeURIComponent(l.id)}`} className="rcp-cols rcp-row">
+                      <Link key={l.id} href={lotHref(l.id)} className="rcp-cols rcp-row" onClick={() => openFrom(settledFlags.map(x => x.l.id))}>
                         <span className="rcp-date">{formatDate(closeDayOf(l))}</span>
                         <span className="rcp-work">{makerLineOf(l).name && <><b>{makerLineOf(l).name}</b> </>}{craftTitle(l.title, l.auctionHouse)}</span>
                         <span className="rcp-num">{gapMultiple(Math.abs(Math.round(sig.pct)))}<span className="rcp-kind">under comps</span></span>
@@ -424,6 +511,20 @@ const RECEIPTS_CSS = `
   .rx-page { padding-top: var(--s-6); padding-bottom: var(--s-8); }
   .rx-top { display: flex; flex-direction: column; gap: 10px; }
   .rx-top .lx-h1 { font-size: 40px; letter-spacing: -0.025em; }
+  .rx-back {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -10px 0 -6px -4px; padding: 0 10px 0 4px;
+    border: 0; background: none; cursor: pointer; font-family: var(--font-sans), sans-serif; font-size: 14px; color: var(--lx-ink-2);
+  }
+  .rx-back span { font-size: 20px; line-height: 1; margin-top: -2px; }
+  .rx-back:hover { color: var(--lx-ink); }
+  .rx-back:focus-visible, .rx-meas:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; border-radius: 6px; }
+  .rx-meas {
+    align-self: flex-start; min-height: 36px; padding: 4px 0 0; border: 0; background: none; cursor: pointer;
+    font-family: var(--font-sans), sans-serif; font-size: 12.5px; color: var(--lx-ink-3);
+    text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--lx-line)); text-underline-offset: 3px;
+  }
+  .rx-meas:hover { color: var(--lx-ink); }
+  .rx-meas-note { margin: 4px 0 0; font-size: 13px; line-height: 1.55; }
   .rx-top .lx-lede { max-width: 56ch; font-size: 16px; line-height: 1.5; }
   .rx-gap { margin-top: var(--s-4); }
   .rx-retry { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }

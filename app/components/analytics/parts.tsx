@@ -6,7 +6,9 @@
  * desk reads as one instrument instead of sixteen cards.
  */
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { MARKETS } from '../../constants';
+import { usePersisted } from './return-state';
 
 /** a market key as a reader's name: 'tcg' → 'TCG', 'culture' → 'Pop Culture' */
 export const marketName = (key: string): string =>
@@ -77,7 +79,7 @@ export function How({ children, label = 'How this is measured' }: { children: Re
 
 /** one chart on the dashboard: a title and its headline figure, ONE sentence,
     the plot, its key, and the basis behind a disclosure */
-export function ChartCard({ title, value, tone, valueNote, says, action, how, children, className }: {
+export function ChartCard({ title, value, tone, valueNote, says, action, how, children, className, go }: {
   title: React.ReactNode;
   value?: React.ReactNode;
   tone?: 'good' | 'bad' | null;
@@ -88,6 +90,8 @@ export function ChartCard({ title, value, tone, valueNote, says, action, how, ch
   how?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  /** where the card leads: the thing it describes, one tap away */
+  go?: { href: string; label: React.ReactNode } | null;
 }) {
   return (
     <figure className={`an-card${className ? ` ${className}` : ''}`}>
@@ -103,7 +107,12 @@ export function ChartCard({ title, value, tone, valueNote, says, action, how, ch
       {says ? <p className="an-card-says">{says}</p> : null}
       {action ? <div className="an-card-acts">{action}</div> : null}
       {children}
-      {how ? <How>{how}</How> : null}
+      {go || how ? (
+        <div className="an-card-foot">
+          {how ? <How>{how}</How> : null}
+          {go ? <Link href={go.href} className="an-card-go">{go.label} <span aria-hidden>→</span></Link> : null}
+        </div>
+      ) : null}
     </figure>
   );
 }
@@ -119,12 +128,13 @@ export function Fold({ id, title, note, children, bare = false }: {
   /** the body brings its own rails: render it outside the row's rail */
   bare?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  // an opened row stays open when the reader comes back to the page
+  const [open, setOpen] = usePersisted<boolean>(`an:fold:${id}`, false);
   useEffect(() => {
     if (window.location.hash === `#${id}`) setOpen(true);
-  }, [id]);
+  }, [id, setOpen]);
   const row = (
-    <button type="button" className="an-fold-row" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+    <button type="button" className="an-fold-row" aria-expanded={open} onClick={() => setOpen(!open)}>
       <span className="an-fold-t">{title}</span>
       {note ? <span className="an-fold-n">{note}</span> : null}
       <svg className="an-fold-c" width="14" height="14" viewBox="0 0 14 14" aria-hidden>

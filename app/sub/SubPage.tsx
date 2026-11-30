@@ -21,12 +21,29 @@ import { Colophon } from '../components/Terminal';
 import DossierChart, { type ChartPoint, type ChartUnit } from '../components/entity/DossierChart';
 import { useRayData, type SubMarketRead } from '../hooks/useRayData';
 import { useSavedLots } from '../hooks/useSavedLots';
-import { ARTIST_LABEL, MARKETS } from '../constants';
+import { ARTIST_LABEL, ARTIST_MARKET, MAKER_MARKETS, MARKETS, type Market } from '../constants';
 import { subCatLabel } from '../lib/subcat-labels';
-import { formatPrice, formatDate, getUpcomingCounts } from '../utils';
+import { drillSlugFor } from '../lib/submarkets';
+import { makerHref } from '../lib/entity/retired';
+import { playerHrefOf } from '../lib/entity/aliases';
+import { setTrail } from '../lib/lot-trail';
+import { MARKET_PATH } from '../lib/market';
+import FollowButton from '../components/FollowButton';
+import MarketIcon from '../components/MarketIcon';
+import { usePersisted, useReturnScroll } from '../components/analytics/return-state';
+import { closeDayOf, craftTitle, formatPrice, formatDate, getUpcomingCounts, httpsImg, isOnBlock, localToday, sizedImg } from '../utils';
 import { signedPct, dirOf } from '../components/SubMarketDirectory';
 import { SectionHead, How } from '../components/entity/modules';
 import '../northstar-pages.css';
+import './sub-index.css';
+
+/** live lots a page shows before "Show more", and how many each tap adds */
+const LIVE_FIRST = 6;
+const LIVE_STEP = 24;
+/** names and neighbours shown before "Show all" */
+const CHIPS_FIRST = 8;
+/** the one gap grammar (preview/terminal/TonightsWall gapMultiple): comps sell at X× this ask */
+const gapWords = (pct: number): string => `${pct > 400 ? '5×+' : `${(pct / 100 + 1).toFixed(1)}×`} under comps`;
 
 type DrillRow = SubMarketRead & { parent: string };
 
@@ -108,7 +125,7 @@ function leadOf(row: DrillRow): { k: string; v: string; tone: '' | ' is-good' | 
   if (row.readType === 'demand' && row.demandNow != null) {
     const v = row.demandNow;
     return {
-      k: 'Demand against the estimate', v: signedPct(v), tone: tone(v), s: 'realized vs estimate, past year',
+      k: 'Demand vs estimate', v: signedPct(v), tone: tone(v), s: 'realized, past year',
       how: 'Demand is the measured median realized price over the house estimate, trailing year — an observed fact, not a forecast.',
     };
   }
@@ -136,6 +153,51 @@ export default function SubPage({ slug }: { slug: string }) {
   // hooks must precede any early return — compute the chart null-safely here
   const chart = useMemo(() => (row ? pickChart(row) : null), [row]);
 
+  // ON THE BLOCK: this sub-market's live lots, in hammer order (the soonest first)
+  const live = useMemo(() => {
+    if (!row) return [];
+    const today = localToday(), now = Date.now();
+    return allLots
+      .filter(l => isOnBlock(l, today, now) && drillSlugFor(l)?.slug === slug)
+      .sort((a, b) => closeDayOf(a).localeCompare(closeDayOf(b)) || (b.estimateHigh || 0) - (a.estimateHigh || 0) || a.id.localeCompare(b.id));
+  }, [allLots, row, slug]);
+  const liveIds = useMemo(() => live.map(l => l.id), [live]);
+
+  // WHO TRADES HERE: the makers (art, design, watches) and the players whose
+  // lots are on the block in this sub-market, the busiest first
+  const names = useMemo(() => {
+    const by = new Map<string, { key: string; name: string; href: string; n: number }>();
+    const add = (key: string, name: string, href: string, n: number) => {
+      const hit = by.get(key);
+      if (hit) hit.n += n; else by.set(key, { key, name, href, n });
+    };
+    for (const l of live) {
+      if (l.playerSlug && l.playerName) add(`pl:${l.playerSlug}`, l.playerName, playerHrefOf(l.playerSlug), 1);
+      else if (ARTIST_LABEL[l.artist] && MAKER_MARKETS.has(ARTIST_MARKET[l.artist])) add(`mk:${l.artist}`, ARTIST_LABEL[l.artist], makerHref(l.artist), 1);
+    }
+    // a watch family always has its maker, live lots or not
+    if (row && ARTIST_LABEL[row.parent] && MAKER_MARKETS.has(ARTIST_MARKET[row.parent]) && !by.has(`mk:${row.parent}`)) {
+      add(`mk:${row.parent}`, ARTIST_LABEL[row.parent], makerHref(row.parent), 0);
+    }
+    return Array.from(by.values()).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  }, [live, row]);
+
+  // ACROSS: the same maker's / kind's other sub-markets, else the market's, the deepest first
+  const sibs = useMemo(() => {
+    if (!row) return { rows: [] as DrillRow[], same: false, total: 0 };
+    const all = (market?.drills?.[row.vertical] || []) as DrillRow[];
+    const same = all.filter(r => r.parent === row.parent && r.slug !== slug);
+    const pool = same.length >= 2 ? same : all.filter(r => r.slug !== slug);
+    return { rows: pool.slice().sort((a, b) => b.lots - a.lots), same: same.length >= 2, total: all.length };
+  }, [market, row, slug]);
+
+  // what the reader opened comes back with Back: how far the live list was
+  // run out, the opened name and neighbour lists, and the scroll position
+  const [liveCap, setLiveCap] = usePersisted<number>('sub:live', LIVE_FIRST);
+  const [namesOpen, setNamesOpen] = usePersisted<boolean>('sub:names', false);
+  const [sibsOpen, setSibsOpen] = usePersisted<boolean>('sub:sibs', false);
+  useReturnScroll(!!row);
+
   const nav = <ArtistNav activeSlug="analytics" savedCount={savedIds.length} upcomingCounts={upcomingCounts} lastCrawl={lastCrawl ? formatDate(lastCrawl) : undefined} />;
 
   if (!row) {
@@ -150,12 +212,10 @@ export default function SubPage({ slug }: { slug: string }) {
             <p>Loading the sub-market book&hellip;</p>
           ) : (
             <>
-              <span className="ns-kicker">Sub-market dossier</span>
               <h1>Not a tracked sub-market</h1>
-              <p>lectr keeps a dossier only where a split clears its evidence gate.</p>
+              <p>lectr keeps a page only where a split clears its evidence gate.</p>
               <div className="nsp-links">
-                <Link href="/sub" className="lx-pill">Every sub-market</Link>
-                <Link href="/analytics" className="lx-pill">The research desk</Link>
+                <Link href="/sub" className="lx-pill lx-pill--ink">Every sub-market</Link>
               </div>
             </>
           )}
@@ -176,9 +236,29 @@ export default function SubPage({ slug }: { slug: string }) {
   const parentIsMaker = !!ARTIST_LABEL[row.parent];
   const parentLabel = rawParent.toLowerCase() === row.vertical.toLowerCase() || rawParent.toLowerCase() === verticalLabel.toLowerCase() || rawParent === row.parent ? '' : rawParent;
   const lead = leadOf(row);
+  // the crumb already names the maker: "Chronograph · Patek Philippe" heads its page as "Chronograph"
+  const tailCut = parentLabel && label.toLowerCase().endsWith(` · ${parentLabel}`.toLowerCase()) ? label.slice(0, label.length - parentLabel.length - 3).trim() : '';
+  const title = tailCut || label;
   const typicalInRow = row.typicalUsd != null && row.readType !== 'descriptive';
   const hasCoverage = row.estCoverage != null && row.estCoverage > 0;
   const cells = 2 + (typicalInRow ? 1 : 0) + (row.sellThroughPct != null ? 1 : 0);
+  const vertical = row.vertical as Market;
+  const marketFeed = `${MARKET_PATH[vertical] || '/'}?tab=all#on-the-block`;
+  const shownLive = live.slice(0, Math.max(LIVE_FIRST, liveCap));
+  const liveLeft = live.length - shownLive.length;
+  const nameNoun = names.every(n => n.key.startsWith('pl:')) ? (names.length === 1 ? 'player' : 'players')
+    : names.every(n => n.key.startsWith('mk:')) ? (names.length === 1 ? 'maker' : 'makers') : (names.length === 1 ? 'name' : 'names');
+  const shownNames = namesOpen || names.length <= CHIPS_FIRST + 1 ? names : names.slice(0, CHIPS_FIRST);
+  const shownSibs = sibsOpen || sibs.rows.length <= CHIPS_FIRST + 1 ? sibs.rows : sibs.rows.slice(0, CHIPS_FIRST);
+  const sibName = (r: DrillRow): string => {
+    const tail = parentLabel ? ` · ${parentLabel}`.toLowerCase() : '';
+    return tail && sibs.same && r.label.toLowerCase().endsWith(tail) ? r.label.slice(0, r.label.length - tail.length).trim() : r.label;
+  };
+  const sibRead = (r: DrillRow): { v: string; dir: string | undefined } | null =>
+    r.readType === 'index' && r.index ? { v: signedPct(r.index.changePct), dir: dirOf(r.index.changePct) }
+      : r.readType === 'demand' && r.demandNow != null ? { v: signedPct(r.demandNow), dir: dirOf(r.demandNow) }
+        : r.typicalUsd != null ? { v: formatPrice(r.typicalUsd), dir: undefined } : null;
+  const makerSlug = parentIsMaker && MAKER_MARKETS.has(ARTIST_MARKET[row.parent]) ? row.parent : null;
 
   return (
     <div className="terminal-shell">
@@ -189,14 +269,40 @@ export default function SubPage({ slug }: { slug: string }) {
         <p className="dz-crumb">
           <Link href="/sub">Sub-markets</Link>
           <span>·</span>
-          <Link href={`/analytics/${row.vertical}`}>{verticalLabel}</Link>
+          <Link href={`/sub?m=${row.vertical}`}>{verticalLabel}</Link>
           {parentLabel && parentLabel !== label ? (
-            <><span>·</span>{parentIsMaker ? <Link href={`/makers/${row.parent}`}>{parentLabel}</Link> : <span>{parentLabel}</span>}</>
+            <><span>·</span>{parentIsMaker ? <Link href={makerHref(row.parent)}>{parentLabel}</Link> : <span>{parentLabel}</span>}</>
           ) : null}
         </p>
         <div className="dz-title-row">
-          <h1 className="nsp-h1">{label}</h1>
+          <h1 className="nsp-h1">{title}</h1>
+          {makerSlug ? <FollowButton slug={makerSlug} name={parentLabel || ARTIST_LABEL[makerSlug]} short /> : null}
         </div>
+
+        {/* where to go from here, on the first screen: the live lots and the names,
+            or — nothing live — one honest sentence and the most useful way on */}
+        {live.length > 0 ? (
+          <nav className="sbp-jump" aria-label="On this page">
+            <a href="#on-the-block" className="lx-pill lx-pill--ink">
+              <b>{live.length.toLocaleString('en-US')}</b> live {live.length === 1 ? 'lot' : 'lots'}
+            </a>
+            {names.length > 0 ? (
+              names.length === 1
+                ? <Link href={names[0].href} className="lx-pill">{names[0].name}</Link>
+                : <a href="#names" className="lx-pill"><b>{names.length.toLocaleString('en-US')}</b> {nameNoun}</a>
+            ) : null}
+          </nav>
+        ) : (
+          <div className="sbp-none">
+            <p>Nothing in {title} is on the block right now.</p>
+            <div className="sbp-jump">
+              {makerSlug
+                ? <Link href={`${makerHref(makerSlug)}#upcoming`} className="lx-pill lx-pill--ink">See {parentLabel || ARTIST_LABEL[makerSlug]}</Link>
+                : <Link href={marketFeed} className="lx-pill lx-pill--ink">Live {verticalLabel} lots</Link>}
+              {sibs.rows.length > 0 ? <a href="#across" className="lx-pill">{sibs.same && parentLabel ? `More ${parentLabel}` : `More in ${verticalLabel}`}</a> : null}
+            </div>
+          </div>
+        )}
 
         {/* the header figures — the dossier's stat card: the strongest honest read leads */}
         <div className="dz-stats" style={{ '--n': cells } as React.CSSProperties}>
@@ -236,6 +342,74 @@ export default function SubPage({ slug }: { slug: string }) {
           </How>
         </div>
 
+        {live.length > 0 && (
+          <section id="on-the-block" className="dz-sec dz-live" aria-label={`${label} lots on the block now`}>
+            <SectionHead title="On the block" count={live.length} ctx="the soonest to close first" />
+            <div className="sbp-lots">
+              {shownLive.map(l => {
+                const sig = l.signal && l.signal.label === 'Below Market' && typeof l.signal.pct === 'number' ? gapWords(l.signal.pct) : null;
+                const src = httpsImg(l.imageUrl);
+                const bid = l.currentBid && l.currentBid > 0 ? l.currentBid : null;
+                const fig = bid ?? l.estimateLow ?? null;
+                return (
+                  <Link key={l.id} href={`/lot?id=${encodeURIComponent(l.id)}`} className="sbp-lot" onClick={() => setTrail(liveIds, label)}>
+                    <span className="sbp-lot-img" aria-hidden>
+                      <span className="sbp-lot-mark"><MarketIcon market={vertical} size={18} /></span>
+                      {src ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={sizedImg(src, 200)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                          ref={el => { if (el?.complete && el.naturalWidth > 0) el.dataset.on = '1'; }}
+                          onLoad={e => { if (e.currentTarget.naturalWidth > 0) e.currentTarget.dataset.on = '1'; }}
+                          onError={e => { e.currentTarget.style.display = 'none'; }} />
+                      ) : null}
+                    </span>
+                    <span className="sbp-lot-main">
+                      <span className="sbp-lot-t">{craftTitle(l.title, l.auctionHouse)}</span>
+                      <span className="sbp-lot-m">
+                        {sig ? <span className="lx-signal is-good">{sig}</span> : null}
+                        <span>{l.auctionHouse} · closes {formatDate(closeDayOf(l), { month: 'short', day: 'numeric' })}</span>
+                      </span>
+                    </span>
+                    <span className="sbp-lot-fig">
+                      {fig != null ? <><b>{formatPrice(fig)}</b><span>{bid ? 'bid' : 'est.'}</span></> : <span>No estimate</span>}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="dz-after">
+              {liveLeft > 0 ? (
+                <button type="button" className="lx-pill lx-pill--sm" aria-expanded={false} onClick={() => setLiveCap(Math.max(LIVE_FIRST, liveCap) + LIVE_STEP)}>
+                  {liveLeft <= LIVE_STEP ? `Show all ${live.length.toLocaleString('en-US')} live lots` : `Show ${LIVE_STEP} more of ${live.length.toLocaleString('en-US')}`}
+                </button>
+              ) : live.length > LIVE_FIRST ? (
+                <button type="button" className="lx-pill lx-pill--sm" aria-expanded onClick={() => setLiveCap(LIVE_FIRST)}>Show fewer</button>
+              ) : null}
+              <Link href={marketFeed} className="lx-pill lx-pill--sm">Every live {verticalLabel} lot</Link>
+            </div>
+          </section>
+        )}
+
+        {names.length > 1 && (
+          <section id="names" className="dz-sec" aria-label={`The ${nameNoun} in ${label}`}>
+            <SectionHead title={`The ${nameNoun} here`} count={names.length} ctx="by lots on the block now" />
+            <div className="sbp-chips">
+              {shownNames.map(n => (
+                <Link key={n.key} href={n.href} className="sbp-chip">
+                  <span>{n.name}</span>{n.n > 0 ? <i>{n.n.toLocaleString('en-US')}</i> : null}
+                </Link>
+              ))}
+            </div>
+            {names.length > CHIPS_FIRST + 1 ? (
+              <div className="dz-after">
+                <button type="button" className="lx-pill lx-pill--sm" aria-expanded={namesOpen} onClick={() => setNamesOpen(!namesOpen)}>
+                  {namesOpen ? 'Show fewer' : `Show all ${names.length.toLocaleString('en-US')} ${nameNoun}`}
+                </button>
+              </div>
+            ) : null}
+          </section>
+        )}
+
         {chart && (
           <section className="dz-sec" aria-label={`${label} series`}>
             <SectionHead title={chart.head} ctx={chart.title} />
@@ -268,10 +442,34 @@ export default function SubPage({ slug }: { slug: string }) {
           </section>
         )}
 
+        {sibs.rows.length > 0 && (
+          <section id="across" className="dz-sec" aria-label="Neighbouring sub-markets">
+            <SectionHead title={sibs.same && parentLabel ? `More ${parentLabel}` : `More in ${verticalLabel}`} count={sibs.rows.length} ctx="by lots tracked" />
+            <div className="sbp-chips">
+              {shownSibs.map(r => {
+                const read = sibRead(r);
+                return (
+                  <Link key={r.slug} href={`/sub/${r.slug.replace(':', '/')}`} className="sbp-chip">
+                    <span>{sibName(r)}</span>{read ? <i data-dir={read.dir}>{read.v}</i> : null}
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="dz-after">
+              {sibs.rows.length > CHIPS_FIRST + 1 ? (
+                <button type="button" className="lx-pill lx-pill--sm" aria-expanded={sibsOpen} onClick={() => setSibsOpen(!sibsOpen)}>
+                  {sibsOpen ? 'Show fewer' : `Show all ${sibs.rows.length}`}
+                </button>
+              ) : null}
+              <Link href={`/sub?m=${row.vertical}`} className="lx-pill lx-pill--sm">All {sibs.total} {verticalLabel} sub-markets</Link>
+            </div>
+          </section>
+        )}
+
         <div className="nsp-links">
           <Link href="/sub" className="lx-pill">Every sub-market</Link>
-          <Link href={`/analytics/${row.vertical}`} className="lx-pill">{verticalLabel} on the desk</Link>
-          <Link href="/makers" className="lx-pill">The taxonomy on Makers</Link>
+          <Link href={`/analytics/${row.vertical}`} className="lx-pill">{verticalLabel} in numbers</Link>
+          {makerSlug ? <Link href={makerHref(makerSlug)} className="lx-pill">{parentLabel || ARTIST_LABEL[makerSlug]}</Link> : <Link href="/makers" className="lx-pill">Makers</Link>}
         </div>
       </div>
       <Colophon lotCount={totalLots || allLots.length} record={null} />

@@ -12,7 +12,8 @@
  * measured demand); a typical price and a lot count are ink; a read a row
  * does not have is a blank cell, never a dash dressed as a value.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
+import { usePersisted } from './return-state';
 import Link from 'next/link';
 import type { MarketData, SubMarketRead } from '../../hooks/useRayData';
 import { signedPct, dirOf } from '../../lib/signed';
@@ -87,8 +88,9 @@ export default function SubMarketDrills({ marketData, scope, parentFilter, title
   /** a chart of the same rows, set above the table */
   figure?: React.ReactNode;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [sort, setSort] = useState<{ key: SortKey; asc: boolean }>({ key: 'best', asc: false });
+  // the opened list and the chosen order come back with Back
+  const [expanded, setExpanded] = usePersisted<boolean>(`an:subs:open:${parentFilter ?? ''}`, false);
+  const [sort, setSort] = usePersisted<{ key: SortKey; asc: boolean }>(`an:subs:sort:${parentFilter ?? ''}`, { key: 'best', asc: false });
   const drills = marketData?.drills;
   const ranked = useMemo<DrillRow[]>(() => {
     if (!drills) return [];
@@ -151,7 +153,7 @@ export default function SubMarketDrills({ marketData, scope, parentFilter, title
         <h2 className="an-card-h">{title ?? 'Sub-markets'}</h2>
       </div>
       <p className="an-card-says">
-        {method ?? <>{rows.length} tracked in {scope === 'all' ? 'every market' : marketName(scope)}, {totalLots.toLocaleString()} lots. Tap a name for its page.</>}
+        {method ?? <>{rows.length} tracked in {scope === 'all' ? 'every market' : marketName(scope)}, {totalLots.toLocaleString()} lots. Tap a row for its live lots and names.</>}
       </p>
       {/* the phone's sort control (a stacked row has no column heads to tap) */}
       <div className="an-l-sorts" role="group" aria-label="Sort sub-markets">
@@ -232,7 +234,7 @@ export default function SubMarketDrills({ marketData, scope, parentFilter, title
       </table>
       {rows.length > cap && (
         <div className="an-more">
-          <button type="button" className="lx-pill lx-pill--sm" aria-expanded={expanded} onClick={() => setExpanded(e => !e)}>
+          <button type="button" className="lx-pill lx-pill--sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
             {expanded ? `Show the top ${cap}` : `Show all ${rows.length} sub-markets`}
           </button>
         </div>

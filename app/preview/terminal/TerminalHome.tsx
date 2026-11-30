@@ -20,9 +20,10 @@
 import React, { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { MARKETS, ROSTER, marketArtists, type Market } from '../../constants';
-import { briefOf, CallsRow, RecordLine, DeskLinks, type BriefLot } from './Briefing';
+import { briefOf, CallsRow, RecordLine, DeskLinks, useSeenCalls, type BriefLot, type CallsPath } from './Briefing';
 import { MarketTiles } from './MarketTape';
-import { useMarket } from '../../lib/market';
+import { useMarket, MARKET_PATH } from '../../lib/market';
+import { setTrail } from '../../lib/lot-trail';
 import { useRayDataFirst, useHouseBaselines, useSoldArchive, retryArchiveLoad, triggerFullLoad, retryFullLoad } from '../../hooks/useRayData';
 import { usePathname } from 'next/navigation';
 import { fsKeyOf } from '../../lib/first-screen';
@@ -38,9 +39,9 @@ import type { AuctionLot } from '../../types';
 import PastResults from '../../components/PastResults';
 import RayEntrance, { RayLoading } from '../../components/RayEntrance';
 import SettlementSlip from '../../components/SettlementSlip';
-import MarketSwitch from '../../components/MarketSwitch';
+import MarketSwitch, { readHomeMarket } from '../../components/MarketSwitch';
 import { FeedFilters, FEED_DEFAULTS, FEED_PARAM_KEYS, feedFromParams, feedToParams } from '../../components/FeedToolbar';
-import { useUrlState, useLastVisit, memoryOf, restoreParams, readFeedMemory, writeFeedMemory } from '../../lib/feed-filters';
+import { useUrlState, useLastVisit, memoryOf, restoreParams, readFeedMemory, writeFeedMemory, isNewLot, passesTriage, TRIAGE_DEFAULTS } from '../../lib/feed-filters';
 import { closeIsTimed } from '../../lib/house-tz';
 import { recordCoverage, RECORD_MIN_N } from '../../lib/record-lead';
 import { usePlayerDossiers } from '../../lib/use-player-dossiers';
@@ -162,6 +163,31 @@ function TerminalHome() {
   const { allLots, statsByArtist, demand, realized, bidComp, recentSold, backtest, market: marketData, lastCrawl, loading, error, fromCache } = ray;
   const { market, setMarket } = useMarket();
   const marketMeta = MARKETS.find(m => m.key === market)!;
+  // THE LAST MARKET, NEXT VISIT — opening lectr at '/' (a fresh arrival: not
+  // a Back, not a move inside this tab's session, nothing asked for in the
+  // URL) lands on the market the reader last chose in the switch. The address
+  // is replaced, not pushed, so Back never bounces; choosing Total in the
+  // switch is remembered the same way, so '/' is always one tap away.
+  useEffect(() => {
+    // Deferred a tick, for two reasons: the router installs its history patch
+    // in an effect that runs after this (child) one, and a dev double-mount
+    // must not spend the once-per-session mark before the landing happens.
+    const t = window.setTimeout(() => {
+      try {
+        if (window.location.pathname.replace(/\/+$/, '') !== '' || window.location.search || window.location.hash) return;
+        if (window.sessionStorage.getItem('lectr:home-landed')) return;
+        window.sessionStorage.setItem('lectr:home-landed', '1');
+        const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+        if (nav && nav.type !== 'navigate' && nav.type !== 'reload') return;
+        const m = readHomeMarket();
+        if (!m || m === 'all' || !MARKET_PATH[m]) return;
+        // a fresh state object: handing Next its own history state back makes
+        // its patched replaceState treat the call as internal and skip the sync
+        window.history.replaceState({ __lectrScroll: window.scrollY }, '', MARKET_PATH[m]);
+      } catch { /* storage blocked: '/' is the total market, as ever */ }
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
   const mountedQ = useMounted();
   const isMobileQ = useMediaQuery('(max-width: 820px)', false);
   // a first-paint step is the page after mount, at its viewport class
@@ -362,6 +388,26 @@ function TerminalHome() {
   const belowSignal = useMemo(() => belowSignalOf(onBlockLots, marketLots), [onBlockLots, marketLots]);
   const belowIds = belowSignal.ids;
 
+  // WHAT CHANGED SINCE THE LAST VISIT — counted from the book already in
+  // hand, with the feed's own "new" rule (feed-filters isNewLot: first seen
+  // after the reader's previous visit, a house's onboarding flood excluded)
+  // and the reader's own calendar day for "closes today".
+  const sinceVisit = useMemo(() => {
+    if (partial) return { newLots: 0, newFlags: 0, closeToday: 0 };
+    const opts = { today: localToday(), prevVisitDay, baselines };
+    // "hammer today" = the live book's own Today window (the list the figure
+    // opens), and only while a sale of the day is still open: once every one
+    // has closed (results pending) the next sale is the news, not this count
+    const todayLens = { ...TRIAGE_DEFAULTS, win: 'today' as const };
+    let newLots = 0, newFlags = 0, inToday = 0, openToday = 0;
+    for (const l of onBlockLots) {
+      if (isNewLot(l, opts)) { newLots++; if (belowIds.has(l.id)) newFlags++; }
+      if (passesTriage(l, todayLens, opts)) { inToday++; if (!l.resultsPending) openToday++; }
+    }
+    const closeToday = openToday > 0 ? inToday : 0;
+    return { newLots, newFlags, closeToday };
+  }, [onBlockLots, belowIds, prevVisitDay, baselines, partial]);
+
   // TONIGHT'S WALL — the call lot + the next best flagged-with-image, then
   // photographed lots in hammer order as backfill. MORE than 5 candidates ship
   // so a dead image drops out and the next one hangs in its place.
@@ -528,10 +574,34 @@ function TerminalHome() {
     return () => window.clearTimeout(t);
   }, [loading, partial, upcoming.length]);
 
-  // The below-market lens: biggest gap first, at the feed.
-  const openBelowLens = () => {
-    setFeedFilters(f => { const next: FeedFilters = { ...f, belowOnly: true, sort: 'gap-desc' }; rememberFeed(next); return next; });
+  // A HEAD FIGURE'S LIST — the live book below, narrowed to exactly the lots
+  // the figure counted (today's closes, one house's next sale, what is new),
+  // every lot rather than the shortlist. A glance, not a preference: it is
+  // not written to the remembered view.
+  const openFeed = (patch: Partial<FeedFilters>) => {
+    setFeedFilters({ ...FEED_DEFAULTS, tab: 'all', ...patch });
     document.getElementById('on-the-block')?.scrollIntoView({ behavior: 'smooth' });
+  };
+  // the value desk, already scoped to this market: where every "under comps" count leads
+  const valueHref = activeKey === 'all' ? '/value' : `/value/${activeKey}`;
+  const homeHref = MARKET_PATH[activeKey] || '/';
+
+  // THE MORNING CHECK — the calls row as a path (Briefing): its trail, which
+  // calls were opened today, which the reader is watching
+  const { seen: seenCalls, markSeen } = useSeenCalls();
+  const callsLabel = activeKey === 'all' ? 'Today\u2019s calls' : `${marketMeta.label} calls`;
+  const callsPath = useMemo<CallsPath>(() => ({
+    ids: calls.map(c => c.id),
+    label: callsLabel,
+    href: homeHref,
+    seen: seenCalls,
+    markSeen,
+    isWatching: isSaved,
+  }), [calls, callsLabel, homeHref, seenCalls, markSeen, isSaved]);
+  // a closing-soon card opens the comps sheet; the lot page it leads to walks that strip
+  const openClosing = (lot: AuctionLot) => {
+    setTrail(closing.items.map(w => w.lot.id), closing.title, homeHref);
+    setTableLot(lot);
   };
 
   // (Oct 11) the hero's door to For you for a reader with no signals yet:
@@ -644,17 +714,18 @@ function TerminalHome() {
     return { count: mine.length, next: future[0] || null, bestMove };
   }, [savedIds, savedMeta, allLots]);
 
+  // one line, one door: what the reader is watching and when the next of
+  // them hammers (it was a three-line card between the head and the calls)
   const watchStripEl = watchStrip ? (
-    <Link href="/profile" className="ray-watchstrip" aria-label={`Your watchlist — ${watchStrip.count} saved`}>
-      <span className="ray-watchstrip-k">Your watchlist</span>
-      <span className="ray-watchstrip-line">
-        {watchStrip.count} saved
-        {watchStrip.next && <> · next hammer {daysWord(closeDayOf(watchStrip.next))}</>}
+    <Link href="/profile" className={styles.bfDesk} aria-label={`Your desk: watching ${watchStrip.count}`}>
+      <span className={styles.bfDeskK}>Watching {watchStrip.count}</span>
+      <span className={styles.bfDeskLine}>
+        {watchStrip.next ? <>next hammer {daysWord(closeDayOf(watchStrip.next))}</> : 'on your desk'}
         {watchStrip.bestMove && (
-          <> · best move <b className="up">+{Math.round(watchStrip.bestMove.from)}% → +{Math.round(watchStrip.bestMove.to)}%</b></>
+          <> · <b>+{Math.round(watchStrip.bestMove.from)}% → +{Math.round(watchStrip.bestMove.to)}%</b></>
         )}
       </span>
-      <span className="ray-watchstrip-cta">Open saved <Flick size={12} /></span>
+      <span className={styles.bfDeskGo}>Your desk</span>
     </Link>
   ) : null;
   const marketName = activeKey === 'all' ? 'The total market' : marketMeta.label;
@@ -686,7 +757,16 @@ function TerminalHome() {
               onBlock={onBlockLots.length}
               belowMkt={belowMktCount}
               countsPending={partial}
-              onOpenBelow={openBelowLens}
+              belowHref={valueHref}
+              newFlags={sinceVisit.newFlags}
+              newLots={sinceVisit.newLots}
+              closeToday={sinceVisit.closeToday}
+              onOpenToday={() => openFeed({ win: 'today', sort: 'soonest' })}
+              onOpenNext={(c) => openFeed({ saleDay: c.when, house: c.house, sort: 'soonest' })}
+              onOpenNew={() => openFeed({ newOnly: true, sort: 'newest' })}
+              onOpenLive={() => openFeed({})}
+              path={callsPath}
+              onFeatureOpen={() => setTrail(closing.items.map(w => w.lot.id), closing.title, homeHref)}
               closingNext={partial ? undefined : closingNext}
               isMobile={phone}
               feature={feature?.item ?? null}
@@ -701,18 +781,22 @@ function TerminalHome() {
               items={calls}
               pending={partial}
               total={belowMktCount}
-              onOpenAll={openBelowLens}
-              title={!phone && calls.length > 1 ? 'More calls today' : 'Today\u2019s calls'}
+              allHref={valueHref}
+              path={callsPath}
+              title={!phone && calls.length > 1 ? 'More calls today' : callsLabel}
               noneLine={activeKey === 'all'
-                ? 'No lot on the block is flagged under its comps today. What closes next is below.'
-                : `Nothing in ${marketMeta.label} is flagged under its comps today. What closes next is below.`}
+                ? 'No lot on the block is flagged under its comps today.'
+                : `No ${marketMeta.label} lot is flagged under its comps today.`}
+              noneAction={activeKey === 'all'
+                ? { label: 'Browse the live book', href: '#on-the-block', onClick: () => openFeed({}) }
+                : { label: 'See the calls in every market', href: '/', onClick: () => { setMarket('all'); window.scrollTo({ top: 0 }); } }}
               skip={phone ? 0 : 1}
               cap={phone ? 7 : 3}
             />
 
             <TonightsWall
               items={!phone && feature && !calls[0] ? closing.items.filter(w => w.lot.id !== feature.item.id) : closing.items}
-              onOpen={setTableLot}
+              onOpen={openClosing}
               variant={phone ? 'mobile' : 'desktop'}
               title={closing.title}
               note={closing.note}
@@ -818,9 +902,9 @@ function TerminalHome() {
             <div className={styles.sec}>
               <DeskLinks rows={[
                 { href: '/value', name: 'The value desk', fig: belowMktCount > 0 ? belowMktCount.toLocaleString() : '0', what: belowMktCount === 1 ? 'flagged lot' : 'flagged lots' },
-                { href: '/analytics', name: 'The record', fig: backtest?.flagged?.n ? backtest.flagged.n.toLocaleString() : '—', what: 'calls replayed' },
+                { href: '/receipts', name: 'The record', fig: backtest?.flagged?.n ? backtest.flagged.n.toLocaleString() : '—', what: 'calls replayed' },
                 { href: '/makers', name: 'The makers ledger', fig: ROSTER.makers.toLocaleString(), what: `makers, ${ROSTER.categories} categories` },
-                { href: '/profile', name: 'Your desk', fig: savedIds.length.toLocaleString(), what: savedIds.length === 1 ? 'lot saved' : 'lots saved' },
+                { href: '/profile', name: 'Your desk', fig: savedIds.length.toLocaleString(), what: savedIds.length === 1 ? 'lot watched' : 'lots watched' },
               ]} />
             </div>
 

@@ -23,6 +23,8 @@ import { SUB_ANCHORS, TAB_ORDER, mountedSections, missingSection, unfilledSectio
 import { LedgerGate } from './desk/rooms/history';
 import Cockpit from './desk/cockpit';
 import { useDeskKeys } from './desk/keys';
+import { useDeskTrail } from './desk/trail';
+import TasteFlow, { openTasteFlow } from './desk/taste';
 
 /* ============================================================
    MY PROFILE — THE DESK v3 (Oct 11 2026). The page is a shell:
@@ -162,14 +164,20 @@ function DeskMasthead() {
           <p className="dh-statement">{tunedLine ?? 'The lots you watch, picks for what you collect and how your calls did — one page, every morning.'}</p>
           <div className="dh-actions">
             <button type="button" className="lx-pill lx-pill--ink" onClick={() => auth.signInWithGoogle()}>Sign in with Google</button>
-            <a href="#for-you" className="lx-pill" onClick={e => { e.preventDefault(); jump('for-you'); }}>Tell lectr what you collect</a>
+            {/* the three-step flow (desk/taste): it ends on a desk with picks on it */}
+            <button type="button" className="lx-pill" onClick={openTasteFlow}>Tell lectr what you collect</button>
           </div>
         </header>
       ) : !deskView ? (
         <header className="dh-hello">
           {top}
           <h1 className="dh-h1">{hello}</h1>
-          <p className="dh-statement">Bookmark a lot anywhere on lectr and it tracks here to the hammer.</p>
+          <p className="dh-statement">Watch a lot anywhere on lectr and it tracks here to the hammer.</p>
+          {/* an empty desk names the taps that fill it */}
+          <div className="dh-actions">
+            <Link href="/value" className="lx-pill lx-pill--ink">Find something on the value desk</Link>
+            <Link href="/makers" className="lx-pill">Follow a maker</Link>
+          </div>
         </header>
       ) : (
         <>
@@ -263,6 +271,7 @@ const GROUP_HINT: Partial<Record<DeskTab, string>> = {
   record: 'Your calls and every settled watch, judged',
   owned: 'What you own, marked to the market',
   names: 'Upcoming sales of the names you follow',
+  week: 'Every close of yours, day by day',
 };
 /** the signed-out sign-in line under the picks is the hello's primary pill now (and Account's row) */
 const HIDDEN: ReadonlySet<string> = new Set(['signin', 'becomes']);
@@ -336,7 +345,13 @@ function DeskBody() {
   const barItems: BarItem[] = [];
   const bands: React.ReactNode[] = [];
   let folds = 0, band = 0;
-  for (const g of GROUP_ORDER) {
+  // A PHONE'S BAR IS FOUR SEGMENTS (Nov 30, the flows): Today · Watching · For
+  // you · Rooms, full width, no sideways scroll. The week's own room rides in
+  // Rooms there (its 14-day ribbon stays on the first screen, in the cockpit;
+  // "Your week" and every #week-… link open the card in place).
+  const daily = narrow ? GROUP_ORDER.filter(g => g !== 'week') : GROUP_ORDER;
+  const visited = narrow ? (['week', ...ROOM_GROUPS] as readonly DeskTab[]) : ROOM_GROUPS;
+  for (const g of daily) {
     // Today with nothing to say mounts nothing: no band, no bar item
     if (g === 'today' && !i.todayShows) continue;
     const rooms = roomsOf(g);
@@ -351,7 +366,7 @@ function DeskBody() {
   }
   // THE ROOMS: the visited groups, then the More rooms — each a card that mounts its room on the tap
   const cards: React.ReactNode[] = [];
-  for (const g of ROOM_GROUPS) {
+  for (const g of visited) {
     const rooms = roomsOf(g);
     if (!rooms.length) continue;
     const item = groups.find(t => t.id === g);
@@ -379,6 +394,8 @@ function DeskBody() {
   const unfilledIds = new Set(unfilled.map(s => s.id));
   for (const s of unfilled) {
     if (FILLS_WITH[s.id] && unfilledIds.has(FILLS_WITH[s.id])) continue;
+    // its group already has a card in this grid (Record with your calls on it): one card a group, never two
+    if (visited.includes(s.tab) && roomsOf(s.tab).length > 0) continue;
     const Mark = s.mark;
     const tap = s.fill!.tap;
     cards.push(
@@ -422,6 +439,8 @@ function DeskBody() {
       {i.orphanIds.length > 0 && <LedgerGate onState={i.setLedgerState} />}
       {/* the page-level comps modal — DeskActions.openLot */}
       {i.modalLot && <ComparableModal lot={i.modalLot} allLots={i.allLots} onClose={i.closeModal} />}
+      {/* "Tell lectr what you collect" — opened from the hello and the picks room */}
+      <TasteFlow book={i.allLots} />
     </>
   );
 }
@@ -486,6 +505,8 @@ function Shell({ state }: { state: DeskState }) {
   const { auth, loading, fullLoaded, fullError, fromCache, savedIds, orphanIds, signedOutView, landReady, pageLoading, lastCrawl, upcomingCounts, badgeCount } = i;
   const savedLotsN = i.savedLots.length;
   useDeskKeys();
+  // every lot link on the desk records the list it sits in, for the lot page's Back / Previous / Next
+  useDeskTrail();
   // a return (desk/restore) lands where the reader left; the hash landing
   // stands down for it (a deep link / reload has no fresh snapshot and lands by hash)
   const [returning] = useState(() => typeof window !== 'undefined' && !!snapFor(window.location.pathname)?.y);

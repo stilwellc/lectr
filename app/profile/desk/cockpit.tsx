@@ -73,6 +73,20 @@ import { dayLabel, hammerStrip, picksLiveOf, streakOf, stripCaption } from './co
 import { closingNowOf, planWeek, localDayOf, type WeekRow } from '../week/week';
 import { gradeDesk, EDGE_HIT_PCT } from '../edge/edge';
 import type { AuctionLot } from '../../types';
+import Agenda from './agenda';
+import { say } from './undo';
+import { icsCalendar, eventOfRow, icsFileName } from '../week/ics';
+
+/** the selected day's closes as one .ics file (the week room's own download) */
+function downloadDay(rows: readonly WeekRow[], now: number, day: string): void {
+  if (typeof window === 'undefined' || !rows.length) return;
+  const text = icsCalendar(rows.map(r => eventOfRow(r, now, window.location.origin)), now, `lectr · ${day}`);
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = icsFileName(`day ${day}`); a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
 
 const KIND_WORD: Record<WeekRow['kind'], string> = { watch: 'your watch', pick: 'a pick', name: 'your name' };
 /** how many flagged lots the cold desk shows, and how many closes a ribbon day opens on */
@@ -330,7 +344,7 @@ export default function Cockpit() {
               on the block right now (the taps that start a desk are the hello's
               two pills and the Rooms grid's cards) */}
           {showcase.length > 0 && (
-            <div className="dh-showcase">
+            <div className="dh-showcase" data-trail="Flagged on the block" data-trail-href="/profile">
               <div className="dh-row-head">
                 <span className="dh-row-h">Flagged on the block now</span>
                 <Link href="/value" className="dh-row-more">All flagged lots <span aria-hidden>→</span></Link>
@@ -342,9 +356,13 @@ export default function Cockpit() {
           )}
         </>
       ) : (
-        <div className="dh-today" data-lead={leadIs ?? undefined} data-n={nCells}>
-          {/* 1 · NEEDS YOU — what waits on the reader, counted once */}
-          {showNeeds && (
+        <div className="dh-today" data-lead={live ? 'agenda' : leadIs ?? undefined} data-n={nCells}>
+          {/* 1 · THE AGENDA (a desk with watches): closing today, new for you,
+              results in — the Needs-you count and its facts on its head, the
+              next hammer as its first row (desk/agenda) */}
+          {live && <Agenda edge={edge} needs={needs} facts={needsFacts} />}
+          {/* a desk of picks keeps the two lead cells */}
+          {!live && showNeeds && (
             <Card className="dh-card dh-needs" href={needs > 0 ? needsHref : undefined}>
               <span className="dh-k">Needs you</span>
               {needs > 0
@@ -356,8 +374,8 @@ export default function Cockpit() {
             </Card>
           )}
 
-          {/* 2 · NEXT HAMMER — the soonest closing watch (else pick / your name) */}
-          {next && nextKind
+          {/* 2 · NEXT HAMMER — the soonest pick (else the soonest sale of one of your names) */}
+          {live ? null : next && nextKind
             ? <NextCard lot={next} kind={nextKind} days={nextDays}
                 scope={nextKind === 'watch' ? `your next watched hammer${scopeLine}` : `${nextKind === 'pick' ? 'nothing watched — your soonest pick' : 'nothing watched — the soonest sale of one of your names'}${scopeLine}`} />
             : (
@@ -418,7 +436,7 @@ export default function Cockpit() {
               );
             })}
           </div>
-          <div className="dh-daylist" role="tabpanel" aria-label={selLabel}>
+          <div className="dh-daylist" role="tabpanel" aria-label={selLabel} data-trail={`Your desk · ${selDay?.today ? 'today' : selLabel}`} data-trail-href="/profile">
             {selRows.length === 0
               ? <p className="dh-daynone">Nothing of yours closes {selDay?.today ? 'today' : selLabel}.</p>
               : selRows.map(r => {
@@ -435,9 +453,15 @@ export default function Cockpit() {
                   );
                 })}
             {selAll.length > 0 && (
-              <button type="button" className="dh-daymore" onClick={() => dayTarget(sel)}>
-                {selAll.length > selRows.length ? `+${selAll.length - selRows.length} more · ` : ''}Open {selLabel} in your week <span aria-hidden>→</span>
-              </button>
+              <div className="dh-dayfoot">
+                <button type="button" className="dh-daymore" onClick={() => dayTarget(sel)}>
+                  {selAll.length > selRows.length ? `+${selAll.length - selRows.length} more · ` : ''}Open {selLabel} in your week <span aria-hidden>→</span>
+                </button>
+                {/* the day's closes as calendar events (the week's own .ics, week/ics) */}
+                <button type="button" className="lx-pill lx-pill--sm dh-daycal" onClick={() => { downloadDay(selAll, desk.now, sel); say(`${selAll.length} ${selAll.length === 1 ? 'close' : 'closes'} saved as a calendar file`); }}>
+                  Add to calendar
+                </button>
+              </div>
             )}
           </div>
         </div>

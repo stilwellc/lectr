@@ -248,3 +248,41 @@
   .an-fold-body .lx-figure-head p, .an-fold-body .lx-sec-note { font-size: 13px; line-height: 1.45; }
   .an-more-stack { gap: var(--s-5); }
 }
+
+/* ── ONWARD (Nov 30, the flows): every figure, card and row leads somewhere ── */
+/* a key figure is a door: the whole cell is the link's target */
+.an-kpi { position: relative; }
+.an-kpi-a { color: inherit; text-decoration: none; }
+.an-kpi-a::before { content: ''; position: absolute; inset: 0; z-index: 1; }
+.an-kpi-a::after { content: '\203A'; position: absolute; top: 50%; right: 14px; transform: translateY(-50%); font-size: 16px; line-height: 1; color: var(--lx-ink-3); }
+.an-kpi:hover { background: var(--color-hover-item, rgba(28, 25, 23, 0.03)); }
+.an-kpi:has(.an-kpi-a:focus-visible) { outline: 2px solid var(--lx-ink); outline-offset: -2px; }
+/* a card's foot: its basis on the left, where it leads on the right */
+.an-card-foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 var(--s-4); margin-top: auto; padding-top: var(--s-3); }
+.an-card-foot .an-how { margin-top: 0; padding-top: 0; min-width: 0; }
+.an-card-foot .an-how[open] { flex: 1 1 100%; }
+.an-card-go { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-left: auto; font-size: var(--t-data); font-weight: 450; color: var(--lx-ink); text-decoration: none; white-space: nowrap; }
+.an-card-go:hover { text-decoration: underline; text-underline-offset: 3px; }
+.an-card-go:focus-visible, .an-key-a:focus-visible, .an-m-a:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; border-radius: 6px; }
+/* a line's name in a chart key opens that market / sub-market */
+.an-key .an-key-a { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: inherit; text-decoration: none; }
+.an-key .an-key-a em { text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--lx-line)); text-underline-offset: 3px; }
+.an-key .an-key-a:hover em { color: var(--lx-ink); text-decoration-color: currentColor; }
+.an-m-a { color: var(--lx-ink); text-underline-offset: 3px; white-space: nowrap; }
+/* a ledger row is its sub-market's door: the whole row is the target */
+.an-ledger tbody tr { position: relative; }
+.an-ledger .an-l-name a::after { content: ''; position: absolute; inset: 0; }
+.an-ledger tbody tr { cursor: pointer; }
+@media (max-width: 700px) {
+  /* every order in view: wrapped, never a row to swipe */
+  .an-l-sorts { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
+  .an-l-sorts .lx-chip { min-height: 40px; flex: 0 1 auto; }
+}
+@media (max-width: 640px) {
+  .an-kpi-a::after { right: 12px; }
+  .an-card:has(> .an-card-foot:last-child) { padding-bottom: var(--s-2); }
+  .an-card-foot { align-items: center; }
+  .an-card-go { min-height: 44px; }
+  .an-card-foot .an-how > summary { min-height: 44px; }
+  .an-key .an-key-a { min-height: 32px; }
+}

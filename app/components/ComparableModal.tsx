@@ -128,7 +128,7 @@ function LotValueBlock({ lot, allLots, market, backtest }: { lot: AuctionLot; al
         <div style={{ fontSize: 13.5, marginTop: 4, color: 'var(--color-text-muted)' }}>
           {face.maxBid && (
             // (Nov 30) one name for it, the lot page's: the walk-away
-            <span>Walk-away <b style={{ color: 'var(--color-fg)', fontWeight: 500 }}>{face.maxBid.text}</b> · lectr&rsquo;s max bid · {fmtFace(face.maxBid.allIn)} all-in</span>
+            <span>Walk-away <b style={{ color: 'var(--color-fg)', fontWeight: 500 }}>{face.maxBid.text}</b> · the most lectr would bid · {fmtFace(face.maxBid.allIn)} all-in</span>
           )}
           {face.maxBid && face.card && face.card.n > 0 && ' · '}
           {face.card && face.card.n > 0 && (
@@ -918,12 +918,14 @@ export default function ComparableModal({
           &times;
         </button>
 
-        {/* Save — a lot can be bookmarked without leaving the comps */}
+        {/* Watch — a lot can be watched without leaving the comps */}
         {onToggleSave && (
           <button
             className="ray-save-btn"
             onClick={() => onToggleSave(lot.id, lot)}
-            aria-label={saved ? 'Remove from saved' : 'Save lot'}
+            aria-label={saved ? 'Watching. Stop watching' : 'Watch this lot'}
+            title={saved ? 'Watching' : 'Watch'}
+            aria-pressed={saved}
             style={{
               position: 'sticky',
               top: 12,

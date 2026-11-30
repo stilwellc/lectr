@@ -10,6 +10,7 @@
 import React, { useState } from 'react';
 import { useFollows, makerFollow, type Follow } from '../lib/follows';
 import { track } from '../lib/analytics';
+import { toast } from './Toast';
 
 /** the one look: a quiet call pill, + → ✓ */
 function FollowPill({ on, busy, name, onClick, short }: { on: boolean; busy: boolean; name: string; onClick: () => void; short?: boolean }) {
@@ -45,7 +46,15 @@ function FollowsPill({ follow, name, short }: { follow: Follow; name: string; sh
   const { isFollowing, toggle } = useFollows();
   const [busy, setBusy] = useState(false);
   const on = isFollowing(follow);
-  return <FollowPill on={on} busy={busy} name={name} short={short} onClick={async () => { track(on ? 'unfollow' : 'follow'); setBusy(true); try { await toggle(follow); } finally { setBusy(false); } }} />;
+  return <FollowPill on={on} busy={busy} name={name} short={short} onClick={async () => {
+    track(on ? 'unfollow' : 'follow');
+    setBusy(true);
+    try {
+      await toggle(follow);
+      // the action answers at once, with its next step (components/Toast)
+      if (on) toast(`Stopped following ${name}`); else toast(`Following ${name}`, '/profile', 'See your desk');
+    } finally { setBusy(false); }
+  }} />;
 }
 
 /** (Oct 11) a maker / player follows on the device signed out too — the

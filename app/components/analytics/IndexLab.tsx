@@ -12,11 +12,13 @@
  * both. Green/red never paints a line (ink only); the legend's current
  * values are the only colored figures, and only for real deltas.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import HeroChart, { type HeroLine } from '../../preview/terminal/HeroChart';
 import { resolveHeroLayers, type HeroLayer } from '../../lib/heroLayers';
 import type { MarketData } from '../../hooks/useRayData';
-import { ChartCard, marketNameLc, usePhone } from './parts';
+import Link from 'next/link';
+import { ChartCard, marketName, marketNameLc, usePhone } from './parts';
+import { usePersisted } from './return-state';
 
 const WINDOWS = [
   { key: '1Y', quarters: 4 },
@@ -25,7 +27,7 @@ const WINDOWS = [
 ] as const;
 
 export default function IndexLab({ marketData, scope }: { marketData: MarketData | null; scope: string }) {
-  const [tf, setTf] = useState<'1Y' | '3Y' | 'MAX'>('3Y');
+  const [tf, setTf] = usePersisted<'1Y' | '3Y' | 'MAX'>('an:tf', '3Y');
   const phone = usePhone();
   // THE OBSERVATORY UPGRADE (Aug 29): the anchor is the HEDONIC index when
   // the market publishes one — the statistically-defensible read, and its
@@ -111,13 +113,25 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
       ? `${Math.round(last).toLocaleString()}/qtr`
       : `${last > 0 ? '+' : ''}${Math.abs(last) >= 100 ? Math.round(last) : last.toFixed(1)}%`;
   // green/red on a signed price move only; a volume count is ink
-  const key = (label: string, color: string, last: number, kind: HeroLayer['kind'] | 'anchor') => (
-    <span key={label}>
-      <i style={color ? { background: color } : undefined} aria-hidden />
-      <em>{label}</em>
-      <span className={`v${kind === 'volume' || Math.abs(last) < 0.05 ? '' : last > 0 ? ' is-good' : ' is-bad'}`}>{fmtLast(last, kind)}</span>
-    </span>
-  );
+  // a line in the key opens the thing it draws: a market's own desk on the
+  // all view, the sub-market's page inside a market
+  const hrefOf = (k: string): string | null => {
+    if (k === '_idx') return null;
+    if (scope === 'all') return marketData?.markets?.[k] ? `/analytics/${k}` : null;
+    const hit = (marketData?.drills?.[scope] || []).find(r => r.slug === k || r.slug.endsWith(`:${k}`));
+    return hit ? `/sub/${hit.slug.replace(':', '/')}` : null;
+  };
+  const key = (label: string, color: string, last: number, kind: HeroLayer['kind'] | 'anchor', k = '_idx') => {
+    const href = hrefOf(k);
+    const body = (
+      <>
+        <i style={color ? { background: color } : undefined} aria-hidden />
+        <em>{label}</em>
+        <span className={`v${kind === 'volume' || Math.abs(last) < 0.05 ? '' : last > 0 ? ' is-good' : ' is-bad'}`}>{fmtLast(last, kind)}</span>
+      </>
+    );
+    return href ? <Link key={label} href={href} className="an-key-a">{body}</Link> : <span key={label}>{body}</span>;
+  };
   const first = built.anchor.points[0];
   const lastPt = built.anchor.points[built.anchor.points.length - 1];
   const nSales = built.anchor.points.reduce((s2, p) => s2 + (p.n || 0), 0);
@@ -130,6 +144,7 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
     <ChartCard
       className="an-card--lead"
       title="Price index"
+      go={{ href: scope === 'all' ? '/sub' : `/sub?m=${scope}`, label: scope === 'all' ? 'Every sub-market' : `${marketName(scope)} sub-markets` }}
       says={<>Like-for-like prices in {scope === 'all' ? 'every market' : marketNameLc(scope)} since {first.period}{hasLayers ? <>; coloured lines are its sub-markets</> : null}.</>}
       value={fmtLast(built.anchorLast, 'anchor')}
       tone={flat ? null : built.anchorLast > 0 ? 'good' : 'bad'}
@@ -181,8 +196,8 @@ export default function IndexLab({ marketData, scope }: { marketData: MarketData
       </div>
       <div className={`an-key an-key--cols${[...built.main, ...built.sub].some(x => x.kind === 'volume') ? ' an-key--one' : ''}`}>
         {key(indexName, '', built.anchorLast, 'anchor')}
-        {built.main.map(x => key(x.line.label, x.line.color, x.last, x.kind))}
-        {built.sub.map(x => key(x.line.label, x.line.color, x.last, x.kind))}
+        {built.main.map(x => key(x.line.label, x.line.color, x.last, x.kind, x.line.key))}
+        {built.sub.map(x => key(x.line.label, x.line.color, x.last, x.kind, x.line.key))}
       </div>
     </ChartCard>
   );

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDialogFocus } from './useDialogFocus';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { ARTISTS, MARKETS } from '../constants';
 import { drillLabelOf } from '../lib/lot-labels';
@@ -21,6 +21,7 @@ import { entityIdOf } from '../lib/entity/live';
 import { pageHrefOf } from '../lib/entity/kinds';
 import { isOnBlock, localToday } from '../utils';
 import { recordSignal } from '../lib/recs-signals';
+import { setTrail } from '../lib/lot-trail';
 
 type Item = PaletteItem;
 
@@ -198,7 +199,7 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
       { label: 'Blog', hint: 'quarterly market notes + how we built the engine', path: '/blog', kind: 'section' as const },
       { label: 'How lectr works', hint: 'the engine, for engineers', path: '/about', kind: 'section' as const },
       // the identity entry sits last among the rooms — same order as the nav bar
-      { label: `My profile${savedCount > 0 ? ` · ${savedCount}` : ''}`, hint: 'For you · Watching · Signals', path: '/profile', kind: 'section' as const },
+      { label: `Desk${savedCount > 0 ? ` · ${savedCount}` : ''}`, hint: 'Watching · For you · My max', path: '/profile', kind: 'section' as const },
       {
         label: onBlockCount > 0 ? `On the block · ${onBlockCount}` : 'On the block',
         hint: 'the live feed',
@@ -329,7 +330,12 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
         setOpen(false);
       }
     }
-    const onOpenEvent = () => setOpen(true);
+    // opened by a tap (the phone's Search tab): render and focus the field
+    // inside the same gesture, or a phone will not raise its keyboard
+    const onOpenEvent = () => {
+      try { flushSync(() => setOpen(true)); } catch { setOpen(true); }
+      inputRef.current?.focus();
+    };
     // a link can open the palette, with a term or without: /#search, /#search=daytona
     const hash = window.location.hash;
     if (hash === '#search' || hash.startsWith('#search=')) {
@@ -337,6 +343,8 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
       let term = '';
       try { term = decodeURIComponent(hash.slice(8)); } catch { /* a malformed escape: open empty */ }
       seedQ.current = term;
+      // the hash did its job: a reload (or a shared link) does not reopen the palette
+      try { window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`); } catch { /* ignore */ }
     }
     window.addEventListener('keydown', onKey);
     window.addEventListener(OPEN_CK_EVENT, onOpenEvent);
@@ -360,7 +368,8 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
     }
   }, [open]);
 
-  useEffect(() => { setIdx(0); }, [q]);
+  // a typed term starts with NO row selected: Enter then means "show me the results"
+  useEffect(() => { setIdx(q.trim() ? -1 : 0); }, [q]);
 
   // the browse roster overflows the list viewport — keep the keyboard
   // highlight visible as the arrows walk it
@@ -393,12 +402,32 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
     if (fit > 120) list.style.maxHeight = `${Math.ceil(fit + 6)}px`;
   }, [open, shown, soldPending]);
 
-  function go(item: Item) {
+  // THE RESULTS STATE: every live lot matching the term, as the home list
+  // itself (All lots, filtered) — where Enter with no row selected lands
+  const live = sections.find(x => x.key === 'live') || null;
+  const liveCount = live ? (live.count ?? live.rows.length) : 0;
+  const resultsHref = q.trim() ? `/?${new URLSearchParams({ q: q.trim(), tab: 'all' }).toString()}#on-the-block` : null;
+  function remember() {
     // the typed term only (never the pick) — on-device (app/lib/recs-signals)
     if (q.trim().length >= 3) recordSignal('search', q);
     pushRecent(q);
+  }
+  function go(item: Item) {
+    remember();
+    // a lot opened from search: Previous / Next walk the matches, and "Back to
+    // Search" reopens the palette on the same term
+    if (item.kind === 'lot' && live) {
+      const ids = live.rows.map(r => { try { return new URLSearchParams(r.path.split('?')[1] || '').get('id') || ''; } catch { return ''; } });
+      setTrail(ids, 'Search', `${window.location.pathname}${window.location.search}#search=${encodeURIComponent(q.trim())}`);
+    }
     setOpen(false);
     router.push(item.path);
+  }
+  function goResults() {
+    if (!resultsHref) return;
+    remember();
+    setOpen(false);
+    router.push(resultsHref);
   }
 
   function renderRow(item: Item, i: number, className: string, keyPrefix = '') {
@@ -465,7 +494,7 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
-            enterKeyHint="go"
+            enterKeyHint="search"
             role="combobox"
             aria-expanded="true"
             aria-controls="ray-ck-listbox"
@@ -476,7 +505,13 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
               // PageDown / PageUp: the next / previous section's first row
               else if (e.key === 'PageDown' && starts.length) { e.preventDefault(); setIdx(i => starts.find(s => s > i) ?? i); }
               else if (e.key === 'PageUp' && starts.length) { e.preventDefault(); setIdx(i => [...starts].reverse().find(s => s < i) ?? 0); }
-              else if (e.key === 'Enter' && shown[idx]) { e.preventDefault(); go(shown[idx]); }
+              else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (shown[idx]) go(shown[idx]);
+                // nothing selected: the results list when live lots match, else the best match
+                else if (liveCount > 0) goResults();
+                else if (shown[0]) go(shown[0]);
+              }
             }}
           />
           {q && (
@@ -501,7 +536,15 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
         )}
         <div className="ray-ck-list" role="listbox" id="ray-ck-listbox" ref={listRef}>
           {shown.length === 0 ? (
-            <div className="ray-ck-empty">{soldPending ? 'Searching the sold archive…' : 'Nothing matches.'}</div>
+            soldPending ? <div className="ray-ck-empty">Searching the sold archive…</div> : (
+              <div className="ray-ck-empty ray-ck-none">
+                <p>Nothing matches &ldquo;{q.trim()}&rdquo;.</p>
+                <div>
+                  <button type="button" className="lx-pill lx-pill--sm" onClick={() => { setOpen(false); router.push('/makers'); }}>Browse makers</button>
+                  <button type="button" className="lx-pill lx-pill--sm" onClick={() => { setOpen(false); router.push('/value'); }}>See the value desk</button>
+                </div>
+              </div>
+            )
           ) : browsing ? (
             (() => {
               // browse: "Go to" (the rooms), "Busiest on the block" (the six
@@ -534,6 +577,13 @@ export default function CommandK({ upcomingCounts, savedCount = 0 }: { upcomingC
                     : ''}
                 </div>
                 {sec.rows.map((item, ri) => renderRow(item, starts[si] + ri, 'ray-ck-item'))}
+                {/* the whole answer: every matching live lot, as the list itself */}
+                {sec.key === 'live' && liveCount > sec.rows.length && (
+                  <button type="button" className="ray-ck-all" onClick={goResults}>
+                    See all {liveCount.toLocaleString()} on the block
+                    <svg width="7" height="12" viewBox="0 0 8 14" fill="none" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </button>
+                )}
               </div>
             ))
           )}

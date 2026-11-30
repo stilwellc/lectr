@@ -11,6 +11,7 @@ import type { AuctionLot } from '../../types';
 import { fmtFace, liveBidUsd } from '../../lib/lot-face';
 import { useDesk } from './provider';
 import { myMaxText } from './words';
+import { lotVerdict } from '../../lib/verdict';
 
 /** the reader's max on a lot (null = none set) */
 export function useMyMax(lotId: string): number | null {
@@ -63,14 +64,20 @@ export function MyMaxEditor({ lot, max, compact = false, onSave, onClear }: {
   };
   const over = overMax(lot, max);
   const words = myMaxText(lot, max);
+  // the engine's walk-away (its max bid at hammer, verdict.lotVerdict) is the suggestion: one tap fills the field
+  const walk = editing ? (lotVerdict(lot)?.maxBid ?? null) : null;
   if (editing) {
     return (
       <span className="ck-mymax-edit" onClick={e => e.stopPropagation()}>
         <label className="sr-only" htmlFor={`mymax-${lot.id}`}>Your max for this lot, in US dollars</label>
-        <input id={`mymax-${lot.id}`} ref={input} inputMode="decimal" placeholder="e.g. 18k" value={val} data-bad={bad || undefined}
+        <input id={`mymax-${lot.id}`} ref={input} inputMode="decimal" placeholder={walk ? `walk-away ${fmtFace(walk)}` : 'e.g. 18k'} value={val} data-bad={bad || undefined}
           onChange={e => { setVal(e.target.value); setBad(false); }}
           onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }} />
-        <button type="button" className="ck-mymax-btn" data-solid onClick={save}>Save</button>
+        {walk != null && walk > 0 && String(Math.round(walk)) !== val.trim() && (
+          <button type="button" className="ck-mymax-btn ck-mymax-walk" onClick={() => { setVal(String(Math.round(walk))); setBad(false); input.current?.focus(); }}
+            title="The engine's walk-away: the most it reads the lot as worth at hammer">Use walk-away {fmtFace(walk)}</button>
+        )}
+        <button type="button" className="ck-mymax-btn" data-solid onClick={save}>Set</button>
         {max != null && <button type="button" className="ck-mymax-btn" onClick={() => { onClear(); setEditing(false); }}>Clear</button>}
       </span>
     );

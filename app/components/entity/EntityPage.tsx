@@ -24,7 +24,7 @@
  * (pages/entities-<market>.json) or its detail (pages/entity-<bb>.json) —
  * both written by the one entityFigures pass the /makers ledger reads.
  */
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import ArtistNav from '../ArtistNav';
@@ -47,7 +47,8 @@ import { livePool } from '../../lib/maker-pool';
 import { entityIdOf } from '../../lib/entity/live';
 import { parseEntityId, subEntityLabel } from '../../lib/entity/key';
 import { followKeyOf } from '../../lib/entity/kinds';
-import { catFollow, entityFollow } from '../../lib/follows';
+import { catFollow, entityFollow, makerFollow, useFollows } from '../../lib/follows';
+import { setTrail } from '../../lib/lot-trail';
 import { lotSubjectOf } from '../../lib/maker-subjects';
 import { isFlagged } from '../../lib/flags';
 import { taxonOf, SPORTS, type CatKey } from '../../lib/taxonomy';
@@ -216,6 +217,31 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
     document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [setFilters, anchorId]);
 
+  // FOLLOWING, AS A STEP ON A PATH (Nov 30, the flows): the pill answers in
+  // place and with a toast (FollowButton); the page then says, under the name,
+  // what following does and where it lands
+  const followObj = useMemo(() => {
+    if (!ref || !name) return null;
+    const k = ref.kind === 'maker' || ref.kind === 'player' ? followKeyOf(id, { playerDossier: true }) : null;
+    if (k) return makerFollow(k, name);
+    return ref.kind === 'sub' && ref.cat ? catFollow(ref.cat as CatKey, ref.sub ?? null) : entityFollow(id, name);
+  }, [ref, id, name]);
+  const { isFollowing } = useFollows();
+  const following = followObj ? isFollowing(followObj) : false;
+
+  // THE COMPACT HEADER: once the name has scrolled away it stays in reach —
+  // the name, the live count and Follow, under the top bar
+  const titleRef = useRef<HTMLDivElement | null>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < 120), { rootMargin: '-72px 0px 0px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+    // (the title row mounts once the header's facts are in)
+  }, [name, booting, summaryPending, detailLoading]);
+
   const [every, setEvery] = useState(false);
   // the record's lot link: its alias, or none when no lot page answers (r8)
   // (W30) before the detail lands, a static page's header holds the build's
@@ -223,9 +249,12 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
   const recOf = (s: typeof summary, d: typeof detail) => (d || !sd ? recordOf(s?.record ?? null, d) : sd.rec);
   const recRow = useMemo(() => {
     const r = recOf(summary, detail);
-    return r?.id ? [{ id: r.id, img: r.img ?? null }] : [];
+    const rows = r?.id ? [{ id: r.id, img: r.img ?? null }] : [];
+    // with nothing live the hero shows what sold highest: those link to their lots too
+    if (!live.length && detail) for (const t of detail.top.slice(0, 6)) if (t.id && !rows.some(x => x.id === t.id)) rows.push({ id: t.id, img: t.img ?? null });
+    return rows;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summary, detail, sd]);
+  }, [summary, detail, sd, live.length]);
   const recLinkOf = useLotLinks(recRow);
 
   // the nav's per-maker live counts read the whole book: none while partial
@@ -241,11 +270,12 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
       <div className="terminal-shell">
         {nav}
         <div className="rail nsp-empty">
-          <span className="ns-kicker">{ref?.kind === 'player' ? 'Player' : 'Entity'}</span>
+          <span className="ns-kicker">{ref?.kind === 'player' ? 'Player' : 'Name'}</span>
           <h1>Nothing tracked here yet</h1>
           <p>lectr keeps a page where at least ten sales back it, or something is on the block.</p>
           <div className="nsp-links">
-            <Link href={ref ? `/makers/m/${market}` : '/makers'} className="lx-pill">Back to the roster</Link>
+            <button type="button" className="lx-pill lx-pill--ink" onClick={() => window.dispatchEvent(new Event('lectr:open-ck'))}>Search lots, makers, references</button>
+            <Link href={ref ? `/makers/m/${market}` : '/makers'} className="lx-pill">Browse the roster</Link>
           </div>
         </div>
         {colophon}
@@ -260,6 +290,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
   const follow = followKey ? null
     : ref.kind === 'sub' && ref.cat ? catFollow(ref.cat as CatKey, ref.sub ?? null)
     : name ? entityFollow(id, name) : null;
+  const followBtn = followKey && name ? <FollowButton slug={followKey} name={name} short /> : follow && name ? <FollowButton follow={follow} name={name} short /> : null;
   const sportKey = market === 'sports' ? (SPORTS.find(s => s.label === summary?.discipline)?.key ?? null) : null;
   const flags = live.reduce((n, l) => n + (isFlagged(l) ? 1 : 0), 0);
   const liveHouses = new Set(live.map(l => l.auctionHouse)).size;
@@ -284,6 +315,8 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
   if (rec && recImg) heroTiles.push({ key: `rec:${recImg}`, img: recImg, href: recId ? `/lot?id=${encodeURIComponent(recId)}` : null, cap: 'Record', fig: formatPrice(rec.p), title: recTitle || undefined });
   {
     const seen = new Set<string>(recImg ? [recImg] : []);
+    // a live photo opened from the strip: the lot page walks this name's live lots
+    const trailLive = () => setTrail(live.map(l => l.id), name || 'Live lots', `${window.location.pathname}${window.location.search}#${anchorId}`);
     const pick = (img: string | null | undefined, t: Omit<HeroTile, 'img'>) => {
       const u = httpsImg(img ?? null);
       if (!u || seen.has(u) || heroTiles.length >= 5) return;
@@ -300,13 +333,14 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
     for (const l of [...withImg.filter(isFlagged).slice(0, 2), ...turns]) {
       if (heroTiles.length >= 5) break;
       const good = isFlagged(l);
-      pick(l.imageUrl, { key: l.id, href: `/lot?id=${encodeURIComponent(l.id)}`, cap: good ? 'Below market' : `Live · ${formatDate(closeDayOf(l), { month: 'short', day: 'numeric' })}`, good, title: tidyTitle(l.title) });
+      pick(l.imageUrl, { key: l.id, href: `/lot?id=${encodeURIComponent(l.id)}`, onOpen: trailLive, cap: good ? 'Below market' : `Live · ${formatDate(closeDayOf(l), { month: 'short', day: 'numeric' })}`, good, title: tidyTitle(l.title) });
     }
     if (!live.length && detail) {
       for (const r of detail.top) {
         if (heroTiles.length >= 5) break;
         if (rec && Math.round(r.p) === Math.round(rec.p) && r.d === rec.d) continue;
-        pick(r.img, { key: `top:${r.id}`, href: null, cap: r.d ? r.d.slice(0, 4) : 'Sold', fig: formatPrice(r.p), title: tidyTitle(r.t) });
+        const soldId = r.id ? recLinkOf(r.id) : null;
+        pick(r.img, { key: `top:${r.id}`, href: soldId ? `/lot?id=${encodeURIComponent(soldId)}` : null, cap: r.d ? r.d.slice(0, 4) : 'Sold', fig: formatPrice(r.p), title: tidyTitle(r.t) });
       }
     }
   }
@@ -329,6 +363,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
         prevVisitDay={prevVisitDay}
         baselines={baselines}
         anchorId={anchorId}
+        trailLabel={name || undefined}
         persistKey={`/entity/${id}`}
         pageSize={LIVE_PAGE}
         phonePageSize={LIVE_PAGE_PHONE}
@@ -348,20 +383,39 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
   return (
     <div className="terminal-shell">
       {nav}
-      <div className="rail nsp-doss">
+      <div className="rail nsp-doss" data-stuck={stuck && !headerHeld ? '' : undefined}>
         <style dangerouslySetInnerHTML={{ __html: LOTPAGE_CSS + ENTITY_CSS }} />
+        {!headerHeld && name ? (
+          <div className="dz-stick" data-on={stuck || undefined}>
+            <div className="rail dz-stick-in">
+              <button type="button" className="dz-stick-name" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} title="Back to the top">{name}</button>
+              {live.length > 0 && !booting ? <a href={`#${anchorId}`} className="dz-stick-live">{nf(live.length)} live</a> : null}
+              {followBtn}
+            </div>
+          </div>
+        ) : null}
 
         {headerHeld ? <RayLoading /> : (
           <>
             {/* §1 THE HEADER */}
-            <p className="dz-crumb">
+            <nav className="dz-crumb" aria-label="Where this page sits">
+              <Link href="/makers">Makers</Link>
+              <span aria-hidden>›</span>
               <Link href={`/makers/m/${market}`}>{MARKET_LABEL[market] || market}</Link>
-              <span>{summary?.discipline ? `· ${summary.discipline} ` : ''}{`· ${kindNoun}`}</span>
-            </p>
-            <div className="dz-title-row">
+              <span aria-hidden>›</span>
+              <span aria-current="page">{name || kindNoun}</span>
+              <span className="dz-crumb-kind">{summary?.discipline ? `${summary.discipline} · ` : ''}{kindNoun}</span>
+            </nav>
+            <div className="dz-title-row" ref={titleRef}>
               <h1 className="nsp-h1">{name || ' '}</h1>
-              {followKey && name ? <FollowButton slug={followKey} name={name} short /> : follow && name ? <FollowButton follow={follow} name={name} short /> : null}
+              {followBtn}
             </div>
+            {following && name ? (
+              <p className="dz-following">
+                <span>Following · new {name} lots land on your desk</span>
+                <Link href="/profile">See your desk</Link>
+              </p>
+            ) : null}
             {summary?.sold ? (
               <p className="dz-sub" title={houses.length ? houses.map(h => `${h.h} ${nf(h.n)}`).join(' · ') : undefined}>
                 {nf(summary.sold)} sales tracked{houses.length ? ` · ${houses.length} ${houses.length === 1 ? 'house' : 'houses'}` : ''}
@@ -394,7 +448,7 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
                 <span className="lx-stat-s">
                   {booting ? ' ' : live.length ? (
                     flags
-                      ? <button type="button" className="nsp-stat-act" onClick={showFlagged} title="Show only the lots priced below their comparables">{flags} below market</button>
+                      ? <button type="button" className="nsp-stat-act dz-below" onClick={showFlagged} title="Show only the lots priced below their comparables">{flags} below market</button>
                       : <>{liveHouses} {liveHouses === 1 ? 'house' : 'houses'}</>
                   ) : 'nothing up for sale today'}
                 </span>
@@ -474,7 +528,22 @@ export default function EntityPage({ id, seed }: { id: string; seed?: EntitySeed
                 <FirstPaintIsland fsKey={fsKey} stepMin={FP_ENTITY_STEP_MIN} render={() => <EntityPage id={id} seed={seed} />} />
                 <RayLoading />
               </>
-            ) : liveBook}
+            ) : liveBook || (partial ? null : (
+              /* NOTHING LIVE is not a dead end: follow to hear, or read what sold */
+              <section id={anchorId} className="dz-sec dz-live dz-none" aria-label="On the block now">
+                <p className="dz-none-t">Nothing live</p>
+                <p className="dz-none-s">
+                  {following
+                    ? <>You follow {name}: the next lot lands on your desk.</>
+                    : followBtn ? <>Follow to hear when something lands.</> : <>No lot is up for sale today.</>}
+                </p>
+                <div className="dz-none-acts">
+                  {followBtn}
+                  {detail?.recent.length || detail?.top.length ? <a href="#results" className="lx-pill lx-pill--sm">Latest sales</a> : null}
+                  {following ? <Link href="/profile" className="lx-pill lx-pill--sm">See your desk</Link> : null}
+                </div>
+              </section>
+            ))}
           </>
         )}
 

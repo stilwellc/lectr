@@ -13,10 +13,11 @@
  * line's end is now the sentence in the head, and the plot has a labelled
  * y-axis in a gutter (the rules HeroChart draws, named).
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import HeroChart from '../../preview/terminal/HeroChart';
 import type { MarketData } from '../../hooks/useRayData';
-import { ChartCard, heroTicks, YTicks, marketNameLc, usePhone } from './parts';
+import { ChartCard, heroTicks, YTicks, marketName, marketNameLc, usePhone } from './parts';
+import { usePersisted } from './return-state';
 
 
 interface Tab {
@@ -33,7 +34,7 @@ interface Tab {
 }
 
 export default function MarketCockpit({ marketData, scope }: { marketData: MarketData | null; scope: string }) {
-  const [activeId, setActiveId] = useState('st');
+  const [activeId, setActiveId] = usePersisted<string>('an:liq', 'st');
   const phone = usePhone();
   const CHART_H = phone ? 200 : 240;
 
@@ -119,6 +120,7 @@ export default function MarketCockpit({ marketData, scope }: { marketData: Marke
   return (
     <ChartCard
       className="ray-mc"
+      go={scope === 'all' ? { href: '/?tab=all#on-the-block', label: 'Lots on the block now' } : { href: `/${scope}?tab=all#on-the-block`, label: `Live ${marketName(scope)} lots` }}
       title={tab.label}
       says={tab.says}
       value={tab.value}

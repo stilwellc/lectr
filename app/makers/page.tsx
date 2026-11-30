@@ -32,6 +32,7 @@ import { useLivePool, entityIdOf, nameBucketOf, catIdOf, type LiveEntry } from '
 import { useEntities, subBundle, prefetchSubs, loadEntities, loadEntitiesTail, type EntityBundle } from '../hooks/useEntities';
 import { parseEntityId } from '../lib/entity/key';
 import { makerHref } from '../lib/entity/retired';
+import { cameBack } from '../lib/use-back-scroll';
 import {
   useMakersView, viewSearch, DEFAULT_COLS, COMPARE_MAX, COL_KEYS, LOT_ORDERS,
   type SortKey, type LiveSort, type RowsBy, type LotOrder, type ViewBody, type MakersView,
@@ -68,6 +69,9 @@ const CAP_ALL = 5;
 const CAP_STEP = 40;
 const NO_CAPS: Partial<Record<Market, number>> = {};
 const SCROLL_KEY = 'mk-scroll:';
+/** (Nov 30, the flows) the groups a reader opened ("Show all") — kept per tab
+ *  and per roster path, so Back from a name lands on the same open lists */
+const CAPS_KEY = 'mk-caps:';
 
 const SORTS: { k: SortKey; label: string; note: string }[] = [
   { k: 'matters', label: 'Matters', note: 'What matters most: the summed priority of each row\'s three most important live lots — size, measured edge, bids, closing time' },
@@ -78,10 +82,15 @@ const SORTS: { k: SortKey; label: string; note: string }[] = [
   { k: 'sold12', label: 'Sold 12 mo', note: 'Sales tracked in the last 12 months' },
   { k: 'name', label: 'A–Z', note: 'Alphabetical' },
 ];
+/** the order, in the words the one Sort control prints */
+const SORT_SAY: Record<SortKey, string> = {
+  matters: 'What matters', live: 'Most live', flags: 'Most flagged', movers: 'Biggest movers',
+  median: 'Typical sale', sold12: 'Most sold', name: 'A to Z',
+};
 /** (r8) why Pop Culture and Science have no Movers (app/lib/entity/ledger NO_MOVERS) */
 const MOVERS_NOTE = 'Pop Culture and Science have no Movers: their pieces are one of a kind, so almost nothing sells twice to compare like for like, and a median of whatever sold moves with the mix, not with prices. Their rows keep the Matters order.';
 const LOT_ORDER_LABEL: Record<LotOrder, string> = {
-  priority: 'Matters', soonest: 'Closing', 'est-desc': 'Estimate', 'gap-desc': 'Gap', newest: 'Newest',
+  priority: 'What matters', soonest: 'Closing soonest', 'est-desc': 'Highest estimate', 'gap-desc': 'Biggest gap to comps', newest: 'Newest',
 };
 
 /** a live lot is one of these entities' (a row id: entity, remainder, category) */
@@ -192,6 +201,9 @@ function MakersLedger() {
   const entityFollows = useMemo(() => allFollows.filter(f => f.kind !== 'house'), [allFollows]);
   const followsOn = entityFollows.length > 0;
   const lotFollowed = useCallback((l: AuctionLot) => affinityOf(l, entityFollows) > 0, [entityFollows]);
+  // the Following chip's count on the names body: the names followed (a
+  // followed category is a lens on lots, not a name)
+  const followedNames = useMemo(() => entityFollows.filter(f => f.kind === 'maker' || f.kind === 'entity').length || entityFollows.length, [entityFollows]);
 
   const [capState, setCapState] = useState<{ k: string; caps: Partial<Record<Market, number>> }>({ k: '', caps: {} });
   const prevVisitDay = useLastVisit();
@@ -357,9 +369,26 @@ function MakersLedger() {
     if (tailToo) setTailAsk(true);
     setCapState(st => {
     const cur = st.k === cutKey ? st.caps : {};
-    return { k: cutKey, caps: { ...cur, [m]: (cur[m] ?? (activeKey === 'all' ? CAP_ALL : CAP_ONE)) + CAP_STEP } };
+    const next = { k: cutKey, caps: { ...cur, [m]: (cur[m] ?? (activeKey === 'all' ? CAP_ALL : CAP_ONE)) + CAP_STEP } };
+    try { sessionStorage.setItem(CAPS_KEY + window.location.pathname, JSON.stringify({ ...next, tail: tailAsk || tailToo })); } catch { /* ignore */ }
+    return next;
     });
   };
+  // Back to the roster: the lists the reader had opened are open again (the
+  // stored cut must be the cut on screen — a different search starts folded)
+  const capsRead = useRef(false);
+  useEffect(() => {
+    if (!hydrated || capsRead.current) return;
+    capsRead.current = true;
+    try {
+      const raw = sessionStorage.getItem(CAPS_KEY + window.location.pathname);
+      const got = raw ? JSON.parse(raw) as { k?: string; caps?: Partial<Record<Market, number>>; tail?: boolean } : null;
+      if (got && typeof got.k === 'string' && got.caps && typeof got.caps === 'object') {
+        setCapState({ k: got.k, caps: got.caps });
+        if (got.tail) setTailAsk(true);
+      }
+    } catch { /* ignore */ }
+  }, [hydrated]);
 
   const soldMaxBy = useMemo(() => {
     const m = new Map<Market, number>();
@@ -566,6 +595,30 @@ function MakersLedger() {
     window.addEventListener('keydown', stop, { once: true });
     return () => { stop(); window.removeEventListener('wheel', stop); window.removeEventListener('touchstart', stop); window.removeEventListener('keydown', stop); };
   }, [booting, open]);
+  // Back to the roster (no dossier open): the same scroll, held while the
+  // rows above settle, until the reader moves
+  const backDone = useRef(false);
+  useEffect(() => {
+    if (booting || !hydrated || backDone.current) return;
+    backDone.current = true;
+    if (open || !cameBack()) return;
+    let y: number | null = null;
+    try {
+      const v = sessionStorage.getItem(SCROLL_KEY + window.location.pathname + window.location.search);
+      if (v != null && Number.isFinite(Number(v))) y = Number(v);
+    } catch { /* ignore */ }
+    if (y == null || y < 40) return;
+    const top = y;
+    const go = () => { if (Math.abs(window.scrollY - top) > 24) window.scrollTo({ top, behavior: 'instant' as ScrollBehavior }); };
+    requestAnimationFrame(() => requestAnimationFrame(go));
+    const timers = [120, 350, 900, 1600, 2600].map(ms => window.setTimeout(go, ms));
+    const stop = () => timers.forEach(t => window.clearTimeout(t));
+    window.addEventListener('wheel', stop, { once: true, passive: true });
+    window.addEventListener('touchstart', stop, { once: true, passive: true });
+    window.addEventListener('keydown', stop, { once: true });
+    // (no cleanup on re-render: the timers are short and stop on the first input)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booting, hydrated]);
   useEffect(() => {
     const save = () => {
       try { sessionStorage.setItem(SCROLL_KEY + window.location.pathname + window.location.search, String(Math.round(window.scrollY))); } catch { /* ignore */ }
@@ -723,7 +776,7 @@ function MakersLedger() {
   const scopeLabel = useMemo(() => lk.map(id => rowById.get(id)?.label ?? picked.find(r => r.id === id)?.label ?? id.replace(/^[a-z~]+:/, '')).join(' · '), [lk, rowById, picked]);
 
   const set = setView;
-  const foldN = (sort !== 'matters' ? 1 : 0) + (fLive ? 1 : 0) + (fVerified ? 1 : 0) + (fFlagged ? 1 : 0) + (fFollowing ? 1 : 0)
+  const foldN = (sort !== 'matters' ? 1 : 0) + (fLive ? 1 : 0) + (fVerified ? 1 : 0) + (fFlagged ? 1 : 0)
     + (isTriageActive(triage) ? 1 : 0) + (sportPick ? 1 : 0) + (rowsBy === 'cat' && collection ? 1 : 0);
   const foldOpen = foldTouched ?? (hydrated && foldN > 0);
   const clearAll = () => set({ q: '', on: false, vi: false, fl: false, fw: false, triage: TRIAGE_DEFAULTS, spk: null, lk: [] });
@@ -746,13 +799,6 @@ function MakersLedger() {
         <button type="button" className="ray-toolbar-pill" data-active={triage.newOnly} aria-pressed={triage.newOnly}
           onClick={() => lens(v => ({ triage: { ...v.triage, newOnly: !v.triage.newOnly } }), !triage.newOnly)}>
           {prevVisitDay ? 'New since last visit' : 'New today'} <i>{lensCounts.fresh.toLocaleString('en-US')}</i>
-        </button>
-      )}
-      {(followsOn || fFollowing) && (
-        <button type="button" className="ray-toolbar-pill" data-active={fFollowing} aria-pressed={fFollowing}
-          title="Only the makers, players and categories you follow — with New since last visit, what's new for them"
-          onClick={() => set(v => ({ fw: !v.fw }))}>
-          Following <i>{followCount.toLocaleString('en-US')}</i>
         </button>
       )}
       <span className="ray-toolbar-divider" aria-hidden="true" />
@@ -779,7 +825,7 @@ function MakersLedger() {
         body={<>
           The Following lens shows only the names you follow, with what&rsquo;s new for them since your last visit.
           {' '}Follow a maker, player, Pokémon, film, set, team or category with the + on its row &mdash; no account needed.
-          {' '}<button type="button" className="mk-reset" onClick={() => set({ fw: false })}>See every name</button>
+          <span className="mk-empty-acts"><button type="button" className="lx-pill lx-pill--sm" onClick={() => set({ fw: false })}>See every name</button></span>
         </>}
       />
     </div>
@@ -847,6 +893,14 @@ function MakersLedger() {
                 </svg>
                 Filter{foldN > 0 ? <i>{foldN}</i> : null}
               </button>
+              {(followsOn || fFollowing) && (
+                <button type="button" className="mk-chip mk-follchip" data-on={fFollowing || undefined} aria-pressed={fFollowing}
+                  title="Only the names and categories you follow, and their live lots"
+                  onClick={() => set(v => ({ fw: !v.fw }))}>
+                  <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden><path d="M2.5 7.5l3 3 6-7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  Following <i>{(vw === 'lots' ? followCount : followedNames).toLocaleString('en-US')}</i>
+                </button>
+              )}
               {collection && vw === 'names' && (
                 <div className="ray-seg mk-seg mk-by" role="tablist" aria-label="Rows in the collection markets">
                   {([['name', 'By name'], ['cat', 'By category']] as [RowsBy, string][]).map(([k, label]) => (
@@ -908,13 +962,13 @@ function MakersLedger() {
                 <select className="ray-toolbar-pill ray-toolbar-select mk-sortsel" aria-label="Order the ledger" data-active={sort !== 'matters'}
                   value={sort} onChange={e => set({ sort: e.target.value as SortKey })} title={SORTS.find(s => s.k === sort)?.note}>
                   {SORTS.map(s => (s.k === 'movers' && NO_MOVERS.has(activeKey)
-                    ? <option key={s.k} value={s.k} disabled>Sort · Movers (none here)</option>
-                    : <option key={s.k} value={s.k}>Sort · {s.label}</option>))}
+                    ? <option key={s.k} value={s.k} disabled>Sort: Movers (none here)</option>
+                    : <option key={s.k} value={s.k}>Sort: {SORT_SAY[s.k]}</option>))}
                 </select>
               ) : (
                 <select className="ray-toolbar-pill ray-toolbar-select mk-sortsel" aria-label="Order the lots" data-active={lo !== 'priority'}
                   value={lo} onChange={e => set({ lo: e.target.value as LotOrder })}>
-                  {LOT_ORDERS.map(k => <option key={k} value={k}>Sort · {LOT_ORDER_LABEL[k]}</option>)}
+                  {LOT_ORDERS.map(k => <option key={k} value={k}>Sort: {LOT_ORDER_LABEL[k]}</option>)}
                 </select>
               )}
             </div>
@@ -989,6 +1043,7 @@ function MakersLedger() {
                   prevVisitDay={prevVisitDay}
                   baselines={baselines}
                   anchorId="mk-lots"
+                  trailLabel={lk.length ? scopeLabel : words.length ? `“${dQ.trim()}”` : activeKey === 'all' ? 'Makers · live lots' : `${MARKETS.find(m => m.key === activeKey)!.label} · live lots`}
                   persistKey={`/makers/lots/${activeKey}`}
                   slice={partial ? 'comps' : null}
                 />}
@@ -1029,7 +1084,7 @@ function MakersLedger() {
                       label="Nothing matches"
                       body={<>
                         No {activeKey === 'sports' ? 'player' : 'name'} matches the current filters in the {activeLabel} market.
-                        {' '}<button type="button" className="mk-reset" onClick={clearAll}>Clear the filters</button>
+                        <span className="mk-empty-acts"><button type="button" className="lx-pill lx-pill--sm" onClick={clearAll}>Clear the filters</button></span>
                       </>}
                     />
                   </div>

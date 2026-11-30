@@ -11,6 +11,8 @@
  * re-renders only the rows whose live pool or summary changed.
  */
 import React, { useState } from 'react';
+import Link from 'next/link';
+import { liveBookHref } from '../../lib/lot-browser';
 import { formatPrice, httpsImg, sizedImg } from '../../utils';
 import Flick from '../Flick';
 import type { ColKey, LiveSort, SortKey } from '../../lib/entity/view-state';
@@ -132,6 +134,10 @@ const EntityRow = React.memo(function EntityRow({
   if (isOpen && !opened) setOpened(true);
   // the plate: the row's flagship photo, else a photo of its first live lot
   const face = r.hero ?? r.liveLots.find(l => l.imageUrl)?.imageUrl ?? null;
+  // (Nov 30, the flows) the name is a real link to its page. On a phone the
+  // whole cell goes there (the page carries Follow, the live lots, the sales);
+  // on a desktop the row still opens its inline read and the name is the link.
+  const pageHref = r.page ? liveBookHref(r.page, search, { land: false }) : null;
   const cell = (k: ColKey): React.ReactNode => {
     switch (k) {
       case 'live': return (
@@ -181,8 +187,12 @@ const EntityRow = React.memo(function EntityRow({
       <div
         role="button" tabIndex={0} data-mk-row data-slug={r.id}
         className="mk-row" aria-expanded={isOpen}
-        onClick={() => onToggleOpen(r.id)}
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggleOpen(r.id); } }}
+        onClick={e => {
+          const a = pageHref && typeof matchMedia !== 'undefined' && matchMedia('(max-width: 939px)').matches
+            ? e.currentTarget.querySelector<HTMLAnchorElement>('a.mk-name') : null;
+          if (a) a.click(); else onToggleOpen(r.id);
+        }}
+        onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onToggleOpen(r.id); } }}
       >
         <span className="mk-mono" aria-hidden>
           <span className="mk-mono-letter">{r.label.charAt(0)}</span>
@@ -192,7 +202,15 @@ const EntityRow = React.memo(function EntityRow({
           )}
         </span>
         <span className="mk-id">
-          <span className="mk-name">{r.label}</span>
+          {pageHref
+            ? <Link href={pageHref} className="mk-name" onClick={e => e.stopPropagation()}>{r.label}</Link>
+            : <span className="mk-name">{r.label}</span>}
+          {isFollowed && (
+            <span className="mk-fmark" title="You follow this name: its new lots land on your desk">
+              <svg width="10" height="10" viewBox="0 0 14 14" fill="none" aria-hidden><path d="M2.5 7.5l3 3 6-7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              Following
+            </span>
+          )}
           <span className="mk-sub">
             {r.live > 0
               ? <>{r.live.toLocaleString()} live{r.flags > 0 ? <> · <b className="mk-sub-flag">{r.flags.toLocaleString()} flagged</b></> : null}</>

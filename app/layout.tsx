@@ -12,6 +12,7 @@ import RayDataPreloads from './components/RayDataPreloads';
 import JsonLd from './components/JsonLd';
 import { siteLd } from './lib/seo';
 import ServiceWorker from './components/ServiceWorker';
+import ToastHost from './components/Toast';
 
 // One voice. Inter carries everything — display numerals, labels, body —
 // with tabular figures for anything that counts money.
@@ -129,6 +130,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* registers public/sw.js (the last-seen-book cache + push) after
             load; prints the offline line when the book is a saved copy */}
         <ServiceWorker />
+        {/* the one toast: every action's confirmation and its next step (components/Toast) */}
+        <ToastHost />
       </body>
     </html>
   );

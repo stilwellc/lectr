@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { usePersisted } from './return-state';
+import { setTrail } from '../../lib/lot-trail';
 import Link from 'next/link';
 import { AuctionLot, TopSaleRow } from '../../types';
 import { formatDate, houseColors, craftTitle, overEstimatePct, toneOf, fmtSignedPct } from '../../utils';
@@ -18,11 +20,11 @@ interface Props {
 const COLLAPSED_ROWS = 5;
 
 export default function TopSales({ allLots, market, series }: Props) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = usePersisted<boolean>('an:top:all', false);
   // ≤768px the whole instrument folds behind a disclosure header (title +
   // headline stat + chevron) — state-gated visibility only, so the desktop
   // DOM stays fully eager and identical. Collapsed is the mobile default.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePersisted<boolean>('an:top:open', false);
   // Prefer the build-time top-sales (ranked over the FULL corpus): the loaded
   // `allLots` is a slim/sample slice, so its #1 "record" and ladder can be
   // wrong for any vertical whose true top lots weren't shipped (esp. cards).
@@ -106,7 +108,7 @@ export default function TopSales({ allLots, market, series }: Props) {
         className="ray-disc"
         aria-expanded={open}
         aria-controls="ray-topsales-body"
-        onClick={() => setOpen(o => !o)}
+        onClick={() => setOpen(!open)}
       >
         <span className="ray-disc-t">Top sales</span>
         <span className="ray-disc-stat">highest {fmtMoney3(topSales[0].priceUsd || 0)}</span>
@@ -215,6 +217,7 @@ export default function TopSales({ allLots, market, series }: Props) {
                         lot page's own CTA row */}
                     <Link
                       href={`/lot?id=${encodeURIComponent(lot.id)}`}
+                      onClick={() => setTrail(topSales.map(t => t.id), 'Top sales')}
                       className="ray-maker-link"
                       style={{
                         fontFamily: 'var(--font-sans), sans-serif',

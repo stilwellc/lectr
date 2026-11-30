@@ -469,3 +469,48 @@ button.mkx-live-more.mk-more { border-top: 1px solid var(--lx-line); }
   .mkc-bar > * { flex: none; }
   .mkc-btn { padding: 0 14px; color: var(--lx-ink); }
 }
+
+/* ════ THE FLOWS (Nov 30 2026) — the roster as a tool on the way to a name.
+   The name is a link to its page (a phone cell goes there whole); a followed
+   name carries a quiet mark; "Following" and the one Sort control sit in the
+   bar at every width; no control scrolls sideways. ════ */
+a.mk-name { text-decoration: none; }
+a.mk-name:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a.mk-name:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; border-radius: 4px; }
+.mk-fmark { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; line-height: 1; color: var(--lx-ink-3); white-space: nowrap; }
+.mk-fmark svg { color: var(--lx-good); }
+.mk-follchip { display: inline-flex; align-items: center; gap: 6px; }
+.mk-follchip i { font-style: normal; font-family: var(--font-mono), monospace; font-size: 11.5px; opacity: 0.75; }
+.mk-follchip[data-on] { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
+.mk-empty-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* one clear mark in the search: ours (the browser's own is dropped) */
+.mk-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.mk-lotsrow { grid-template-columns: auto minmax(0, 1fr) auto; background: var(--lx-raised); border-color: var(--lx-line); }
+.mk-lotsrow .mk-mono { width: 30px; height: 30px; flex: none; }
+
+@media (max-width: 939px) {
+  /* the whole cell is the way to the name's page: a quiet caret says so */
+  .mk-row:has(a.mk-name) .mk-mob { padding-right: 14px; position: relative; }
+  .mk-row:has(a.mk-name) .mk-mob::after { content: ''; position: absolute; right: 0; top: 50%; width: 6px; height: 6px; border-right: 1.5px solid var(--lx-ink-3); border-top: 1.5px solid var(--lx-ink-3); transform: translateY(-50%) rotate(45deg); opacity: 0.7; }
+  .mk-row:active { background: var(--color-hover-item); }
+  a.mk-name:hover { text-decoration: none; }
+}
+@media (max-width: 700px) {
+  /* the market keys: every key on screen, four across (never a swipe strip) */
+  .mk-switch { margin: 0 0 12px; padding: 0; overflow: visible; }
+  .mk-switch .ray-rail[data-variant=compact] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; min-width: 0; overflow: visible; }
+  .mk-switch .ray-rail[data-variant=compact] .ray-rail-cell { height: 40px; padding: 0 4px; justify-content: center; }
+  /* row 3 of the bar: Following (when the reader follows anyone), then Sort */
+  .mk-bar-wrap:not([data-fold]) .mk-sortsel { display: inline-flex; }
+  .mk-follchip { order: 3; height: 40px; padding: 0 14px; font-size: var(--t-data); color: var(--lx-ink); border-color: var(--color-border-mid, var(--lx-line)); background: var(--lx-raised); }
+  /* the body switch and Filter fill row 2; Sort always starts row 3 */
+  .mk-body { flex: 1 1 60%; }
+  .mk-sortsel { order: 4; flex: 1 1 40%; max-width: none; min-width: 0; min-height: 44px; padding-left: 16px; border: 1px solid var(--color-border-mid, var(--lx-line)); border-radius: 999px; background-color: var(--lx-raised); color: var(--lx-ink); font-size: var(--t-data); }
+  .mk-follchip { height: 44px; }
+  .mk-by { order: 5; flex: 1 1 100%; display: flex; }
+  .mk-by .ray-seg-btn { flex: 1 1 0; justify-content: center; }
+  .mk-display { order: 6; }
+  .mk-lotsrow { padding: 10px 12px; gap: 10px; }
+  .mk-lotsrow-t { white-space: normal; font-size: 13.5px; line-height: 1.35; }
+  .mk-empty-acts .lx-pill { min-height: 44px; flex: 1 1 auto; }
+}

@@ -94,6 +94,10 @@ export default function QuarterInsight({
   const slug = `${quarter.toLowerCase().replace(' ', '-')}-${market === 'watch' ? 'watches' : market}`;
   const allMovers = [...(movers || []), ...(coolers || [])];
   const SHOWN = 5;
+  // the makers this note discusses, in its own order: the movers it ranks, then the makers of its top lots
+  const noteMakers: { slug: string; label: string }[] = [];
+  for (const m of allMovers) if (m.slug && !noteMakers.some(x => x.slug === m.slug)) noteMakers.push({ slug: m.slug, label: m.label });
+  for (const t of topSales) if (t.maker && ARTIST_LABEL[t.maker] && !noteMakers.some(x => x.slug === t.maker)) noteMakers.push({ slug: t.maker, label: ARTIST_LABEL[t.maker] });
   return (
     <div className="terminal-shell" style={{ minHeight: '100vh', background: 'var(--color-bg)', color: 'var(--color-fg)', fontFamily: 'var(--font-sans), sans-serif' }}>
       <EditorialStyle />
@@ -184,7 +188,7 @@ export default function QuarterInsight({
               </p>
             </details>
 
-            <NoteNav slug={slug} />
+            <NoteNav slug={slug} makers={noteMakers} />
           </div>
         </article>
       </div>

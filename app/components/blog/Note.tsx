@@ -3,6 +3,8 @@ import Link from 'next/link';
 import Flick from '../Flick';
 import NoteSections from './NoteSections';
 import { POSTS } from '../../blog/posts';
+import NoteNext from './NoteNext';
+import type { Market } from '../../constants';
 
 /* The parts every note is built from (the classes live in Editorial.tsx, nt-*). */
 
@@ -107,15 +109,23 @@ export function Formula({ children, caption }: { children: ReactNode; caption?: 
   );
 }
 
-/** The end of a note: the newer and the older note on the shelf, then the shelf. */
-export function NoteNav({ slug }: { slug: string }) {
+/** the shelf's market chip → the live market it reads (a method note has none) */
+const NOTE_MARKET: Record<string, Market> = { Art: 'art', Watches: 'watches', Design: 'design', Sports: 'sports', Science: 'science', TCG: 'tcg' };
+
+/** The end of a note: what to do with it (the live lots and makers it
+ *  discusses, NoteNext), the next note to read, then the shelf. `makers` are
+ *  the makers the note names, in its own order. */
+export function NoteNav({ slug, makers = [] }: { slug: string; makers?: { slug: string; label: string }[] }) {
   const posts = [...POSTS].sort((a, b) => b.date.localeCompare(a.date));
   const i = posts.findIndex(p => p.slug === slug);
   const newer = i > 0 ? posts[i - 1] : null;
   const older = i >= 0 && i < posts.length - 1 ? posts[i + 1] : null;
   const href = (p: { slug: string; href?: string }) => p.href ?? `/blog/${p.slug}`;
+  const me = i >= 0 ? posts[i] : null;
+  const market = me ? NOTE_MARKET[me.market] ?? null : null;
   return (
     <>
+      <NoteNext title={me?.title ?? 'Notes from the desk'} market={market} marketLabel={me && market ? me.market : undefined} makers={makers} />
       {(newer || older) && (
         <nav className="nt-nav" aria-label="More notes">
           {newer && (
@@ -126,7 +136,7 @@ export function NoteNav({ slug }: { slug: string }) {
           )}
           {older && (
             <Link href={href(older)} className="nt-nav-a nt-nav-a--next" style={newer ? undefined : { gridColumn: '1 / -1' }}>
-              <span className="nt-nav-k">Older · {older.market}</span>
+              <span className="nt-nav-k">Next note · {older.market}</span>
               <span className="nt-nav-t">{older.title}</span>
             </Link>
           )}
