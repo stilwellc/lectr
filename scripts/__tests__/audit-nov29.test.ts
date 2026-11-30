@@ -110,8 +110,8 @@ import { watchVariantConflict } from '../../app/lib/comp-purity';
 import { lotShapeOf } from '../../app/lib/comps';
 test('W33 (promoted after its holdout comparison) tells unlike objects apart; W24 still replays as it was', () => {
   assert.equal(ENGINE_VERSION, ENGINE_FLAGS_CURRENT.version);
-  // (W34) the served engine is now 2026.11.30-w34, which carries W33 whole
-  assert.equal(ENGINE_VERSION, '2026.11.30-w34');
+  // (W35) the served engine is now 2026.11.30-w35, which carries W34 (and so W33) whole
+  assert.equal(ENGINE_VERSION, '2026.11.30-w35');
   assert.equal(ENGINE_FLAGS_W33.version, '2026.11.29-w33');
   for (const k of ['variants2', 'shapeQty2'] as const) assert.equal(ENGINE_FLAGS_CURRENT[k], true, k);
   assert.notEqual(ENGINE_FLAGS_CANDIDATE.version, ENGINE_FLAGS_CURRENT.version);

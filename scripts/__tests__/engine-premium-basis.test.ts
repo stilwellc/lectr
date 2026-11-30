@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   lotHammerFromAllIn, inferHammerUsd, maxHammerFor, lotAllInFactor, houseAllInFactor,
-  houseHammerFromAllInAt, allInFromHammer, tieredScheduleAt,
+  houseHammerFromAllInAt, allInFromHammer, tieredScheduleAt, setPremiumRules,
 } from '../../app/lib/premiums';
 import { buyerFields, compAllInUsd, resolveComps } from '../../app/lib/value';
 import { buildIdf, buildVectors } from '../../app/lib/similarity';
@@ -23,12 +23,24 @@ test('lotHammerFromAllIn: REA era rates by sale date; undated lots keep the hous
   assert.equal(lotHammerFromAllIn({ auctionHouse: 'REA' }, 11_750), 11_750 / houseAllInFactor('REA'));
 });
 
-test('lotHammerFromAllIn: a house with no dated schedule converts exactly as the undated factor did', () => {
+test('lotHammerFromAllIn: a house with no dated schedule converts through the undated schedule — flat ÷ factor, tiered by the band walk (W35)', () => {
   for (const h of ['Goldin', 'Bonhams', 'Phillips', 'RR Auction']) {
-    for (const x of [800, 25_000, 2_400_000]) {
+    // under the first threshold (and at every amount for a flat house) it is all-in ÷ the factor, as it always was
+    for (const x of [800, 25_000, ...(h === 'Goldin' || h === 'RR Auction' ? [2_400_000] : [])]) {
       assert.equal(lotHammerFromAllIn({ auctionHouse: h, saleDate: '2026-03-01' }, x, x / 1.25), x / houseAllInFactor(h, x / 1.25), `${h} ${x}`);
     }
   }
+  // the tiered houses over $1M: the first $1M of hammer at the first rate, the rest of the all-in ÷ the second
+  const near = (x: number, y: number, m: string) => assert.ok(Math.abs(x - y) < 1e-6, `${m}: ${x} vs ${y}`);
+  near(lotHammerFromAllIn({ auctionHouse: 'Phillips', saleDate: '2026-03-01' }, 2_400_000, 2_400_000 / 1.25), 1_000_000 + (2_400_000 - 1_270_000) / 1.21, 'Phillips 2.4M');
+  near(lotHammerFromAllIn({ auctionHouse: 'Bonhams', saleDate: '2026-03-01' }, 2_400_000, 2_400_000 / 1.25), 1_000_000 + (2_400_000 - 1_280_000) / 1.20, 'Bonhams 2.4M');
+  near(lotHammerFromAllIn({ auctionHouse: 'Phillips', saleDate: '2026-03-01' }, 2_420_000), 1_000_000 + 1_150_000 / 1.21, 'Phillips 2.42M');
+  // THE REPLAY BASELINE (premiumMarginal off): all-in ÷ the factor of the band — Phillips 2.42M → 2M, as pinned before W35
+  setPremiumRules({ marginal: false });
+  try {
+    for (const h of ['Bonhams', 'Phillips']) assert.equal(lotHammerFromAllIn({ auctionHouse: h, saleDate: '2026-03-01' }, 2_400_000, 2_400_000 / 1.25), 2_400_000 / houseAllInFactor(h, 2_400_000 / 1.25), h);
+    near(lotHammerFromAllIn({ auctionHouse: 'Phillips', saleDate: '2026-03-01' }, 2_420_000), 2_000_000, 'Phillips 2.42M, whole-hammer');
+  } finally { setPremiumRules(null); }
 });
 
 test('lotHammerFromAllIn: the stamped premium wins; tiered houses invert the band walk exactly', () => {

@@ -863,6 +863,14 @@ $100–150 n 1,019 at 47.2% · $150–200 n 9 · **$200–250 n 5,298 at 57.0%**
 (removed at $250: 6,326 flags at 55.4%, better than what it keeps). `FLAG_MIN_EST.usd` stays 200, the top of the
 stable region. A floor of $100 removes nothing.
 
+**Promoted (Nov 30 2026, W35).** The engine-candidate workflow (run 46445597020, main, the full published corpus):
+whole candidate → `PROMOTE`. `+flagMinEst` alone on W34: flags 1,609 → 1,529, precision 54.3 → 55.1%, edge 26.8 pt,
+the 80 flags removed beat their top 38.8%; by market culture 52.6 → 54.5%, design 61.6 → 61.5%, science 44.2 → 44.6%.
+The whole-population step on the same corpus: removed at $200 n 1,111 at 46.3% ± 1.5; at $150 n 1,100 at 46.3%; at
+$250 n 7,323 at 53.9% — $200 is the edge of the stable region on the full corpus too.
+`ENGINE_FLAGS_W35 = { ...ENGINE_FLAGS_W34, version: '2026.11.30-w35', flagMinEst: true, premiumMarginal: true }` is
+`ENGINE_FLAGS_CURRENT`; the candidate carries no open rule (`2026.11.30-w35+cand`). W34 replays as it was.
+
 **What the harness should not be trusted for.** Any rule whose removed set is under a few hundred flags on the stride
 sample is read at ±5 pt or worse; weigh it on its own population the same way before deciding.
 
@@ -895,7 +903,7 @@ against the bid that caused it. The ranking still leads with RR because RR is 38
 its flags are the best-performing cell.
 
 
-## 27 · NOV 30 2026 — THE PREMIUM CLIFF: the undated tiered table as marginal bands (candidate `premiumMarginal`)
+## 27 · NOV 30 2026 W35 — THE PREMIUM CLIFF: the undated tiered table as marginal bands (`premiumMarginal`, `2026.11.30-w35`)
 
 **The fault.** premiums.ts holds two kinds of tiered schedule. The era-dated ones (Christie's, Sotheby's, per sale
 currency) are marginal: rate 1 on the hammer to the first threshold, rate 2 on the part above. The UNDATED table —
@@ -912,7 +920,7 @@ years the undated rates describe (2023: 18 of 19; 2024: 14 of 16; 2025: 7 of 11)
 
 **The rule.** `EngineFlags.premiumMarginal` → `premiums.setPremiumRules({ marginal })`: houseAllInFactor returns the
 blended factor of the marginal bands, lotHammerFromAllIn / houseHammerFromAllInAt invert by the band walk. Same rates,
-same thresholds. Off = byte-identical (the four pinned tests stand); on = monotonic, continuous at each threshold,
+same thresholds. Off = byte-identical to W34; on = monotonic, continuous at each threshold,
 exact round trip (night-premiums.test.ts). Nothing at or under $1M hammer moves under either setting.
 
 **What it touches** (Oct 22 corpus, 1,242,004 rows; `scripts/oneoff/qa/premium-marginal-impact.ts`):
@@ -923,10 +931,23 @@ exact round trip (night-premiums.test.ts). Nothing at or under $1M hammer moves 
 - holdout (validate-engine, local): `+premiumMarginal` alone — value error, band, flags 1,589, edge and precision
   all unchanged; 0 flags removed or added.
 
-**Not served.** It is in `ENGINE_FLAGS_CANDIDATE` and `CANDIDATE_FLAG_KEYS`. Promotion is two switches that a test
-holds together: the flag in `ENGINE_FLAGS_CURRENT` and `PREMIUM_MARGINAL_DEFAULT = true` in premiums.ts (UI modules
-read premiums without loading the engine), plus the four pinned whole-hammer assertions in premiums.test.ts /
-engine-premium-basis.test.ts moved to the marginal figures.
+**Promoted (Nov 30 2026, W35).** Workflow run 46445597020 (main, full corpus), `+premiumMarginal` alone on W34:
+neutral — medErr 25.7%, flags 1,609, 0 removed, 0 added. It is a correctness rule and ships as one:
+`ENGINE_FLAGS_W35.premiumMarginal = true` and `PREMIUM_MARGINAL_DEFAULT = true` (the UI modules read premiums without
+loading the engine; night-premiums.test.ts holds the two together). A flag set from before W35 still replays the
+whole-hammer table (`setEngineFlags` switches the premium rule with the set in force), and the tests that pinned the
+whole-hammer numbers now assert the marginal ones, with the old numbers kept as the flag-off baseline
+(premiums.test.ts "THE REPLAY BASELINE", engine-premium-basis.test.ts).
+
+**A book stamped before W35.** A stamp's hammer figures were made under the rule of its engine. lot-face prints
+"comps hammer ÷ ask" beside the stamped `flagRatio`, so it converts the comps median the way the stamp did
+(`premiums.stampHammerFromAllIn(value.engineVersion, …)`): on the Nov 30 book one flagged lot is over the line
+(`phillips-NY080226-123`, ratio 0.226 stamped; read through the new rule the printed numbers gave 0.216). The next
+build re-stamps it. Simulated re-stamp of the local book (`scripts/oneoff/qa/restamp-sim.ts`, stamp-level rules only):
+three Phillips lots move — NY080226-123 expected hammer 4,375,873 → 4,326,287, max bid 3,793,882 → 3,744,295,
+premium 21% → 22.4% blended; NY080226-27 expected hammer 1,047,911 → 998,403 (premium 21% → 27%: its all-in sits under
+the $1.27M line); NY080226-25 flag ratio 1.443 → 1.383 (its comps median is over $1M) — and 9 "$100+" flags go
+(`flag:small`). The pre-publish gate is green on that book.
 
 **Not done.** Phillips has no era-dated schedule: before 2023 and from 2026 its USD hammers do not come back round under
 either rule (2013–2022: 2 of 133; 2026: 1 of 4) — its rates changed and the undated row describes 2023–2025 only.

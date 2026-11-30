@@ -338,7 +338,7 @@ export interface EngineFlags {
    *  44.8% of the time on open-ended estimates, n 612, and 39.0% on ranges, n 200, against 52.2% for all flags; the
    *  same tier at 2–3× runs 60.2% / 56.3%). Else signal = null, abstain 'flag:thin-gap'. The value is unchanged. */
   lowConfGap?: boolean;
-  /** (measured beside W34, NOT served — the next candidate) THE SMALLEST ASKS: an estimate under FLAG_MIN_EST.usd
+  /** (W35, served Nov 30 2026) THE SMALLEST ASKS: an estimate under FLAG_MIN_EST.usd
    *  carries no 'below' read (abstain 'flag:small'). The served record put RR's "$100+" tier at 44.6% over 1,005
    *  flags since 2021 against 54% above it. Two holdout readings of the ~90 flags it removes disagreed (54.4% locally,
    *  38.9% on the workflow) because each was a different stride sample; on the whole holdout population the rule
@@ -362,7 +362,7 @@ export interface EngineFlags {
    *  value (floorAtBid, at publish and on the client's intraday bids): value.signal = null, abstain
    *  'flag:bid-passed', so the build stamp (engineFlagOf of this value), isFlagged and every surface agree. */
   bidPassed?: boolean;
-  /** (candidate, Nov 30 2026 — NOT served) THE PREMIUM CLIFF: the undated tiered buyer's-premium table (Phillips and
+  /** (W35, served Nov 30 2026) THE PREMIUM CLIFF: the undated tiered buyer's-premium table (Phillips and
    *  Bonhams always; Christie's / Sotheby's lots with no saleDate) is read as MARGINAL bands — premiums.ts
    *  setPremiumRules. Whole-hammer bands drop the all-in price $50k–$80k one dollar past $1M and do not invert.
    *  Touches only amounts over $1M hammer at those houses: every value, flag ratio and comp hammer under that is
@@ -533,18 +533,19 @@ export const ENGINE_FLAGS_W33: EngineFlags = { ...ENGINE_FLAGS_W24, version: '20
  *  added); bidPassed — a consistency rule the holdout cannot replay (no bids). PROMOTED. flagMinEst was measured
  *  beside them and left out on conflicting evidence. docs/ENGINE_LANES.md section 26. */
 export const ENGINE_FLAGS_W34: EngineFlags = { ...ENGINE_FLAGS_W33, version: '2026.11.30-w34', lowConfGap: true, watchRefConf: true, formClasses2: true, bidPassed: true };
-export const ENGINE_FLAGS_CURRENT: EngineFlags = ENGINE_FLAGS_W34;
+/** (Nov 30 2026, W35) THE SMALLEST ASKS AND THE PREMIUM CLIFF. Both weighed alone on W34 by the engine-candidate
+ *  workflow (run 46445597020, main, full corpus): flagMinEst — flags 1,609 -> 1,529, adjusted precision 54.3 -> 55.1%,
+ *  edge 26.8 pt, the 80 flags removed beat their top 38.8%; on the WHOLE holdout population the rule removes 1,111
+ *  flags that beat 46.3% ± 1.5 (a floor of $150 removes the same tier, $250 removes 7,323 at 53.9% — $200 is the
+ *  edge). premiumMarginal — neutral on the holdout (medErr 25.7%, flags 1,609, 0 removed, 0 added): a correctness
+ *  rule that moves only amounts over $1M hammer on the undated tiered table. Whole candidate: PROMOTE.
+ *  docs/ENGINE_LANES.md sections 26-27. premiums.PREMIUM_MARGINAL_DEFAULT moves with it. */
+export const ENGINE_FLAGS_W35: EngineFlags = { ...ENGINE_FLAGS_W34, version: '2026.11.30-w35', flagMinEst: true, premiumMarginal: true };
+export const ENGINE_FLAGS_CURRENT: EngineFlags = ENGINE_FLAGS_W35;
 /** The candidate under evaluation. Equal to CURRENT's flags when nothing is
- *  pending — a candidate run then reports a no-op comparison. */
+ *  pending — a candidate run then reports a no-op comparison. Nothing is pending. */
 export const ENGINE_FLAGS_CANDIDATE: EngineFlags = {
   ...ENGINE_FLAGS_CURRENT, version: `${ENGINE_FLAGS_CURRENT.version}+cand`,
-  // the smallest asks (FLAG_MIN_EST.usd). The two 90-flag readings (54.4%, 38.9%) were two stride samples of one
-  // population; on all of it the removed flags run 47.2% (n 1,028) against 55.0% kept — read the workflow's
-  // whole-population step, not the +flagMinEst sample line (docs/ENGINE_LANES.md section 26)
-  flagMinEst: true,
-  // the premium cliff: the undated tiered table as marginal bands (premiums.ts). A correctness rule — it moves only
-  // amounts over $1M hammer at Phillips / Bonhams / undated Christie's and Sotheby's (section 27)
-  premiumMarginal: true,
 };
 /** THE RULES UNDER MEASUREMENT, ONE AT A TIME. validate-engine prices the holdout once more per key (CURRENT + that
  *  flag alone) so each rule is weighed by itself, whether or not the candidate carries it. `pool`: the rule changes
@@ -1267,7 +1268,7 @@ export const PARTIAL_HABIT = { fr: 0.8, s: 0.3 };
  *  (all flags: 51.5%): 1.6 → 171 at 38.0%; 2 → 354 at 44.6%; 2.5 → 473 at 45.9%; 3 → 534 at 46.6%. At 2,
  *  open-ended estimates alone: 196 at 41.8%; ranges alone: 158 at 48.1% */
 export const LOW_CONF_GAP = { fr: 2, point: 1, band: 1 };
-/** (the next candidate) EngineFlags.flagMinEst: the estimate (mid, hammer USD) under which a lot carries no 'below'
+/** (W35) EngineFlags.flagMinEst: the estimate (mid, hammer USD) under which a lot carries no 'below'
  *  read. Estimates sit on a grid: any floor from $101 to $200 removes exactly RR's "$100+" tier (whole holdout
  *  population: 1,028 flags at 47.2%); $250 and up also removes the "$200+" tier, the best cell (5,298 at 57.0%).
  *  200 is the top of the stable region (docs/ENGINE_LANES.md section 26) */
