@@ -201,6 +201,12 @@ interface Props {
   /** the live book's nearest closes, per house (soonest first) — the pulse
       board's "closing next" ticker */
   closingNext?: ClosingHouse[];
+  /** (Nov 30) TODAY'S CALL, on the first screen. The product is the flagged lot; the first screen showed six market
+   *  indices and a count, and the first actual flagged lot sat four screens down. One row, in the board's own
+   *  grammar: what the lot is on the left, how far under its comps on the right, the whole row a link to it. */
+  call?: { href: string; who: string; what: string; gap: string } | null;
+  /** the record behind the calls, in one line under the lede (basis, n and scope included) */
+  recordLine?: string | null;
   /** (Oct 11) a reader lectr knows nothing about yet: the thesis line ends
       with a door to the feed's For you quick start */
   onPersonalize?: () => void;
@@ -260,6 +266,8 @@ export default function IndexHero({
   closingNext,
   countsPending = false,
   onPersonalize,
+  call,
+  recordLine,
 }: Props) {
   const reduce = useReducedMotion();
   const hero = useHeroSeries(activeKey, demand, realized);
@@ -323,6 +331,7 @@ export default function IndexHero({
           <img src="/brand/lectr-ink-nav.png" alt="lectr" className={styles.nsMastMark} />
           {' '}reads the live auction book each night and checks every ask against
           where its comparables actually sold — {fmtInt(totalLots)} lots on file.
+          {recordLine && <span className={styles.heroRecord}>{' '}{recordLine}</span>}
           {onPersonalize && (
             <>
               {' '}
@@ -352,6 +361,15 @@ export default function IndexHero({
       {/* every cell speaks the same grammar: words left, instrument right —
           slim rows, zero dead space */}
       <div className={styles.pulseGrid}>
+        {call && (
+          <a className={`${styles.pulseBlock} ${styles.pulseCall}`} href={call.href}>
+            <span className={styles.pulseCellText}>
+              <span className={styles.pulseLabel}>Today&rsquo;s call &middot; {call.who}</span>
+              <span className={styles.pulseSub}>{call.what}</span>
+            </span>
+            <span className={styles.pulseCallGap}>{call.gap}<em>under comps</em></span>
+          </a>
+        )}
         <div className={styles.pulseBlock} data-lead="true">
           <span className={styles.pulseCellText}>
             <span className={styles.pulseLabel}>On the block</span>

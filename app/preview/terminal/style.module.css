@@ -134,6 +134,18 @@
 }
 .pulseBlock:hover { background: var(--lw-03, rgba(255, 255, 255, 0.03)); }
 .pulseCellText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* today's call: a row of the board that is a link to the flagged lot. Green is good (the owner's rule): the gap is
+   how far under its comparables the lot is priced. */
+.pulseCall { text-decoration: none; color: inherit; cursor: pointer; padding: 12px; align-items: center; }
+.pulseCall .pulseLabel { color: var(--tt-primary, var(--color-fg)); overflow: hidden; text-overflow: ellipsis; }
+.pulseCall .pulseSub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pulseCallGap {
+  display: inline-flex; flex-direction: column; align-items: flex-end; flex: none; margin-left: 12px;
+  font-family: var(--font-mono), monospace; font-size: 22px; font-weight: 500; line-height: 1; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums; color: var(--color-up);
+}
+.pulseCallGap em { font-family: var(--font-inter), sans-serif; font-style: normal; font-size: 10.5px; font-weight: 400; letter-spacing: 0.02em; color: var(--tt-muted); margin-top: 5px; }
+.heroRecord { color: var(--tt-secondary, var(--color-text-secondary)); }
 /* the lead cell hosts the paddle — same quiet stock as its siblings; the
    OBJECT carries the warmth (one-accent discipline) */
 .pulseBlock[data-lead='true'] { padding: 12px; }
