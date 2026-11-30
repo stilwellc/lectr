@@ -39,7 +39,7 @@ import {
 
 // Per-house crawlers (fetch + parse + enrich) live in scripts/lib/houses/.
 import { ARTISTS, type ArtistConfig } from './lib/houses/artists';
-import { crawlBonhams } from './lib/houses/bonhams';
+import { crawlBonhams, bonhamsHealthReason } from './lib/houses/bonhams';
 import { crawlChristies, crawlChristiesAuctions } from './lib/houses/christies';
 import { enrichChristiesCloseTimes } from './lib/houses/christies-close';
 import { DELAY_MS, HEALTH, INCREMENTAL_MODE_REASON, UA, runPool, sleep, stampMoney } from './lib/houses/common';
@@ -454,6 +454,10 @@ async function main() {
       // the enrichment attempt record (lib/houses/enrich attempt policy) —
       // corpus-only; wiping it would re-fetch the same empty pages nightly
       ...((prev as { enrichTries?: unknown }).enrichTries ? { enrichTries: (prev as { enrichTries?: unknown }).enrichTries } : {}),
+      // the ids this lot was also carried under (resolve-sothebys folds an artist-page
+      // row into the sale crawler's row and records the retired id) — a re-crawled
+      // copy never has them, and losing them breaks every saved link to the old id
+      ...(!(lot as { idAliases?: unknown }).idAliases && (prev as { idAliases?: unknown }).idAliases ? { idAliases: (prev as { idAliases?: unknown }).idAliases } : {}),
     } : { ...lot, firstSeen: todayIso });
   }
 
@@ -1067,7 +1071,13 @@ async function main() {
       if (pagesFetched > 0 && fresh.length === 0) reasons.push(`${pagesFetched} lot-bearing page(s) fetched but 0 lots parsed (parse_errors=${HEALTH.parseErrors[CRAWL_HOUSE] || 0})`);
       if (pagesFetched === 0 && fresh.length === 0) reasons.push('no lot-bearing page fetched and 0 lots parsed — source down or walled');
       if (existingLots.length > 200 && segLots.length < existingLots.length * 0.7) reasons.push(`segment would collapse ${existingLots.length} → ${segLots.length}`);
-      reportLegHealth({ house: CRAWL_HOUSE, ok: reasons.length === 0, fetched: pagesFetched, parsed: fresh.length, settled, reason: reasons.join('; ') || null });
+      // A truncated Bonhams maker search is SAID (the ledger and status carry the
+      // reason; bonhams.ts prints its own ::error annotation) but does not turn the
+      // leg not-ok: a not-ok house stops refreshing lastOkAt and its live lots are
+      // hidden after the stale window — too heavy for a partly read search.
+      const notes: string[] = [];
+      if (CRAWL_HOUSE === 'bonhams') { const r = bonhamsHealthReason(); if (r) notes.push(r); }
+      reportLegHealth({ house: CRAWL_HOUSE, ok: reasons.length === 0, fetched: pagesFetched, parsed: fresh.length, settled, reason: reasons.concat(notes).join('; ') || null });
       // sub-houses crawled inside this leg (LAMA rides the wright job)
       for (const [house, sub] of [['LAMA', 'lama']] as const) {
         if (segmentOf(house) !== CRAWL_HOUSE) continue;
