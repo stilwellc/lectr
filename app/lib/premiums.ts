@@ -46,6 +46,33 @@ const TIERED: Record<string, [number, number][]> = {
   'Bonhams': [[1_000_000, 1.28], [Infinity, 1.20]], // measured p90 1.28 low bands
 };
 
+/** (candidate, Nov 30 2026 — EngineFlags.premiumMarginal) THE UNDATED TABLE READ AS MARGINAL BANDS. The table above
+ *  charges the WHOLE hammer at the rate of the band it lands in, so one dollar past $1M the all-in price DROPS
+ *  $50k–$80k ($1,000,000 × 1.27 = $1,270,000; $1,000,001 × 1.21 = $1,210,001) and the inverse reads the band off the
+ *  all-in figure, so a $900k hammer comes back as $937k–$960k. No house charges that way: the era-dated schedules
+ *  below (the houses' own published terms, cited per era) are all marginal — rate 1 on the hammer up to the first
+ *  threshold, rate 2 on the part above it — and the undated rows ARE those schedules (Sotheby's 27/21/15 to $1M /
+ *  $4.5M = its Feb 2023 era; Christie's 26/21/15 to $1M / $6M = its Apr 2023 era). Same published rates and
+ *  thresholds, read through allInFromHammer / hammerFromAllIn. Who reads the undated table: Phillips and Bonhams
+ *  always, Christie's / Sotheby's lots with no saleDate. Nothing changes under $1M hammer.
+ *  OFF by default (the served engine's numbers do not move until the rule is measured); value.setEngineFlags
+ *  switches it with the flag set in force. PROMOTION = the flag in ENGINE_FLAGS_CURRENT and PREMIUM_MARGINAL_DEFAULT
+ *  = true here (the UI modules that read premiums without loading the engine take the default; premiums.test.ts
+ *  holds the two together). */
+export const PREMIUM_MARGINAL_DEFAULT = false;
+let MARGINAL = PREMIUM_MARGINAL_DEFAULT;
+export function setPremiumRules(r: { marginal?: boolean } | null) { MARGINAL = r?.marginal ?? PREMIUM_MARGINAL_DEFAULT; }
+const UNDATED_MARGINAL: Record<string, { rates: number[]; ceilings: number[] }> = Object.fromEntries(
+  Object.entries(TIERED).map(([house, bands]) => [house, {
+    rates: bands.map(([, f]) => Math.round((f - 1) * 1e6) / 1e6),
+    ceilings: bands.map(([ceil]) => ceil).filter(c => c !== Infinity),
+  }]),
+);
+/** the undated table as a marginal schedule (the same shape tieredScheduleAt returns), or null for a flat house */
+export function undatedTieredSchedule(house: string | null | undefined): { rates: number[]; ceilings: number[] } | null {
+  return (house && UNDATED_MARGINAL[house]) || null;
+}
+
 /** the house has a schedule on file (flat, tiered or era-dated) — false means
  *  every factor for it is the 1.25 ASSUMPTION, and a printed "25% premium"
  *  must say so */
@@ -59,6 +86,8 @@ export function houseAllInFactor(house: string | null | undefined, hammerUsd?: n
   const tiers = TIERED[house];
   if (tiers) {
     const h = hammerUsd && hammerUsd > 0 ? hammerUsd : 0;
+    // (candidate, premiumMarginal) the BLENDED factor of the marginal bands at this hammer
+    if (MARGINAL) return h > 0 ? allInFromHammer(h, UNDATED_MARGINAL[house]) / h : tiers[0][1];
     for (const [ceil, f] of tiers) if (h <= ceil) return f;
     return tiers[tiers.length - 1][1];
   }
@@ -398,6 +427,9 @@ export function houseHammerFromAllInAt(house: string | null | undefined, allIn: 
   if (!(allIn > 0)) return 0;
   const tiered = tieredScheduleAt(house, saleDate, currency);
   if (tiered) return hammerFromAllIn(allIn, tiered);
+  // (candidate, premiumMarginal) the undated tiered table inverts by the same band walk — not ÷ the factor of the
+  // band the ALL-IN figure lands in
+  if (MARGINAL && house && UNDATED_MARGINAL[house] && !DATED_PREMIUMS[house]) return hammerFromAllIn(allIn, UNDATED_MARGINAL[house]);
   return allIn / houseAllInFactorAt(house, allIn, saleDate);
 }
 
@@ -432,6 +464,8 @@ export function lotHammerFromAllIn(
   if (typeof bp === 'number' && bp > 0 && bp < 60) return allInUsd / (1 + bp / 100);
   const h = lot.auctionHouse;
   if (lot.saleDate && h && (DATED_TIERED_PREMIUMS[h] || DATED_PREMIUMS[h])) return houseHammerFromAllInAt(h, allInUsd, lot.saleDate);
+  // (candidate, premiumMarginal) the exact inverse — `bandUsd` (a guess at the hammer band) is not needed
+  if (MARGINAL && h && UNDATED_MARGINAL[h]) return hammerFromAllIn(allInUsd, UNDATED_MARGINAL[h]);
   return allInUsd / houseAllInFactor(h, bandUsd ?? allInUsd);
 }
 

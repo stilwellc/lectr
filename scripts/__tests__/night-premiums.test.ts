@@ -14,20 +14,21 @@
  *     rate of the band it lands in. One dollar over $1M the all-in price DROPS
  *     $50k–$80k, and all-in → hammer reads the band off the all-in figure, so
  *     a $900k hammer comes back as $937k–$960k. The last test states the
- *     properties for that table and is marked `todo`: it FAILS today.
- *     It is not fixed here because four existing tests pin the whole-hammer
- *     numbers (premiums.test.ts: houseAllInFactor("Sotheby's", 1_000_001) =
- *     1.21, lotAllInFactor(Christie's, 7M) = 1.15, inferHammerUsd(Sotheby's
- *     2.42M) = 2M; engine-premium-basis.test.ts: Phillips 2.42M → 2M). The
- *     fix is to read TIERED through allInFromHammer / hammerFromAllIn (same
- *     published rates); remove `todo` with it.
+ *     properties for that table.
+ *   (Nov 30 2026) THE FIX IS A CANDIDATE ENGINE RULE, EngineFlags.premiumMarginal: the premium basis feeds served
+ *     values, so the whole-hammer numbers four tests pin (premiums.test.ts, engine-premium-basis.test.ts) stay the
+ *     SERVED rule until the engine-candidate workflow has measured it. With the flag on the undated table is read
+ *     through allInFromHammer / hammerFromAllIn (same published rates and thresholds) and holds all three
+ *     properties; with it off nothing moves. On promotion the "cliff is still there" test skips itself.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DATED_TIERED_PREMIUMS, DATED_PREMIUMS, tieredScheduleAt, allInFromHammer, hammerFromAllIn,
   houseAllInFactorAt, houseHammerFromAllInAt, houseAllInFactor, lotAllInFactor, lotHammerFromAllIn,
+  setPremiumRules, undatedTieredSchedule, PREMIUM_MARGINAL_DEFAULT, inferHammerUsd, maxHammerFor,
 } from '../../app/lib/premiums';
+import { setEngineFlags, ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_CANDIDATE, CANDIDATE_FLAG_KEYS } from '../../app/lib/value';
 
 const CENT = 0.01;
 /** hammers around a threshold: well below, a dollar below, a cent either side, on it, a dollar above, well above */
@@ -136,7 +137,8 @@ test('the undated table really has these thresholds (so the todo below sweeps th
   }
 });
 
-test('UNDATED tiered table (Phillips, Bonhams, undated Christie\'s / Sotheby\'s): monotonic, continuous at each threshold, round-trip inverse', { todo: 'whole-hammer rate at each band — four existing tests pin those numbers (see the header)' }, () => {
+/** the todo's sweep: every problem with the undated table at its thresholds, under the premium rules in force */
+function undatedProblems(): string[] {
   const problems: string[] = [];
   for (const house of Object.keys(UNDATED)) {
     const lot = { auctionHouse: house };
@@ -151,5 +153,69 @@ test('UNDATED tiered table (Phillips, Bonhams, undated Christie\'s / Sotheby\'s)
       }
     }
   }
-  assert.deepEqual(problems, []);
+  return problems;
+}
+
+test('UNDATED tiered table, whole-hammer bands (the SERVED rule while premiumMarginal is a candidate): the cliff is still there', { skip: PREMIUM_MARGINAL_DEFAULT }, () => {
+  setPremiumRules(null);
+  const problems = undatedProblems();
+  assert.ok(problems.some(p => /all-in falls/.test(p)) && problems.some(p => /→ hammer/.test(p)), 'the finding stands until the flag is promoted');
+  const sothebys = (h: number) => lotAllInFactor({ auctionHouse: "Sotheby's" }, h) * h;
+  assert.ok(sothebys(1_000_000) - sothebys(1_000_001) > 59_000, 'a dollar past $1M the all-in drops ~$60k');
+});
+
+test('UNDATED tiered table under EngineFlags.premiumMarginal (Phillips, Bonhams, undated Christie\'s / Sotheby\'s): monotonic, continuous at each threshold, round-trip inverse', () => {
+  setPremiumRules({ marginal: true });
+  try {
+    assert.deepEqual(undatedProblems(), []);
+    for (const house of Object.keys(UNDATED)) {
+      const s = undatedTieredSchedule(house)!;
+      assert.deepEqual(s.ceilings, UNDATED[house], `${house}: the same published thresholds`);
+      assert.equal(s.rates.length, s.ceilings.length + 1);
+      const lot = { auctionHouse: house };
+      // the part above a threshold is charged at the next rate only
+      for (const [i, t] of s.ceilings.entries()) {
+        const price = (h: number) => lotAllInFactor(lot, h) * h;
+        assert.ok(Math.abs((price(t + 1_000) - price(t)) - 1_000 * (1 + s.rates[i + 1])) < 1e-6, `${house}: marginal above ${t}`);
+      }
+      // the sentinel's entry point (a date with no dated schedule for the house / currency) inverts the same way
+      for (const h of [900_000, 1_000_001, 3_000_000, 7_000_000]) {
+        const p = allInFromHammer(h, s);
+        if (house === 'Phillips' || house === 'Bonhams') assert.ok(Math.abs(houseHammerFromAllInAt(house, p, '2026-06-01') - h) < CENT, `${house}: dated entry at ${h}`);
+        assert.ok(Math.abs(inferHammerUsd({ auctionHouse: house, realizedUsd: p }) - h) < CENT, `${house}: inferHammerUsd at ${h}`);
+        assert.equal(maxHammerFor(p + CENT, lot), h, `${house}: max bid for an all-in of ${p}`);
+      }
+    }
+  } finally { setPremiumRules(null); }
+});
+
+test('premiumMarginal changes NOTHING at or under the first threshold, for a flat house, a stamped premium or a dated Christie\'s / Sotheby\'s lot', () => {
+  const lots = [
+    { auctionHouse: 'Phillips' }, { auctionHouse: 'Bonhams' }, { auctionHouse: "Christie's" }, { auctionHouse: "Sotheby's" },
+    { auctionHouse: 'Goldin' }, { auctionHouse: 'REA', saleDate: '2026-11-01' }, { auctionHouse: 'Wright', saleDate: '2026-11-01' }, { auctionHouse: null },
+  ];
+  const big = [
+    { auctionHouse: "Christie's", saleDate: '2026-11-01' }, { auctionHouse: "Sotheby's", saleDate: '2019-06-01' },
+    { auctionHouse: 'Phillips', buyerPremiumPct: 26 }, { auctionHouse: 'Goldin' }, { auctionHouse: 'Some New House' },
+  ];
+  const read = () => [
+    ...lots.flatMap(l => [0, 50, 4_999.5, 250_000, 999_999, 1_000_000].flatMap(h => [lotAllInFactor(l, h), lotHammerFromAllIn(l, h), maxHammerFor(h, l), houseAllInFactor(l.auctionHouse, h)])),
+    ...big.flatMap(l => [500, 1_000_001, 5_000_000, 20_000_000].flatMap(h => [lotAllInFactor(l, h), lotHammerFromAllIn(l, h), inferHammerUsd({ ...l, realizedUsd: h })])),
+  ];
+  setPremiumRules(null);
+  const served = read();
+  setPremiumRules({ marginal: true });
+  try { assert.deepEqual(read(), served); } finally { setPremiumRules(null); }
+});
+
+test('the engine flag switches the premium rule and the served set leaves it at the module default', () => {
+  assert.equal(!!ENGINE_FLAGS_CURRENT.premiumMarginal, PREMIUM_MARGINAL_DEFAULT, 'promotion = the flag in CURRENT and PREMIUM_MARGINAL_DEFAULT together (UI modules read premiums without the engine)');
+  const phillips2m = () => lotAllInFactor({ auctionHouse: 'Phillips' }, 2_000_000) * 2_000_000;
+  try {
+    setEngineFlags({ ...ENGINE_FLAGS_CURRENT, premiumMarginal: true });
+    assert.equal(Math.round(phillips2m()), 1_270_000 + 1_210_000, '27% on the first $1M, 21% on the second');
+    setEngineFlags({ ...ENGINE_FLAGS_CURRENT, premiumMarginal: false });
+    assert.equal(Math.round(phillips2m()), 2_420_000, 'whole-hammer 21%');
+  } finally { setEngineFlags(null); }
+  assert.ok(CANDIDATE_FLAG_KEYS.some(k => k.key === 'premiumMarginal') && (ENGINE_FLAGS_CANDIDATE.premiumMarginal || ENGINE_FLAGS_CURRENT.premiumMarginal), 'the rule is weighed alone by validate-engine');
 });

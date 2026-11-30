@@ -75,10 +75,10 @@ test('W34 is the served engine: the four promoted rules on; flagMinEst is the ca
   const { version: _w, ...w34 } = ENGINE_FLAGS_W34; const { version: _x, ...w33 } = ENGINE_FLAGS_W33;
   assert.deepEqual(Object.keys(w34).filter(k => !(k in w33)).sort(), [...SERVED].sort());
   for (const k of Object.keys(w33) as (keyof typeof w33)[]) assert.deepEqual(w34[k], w33[k], `W34 changed a W33 flag: ${k}`);
-  // the candidate is the served engine plus flagMinEst alone
+  // the candidate is the served engine plus the rules under measurement (each also weighed alone)
   assert.equal(ENGINE_FLAGS_CANDIDATE.version, '2026.11.30-w34+cand');
   const { version: _a, ...cand } = ENGINE_FLAGS_CANDIDATE; const { version: _b, ...cur } = ENGINE_FLAGS_CURRENT;
-  assert.deepEqual(Object.keys(cand).filter(k => !(k in cur)), ['flagMinEst']);
+  assert.deepEqual(Object.keys(cand).filter(k => !(k in cur)), ['flagMinEst', 'premiumMarginal']);
   assert.equal(ENGINE_FLAGS_CANDIDATE.flagMinEst, true);
   for (const k of Object.keys(cur) as (keyof typeof cur)[]) assert.deepEqual(cand[k], cur[k], `the candidate changed a served flag: ${k}`);
   assert.equal(CANDIDATE_FLAG_KEYS.find(v => v.key === 'bidPassed')!.publishOnly, true);

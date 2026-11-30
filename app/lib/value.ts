@@ -22,7 +22,7 @@
  */
 import type { AuctionLot } from '../types';
 import { similarity, sizeRatio, type IdfTable, type Match } from './similarity';
-import { lotAllInFactor, lotHammerFromAllIn } from './premiums';
+import { lotAllInFactor, lotHammerFromAllIn, setPremiumRules } from './premiums';
 import { weightedMedian, quantileSorted } from './stats';
 import { lotShapeOf, shapesCompatible, isCompExcluded, setShapeRules } from './comps';
 import type { CardGateCell } from './cards-gate';
@@ -361,6 +361,12 @@ export interface EngineFlags {
    *  value (floorAtBid, at publish and on the client's intraday bids): value.signal = null, abstain
    *  'flag:bid-passed', so the build stamp (engineFlagOf of this value), isFlagged and every surface agree. */
   bidPassed?: boolean;
+  /** (candidate, Nov 30 2026 — NOT served) THE PREMIUM CLIFF: the undated tiered buyer's-premium table (Phillips and
+   *  Bonhams always; Christie's / Sotheby's lots with no saleDate) is read as MARGINAL bands — premiums.ts
+   *  setPremiumRules. Whole-hammer bands drop the all-in price $50k–$80k one dollar past $1M and do not invert.
+   *  Touches only amounts over $1M hammer at those houses: every value, flag ratio and comp hammer under that is
+   *  byte-identical. docs/ENGINE_LANES.md section 27. */
+  premiumMarginal?: boolean;
 }
 /** The engine before the Oct 3 pass (raw-estimate Flags, premium-only
  *  anchor, ungated card tiers) — kept so the harnesses can replay it. */
@@ -535,6 +541,9 @@ export const ENGINE_FLAGS_CANDIDATE: EngineFlags = {
   // (Oct 22 corpus) had the removed flags at 54.4%, the workflow on the full corpus at 38.9% — so it is measured
   // again, alone, before anything is decided (docs/ENGINE_LANES.md section 26)
   flagMinEst: true,
+  // the premium cliff: the undated tiered table as marginal bands (premiums.ts). A correctness rule — it moves only
+  // amounts over $1M hammer at Phillips / Bonhams / undated Christie's and Sotheby's (section 27)
+  premiumMarginal: true,
 };
 /** THE RULES UNDER MEASUREMENT, ONE AT A TIME. validate-engine prices the holdout once more per key (CURRENT + that
  *  flag alone) so each rule is weighed by itself, whether or not the candidate carries it. `pool`: the rule changes
@@ -543,6 +552,7 @@ export const ENGINE_FLAGS_CANDIDATE: EngineFlags = {
  *  skipped. */
 export const CANDIDATE_FLAG_KEYS: { key: keyof EngineFlags; pool?: true; publishOnly?: true }[] = [
   { key: 'lowConfGap' }, { key: 'flagMinEst' }, { key: 'watchRefConf' }, { key: 'formClasses2', pool: true }, { key: 'bidPassed', publishOnly: true },
+  { key: 'premiumMarginal' },
 ];
 /** THE served engine version (= ENGINE_FLAGS_CURRENT.version) */
 export const ENGINE_VERSION = ENGINE_FLAGS_CURRENT.version;
@@ -552,6 +562,8 @@ export function setEngineFlags(f: EngineFlags | null) {
   // the purity and shape readers live in their own modules: they follow the flag set in force
   setPurityRules({ variants2: !!FLAGS.variants2, shapeQty2: !!FLAGS.shapeQty2, formClasses2: !!FLAGS.formClasses2 });
   setShapeRules({ shapeQty2: !!FLAGS.shapeQty2 });
+  // and the premium schedule (premiumMarginal: the undated tiered table as marginal bands)
+  setPremiumRules({ marginal: !!FLAGS.premiumMarginal });
 }
 export function getEngineFlags(): EngineFlags { return FLAGS; }
 // the purity and shape readers start on the served set's rules
