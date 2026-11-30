@@ -16,10 +16,10 @@ import { hasConditionFlag } from '../app/lib/condition';
 import * as path from 'path';
 import type { AuctionLot } from '../app/types';
 import { ARTISTS, ARTIST_LABEL } from '../app/constants';
-import { buildIdf, buildVectors } from '../app/lib/similarity';
+import { buildIdf, buildVectors, type IdfTable } from '../app/lib/similarity';
 import { groupRepeatSales, repeatSaleEligible, withVectors } from './lib/repeat-sale';
 import { buildMakerIndicesParallel } from './lib/maker-pool';
-import { buildCompCandidateIndex, compCandidates, type CompCandidateIndex, resolveComps, estimateValueEx, setCalibration, setTimeIndex, setHouseBias, setEngineFlags, getEngineFlags, noEstGateOf, buyerFields, vsBidRead, floorAtBid, pullTowardBid, isNewReleaseCard, vsBidLive, VSBID_WINDOW_DAYS, quantile, knownKey, compAllInUsd, ENGINE_VERSION, ENGINE_FLAGS_CANDIDATE, CARD_THIN, type ValueResult, type AbstainReason } from '../app/lib/value';
+import { buildCompCandidateIndex, compCandidates, type CompCandidateIndex, resolveComps, estimateValueEx, setCalibration, setTimeIndex, setHouseBias, setEngineFlags, getEngineFlags, noEstGateOf, buyerFields, vsBidRead, floorAtBid, pullTowardBid, isNewReleaseCard, vsBidLive, VSBID_WINDOW_DAYS, quantile, knownKey, compAllInUsd, ENGINE_VERSION, ENGINE_FLAGS_CANDIDATE, CARD_THIN, type ValueResult, type AbstainReason, type EngineFlags } from '../app/lib/value';
 import { fitCardCalibration, cardGate, CARD_GATE, CARD_BAND_WIDE_Q, type CardResidual, type CardCalibration } from '../app/lib/cards-gate';
 import { inferHammerUsd } from '../app/lib/premiums';
 import { playerRowTag } from '../app/lib/player-rows';
@@ -42,7 +42,8 @@ import { sportOf, overEstimatePct } from '../app/utils';
 import { sportLabelOfDrill } from '../app/lib/submarkets';
 import type { MarketAnalytics } from '../app/types';
 import { CARD_WINDOW_Y, CARD_SINGLE_Y, CARD_HL_Y, cardRecordStamp } from '../app/lib/card-record';
-import { settledScopeOf, settledCut, settledTargets, settledValueOf, gradeSettled, cohortRatios, type SettledScope } from './lib/settled-appraisal';
+import { ladderRungs } from './lib/card-rungs';
+import { settledScopeOf, settledCut, settledTargets, settledValueOf, gradeSettled, cohortRatios, snapshotSettled, settledOrder, carrySettled, type SettledScope } from './lib/settled-appraisal';
 import { eraFromYears, cardYear } from '../app/lib/player-era';
 
 // Build-time distribution aggregates over the FULL corpus for a market's lots,
@@ -137,6 +138,28 @@ function readGz(f: string): AuctionLot[] {
   return readGzRows(path.join(CORPUS, f + '.gz')) as AuctionLot[];
 }
 
+/** THE CANDIDATE'S VALUE AS IT WOULD BE SERVED (Nov 30 2026) — the shadow row of the value tape. The shadow used to
+ *  price the SERVED engine's comps under the candidate's flags and stop there, so a candidate rule that changes what
+ *  may sit in a pool (W33 lot shape, W34 formClasses2) or that acts where a live bid meets the value (W34 bidPassed)
+ *  never showed on the tape. Now the candidate forms its own pool from the same admissible roster and its value goes
+ *  through the publish path's bid steps (pullTowardBid, floorAtBid). The lot is never touched: the bid steps read a
+ *  detached copy of its bid fields (floorAtBid withdraws a stamped signal from the object it is handed). The engine
+ *  flags in force are restored on the way out. */
+export function shadowValueOf(
+  lot: AuctionLot & { _v?: Record<string, number> }, admitted: (AuctionLot & { _v?: Record<string, number> })[], tbl: IdfTable,
+  today: string, nowMs: number, flags: EngineFlags = ENGINE_FLAGS_CANDIDATE,
+): ValueResult | null {
+  const served = getEngineFlags();
+  setEngineFlags(flags);
+  try {
+    const sv = estimateValueEx(lot, resolveComps(lot, admitted, tbl, today), tbl).value;
+    if (!sv) return null;
+    const lw = lot as AuctionLot & { saleDateTime?: string | null; buyerPremiumPct?: number | null };
+    if (!((lw.currentBid || 0) > 0)) return sv;
+    const bidLot = { currentBid: lw.currentBid, auctionHouse: lw.auctionHouse, buyerPremiumPct: lw.buyerPremiumPct, saleDate: lw.saleDate, saleDateTime: lw.saleDateTime };
+    return floorAtBid(pullTowardBid(sv, bidLot), bidLot, nowMs);
+  } finally { setEngineFlags(served); }
+}
 /** (Oct 6 2026, wave 3) The served backtest summary whose calibration is on
  *  the ENGINE's basis (backtest-core.engineBasis): `bt` itself when its
  *  calibration.basis matches (a legacy calibration carries none = all-in);
@@ -230,13 +253,19 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
     } else setCalibration(null);
   } catch { setCalibration(null); /* no backtest yet — hardcoded fallbacks apply */ }
 
+  // (Nov 29 2026) last night's settled reads, taken BEFORE the clear below: a
+  // row tonight's pass does not reach (budget hit, or the pass threw) keeps
+  // its last read instead of shipping with none, and the pass reads the
+  // stalest rows first (lib/settled-appraisal: snapshotSettled / settledOrder
+  // / carrySettled). References only — no value object is copied.
+  const priorSettled = SETTLED ? snapshotSettled(all as never) : new Map<string, never>();
   // clear any prior stamps so a re-run is idempotent (never inherits a looser
   // pass's groups)
   for (const l of all) { const t = l as AuctionLot & { repeatSaleGroupId?: unknown; value?: unknown; abstain?: unknown }; delete t.repeatSaleGroupId; delete t.value; delete t.abstain; }
   // (W31) last night's settled stamps too — cleared to undefined (never
   // `delete`d: a deleted key drops the row to V8 dictionary mode, and ~70k
   // sold rows carry one). JSON.stringify and slimForClient skip undefined.
-  for (const l of all) { const t = l as AuctionLot & { valueAsOf?: unknown }; if (t.valueAsOf !== undefined) t.valueAsOf = undefined; }
+  for (const l of all) { const t = l as AuctionLot & { valueAsOf?: unknown; settledReadOn?: unknown }; if (t.valueAsOf !== undefined) t.valueAsOf = undefined; if (t.settledReadOn !== undefined) t.settledReadOn = undefined; }
 
   // COVERAGE FLOOR baseline (P1-8): the prior build's valued-upcoming counts,
   // read BEFORE market.json is overwritten below.
@@ -543,13 +572,11 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
   };
 
   for (const lot of upcoming) {
-    const { v, abstain, comps, gated } = hedonicValueOf(lot);
+    const { v, abstain, gated } = hedonicValueOf(lot);
     if (gated) noEstGated++;
     if (SHADOW) {
-      const served = getEngineFlags();
-      setEngineFlags(ENGINE_FLAGS_CANDIDATE);
-      const sv = estimateValueEx(lot as AuctionLot & { _v?: Record<string, number> }, comps, tbl).value;
-      setEngineFlags(served);
+      // the candidate forms its own pool and takes the publish path's bid steps (shadowValueOf)
+      const sv = shadowValueOf(lot as AuctionLot & { _v?: Record<string, number> }, admissible(lot, poolFor(lot)) as (AuctionLot & { _v?: Record<string, number> })[], tbl, TODAY, NOW_MS);
       if (sv && gateNoEst(lot, sv, ENGINE_FLAGS_CANDIDATE).pass) shadowValues.set(String(lot.id), sv);
     }
     const lotW = lot as AuctionLot & { value?: ValueResult | null; abstain?: AbstainReason | string };
@@ -581,7 +608,7 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
   // a wall-clock budget, so a slow night leaves the OLDEST rows unstamped.
   // ADVISORY: a failure here warns and the night ships without settled
   // values — it never holds back the book. scripts/lib/settled-appraisal.
-  const settledStats: { scope: SettledScope; cut: string; targets: number; done: number; valued: number; abstained: number; gated: number; preGated: number; seconds: number; budgetHit: boolean; heapMbBefore: number; heapMbAfter: number } | null = SETTLED ? (() => {
+  const settledStats: { scope: SettledScope; cut: string; targets: number; done: number; valued: number; abstained: number; gated: number; preGated: number; carried: number; seconds: number; budgetHit: boolean; heapMbBefore: number; heapMbAfter: number } | null = SETTLED ? (() => {
     const t1 = Date.now();
     const heapMb = () => Math.round(process.memoryUsage().heapUsed / 1048576);
     const heapMbBefore = heapMb();
@@ -590,8 +617,10 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
     // backfill never enter the hedonic engine — the card tiers read the
     // served card sample in §3). Every engine-eligible sold row is served
     // (main or archive tier), so the scope is "sold, priced, dated, in window".
-    const targets = settledTargets(engineAll as (AuctionLot & { titleTokens?: string[] | null })[], cut);
-    let done = 0, sValued = 0, sAbstained = 0, sGated = 0, sPreGated = 0, budgetHit = false;
+    // newest sale first, then: never-read rows first, the stalest read next —
+    // a budget hit cuts the rows read most recently, and those keep that read
+    const targets = settledOrder(settledTargets(engineAll as (AuctionLot & { titleTokens?: string[] | null })[], cut), priorSettled);
+    let done = 0, sValued = 0, sAbstained = 0, sGated = 0, sPreGated = 0, sCarried = 0, budgetHit = false;
     // THE GATE FIRST on a no-estimate row: the publish gate is a function of
     // maker × confidence only (noEstGateOf), so a maker whose cell fails at
     // EVERY confidence can never publish — the engine's answer is known
@@ -616,12 +645,13 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
         done++;
         const pre = preGateReason(lot);
         if (pre) {
-          const lotW = lot as AuctionLot & { value?: ValueResult | null; abstain?: string };
-          lotW.value = null; lotW.abstain = pre; sAbstained++; sGated++; sPreGated++;
+          const lotW = lot as AuctionLot & { value?: ValueResult | null; abstain?: string; settledReadOn?: string };
+          lotW.value = null; lotW.abstain = pre; lotW.settledReadOn = TODAY; sAbstained++; sGated++; sPreGated++;
           continue;
         }
         const { v, abstain, gated } = hedonicValueOf(lot);
-        const lotW = lot as AuctionLot & { value?: ValueResult | null; abstain?: string; valueAsOf?: string };
+        const lotW = lot as AuctionLot & { value?: ValueResult | null; abstain?: string; valueAsOf?: string; settledReadOn?: string };
+        lotW.settledReadOn = TODAY;
         if (v) {
           lotW.value = settledValueOf(v); lotW.valueAsOf = TODAY; sValued++;
           if (lotW.abstain !== undefined) lotW.abstain = undefined;
@@ -633,10 +663,16 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
     } catch (e) {
       console.log(`::warning title=settled appraisals failed::${(e as Error).message} — ${sValued} rows stamped before the failure; the night ships without the rest`);
     }
+    // the rows the pass did not reach (past the budget, or after a failure —
+    // the row it failed ON is at done-1 with nothing stamped) keep last
+    // night's read, each under its own valueAsOf
+    for (let i = Math.max(0, done - 1); i < targets.length; i++) {
+      if (carrySettled(targets[i] as never, priorSettled.get(String(targets[i].id)), TODAY)) sCarried++;
+    }
     const seconds = Math.round((Date.now() - t1) / 1000);
-    console.log(`[market] settled appraisals (W31): ${sValued} valued · ${sAbstained} abstained (${sGated} by the no-estimate gate, ${sPreGated} of them before the engine ran) · ${done}/${targets.length} served sold rows since ${cut}${SETTLED.months == null ? ' (every row)' : ` (${SETTLED.months} months)`} · ${seconds}s${budgetHit ? ` · BUDGET ${Math.round(SETTLED.budgetMs / 1000)}s HIT` : ''} · heap ${heapMbBefore}→${heapMb()}MB`);
-    if (budgetHit) console.log(`::warning title=settled appraisals budget::${Math.round(SETTLED.budgetMs / 1000)}s budget hit after ${done} of ${targets.length} rows (newest first) — the oldest ${targets.length - done} served sold rows carry no appraisal tonight`);
-    return { scope: SETTLED, cut, targets: targets.length, done, valued: sValued, abstained: sAbstained, gated: sGated, preGated: sPreGated, seconds, budgetHit, heapMbBefore, heapMbAfter: heapMb() };
+    console.log(`[market] settled appraisals (W31): ${sValued} valued · ${sAbstained} abstained (${sGated} by the no-estimate gate, ${sPreGated} of them before the engine ran) · ${done}/${targets.length} served sold rows since ${cut}${sCarried ? ` · ${sCarried} unreached rows keep their last read` : ''}${SETTLED.months == null ? ' (every row)' : ` (${SETTLED.months} months)`} · ${seconds}s${budgetHit ? ` · BUDGET ${Math.round(SETTLED.budgetMs / 1000)}s HIT` : ''} · heap ${heapMbBefore}→${heapMb()}MB`);
+    if (budgetHit) console.log(`::warning title=settled appraisals budget::${Math.round(SETTLED.budgetMs / 1000)}s budget hit after ${done} of ${targets.length} rows (never-read, then stalest first) — ${sCarried} of the ${targets.length - done} unreached rows keep their last read, ${targets.length - done - sCarried} carry no appraisal tonight`);
+    return { scope: SETTLED, cut, targets: targets.length, done, valued: sValued, abstained: sAbstained, gated: sGated, preGated: sPreGated, carried: sCarried, seconds, budgetHit, heapMbBefore, heapMbAfter: heapMb() };
   })() : null;
   // the candidate indices + memoized player/sport rosters are valuation-only
   compIx.clear(); playerPools.clear(); sportPools.clear(); stablePools.clear();
@@ -982,7 +1018,7 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
     // the build's read; with neither, the title is re-read against the keep
     // roster (≥3-card players ∪ the athletes the object reader names with no
     // roster at all). Every sports object/card stamp below goes through it.
-    const { stampPlayer, keepRoster, NO_ROSTER } = require('./lib/player-stamp') as typeof import('./lib/player-stamp');
+    const { stampPlayer, keepRoster, NO_ROSTER, notAPlayerSlug } = require('./lib/player-stamp') as typeof import('./lib/player-stamp');
     const rosterFree: (string | null)[] = [];
     for (const l of all) if (SPORT_SET.has(l.artist) && !CARD_SLUGS.has(l.artist)) rosterFree.push(athleteOf(playerOf(l.title || '', l.artist, NO_ROSTER), l.title || '').playerSlug);
     const keepPlayers = keepRoster(knownPlayers, rosterFree);
@@ -1012,7 +1048,10 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
         if (hasConditionFlag(l.title) || llmConditionFlag(l)) continue;
         const c = cardIdOf(l);
         const ca = athleteOf(c, l.title || '');
-        l._card = c; l._pid = ca.playerSlug; l._pname = ca.player;
+        // the sold card's player id passes the gate every other stamp does
+        // (player-stamp notAPlayerSlug): 'Opening Day', 'High Grade' are no one
+        const okPid = !!ca.playerSlug && !notAPlayerSlug(ca.playerSlug);
+        l._card = c; l._pid = okPid ? ca.playerSlug : null; l._pname = okPid ? ca.player : null;
         const ck = cardKey(c); if (ck) (byCardKey.get(ck) || byCardKey.set(ck, []).get(ck)!).push(l);
         const lk = cardLadderKey(c); if (lk) (byLadderKey.get(lk) || byLadderKey.set(lk, []).get(lk)!).push(l);
       } else {
@@ -1459,27 +1498,13 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
      *  year's sales. null when the card has no sales and no rungs. One
      *  function for the live stamp and the settled one (W31). */
     type CardRecordStamp = NonNullable<AuctionLot['cardComps']>;
-    const cardRecordOf = (exact: AuctionLot[], ladder: AuctionLot[]): CardRecordStamp | null => {
+    const cardRecordOf = (exact: AuctionLot[], ladder: AuctionLot[], own: ReturnType<typeof parseCard> | null): CardRecordStamp | null => {
       const lastSales = exact.slice().sort((a, b) => (a.saleDate! < b.saleDate! ? 1 : -1)).slice(0, 5)
         .map(s => ({ id: String(s.id), d: s.saleDate, p: Math.round(s.realizedUsd!) }));
-      const gradeRungs = new Map<string, { d: string | null | undefined; p: number }[]>();
-      for (const s of ladder) {
-        const g = (s as PLot)._card;
-        if (!g || g.gradeNum == null) continue;
-        const key = `${g.gradeCo} ${g.gradeNum}`;
-        (gradeRungs.get(key) || gradeRungs.set(key, []).get(key)!).push({ d: s.saleDate, p: s.realizedUsd! });
-      }
-      const gradeLadder = Array.from(gradeRungs.entries())
-        .map(([g, v]) => {
-          const st = cardRecordStamp(v, NOW_MS);
-          return {
-            g, med: Math.round(median(v.map(x => x.p))), n: v.length,
-            rn: st.r.n, rmed: st.r.med,
-            ...(st.s ? { y0: st.s.y0, y1: st.s.y1, m0: st.s.m0, m1: st.s.m1 } : {}),
-          };
-        })
-        .filter(r => r.n >= 2)
-        .sort((a, b) => parseFloat(a.g.split(' ')[1]) - parseFloat(b.g.split(' ')[1]));
+      // ONE POOL, ONE COUNT (Nov 29 2026, lib/card-rungs): a rung is one grade
+      // as the pricer keys it, and the lot's own rung is `exact` itself — the
+      // record below and its rung can no longer print two counts
+      const gradeLadder = ladderRungs(ladder as PLot[], exact as PLot[], own, NOW_MS);
       if (!lastSales.length && !gradeLadder.length) return null;
       const st = cardRecordStamp(exact.map(s => ({ d: s.saleDate, p: s.realizedUsd! })), NOW_MS);
       return {
@@ -1552,7 +1577,7 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
         // a different item; the pool is returned untouched with extraction off
         const exact: AuctionLot[] = sameObjectFilter(l, (ck ? byCardKey.get(ck) : undefined) || [], { queue: !opts.evalOnly });
         const ladder: AuctionLot[] = (lk ? byLadderKey.get(lk) : undefined) || [];
-        const rec = cardRecordOf(exact, ladder);
+        const rec = cardRecordOf(exact, ladder, c);
         if (rec) lw.cardComps = rec;
         const gradeLadder = rec?.gradeLadder || [];
         // cross-house: this exact card (key incl. grade) live elsewhere NOW
@@ -1651,12 +1676,14 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
     // median + n), no bid read (bid 0 → vsBid null). Advisory, like §1b.
     if (SETTLED) {
       const t2 = Date.now();
-      let cValued = 0, cAbstained = 0, cRecords = 0, cSeen = 0;
+      let cValued = 0, cAbstained = 0, cRecords = 0, cSeen = 0, cCarried = 0, cAt = 0;
+      const cCut = settledCut(TODAY, SETTLED.months);
       try {
         const { servedSoldSample } = require('./lib/served-sample') as typeof import('./lib/served-sample');
         const sample = servedSoldSample(lotsForSlug('sports-cards').concat(lotsForSlug('graded-cards'), lotsForSlug('pokemon')));
         const cut = settledCut(TODAY, SETTLED.months);
         for (const l of all) {
+          cAt++;
           if (l.status !== 'sold' || !(l.realizedUsd! > 0) || !l.saleDate || l.saleDate.slice(0, 10) < cut || !sample.has(String(l.id))) continue;
           const self = String(l.id);
           const lw = l as AuctionLot & { value?: ValueResult | null; abstain?: string; valueAsOf?: string; cardComps?: unknown };
@@ -1685,7 +1712,7 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
           const ck = cardKey(c); const lk = cardLadderKey(c);
           const exact: AuctionLot[] = sameObjectFilter(l, ((ck ? byCardKey.get(ck) : undefined) || []).filter(s => String(s.id) !== self), { queue: false });
           const ladder: AuctionLot[] = ((lk ? byLadderKey.get(lk) : undefined) || []).filter(s => String(s.id) !== self);
-          const rec = cardRecordOf(exact, ladder);
+          const rec = cardRecordOf(exact, ladder, c);
           if (rec) { lw.cardComps = rec; cRecords++; }
           const pr = priceCard(c, exact, ladder, String(l.auctionHouse), NOW_MS, self);
           if (pr.value == null || !(pr.value > 0)) { stamp(null, pr.stale ? 'card:stale' : (ck || lk) ? 'card:pool<2' : c.playerSlug ? 'card:player-tier' : 'no-identity'); continue; }
@@ -1695,7 +1722,15 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
           if (pub) stamp(pub, ''); else cAbstained++;
         }
       } catch (e) {
-        console.log(`::warning title=settled card appraisals failed::${(e as Error).message} — ${cValued} card rows stamped before the failure`);
+        // the card rows the failed pass never reached keep last night's read
+        // (lib/settled-appraisal carrySettled: only a row with nothing stamped
+        // tonight, still a priced sale, in scope, read within the carry window)
+        for (let i = Math.max(0, cAt - 1); i < all.length; i++) {
+          const l = all[i];
+          if (!(l.artist === 'pokemon' || CARD_SLUGS.has(l.artist)) || !l.saleDate || l.saleDate.slice(0, 10) < cCut) continue;
+          if (carrySettled(l as never, priorSettled.get(String(l.id)), TODAY)) cCarried++;
+        }
+        console.log(`::warning title=settled card appraisals failed::${(e as Error).message} — ${cValued} card rows stamped before the failure; ${cCarried} unreached rows keep their last read`);
       }
       console.log(`[market] settled card appraisals (W31): ${cValued} valued · ${cAbstained} abstained · ${cRecords} card records (W17) over ${cSeen} served sold card / Pokémon rows in scope · ${((Date.now() - t2) / 1000).toFixed(0)}s`);
     }

@@ -24,6 +24,9 @@
 import { readSegment, writeSegment } from './corpus-io';
 import { toUsdDated, fxRateFor } from '../app/lib/normalize';
 import { isCurrency, type AuctionLot, type Currency, type PriceBasis } from '../app/types';
+import { dedupeSothebysIdSchemes } from './lib/id-aliases';
+import { sothebysTitleNeedsRepair } from './lib/houses/sothebys';
+import { titleOf } from './lib/houses/sothebys-history';
 
 const WRITE = process.argv.includes('--write');
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
@@ -74,7 +77,7 @@ async function algoliaCreds(): Promise<Creds> {
   return ALGOLIA_FALLBACK;
 }
 
-type Hit = { url?: string; salePrice?: number | null; details?: string | null; soldStatus?: string | null; title?: string };
+export type Hit = { url?: string; salePrice?: number | null; details?: string | null; soldStatus?: string | null; title?: string; conciseHeading?: string | null; imageAltText?: string | null; artistName?: string | null };
 
 async function algoliaQuery(c: Creds, query: string): Promise<Hit[]> {
   try {
@@ -96,7 +99,7 @@ const urlTail = (u: string) => {
 };
 
 /** Find OUR lot among the hits — exact url-tail match only, never fuzzy. */
-function matchHit(lot: AuctionLot, hits: Hit[]): Hit | null {
+export function matchHit(lot: Pick<AuctionLot, 'url'>, hits: Hit[]): Hit | null {
   const tail = urlTail(lot.url);
   if (!tail) return null;
   return hits.find(h => urlTail(h.url || '') === tail) || null;
@@ -125,8 +128,29 @@ const detailsCurrency = (details: string): Currency | null | undefined => {
   return isCurrency(iso) ? iso : null; // a code the money layer cannot convert: fail-closed
 };
 
+/** What a matched search hit says about the lot (pure; tested in night-sothebys.test.ts):
+ *  sold at a price in a currency we can convert · the house's explicit UNSOLD · nothing usable (never guessed). */
+export type SothebysVerdict = { kind: 'sold'; cur: Currency; price: number } | { kind: 'unsold' } | { kind: 'none' };
+export function adjudicateSothebysHit(lot: { nativeCurrency?: unknown }, hit: Hit): SothebysVerdict {
+  if ((hit.salePrice || 0) > 0 && hit.soldStatus !== 'UNSOLD') {
+    // realized total ("Sale price") is buyer-inclusive → premiumNative; the currency rides in the details string
+    const dc = detailsCurrency(hit.details || '');
+    const cur = dc === undefined ? (lot.nativeCurrency as Currency | undefined) : dc;
+    if (!cur) return { kind: 'none' }; // currency unknown — keep state, never stamp USD
+    return { kind: 'sold', cur, price: hit.salePrice! };
+  }
+  return hit.soldStatus === 'UNSOLD' ? { kind: 'unsold' } : { kind: 'none' };
+}
+
+/** The house's own title for a row whose stored title is a slug read back or a cut tail, or null to leave it. */
+export function repairedSothebysTitle(lot: { title?: unknown; url?: unknown }, hit: Hit): string | null {
+  if (!sothebysTitleNeedsRepair(lot.title, lot.url)) return null;
+  const t = titleOf(hit as never).trim();
+  return t.length >= 2 && t !== String(lot.title || '') ? t : null;
+}
+
 // ── main ───────────────────────────────────────────────────────────────────
-(async () => {
+async function main() {
   const lots = readSegment('sothebys') as unknown as AuctionLot[];
   const today = new Date().toISOString().slice(0, 10);
   const stuck = lots.filter(l => l.status === 'upcoming' && (l.saleDate || '').slice(0, 10) < today);
@@ -134,10 +158,9 @@ const detailsCurrency = (details: string): Currency | null | undefined => {
   const settled = lots.filter(l => l.status === 'bought_in' || (l.status as string) === 'unknown-result');
   const targets = stuck.concat(settled);
   console.log(`[resolve] ${lots.length} sothebys lots · ${stuck.length} stuck pending + ${settled.length} settled-without-result (bought_in/unknown)${WRITE ? '' : ' · DRY-RUN'}`);
-  if (!targets.length) return;
 
-  const creds = await algoliaCreds();
-  console.log(`[resolve] algolia ${creds.appId}/${creds.index}${creds === ALGOLIA_FALLBACK ? ' (fallback creds — page scrape missed)' : ' (live-scraped creds)'}`);
+  const creds = targets.length ? await algoliaCreds() : ALGOLIA_FALLBACK;
+  if (targets.length) console.log(`[resolve] algolia ${creds.appId}/${creds.index}${creds === ALGOLIA_FALLBACK ? ' (fallback creds — page scrape missed)' : ' (live-scraped creds)'}`);
 
   const results = new Map<string, Hit>();
   for (let i = 0; i < targets.length; i += CONC) {
@@ -151,36 +174,40 @@ const detailsCurrency = (details: string): Currency | null | undefined => {
 
   // ── adjudicate ──
   const flipped: { lot: AuctionLot; from: string; usd: number; native: number; cur: Currency }[] = [];
-  let confirmedUnsold = 0, unmatched = 0;
+  let confirmedUnsold = 0, unmatched = 0, retitled = 0;
   for (const l of targets) {
     const hit = results.get(l.id);
     if (!hit) { unmatched++; continue; } // no positive result — keep state, never guess
     const L = l as unknown as Record<string, unknown>;
-    if ((hit.salePrice || 0) > 0 && hit.soldStatus !== 'UNSOLD') {
-      // realized total ("Sale price") is buyer-inclusive → premiumNative; the
-      // currency rides in the details string; keep the lot's own estimates
-      const dc = detailsCurrency(hit.details || '');
-      const cur = dc === undefined ? (l.nativeCurrency as Currency | undefined) : dc;
-      if (!cur) { unmatched++; continue; } // currency unknown — keep state, never stamp USD
+    // the matched hit carries the house's own title — a slug-read or cut title is replaced by it
+    const better = repairedSothebysTitle(l, hit);
+    if (better) { L.title = better; retitled++; }
+    const v = adjudicateSothebysHit(l, hit);
+    if (v.kind === 'sold') {
       const from = l.status as string;
-      Object.assign(L, stampSold(cur, l.saleDate, hit.salePrice!, l.estLowNative ?? null, l.estHighNative ?? null));
+      Object.assign(L, stampSold(v.cur, l.saleDate, v.price, l.estLowNative ?? null, l.estHighNative ?? null));
       L.status = 'sold';
       L.resultsPending = false;
-      flipped.push({ lot: l, from, usd: (L.realizedUsd as number) || 0, native: hit.salePrice!, cur });
-      continue;
-    }
-    if (hit.soldStatus === 'UNSOLD') {
+      delete L.unsoldExplicit;
+      flipped.push({ lot: l, from, usd: (L.realizedUsd as number) || 0, native: v.price, cur: v.cur });
+    } else if (v.kind === 'unsold') {
       // an explicit unsold verdict — settle immediately, no window needed
       if (l.status !== 'bought_in') { L.status = 'bought_in'; L.resultsPending = false; stripMoney(L); }
+      // corpus-only marker: the house says so — the crawl's results-pending net must not re-hold it
+      L.unsoldExplicit = true;
       confirmedUnsold++;
     } else unmatched++; // hit without a usable verdict — leave untouched
   }
+
+  // one lot path, one row: fold artist-page rows into the sale crawler's row, rename old slug ids, record the aliases
+  const ids = dedupeSothebysIdSchemes(lots as never);
 
   const totalUsd = flipped.reduce((s, f) => s + f.usd, 0);
   const fromPending = flipped.filter(f => f.from === 'upcoming').length;
   console.log(`\n[resolve] would flip ${flipped.length}/${targets.length} to sold · $${Math.round(totalUsd).toLocaleString()} total realized`);
   console.log(`[resolve]   from pending: ${fromPending} · corrected from bought_in/unknown: ${flipped.length - fromPending}`);
-  console.log(`[resolve] confirmed unsold (explicit UNSOLD): ${confirmedUnsold} · unmatched (untouched): ${unmatched}`);
+  console.log(`[resolve] confirmed unsold (explicit UNSOLD): ${confirmedUnsold} · unmatched (untouched): ${unmatched} · titles repaired from the index: ${retitled}`);
+  console.log(`[resolve] ids: ${ids.pairs} lot path(s) held under two ids collapsed · ${ids.renamed} slug id(s) renamed to the path id · ${Object.keys(ids.aliases).length} alias(es) recorded`);
   for (const f of flipped.slice(0, 25)) {
     console.log(`  ${f.lot.id.slice(0, 24)}  [${f.from}] ${f.cur} ${f.native.toLocaleString()} → $${Math.round(f.usd).toLocaleString()}  ${f.lot.artist}  ${(f.lot.title || '').slice(0, 45)}`);
   }
@@ -188,4 +215,6 @@ const detailsCurrency = (details: string): Currency | null | undefined => {
   if (!WRITE) { console.log('\n[resolve] dry-run — pass --write to rewrite the sothebys segment'); return; }
   writeSegment('sothebys', lots as unknown as Record<string, unknown>[]);
   console.log(`[resolve] wrote ${lots.length} lots to segments/sothebys.ndjson.gz (local only — nightly owns the R2 push)`);
-})();
+}
+// RAY_SKIP_MAIN=1 lets a test import the pure functions without running the resolver
+if (process.env.RAY_SKIP_MAIN !== '1') main().catch(e => { console.error(e); process.exit(1); });

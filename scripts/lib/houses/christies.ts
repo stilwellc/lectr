@@ -8,7 +8,7 @@ import type { AuctionLot, Currency, LotCategory } from '../../../app/types';
 import { routeCulture, isCultureSale } from '../../culture';
 import { isSportsSale, routeSportsLot } from '../../sports-sale';
 import { fetchWithRetry } from '../fetch-retry';
-import { buildSkippableSaleNames } from '../skip-set';
+import { buildSkippableSaleNames, RESULT_PENDING_MS } from '../skip-set';
 import { parseEstimateRange } from '../estimate-range';
 import type { ArtistConfig } from './artists';
 import { DEEP, type EnrichResult, INCREMENTAL_CRAWL, INCREMENTAL_MODE_REASON, MEDIUM_PATTERNS, UA, balancedObjectAfter, christiesLocationCurrency, detectCurrency, isSaleDayPast, noteEnrichFail, noteExpected, noteFetched, parseDrop, sleep, stampMoney, statusWithMoney } from './common';
@@ -427,6 +427,59 @@ export function parseChristiesCurrency(txt: string): Currency | null {
   return detectCurrency(txt);
 }
 
+/** A lot www serves for an ONLINE sale: its date (and is_auction_over) can be years stale while the lot is live, so
+ *  nothing www says may close it — the onlineonly pass (christies-close.ts) owns its date and its settlement. */
+function isChristiesOnlineLot(lot: any): boolean {
+  if (lot?.event_type === 'OnlineSale' || lot?.online_only_static_lot_data || lot?.online_only_dynamic_lot_data) return true;
+  const u = String(lot?.url || '');
+  return /onlineonly\.christies\.com|\/sso\?/i.test(u) || /^\/s\//.test(u);
+}
+
+export interface ChristiesAuctionLotState {
+  status: 'sold' | 'upcoming' | 'bought_in' | 'withdrawn';
+  /** ISO instant: the lot's own end date when it can be trusted, else now */
+  saleDate: string;
+  resultsPending: boolean;
+  /** saleDate is the source's date (false = the now-anchor of a lot we cannot date) */
+  dateTrusted: boolean;
+  /** the house itself reports the lot unsold or withdrawn (not inferred from "past, no price") */
+  unsoldExplicit: boolean;
+}
+
+/**
+ * The state of one auction-crawler lot (Nov 29 2026).
+ *
+ * Before: every resultless lot was 'upcoming', and one whose date was past was anchored to NOW with resultsPending —
+ * every night, so a lot that failed to sell in a live sale sat in the live book as "results pending" for as long as the
+ * sale page listed it (25 lots on Nov 29, one from a sale held in October 2025). That hold was written for ONLINE
+ * sales, where www's date is stale and the lot may be live; it is kept for them and for lots that cannot be dated.
+ *
+ * A LIVE-ROOM lot's www date is the sale day. Past it with no price:
+ *   · the house says unsold (is_unsold) → bought_in at once
+ *   · inside RESULT_PENDING_MS → upcoming + resultsPending on the TRUE date (so the served one-day grace runs out)
+ *   · after it → bought_in (the corpus convention: status 'bought_in', every price field null)
+ * A withdrawn lot is 'withdrawn' whatever the date (it used to be skipped, which left the row it already had in the
+ * book live until its sale day).
+ */
+export function christiesAuctionLotState(lot: any, nowMs: number): ChristiesAuctionLotState {
+  const realised = parseFloat(lot?.price_realised || '');
+  const endDate: string | null = lot?.end_date || lot?.start_date || null;
+  const endMs = endDate ? new Date(endDate).getTime() : NaN;
+  const dated = !isNaN(endMs);
+  const nowIso = new Date(nowMs).toISOString();
+  if (realised > 0) return { status: 'sold', saleDate: endDate || nowIso, resultsPending: false, dateTrusted: !!endDate, unsoldExplicit: false };
+  if (lot?.lot_withdrawn) return { status: 'withdrawn', saleDate: dated ? endDate! : nowIso, resultsPending: false, dateTrusted: dated, unsoldExplicit: true };
+  if (dated && endMs > nowMs) return { status: 'upcoming', saleDate: endDate!, resultsPending: false, dateTrusted: true, unsoldExplicit: false };
+  const stillOpen = lot?.is_open_for_bidding === true || lot?.sale?.is_in_progress === true;
+  if (!dated || stillOpen || isChristiesOnlineLot(lot)) {
+    // kept VISIBLE, anchored to now: never lose a live lot to a bad date
+    return { status: 'upcoming', saleDate: nowIso, resultsPending: true, dateTrusted: false, unsoldExplicit: false };
+  }
+  if (lot?.is_unsold === true) return { status: 'bought_in', saleDate: endDate!, resultsPending: false, dateTrusted: true, unsoldExplicit: true };
+  if (nowMs - endMs <= RESULT_PENDING_MS) return { status: 'upcoming', saleDate: endDate!, resultsPending: true, dateTrusted: true, unsoldExplicit: false };
+  return { status: 'bought_in', saleDate: endDate!, resultsPending: false, dateTrusted: true, unsoldExplicit: false };
+}
+
 async function christiesAuctionLots(slug: string): Promise<{ lots: any[]; title: string | null }> {
   const byId = new Map<string, any>();
   let total = Infinity;
@@ -623,7 +676,6 @@ export async function crawlChristiesAuctions(scope: 'watches' | 'science' | 'spo
       // REQUIRED-field gate: object_id keys the record; a titleless lot is junk.
       if (!lot.object_id) { parseDrop('christies', 'missing object_id', `${sale}: ${title.slice(0, 60)}`); continue; }
       if (!title) { parseDrop('christies', 'missing title', `${sale}: lot ${lot.object_id}`); continue; }
-      if (lot.lot_withdrawn) continue;
       // item-level FIRST, then SALE as fallback for the memorabilia verticals
       // routeItem can't identify (sports/pop-culture), gated by the same
       // isSportsSale/isCultureSale as the backfills (mechanical-music/orthodox-
@@ -636,34 +688,14 @@ export async function crawlChristiesAuctions(scope: 'watches' | 'science' | 'spo
       if (!artist) continue; // nothing we track — skip, never guess
 
       const realisedNum = parseFloat(lot.price_realised || '');
-      const isSold = !!realisedNum && realisedNum > 0;
       const cur = parseChristiesCurrency(`${lot.price_realised_txt || ''} ${lot.estimate_txt || ''}`);
       const endDate = lot.end_date || lot.start_date;
-      const endMs = endDate ? new Date(endDate).getTime() : NaN;
-      let status: string, saleDate: string, resultsPending = false;
-      if (isSold) {
-        status = 'sold';
-        saleDate = endDate || new Date().toISOString();
-      } else {
-        // DO NOT trust www.christies.com's is_auction_over / schedule date to
-        // CLOSE a lot — it is STALE for online ("First Open"/onlineonly) sales,
-        // reporting a sale as over (2013 dates!) when it is actually live and
-        // days from closing. That buried live lots (Collin's Tom Sachs). So a
-        // resultless lot is ALWAYS kept VISIBLE: a genuinely-future endDate
-        // stands as-is; anything else is held pending (upcoming) so a live lot
-        // is never lost to a bad date. (Accurate close times come from the
-        // onlineonly enrichment pass.)
-        status = 'upcoming';
-        if (!isNaN(endMs) && endMs > Date.now()) {
-          saleDate = endDate; // a genuine future date can be trusted
-        } else {
-          // stale/unreliable www date (can be years old for online sales) —
-          // anchor to now so we never render a garbage date; keep it VISIBLE.
-          // The true close comes from the onlineonly enrichment.
-          saleDate = new Date().toISOString();
-          resultsPending = true;
-        }
-      }
+      // sold / upcoming / held pending / bought in / withdrawn — see christiesAuctionLotState
+      const state = christiesAuctionLotState(lot, Date.now());
+      const isSold = state.status === 'sold';
+      const status: string = state.status;
+      const saleDate = state.saleDate;
+      const resultsPending = state.resultsPending;
       // the sale-location calendar day (lib/sale-day): www stamps a sale as its
       // LOCAL midnight in UTC (London BST → 23:00Z the day before), so the UTC
       // day read 20,831 lots a day early. A now-anchor stays the UTC day.
@@ -698,13 +730,15 @@ export async function crawlChristiesAuctions(scope: 'watches' | 'science' | 'spo
         // only a date we TRUST: a now-anchored stale www date (resultsPending)
         // must not ride along as saleDateTime — house-tz would read a 2013
         // stamp as a timed close and drop the kept-visible lot from live.
-        saleDateTime: resultsPending ? null : (endDate || null),
+        saleDateTime: state.dateTrusted ? (endDate || null) : null,
         lotNumber: null,
         // W2: price realised is buyer-inclusive → premiumNative; keep native +
         // convert with a dated rate. Estimates are in the same sale currency.
         ...auctionMoney,
         status: statusWithMoney(status, auctionMoney) as any,
         resultsPending,
+        // corpus-only: the HOUSE says this lot did not sell (is_unsold / lot_withdrawn) — not our inference
+        ...(state.unsoldExplicit ? { unsoldExplicit: true } : {}),
         url: christiesLotUrl(lot) || `https://www.christies.com/en/auction/${sale}`,
       } as AuctionLot);
       kept++;

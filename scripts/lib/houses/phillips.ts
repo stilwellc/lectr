@@ -26,6 +26,14 @@ export function phillipsCloseStamp(saleTypeId: unknown, start: unknown, end: unk
   return { at: start, kind: 'session' };
 }
 
+/** The stamp a maker-lots record's SALE DAY is read from (one rule for the crawler and resolve-phillips.ts): an
+ *  online sale (saleTypeId 3) closes on its END stamp; a live sale is dated by its start. */
+export function phillipsDayStamp(lot: { saleTypeId?: unknown; auctionStartDateTimeOffset?: unknown; auctionEndDateTimeOffset?: unknown }): string | undefined {
+  const online = lot.saleTypeId === 3 && typeof lot.auctionEndDateTimeOffset === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(lot.auctionEndDateTimeOffset);
+  const s = online ? lot.auctionEndDateTimeOffset : lot.auctionStartDateTimeOffset;
+  return typeof s === 'string' && s ? s : undefined;
+}
+
 /** Last maker-lots page to walk. Nightly = the first 2 pages (fresh sales);
  *  PHILLIPS_DEEP=1 = the full history, optionally capped at `maxPages` per
  *  maker (PHILLIPS_MAX_PAGES — the backfill workflow's slice knob; 0 = no cap). */
@@ -141,8 +149,7 @@ export async function crawlPhillips(artist: ArtistConfig): Promise<AuctionLot[]>
       // The start stamp dated them to the opening day (date re-audit Oct 2026:
       // HK080323 opened 28 Mar, lots closed 4 Apr 2023). Live sales keep the
       // start — a two-day live sale's lot-to-session split isn't in the feed.
-      const online = lot.saleTypeId === 3 && typeof lot.auctionEndDateTimeOffset === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(lot.auctionEndDateTimeOffset);
-      const dayStamp: string | undefined = online ? lot.auctionEndDateTimeOffset : lot.auctionStartDateTimeOffset;
+      const dayStamp = phillipsDayStamp(lot);
       let auctionInPast = false;
       if (dayStamp) {
         const aDate = new Date(dayStamp);

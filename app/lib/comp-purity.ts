@@ -298,10 +298,36 @@ const OBJECT_CLASSES: [string, RegExp][] = [
   ['trophy', /\b(?:trophy|trophies|rings?|plaques?|awards?|cups?)\b/],
   ['model', /\b(?:models?|replicas?|maquettes?)\b/],
 ];
+/** (W34, served Nov 30 2026 — EngineFlags.formClasses2) THE FORMS THE TABLE HAD NO WORD FOR. The audit's cross-form
+ *  pools at RR all pair a title whose form the table reads with one it cannot: an 'Original Photograph' priced by the
+ *  same sitter's sketches and paintings (no class, or 'photo' off the word "Portrait"), a production cel by production
+ *  drawings, a signed dollar bill by signed photographs, a signed EP sleeve by a signed photograph, a signature by a
+ *  signed DVD. Four classes more (a fifth, the art print, is measured and off — FORM_RULES_2), and a painted or drawn
+ *  "portrait" is no longer a photograph. Read only when the engine flag set asks (setPurityRules). */
+const OBJECT_CLASSES_2: [string, RegExp][] = [
+  ['artwork', /\b(?:sketch(?:es|book|pad)?|drawings?|paintings?|artworks?|watercolou?rs?|illustrations?|caricatures?|doodles?|original art)\b/],
+  ['cel', /\bcels?\b/],
+  ['currency', /\b(?:dollar bills?|\$\d+ bills?|bank ?notes?|currency)\b/],
+  ['artprint', /\b(?:prints?|lithographs?|serigraphs?|screenprints?|posters?)\b/],
+  ['record', /\b(?:dvds?|cassettes?|45 ?rpm|record sleeves?|ep sleeves?)\b/],
+];
+const PHOTO_NOT_PORTRAIT = /\b(?:photo(?:graph)?s?|polaroids?|negatives?|transparenc(?:y|ies))\b/;
+/** the W34 classes that are read (1 = on) — the harness sweep, like value.BOUNDARY2. artprint is OFF: measured alone
+ *  on the holdout it removed 22 flags that beat their adjusted top 59.1% of the time (all flags: 51.5%) — a signed
+ *  print and a signed photograph of the same signer are one market */
+export const FORM_RULES_2: Record<string, number> = { artwork: 1, cel: 1, currency: 1, artprint: 0, record: 1 };
 export function objectClassesOf(title: string | null | undefined): Set<string> {
   const t = (title || '').toLowerCase();
   const out = new Set<string>();
   for (const [k, re] of OBJECT_CLASSES) if (re.test(t)) out.add(k);
+  if (FORM_CLASSES_2) {
+    for (const [k, re] of OBJECT_CLASSES_2) if (FORM_RULES_2[k] && re.test(t)) out.add(k);
+    // "EP" is a record only in capitals ("Signed 'Magical Mystery Tour' EP"); "ep." is an episode
+    if (FORM_RULES_2.record && /\bEPs?\b/.test(title || '')) out.add('record');
+    // a "photographic print" is a photograph, and a painted / drawn "Self Portrait" is not one
+    if (/\bphotographic\b/.test(t)) { out.add('photo'); out.delete('artprint'); }
+    if (out.has('artwork') && out.has('photo') && !PHOTO_NOT_PORTRAIT.test(t)) out.delete('photo');
+  }
   return out;
 }
 
@@ -404,11 +430,12 @@ const WATCH_VARIANTS_2: [string, RegExp][] = [
 ];
 let VARIANTS_2 = true;    // served since W33
 let SHAPE_QTY_2 = true;
+let FORM_CLASSES_2 = true;    // served since W34
 /** which candidate purity rules are live (value.setEngineFlags calls this; the title caches are cleared by the callers) */
-export function setPurityRules(r: { variants2?: boolean; shapeQty2?: boolean } | null) {
-  VARIANTS_2 = !!r?.variants2; SHAPE_QTY_2 = !!r?.shapeQty2;
+export function setPurityRules(r: { variants2?: boolean; shapeQty2?: boolean; formClasses2?: boolean } | null) {
+  VARIANTS_2 = !!r?.variants2; SHAPE_QTY_2 = !!r?.shapeQty2; FORM_CLASSES_2 = !!r?.formClasses2;
 }
-export const purityRules = () => ({ variants2: VARIANTS_2, shapeQty2: SHAPE_QTY_2 });
+export const purityRules = () => ({ variants2: VARIANTS_2, shapeQty2: SHAPE_QTY_2, formClasses2: FORM_CLASSES_2 });
 export function watchVariantsOf(title: string | null | undefined): Set<string> {
   const t = fold((title || '').toLowerCase());
   const out = new Set<string>();

@@ -739,3 +739,117 @@ fault, not a result.
 cross-form pools at RR (a cel against drawings, a photograph against paintings); the single-figure "$600+" estimate,
 which is house-normalised by kind and was left as it is.
 
+
+## 26 · NOV 30 2026 W34 — which calls the evidence carries (`2026.11.30-w34`)
+
+**Why.** 130 lots wore a 'below' flag on the Nov 29 book: 105 at RR Auction on an open-ended estimate ("$400+"), 27 of
+the top 30 by gap; 48 on an estimate under $500; 12 with the live bid already at or over the engine's own walk-away.
+The W33 note left three classes open (watches with no reference, cross-form pools at RR, the open-ended estimate).
+Each question below was put to the served record (backtest state, 144,828 point-in-time rows) and then to the holdout
+(validate-engine, 22,248 lots from Dec 2016, each rule alone on the current engine). "Precision" = the hammer beat the
+house-adjusted top.
+
+**A · open-ended estimates are not the weak evidence; a small gap on a thin pool is.** Record since Oct 2023: flags
+against RR's open-ended estimates beat their adjusted top 53.2% (n 3,141, edge 30.2 pt) against 46.5% (n 1,154, 19.8
+pt) for flags against ranges — the house factor already measures RR's ask against what RR's asks clear (unflagged RR
+lots hammer at 0.88–0.97× the adjusted ask at every estimate size). What does not carry the claim is LOW confidence at a gap
+under 2×: 44.8% open-ended (n 612), 39.0% ranges (n 200); the same tier at 2–3× runs 60.2% / 56.3%.
+→ `lowConfGap` (`LOW_CONF_GAP = { fr: 2, point: 1, band: 1 }`): a 'below' read at low confidence needs flagRatio ≥ 2,
+else signal = null, abstain `flag:thin-gap`. The value does not move.
+
+**B · small estimates are not worse calls.** The record put RR's "$100+" tier at 44.6% (n 1,005 since 2021) against
+54% above it, and the median flagged lot under $250 hammered $33 over its adjusted ask. The holdout did not agree: the
+flags a floor removes were as good as the ones it keeps on the local replay (table) — and clearly worse on the
+workflow's full corpus (below). → `flagMinEst` (`FLAG_MIN_EST.usd = 200`, abstain `flag:small`) is built, NOT served,
+and is the next candidate.
+
+**C · a watch with no reference: the call is as good, the confidence is not.** Watch 'below' reads are held
+(`flagHold`); the 30 live no-reference watch calls are 'above' reads. Record since Oct 2023: an 'above' call landed
+under the adjusted estimate 72.0% without a reference (n 855), 73.2% with one (n 1,271) — no reason to withdraw it. The
+value is what is weaker: 'high' confidence without a reference ran 22.5% median error (n 389), the referenced
+watches' 'low' tier (21.8%; their 'high' 16.6%), band coverage 76.6% against 85.7%.
+→ `watchRefConf`: a watch target with no `reference` never claims 'high' (capped at 'medium'). 13 live values.
+
+**D · cross-form pools.** The object-class boundary only fires when it can read a class on BOTH titles, and it had no
+word for a sketch, a painting, a cel or a dollar bill (and read "Self Portrait Painting" as a photograph): an 'Original
+Photograph' priced by the sitter's sketches and paintings (comps median $4,520; the one photograph in the pool sold at
+$2,625), production
+cels by production drawings, a signed $1 bill by six signed photographs.
+→ `formClasses2` (comp-purity `OBJECT_CLASSES_2`, switches in `FORM_RULES_2`): classes artwork, cel, currency, more
+record formats; a painted portrait is not a photo. 38 live pools hold such a comp (113 comps). The art-print class
+("Signed Print" vs "Signed Photograph") is measured and OFF: alone it removed 22 holdout flags that beat 59.1%.
+
+**E · the flag against the lot's own value.** `bidPassed`: a 'below' read is withdrawn (signal = null, abstain
+`flag:bid-passed`) once the live bid is at or over `maxBidUsd`, the comps' walk-away. It lives in `floorAtBid` — the
+one place a bid meets a value, at publish and on the client's intraday bids (lib/eager-book) — because every reader of
+the call derives from the value: the build stamps `lot.signal = engineFlagOf(lot)` from it, `isFlagged` reads the
+stamp, the face prints it. A display-level version left the stamp at 131 and the surfaces at 119 and failed the
+pre-publish gate. A lot object that already wears a stamp has it withdrawn with the value. Live: 12 of 130 (6 of them
+print an expected hammer AT the bid). The holdout has no bids and the value tape stores none, so this rule cannot be
+replayed; it removes a contradiction, it does not claim precision.
+
+**Measured locally** (corpus of Oct 22, calibration from the backtest state; the workflow reads the published corpus):
+
+| | flags | precision (adj) | edge (adj) | flags removed · their precision | value error |
+|---|---|---|---|---|---|
+| W33 (served) | 1,947 | 51.5% | 23.2 pt | | 25% · band 82.7% |
+| candidate (A + C + D + E) | 1,589 | 53.1% | 25.5 pt | | unchanged |
+| `lowConfGap` alone | 1,593 | 53.0% | 25.1 pt | 354 · 44.6% | unchanged |
+| — open-ended only / ranges only | 1,751 / 1,789 | 52.6% / 51.8% | 24.6 / 23.3 | 196 · 41.8% / 158 · 48.1% | |
+| — at 1.6 / 2.5 / 3 | 1,776 / 1,474 / 1,413 | 52.8 / 53.3 / 53.4% | 24.9 / 25.7 / 26.0 | 171 · 38.0% / 473 · 45.9% / 534 · 46.6% | |
+| `flagMinEst` alone, $200 (not in the candidate) | 1,857 | 51.4% | 23.0 pt | 90 · 54.4% | unchanged |
+| — at $150 / $250 / $500 | 1,858 / 1,320 / 1,118 | 51.3 / 51.3 / 51.6% | 22.8 / 21.7 / 21.9 | 89 · 55.1% / 627 · 52.0% / 829 · 51.4% | |
+| `watchRefConf` alone | 1,947 | 51.5% | 23.2 pt | 0 | watches 21.5 → 21.5%, band 80.6 → 80.8% |
+| `formClasses2` alone | 1,943 | 51.6% | 23.2 pt | 6 (+2 added) | culture 23.5 → 23.6% |
+| `bidPassed` | — | — | — | not replayable (no bid) | |
+
+Live book, Nov 29 (130 flags): `lowConfGap` −28 (21 open-ended), `bidPassed` −12, together with `flagMinEst` (−9, all
+"$100+") 87 would stand; the candidate as set leaves 94, before `formClasses2` re-forms its 38 pools.
+
+**The harness.** `validate-engine` now prices the holdout once more per rule in `value.CANDIDATE_FLAG_KEYS` (CURRENT +
+that flag alone; a pool rule forms its own pool) and prints one `+flag … candidate flag alone` line each, with the
+precision of the flags the rule REMOVED — the number that says whether a rule is cutting the right calls. A rule whose
+removed flags beat the kept ones is a bad rule whatever the headline does (that is how `flagMinEst` and the art-print
+class were caught). `RAY_ENGINE_VARIANTS=0` skips the per-rule passes.
+
+**Promoted (Nov 30 2026).** The engine-candidate workflow (run 46357956697, branch eng-night, the full published
+corpus) confirmed the candidate: whole candidate → `PROMOTE`. Each rule alone on W33:
+
+| | workflow, full corpus |
+|---|---|
+| `lowConfGap` | flags 2,014 → 1,614, precision 51.5 → 54.3%, edge 25.8 pt; the 400 flags removed beat their top 40.5%. By market: art 51.7 → 56.8%, culture 50.8 → 52.6%, design 60.6 → 61.6%, science 42.3 → 44.3% |
+| `watchRefConf` | neutral: watch medErr 21.5 → 21.4%, band 82.3 → 82.5% |
+| `formClasses2` | neutral: 8 flags removed, 1 added |
+| `bidPassed` | not replayable (no bids on the holdout) |
+| `flagMinEst` (not in the candidate) | 90 flags removed; they beat their top 38.9% |
+
+`ENGINE_FLAGS_W34 = { ...ENGINE_FLAGS_W33, version: '2026.11.30-w34', lowConfGap, watchRefConf, formClasses2, bidPassed }`
+is `ENGINE_FLAGS_CURRENT`. W33 replays as it was (`ENGINE_FLAGS_W33`).
+
+**`flagMinEst`: two readings, not decided.** The same rule, the same 90-flag size, opposite answers: the local replay
+(Oct 22 corpus) had the removed flags at 54.4% — better than the 51.5% it kept; the workflow on the full corpus had
+them at 38.9% — far worse. The served record sits with the workflow (44.6% over 1,005 since 2021). n = 90 is two
+standard errors wide of either reading, so W34 leaves it out and it is now the candidate
+(`ENGINE_FLAGS_CANDIDATE = { ...CURRENT, version: '2026.11.30-w34+cand', flagMinEst: true }`): the next workflow run
+measures it alone on W34, where `lowConfGap` has already taken the thin small-gap flags out of its population.
+
+**The shadow row is the candidate as it would be served** (build-market `shadowValueOf`). The value tape's shadow rows
+used to price the served engine's comps under the candidate's flags and stop, so a pool rule or a bid rule never
+accrued a live record. The candidate now forms its own pool from the same admissible roster and its value takes the
+publish path's bid steps (`pullTowardBid`, `floorAtBid`) on a detached copy of the lot's bid fields — the served lot,
+its value and its stamp are not touched.
+
+**The client's intraday bids.** lib/eager-book re-floors a value when the close-board carries a higher bid; under W34
+that same call withdraws a 'below' read whose bid has passed the walk-away, and `floorAtBid` withdraws the lot's
+build stamp with it, so `lot.signal`, `engineFlagOf`, `value.signal`, `isFlagged`, `liveSignalOf` and the face agree
+on a book whose bids moved after the stamp (engine-w34.test.ts: one lot, and the whole live book under a synthetic
+board). Counts precomputed at build (stats, entity files) move at the next build, as they do for bids.
+
+**The book stamped before W34.** A book built by W33 still carries the flags W34 withdraws (Nov 29: 12 with the bid at
+or past the walk-away, 28 thin-gap) and `engineVersion` 2026.11.29-w33 until the next build re-values it. Its four
+readers agree with each other meanwhile — the stamp is `engineFlagOf` of the stamped value — and a lot's flag goes on
+the client the moment its bid moves.
+
+**Not done.** The value tape still stores no bid, so a served `bidPassed` withdrawal cannot be graded after the fact
+against the bid that caused it. The ranking still leads with RR because RR is 384 of the 667 valued estimate lots and
+its flags are the best-performing cell.

@@ -289,6 +289,14 @@ const STRIP = new Set([
   'bidHistory',
   // the enrichment attempt record (lib/houses/enrich attempt policy)
   'enrichTries',
+  // the house's own "did not sell" marker (lib/sanitize-net) — pipeline-only
+  'unsoldExplicit',
+  // the day the settled-appraisal pass last read a sold row (lib/settled-appraisal;
+  // the served row carries valueAsOf beside a value) — pipeline-only
+  'settledReadOn',
+  // an autograph-house lot's form (sub-cats stampItemForm) — a build-time pooling
+  // input; unstrip it the day a client surface reads it
+  'itemForm',
   // measured client-unread (serving audit Jul 31 2026, ~30MB raw): the client
   // renders priceUsd (premiumPrice is a duplicate alias), archived/auctionId/
   // buyerPremium/_pid/_pname/_card/photoMatched are pipeline-only. subCat/

@@ -23,7 +23,11 @@ export function lotIdTwins(id: string): string[] {
 
 /** Can this id be an alias (the map is fetched only for these)? */
 export function mayBeAliasId(id: string): boolean {
-  return /^christies-auc-\d{5,}$/.test(id);
+  // Christie's twins, and (Nov 30) the Sotheby's slug ids retired when lots took their lot-path id
+  // (sothebys-<year>-<sale>-<slug>): the old id is in the map, so a saved link or a watch keyed by it still opens.
+  // Year-led, alg- and uuid-shaped Sotheby's ids are canonical and never read the map.
+  return /^christies-auc-\d{5,}$/.test(id)
+    || /^sothebys-(?!\d{4}-|alg-|[0-9a-f]{8}-[0-9a-f]{4}-)/.test(id);
 }
 
 let mapP: Promise<Record<string, string>> | null = null;

@@ -44,7 +44,7 @@ export function canonicalChristiesId(id: string): string | null {
   return n ? `christies-${n}` : null;
 }
 
-type Row = Record<string, unknown> & { id?: unknown; auctionHouse?: unknown; status?: unknown; title?: unknown; firstSeen?: unknown; idAliases?: unknown };
+type Row = Record<string, unknown> & { id?: unknown; auctionHouse?: unknown; status?: unknown; title?: unknown; firstSeen?: unknown; idAliases?: unknown; url?: unknown; saleDate?: unknown };
 
 const STATUS_RANK: Record<string, number> = { sold: 0, bought_in: 1, upcoming: 2, 'unknown-result': 3, withdrawn: 4 };
 const fold = (s: unknown): string => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -153,4 +153,124 @@ export function aliasMapOf(rows: Iterable<{ id?: unknown; idAliases?: unknown }>
     for (const a of r.idAliases as unknown[]) if (String(a) !== String(r.id)) out[String(a)] = String(r.id);
   }
   return out;
+}
+
+// ── SOTHEBY'S (Nov 29 2026) ─────────────────────────────────────────────────
+// One Sotheby's lot arrives under up to three ids:
+//   sothebys-<uuid> / sothebys-alg-<uuid>   the sale crawler / the Algolia archive (the house's own lot id)
+//   sothebys-<year>-<sale>-<lot-slug>       the artist-page crawler (houses/sothebys sothebysSeedId) — the lot PATH
+//   sothebys-<lot-slug>                     the artist-page crawler before Nov 29 — NOT an identity: a lot slug is
+//                                           unique only inside its sale ("femme-debout": four 2026 sales)
+// The lot page path joins them. normalize's URL dedupe already kept one row per path (the crawled one), but it
+// recorded nothing: the id a save or a link was made under simply stopped resolving the night the sale crawler first
+// saw the lot. dedupeSothebysIdSchemes collapses each path to ONE row and records every retired id on it
+// (`idAliases` → id-aliases.json, as for Christie's):
+//   · a crawled row on the path → it is the row (its id, its facts); the artist-page rows fold into it
+//   · none → the row lives under the path id; a row still under the old slug id is renamed to it
+// Measured: July segment — 227 artist-page rows, 1 sharing a path with a crawled row, 53 sharing a lot slug with a
+// crawled row of ANOTHER sale (the collisions the slug id could not tell apart). Nov 29 live book — 12 of 223
+// Sotheby's lots under the slug id.
+
+const SOTHEBYS_LOT_PATH = /^\/(?:[a-z]{2}\/)?buy\/auction\/(\d{4})\/([a-z0-9-]+)\/([a-z0-9-]+)$/;
+// the same read as normalize's isCrawledId
+const SOTHEBYS_CRAWLED_ID = /^sothebys-(?:alg-|[0-9a-f]{8}-[0-9a-f]{4}-)/i;
+
+/** The lot page a Sotheby's url names, or null when it is not a lot page (an artist page, a search). */
+export function sothebysLotPath(url: unknown): { year: string; sale: string; lot: string; key: string } | null {
+  const p = String(url || '').replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase();
+  const m = SOTHEBYS_LOT_PATH.exec(p);
+  return m ? { year: m[1], sale: m[2], lot: m[3], key: `${m[1]}/${m[2]}/${m[3]}` } : null;
+}
+
+/** `sothebys-<year>-<sale>-<lot-slug>` for a lot url, or null. */
+export function sothebysPathId(url: unknown): string | null {
+  const p = sothebysLotPath(url);
+  return p ? `sothebys-${p.year}-${p.sale}-${p.lot}` : null;
+}
+
+export const isSothebysCrawledId = (id: unknown): boolean => SOTHEBYS_CRAWLED_ID.test(String(id || ''));
+
+/**
+ * One Sotheby's lot path, one row, in place. Idempotent. Returns how many paths were collapsed (`pairs`), how many
+ * lone slug-id rows were renamed to their path id (`renamed`), and the alias → id map of every row it touched.
+ */
+export function dedupeSothebysIdSchemes(lots: Row[]): { pairs: number; renamed: number; aliases: Record<string, string> } {
+  const byPath = new Map<string, number[]>();
+  const heldIds = new Set<string>();
+  for (let i = 0; i < lots.length; i++) {
+    const r = lots[i];
+    if (r.auctionHouse !== "Sotheby's") continue;
+    heldIds.add(String(r.id || ''));
+    const p = sothebysLotPath(r.url);
+    if (p) (byPath.get(p.key) || byPath.set(p.key, []).get(p.key)!).push(i);
+  }
+  const drop = new Set<number>();
+  const aliases: Record<string, string> = {};
+  let pairs = 0, renamed = 0;
+  const rankOf = (i: number) => STATUS_RANK[String(lots[i].status)] ?? 9;
+  byPath.forEach(ix => {
+    const seeds = ix.filter(i => !isSothebysCrawledId(lots[i].id));
+    if (!seeds.length) return; // two crawled rows on one path: normalize's URL dedupe owns that pair
+    const crawled = ix.filter(i => isSothebysCrawledId(lots[i].id));
+    const canonical = sothebysPathId(lots[ix[0]].url)!;
+    let keepIx: number, keepId: string;
+    if (crawled.length) {
+      // the survivor normalize's URL dedupe would pick among crawled rows: status, then the lexically first id
+      keepIx = crawled.slice().sort((a, b) => rankOf(a) - rankOf(b) || (String(lots[a].id) < String(lots[b].id) ? -1 : 1))[0];
+      keepId = String(lots[keepIx].id);
+    } else {
+      // artist-page rows only: the better-resolved one carries the content; tie → the one already under the path id
+      keepIx = seeds.slice().sort((a, b) => rankOf(a) - rankOf(b) || (lots[a].id === canonical ? 0 : 1) - (lots[b].id === canonical ? 0 : 1)
+        || (String(lots[a].id) < String(lots[b].id) ? -1 : 1))[0];
+      keepId = canonical;
+    }
+    const keep = lots[keepIx];
+    const twins = seeds.filter(i => i !== keepIx);
+    if (!twins.length && keep.id === keepId) return; // one row, already under its id
+    const ids = new Set<string>(aliasesOf(keep));
+    for (const j of twins) {
+      const t = lots[j];
+      for (const k of FILL_FIELDS) if ((keep[k] === undefined || keep[k] === null || keep[k] === '') && t[k] !== undefined && t[k] !== null && t[k] !== '') keep[k] = t[k];
+      if (typeof t.firstSeen === 'string' && (typeof keep.firstSeen !== 'string' || t.firstSeen < keep.firstSeen)) keep.firstSeen = t.firstSeen;
+      ids.add(String(t.id));
+      for (const a of aliasesOf(t)) ids.add(a);
+      drop.add(j);
+    }
+    if (twins.length) pairs++; else renamed++;
+    ids.add(String(keep.id));
+    ids.delete(keepId);
+    heldIds.delete(String(keep.id));
+    keep.id = keepId;
+    heldIds.add(keepId);
+    keep.idAliases = Array.from(ids).sort();
+    for (const a of Array.from(ids)) aliases[a] = keepId;
+  });
+  if (drop.size) {
+    for (const j of Array.from(drop)) heldIds.delete(String(lots[j].id));
+    let w = 0;
+    for (let i = 0; i < lots.length; i++) if (!drop.has(i)) lots[w++] = lots[i];
+    lots.length = w;
+  }
+  // THE OLD SLUG ID, RE-DERIVED. The nightly merge rewrites a re-crawled row from the fresh crawl and its `idAliases`
+  // does not survive that — but an artist-page row's old id is known without it: `sothebys-<lot-slug>`. It goes to one
+  // row only (the old id never told lots of different sales apart): a row that already records it keeps it; otherwise
+  // the live lot, then the latest sale.
+  const owned = new Set<string>();
+  for (const r of lots) if (r.auctionHouse === "Sotheby's") for (const a of aliasesOf(r)) owned.add(a);
+  const claim = new Map<string, Row[]>();
+  for (const r of lots) {
+    if (r.auctionHouse !== "Sotheby's" || isSothebysCrawledId(r.id)) continue;
+    const p = sothebysLotPath(r.url);
+    if (!p || r.id !== `sothebys-${p.year}-${p.sale}-${p.lot}`) continue;
+    const legacy = `sothebys-${p.lot}`;
+    if (owned.has(legacy) || heldIds.has(legacy)) continue;
+    (claim.get(legacy) || claim.set(legacy, []).get(legacy)!).push(r);
+  }
+  claim.forEach((rows, legacy) => {
+    const r = rows.slice().sort((a, b) => Number(b.status === 'upcoming') - Number(a.status === 'upcoming')
+      || String(b.saleDate || '').localeCompare(String(a.saleDate || '')) || (String(a.id) < String(b.id) ? -1 : 1))[0];
+    r.idAliases = Array.from(new Set([...aliasesOf(r), legacy])).sort();
+    aliases[legacy] = String(r.id);
+  });
+  return { pairs, renamed, aliases };
 }

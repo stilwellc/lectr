@@ -1,5 +1,5 @@
 import type { AuctionLot } from '../../app/types';
-import { subCatOf, spaceScienceDrillOf, sportSlugOf, restampTitleSports, sportOfSale, sportWordOf, cultureTextDomain, curatedDomainOf, watchRefKey, watchFamilyOf, nameKey, JUNK_PLAYER_SLUG_RE, NOT_PERSON_NAME_RE, type SubCatMaps } from './sub-cats';
+import { subCatOf, spaceScienceDrillOf, sportSlugOf, restampTitleSports, sportOfSale, sportWordOf, cultureTextDomain, curatedDomainOf, watchRefKey, watchFamilyOf, nameKey, JUNK_PLAYER_SLUG_RE, NOT_PERSON_NAME_RE, stampItemForm, type SubCatMaps } from './sub-cats';
 import { SUBJECT_DOMAINS } from './subject-domains';
 import { subjectNameOf, personVoteKeys, settleNameDomains } from './subject-name';
 import { neighbourDomains, lotNumberOf, type NeighbourEntry } from './neighbour-domain';
@@ -1237,6 +1237,10 @@ export function reclassifyCorpus(lots: Lot[]): { byClass: Record<string, number>
     // an already-normalized corpus (Oct 11 2026 idempotency audit)
     if (r.drop || lots[i].artist !== fromArtist || lots[i].category !== fromCat) for (const c of r.fired) byClass[c] = (byClass[c] || 0) + 1;
     if (r.drop) { drop.add(i); continue; }
+    // (Nov 29 2026) the FORM an autograph-house lot is (letter / signed photo /
+    // cut signature / ball …), read off the title — the pooling input RR rows
+    // lacked (formKey 'unknown' on 9 in 10). sub-cats stampItemForm; idempotent.
+    stampItemForm(lots[i] as { auctionHouse?: string | null; title?: string | null; itemForm?: string | null });
     // (wave 2) a player is a SPORTS identity: a row that is not (or no longer)
     // in the sports market sheds the crawl-time playerName/playerSlug it carried
     // in ("CHINESE A GRAY", "Walt Disney Studios", a moved Julien's lot's

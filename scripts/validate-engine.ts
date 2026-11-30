@@ -40,6 +40,10 @@
  *      flags); backtest-core.compareEngines grades value error + directional
  *      edge and emits `candidate` (with `promote`) into the JSON. A failed
  *      promotion is reported, never a gate failure — it only blocks a promote.
+ *      (Nov 29 2026) EACH CANDIDATE FLAG BY ITSELF: the holdout is priced once more per rule under measurement
+ *      (value.CANDIDATE_FLAG_KEYS: CURRENT + that flag alone, in the candidate or not) and compared the same way — `candidateVariants` in the
+ *      JSON, one "+flag" line each in the log, with the precision of the flags the rule REMOVED (a rule that removes
+ *      flags better than the ones it keeps is a bad rule whatever the headline does). RAY_ENGINE_VARIANTS=0 skips it.
  *
  * Run: npx tsx scripts/validate-engine.ts [--sample 30000] [--market art]
  *      [--json path]   (nightly: after build-market; see ENGINE_WORKFLOW_PATCH)
@@ -49,7 +53,7 @@ import type { AuctionLot } from '../app/types';
 import { ARTISTS } from '../app/constants';
 import {
   setCalibration, setTimeIndex, setHouseBias, setEngineFlags, getEngineFlags, estimateValueEx, houseFactorOf, adjustedTop, quarterKey, estKindOf,
-  ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_CANDIDATE, type TimeIndex, type HouseBias, type EngineFlags, type EngineCalibration,
+  ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_CANDIDATE, CANDIDATE_FLAG_KEYS, type TimeIndex, type HouseBias, type EngineFlags, type EngineCalibration,
 } from '../app/lib/value';
 import { inferHammerUsd } from '../app/lib/premiums';
 import * as zlib from 'zlib';
@@ -174,6 +178,13 @@ export function runValidateEngine(o: ValidateOpts = {}): { failures: number } {
     return calCache.get(k)!;
   };
   const cmpRows: Record<'current' | 'candidate', EngineRow[]> = { current: [], candidate: [] };
+  // (Nov 29 2026) each rule under measurement (value.CANDIDATE_FLAG_KEYS), alone on top of CURRENT. A publish-only flag (it acts on a live bid)
+  // is listed and skipped: the holdout has no bid. A variant reads the CURRENT engine's point-in-time calibration —
+  // none of these flags changes how the calibration is fit (one that does must be compared as the whole candidate).
+  // Every rule under measurement is priced, in the candidate or not (a rule the candidate left out is still weighed).
+  const VARIANTS = CANDIDATE && process.env.RAY_ENGINE_VARIANTS !== '0' ? CANDIDATE_FLAG_KEYS.filter(v => !ENGINE_FLAGS_CURRENT[v.key]) : [];
+  const variantFlags = (k: keyof EngineFlags): EngineFlags => ({ ...ENGINE_FLAGS_CURRENT, [k]: true, version: `${ENGINE_FLAGS_CURRENT.version}+${String(k)}` });
+  const varRows: Record<string, EngineRow[]> = Object.fromEntries(VARIANTS.filter(v => !v.publishOnly).map(v => [String(v.key), [] as EngineRow[]]));
   const { soldTargets } = targetsOf(prep);
   const sorted = soldTargets.slice().sort((a, b) => (a.saleDate < b.saleDate ? -1 : 1));
   const cutoff = sorted[Math.floor(sorted.length * 0.4)].saleDate;
@@ -226,6 +237,14 @@ export function runValidateEngine(o: ValidateOpts = {}): { failures: number } {
         const pool = k === 'candidate' ? compsOne(prep, lot) : comps;
         const cv = pool ? estimateValueEx(lot, pool, prep.tbl).value : null;
         cmpRows[k].push(engineRowOf(lot, hasAnyEst(lot) ? m : `noest:${m}`, cv, hfc));
+      }
+      for (const v of VARIANTS) {
+        if (v.publishOnly) continue;
+        setEngineFlags(variantFlags(v.key)); setCalibration(calFor(ENGINE_FLAGS_CURRENT, lot.saleDate));
+        // a rule that changes what may sit in a pool forms its own; the others read the current engine's
+        const pool = v.pool ? compsOne(prep, lot) : comps;
+        const cv = pool ? estimateValueEx(lot, pool, prep.tbl).value : null;
+        varRows[String(v.key)].push(engineRowOf(lot, hasAnyEst(lot) ? m : `noest:${m}`, cv, hfc));
       }
       setEngineFlags(null); setCalibration(null);
     }
@@ -391,6 +410,7 @@ export function runValidateEngine(o: ValidateOpts = {}): { failures: number } {
 
   // ── CANDIDATE vs CURRENT (RAY_ENGINE_CANDIDATE=1) ──
   let candidateOut: ReturnType<typeof compareEngines> | null = null;
+  const variantsOut: Record<string, unknown> = {};
   if (CANDIDATE) {
     candidateOut = compareEngines(cmpRows.current, cmpRows.candidate, { current: ENGINE_FLAGS_CURRENT.version, candidate: ENGINE_FLAGS_CANDIDATE.version });
     const c = candidateOut.current.all, n = candidateOut.candidate.all;
@@ -398,6 +418,26 @@ export function runValidateEngine(o: ValidateOpts = {}): { failures: number } {
     console.log(`    current   ${ENGINE_FLAGS_CURRENT.version.padEnd(32)} medErr ${c.medAbsErrPct}% · ±30% ${c.within30Pct}% · bias ${c.bias} · band ${c.bandCoveragePct}% · ≤maxBid ${c.belowMaxBidPct}% · flags ${c.flags.nFlagged} edge(adj) ${c.flags.edgeAdjPt}pt prec(adj) ${c.flags.precisionAdjPct}%`);
     console.log(`    candidate ${ENGINE_FLAGS_CANDIDATE.version.padEnd(32)} medErr ${n.medAbsErrPct}% · ±30% ${n.within30Pct}% · bias ${n.bias} · band ${n.bandCoveragePct}% · ≤maxBid ${n.belowMaxBidPct}% · flags ${n.flags.nFlagged} edge(adj) ${n.flags.edgeAdjPt}pt prec(adj) ${n.flags.precisionAdjPct}%`);
     console.log(`    → ${candidateOut.promote ? 'PROMOTE (candidate ≥ current on value error, no loss of directional edge)' : `HOLD — ${candidateOut.reasons.join('; ')}`}`);
+    // each flag by itself (CURRENT + the one flag)
+    if (VARIANTS.length) console.log('\nCANDIDATE FLAGS, each alone on the current engine:');
+    const beatAdj = (r: EngineRow) => ((r.hm || 0) > 0 ? r.hm! : r.r) > (r.atop || (r.top || r.mid || 0) * (r.hf || 1));
+    for (const v of VARIANTS) {
+      const key = String(v.key);
+      if (v.publishOnly) { console.log(`    +${key.padEnd(14)} candidate flag acts on the live bid (publish only) — the holdout has no bid; read it on the live book / the value tape`); continue; }
+      const cmp = compareEngines(cmpRows.current, varRows[key], { current: ENGINE_FLAGS_CURRENT.version, candidate: `${ENGINE_FLAGS_CURRENT.version}+${key}` });
+      const a = cmp.candidate.all;
+      // the flags this rule removed (flagged by the current engine, not by the variant) and added
+      const vSig = new Map(varRows[key].map(r => [r.id, r.sig]));
+      const cSig = new Map(cmpRows.current.map(r => [r.id, r.sig]));
+      const removed = cmpRows.current.filter(r => r.sig === 'b' && (r.mid || 0) > 0 && vSig.get(r.id) !== 'b');
+      const added = varRows[key].filter(r => r.sig === 'b' && (r.mid || 0) > 0 && cSig.get(r.id) !== 'b');
+      const precOf = (rs: EngineRow[]) => (rs.length >= 20 ? `${(100 * rs.filter(beatAdj).length / rs.length).toFixed(1)}%` : `n<20`);
+      const changed = Object.entries(cmp.candidate.byMarket).filter(([mk, sm]) => { const c0 = cmp.current.byMarket[mk]; return c0 && (sm.medAbsErrPct !== c0.medAbsErrPct || sm.flags.nFlagged !== c0.flags.nFlagged || sm.bandCoveragePct !== c0.bandCoveragePct); })
+        .map(([mk, sm]) => { const c0 = cmp.current.byMarket[mk]; return `${mk} medErr ${c0.medAbsErrPct}→${sm.medAbsErrPct}% band ${c0.bandCoveragePct}→${sm.bandCoveragePct}% flags ${c0.flags.nFlagged}→${sm.flags.nFlagged} prec ${c0.flags.precisionAdjPct}→${sm.flags.precisionAdjPct}%`; });
+      console.log(`    +${key.padEnd(14)} candidate flag alone${ENGINE_FLAGS_CANDIDATE[v.key] ? '' : ' (NOT in the candidate)'}: medErr ${a.medAbsErrPct}% · ±30% ${a.within30Pct}% · band ${a.bandCoveragePct}% · flags ${a.flags.nFlagged} edge(adj) ${a.flags.edgeAdjPt}pt prec(adj) ${a.flags.precisionAdjPct}% · removed ${removed.length} (their prec ${precOf(removed)}) added ${added.length} (${precOf(added)}) · ${cmp.both} valued by both → ${cmp.promote ? 'PROMOTE' : `HOLD — ${cmp.reasons.join('; ')}`}`);
+      for (const line of changed) console.log(`        candidate +${key} by market: ${line}`);
+      variantsOut[key] = { ...cmp, removed: { n: removed.length, precisionAdjPct: removed.length >= 20 ? Math.round(1000 * removed.filter(beatAdj).length / removed.length) / 10 : null }, added: { n: added.length, precisionAdjPct: added.length >= 20 ? Math.round(1000 * added.filter(beatAdj).length / added.length) / 10 : null } };
+    }
   }
 
   // ── VERDICT ──
@@ -416,6 +456,7 @@ export function runValidateEngine(o: ValidateOpts = {}): { failures: number } {
       engineVersion: ENGINE_VERSION,
       live: liveOut,
       candidate: candidateOut,
+      candidateVariants: variantsOut,
       global: { buckets: sigGlobal, monotonic: g.ok, spreadPt: g.spread }, byMarket: Object.fromEntries(markets.filter(m => testN[m]).map(m => [m, {
         test: testN[m], signal: sigByM[m], spreadPt: monotonic(sigByM[m]).spread, monotonic: monotonic(sigByM[m]).ok,
         tiers: Object.fromEntries(['high', 'medium', 'low'].map(c => [c, { n: valErr[m][c].length, medErr: tierMed(valErr[m][c]) }])),
