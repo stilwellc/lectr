@@ -41,9 +41,33 @@ import { nameTokensOk } from './subject';
 /** words no athlete's name holds: the run is a subset / team / promo card, never a person */
 export const NOT_PERSON_RUN = /\b(?:Perez-Steele|Berk Ross|Post Cereal|Leaders|Busters|Aces|Hitters|Sluggers|Bombers|Batterymates|Twins Trio|Trio|Variation|Showing|Brewing|Premium|Tournament|Winner|Moments|Co\.?|Inc\.?|Stadium|Coins?|Timers|Rookies|Clubbers|Hofers|Famers|Collection|Club|Crown|Full Name)(?=\s|$)/i;
 /** caption words a house glues after the name — trimmed off the end of the run */
-const RUN_ON_TAIL = /\s(?:Pittsburgh|Boston|Brooklyn|Philadelphia|Detroit|Baltimore|Seattle|Oakland|Minnesota|Milwaukee|Atlanta|Cleveland|Houston|Montreal|Toronto|Kansas|UDA|Perfect|Strip|Special|Blasts|News|Label|Hits|Throwing|Batting|Pitching|Fielding|Swinging|Sliding|Catching|Hurls|Clubs|Raps|Age|High|Low|Diamond|Supernova|Aquamarine|Emerald|Sapphire|Ruby|Boldly|Pants|MVP|Graded|Perforated|Proof|Contact-Proof|Day|Engraved|Pristine|Handwritten|Highlights|Chicago|Cincinnati|Endorsed|Pro|Photograph|Photo|Alive)$/i;
+const RUN_ON_TAIL = /\s(?:Pittsburgh|Boston|Brooklyn|Philadelphia|Detroit|Baltimore|Seattle|Oakland|Minnesota|Milwaukee|Atlanta|Cleveland|Houston|Montreal|Toronto|Kansas|UDA|Perfect|Strip|Special|Blasts|News|Label|Hits|Throwing|Batting|Pitching|Fielding|Swinging|Sliding|Catching|Hurls|Clubs|Raps|Age|High|Low|Diamond|Supernova|Aquamarine|Emerald|Sapphire|Ruby|Boldly|Pants|MVP|Graded|Perforated|Proof|Contact-Proof|Day|Engraved|Pristine|Handwritten|Highlights|Chicago|Cincinnati|Endorsed|Pro|Photograph|Photo|Alive|Pre|Preseason|Pre-Season|Name|Certified|Argentina|Brazil|England|Wimbledon|Bicentennial)$/i;
 /** praise / issuer words a house leads the name with ("Extraordinary Babe Ruth Single-Signed…", "1959 Bazooka Mickey Mantle") */
-const RUN_ON_LEAD = /^(?:MVP|ROY|HOFer|Extraordinary|Outstanding|Spectacular|Exceptional|Incredible|Remarkable|Stunning|Superb|Important|Historic|Rare|Scarce|Unique|Bazooka|Swell)\s/;
+const RUN_ON_LEAD = /^(?:MVP|ROY|HOFer|Extraordinary|Outstanding|Spectacular|Exceptional|Incredible|Remarkable|Stunning|Superb|Important|Historic|Rare|Scarce|Unique|Bazooka|Swell|Amazing|Impressive|Flawless|Immaculate|Exquisite|Quality|Perfect|Modern|Early|Unreleased|Tough|Actual|Converse|Miniature)\s/;
+/* ── (Nov 29 2026) JUNK PLAYER NAMES ───────────────────────────────────────
+   Runs that pass the name-shape test but are no person, measured on the
+   served book + corpus (the build's stamp replayed over 316,718 sports rows):
+   "Opening Day" 245 rows, "High Grade" 87, "Madison Square Garden" 32,
+   "Thanksgiving Day" 10, "Printing Plates", "Hobby Case", "Comerica Park",
+   "Rutgers Scarlet Knights", "Toledo Mud Hens" …; stored from earlier builds:
+   "Newly Discovered" 71, "Forbes Field" 64, "Led Zeppelin" 30, "Extremely
+   Scarce" 27. Two lists, both narrow on purpose — "Day", "Park", "Grade",
+   "Early", "High" are also names (Jason Day, Chan Ho Park, Early Wynn), so
+   only a word no athlete carries is listed alone; the rest are whole runs. */
+/** a word no athlete's name holds: a catalogue lead-in, a lot noun, a club nickname, an act */
+const NOT_ATHLETE_WORD = /(?:^|\s)(?:Opening|Thanksgiving|Printing|Hobby|Wrappers?|Boxes|Newly|Discovered|Extremely|Scarce|Assorted|Valuable|Hurlers|Gunners|Belters|Combo|Partners|Adaptation|Reels|Promo|Pulsar|Glass-Plate|Negative|Stats|Visible|Seated|Mutant|Ninja|Madness|Knights|Hens|Tropics|Checkers|Zeppelin|Unreleased|Miniature)(?=\s|$)/i;
+/** a whole run that is a condition line, a card caption, a venue, a club or a band */
+const NOT_ATHLETE_RUN = /^(?:High(?:er)? Grade|(?:Very|Most|Actual|Modern|Quality) \S+|Draft Picks?|Side View|Spotted Tie|Power Plus|Infield Power|Crusade Gold|(?:Pink|Gold) Wave|Platinum Bar|Tattoo Orbit|Cricket Nautical|Murphy Jockey|Goal Line Art|Bull Durham|Pearl Jam|Pink Floyd|Madison Square(?: Garden)?|Comerica Park|Forbes Field|Australian Grand Prix|Jennings (?:Both|One)|Helmar \S+|Donruss .+|Indiana Fever|Larry O['’]?Brien)$/i;
+/** the run is catalogue copy, a venue, a club or an act — never an athlete */
+export function notAthleteRun(run: string | null | undefined): boolean {
+  const n = String(run || '').replace(/\s+/g, ' ').trim();
+  return !n || NOT_ATHLETE_WORD.test(n) || NOT_ATHLETE_RUN.test(n);
+}
+/** comic / film characters a card desk prints in the player slot (Marvel runs, parody cards) */
+const CHARACTERS: ReadonlySet<string> = new Set([
+  'iron man', 'doctor strange', 'black panther', 'black widow', 'doctor octopus', 'ghost rider', 'green goblin',
+  'scarlet witch', 'dark phoenix', 'red skull', 'buzz lightyear', 'monkey v wemby',
+]);
 /** a colour the title binds to the card's back / base, never the athlete's surname ("Roberto Clemente White Base") */
 const COLOUR_BACK = /^(?:White|Black|Red|Blue|Gray|Grey|Green|Yellow|Orange|Brown|Gold|Silver|Tan|Cream)\s+(?:Back|Base|Borders?|Background|Letter|Name|Cap|Jersey|Uniform)\b/;
 /** nicknames that ARE the name the hobby files the athlete under ('Larry "Yogi" Berra' is Yogi Berra;
@@ -198,6 +222,12 @@ const PUBLIC_FIGURES: ReadonlySet<string> = new Set([
   // (r9, QA4 D4) a magician's cuffs and autographs, a child film star's "Cinema Stars" card,
   // a film star's set photos at a sports house
   'harry houdini', 'jackie coogan', 'bruce lee',
+  // (Nov 29 2026) non-athletes stamped as players on the served book: an actor's themed jersey,
+  // a singer's signed baseball, a statesman's rugby ball, frontier / military figures on old cards
+  'chevy chase', 'michael b jordan', 'cuba gooding jr', 'daisy ridley', 'willie nelson', 'carrie underwood',
+  'post malone', 'elton john', 'nelson mandela', 'napoleon bonaparte', 'buffalo bill', 'stonewall jackson',
+  // (never 'kaiser wilhelm': Irvin "Kaiser" Wilhelm pitched — T206)
+  'sitting bull', 'robert e lee', 'stan lee', 'dennis quaid',
 ]);
 const foldName = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[.'’]/g, '').replace(/\s+/g, ' ').trim();
 /** the famous non-athlete a name run names (PUBLIC_FIGURES), in the run's own spelling — also
@@ -278,6 +308,12 @@ export function mononymOf(name: string | null | undefined): string | null {
 }
 const JR_MONONYMS: Record<string, string> = { neymar: 'Neymar Jr.', vini: 'Vini Jr.', vinicius: 'Vinícius Jr.' };
 
+/** (Nov 29 2026) a name (or a slug's words) that is no athlete whatever its shape: catalogue
+ *  copy / a venue / a club / an act, a famous non-athlete, a comic character */
+export function notAnAthlete(name: string | null | undefined): boolean {
+  return notAthleteRun(name) || isPublicFigure(name) || CHARACTERS.has(foldName(String(name || '')));
+}
+
 /**
  * THE athlete test: the canonical athlete a name run names (canonPlayerName
  * + a one-word athlete), or null — no person, or a person who is not an
@@ -290,5 +326,7 @@ export function athleteName(name: string | null | undefined, title: string): str
   if (mono) return mono;
   if (isPublicFigure(name)) return null;
   const n = canonPlayerName(name, title);
-  return n && !isPublicFigure(n) ? n : null;
+  // (Nov 29 2026) nor catalogue copy / a venue / a club / an act, nor a comic character
+  if (!n || isPublicFigure(n) || notAthleteRun(n) || CHARACTERS.has(foldName(n))) return null;
+  return n;
 }

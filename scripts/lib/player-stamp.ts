@@ -26,8 +26,20 @@
  * person, not a team / set / sale run, not a non-athlete public figure), and
  * that names a KEEP-ROSTER player (or one on the hand roster,
  * scripts/lib/athlete-roster).
+ *
+ * (Nov 29 2026) EVERY PATH IS GATED. Rule 1 used to write `read.playerSlug`
+ * straight onto the row — the one field of the three (read / kept / reread)
+ * that never passed notAPlayerSlug, on the theory that the build's reader is
+ * athlete-tested. It is not enough: the card slot and the ≥3-card roster
+ * hand back "High Grade" (87 rows), "Opening Day", "Printing Plates", "Hobby
+ * Case", "Madison Square Garden" as names, and the roster-free reads put
+ * "opening-day" on the keep roster, so 234 stored "Opening Day" ids were
+ * KEPT as confident. Now a read that is no player (notAPlayerSlug) is
+ * treated as no read at all — it neither stamps nor clears a confident id —
+ * and notAPlayerSlug also asks the athlete test's junk-run list
+ * (app/lib/player-name notAnAthlete).
  */
-import { athleteName } from '../../app/lib/player-name';
+import { athleteName, notAnAthlete } from '../../app/lib/player-name';
 import { playerSlugOf } from '../../app/lib/cards';
 import { ATHLETES } from './athlete-roster';
 
@@ -60,8 +72,16 @@ export function keepRoster(known: ReadonlySet<string>, rosterFreeReads: Iterable
  *  non-athletes the athlete test does not know (a putter maker, a singer). */
 const NOT_A_PLAYER_SLUG_WORD = /(?:^|-)(?:united|states|america|american|brazil|england|english|scotland|britain|germany|france|italy|japan|mexico|national|olympic|olympics|bisons|stockings|tech|university|college|state|tristar|treasures|hidden|series|team|club|city|stadium|cup)(?:-|$)/;
 const NOT_AN_ATHLETE = new Set(['scotty-cameron', 'elton-john']);
+/** …but "English" is a surname (Alex / Woody / Doug English) and "Germany" a
+ *  given name (Germany Schaefer, Germany Smith): 23 stamped rows the word
+ *  list above dropped. A two-word slug of that shape is a person. */
+const NATION_WORD_IS_NAME = /^(?:[a-z]+-english|germany-[a-z]+)$/;
 export function notAPlayerSlug(slug: string): boolean {
-  return NOT_AN_ATHLETE.has(slug) || NOT_A_PLAYER_SLUG_WORD.test(slug);
+  if (NOT_AN_ATHLETE.has(slug)) return true;
+  if (NOT_A_PLAYER_SLUG_WORD.test(slug) && !NATION_WORD_IS_NAME.test(slug)) return true;
+  // catalogue copy, venues, clubs, acts ("opening-day", "high-grade", "madison-square-garden"),
+  // famous non-athletes and comic characters ("chevy-chase", "iron-man")
+  return notAnAthlete(slug.replace(/-/g, ' '));
 }
 
 /** The empty roster playerOf reads against for its roster-free reads. */
@@ -107,7 +127,8 @@ export function stampPlayer(
   reread?: () => PlayerRead,
 ): StampOutcome {
   const had = row.playerSlug || null;
-  if (read.playerSlug) {
+  // (Nov 29 2026) a read that is no player is no read (see the header)
+  if (read.playerSlug && !notAPlayerSlug(read.playerSlug)) {
     row.playerSlug = read.playerSlug; row.playerName = read.player;
     return 'read';
   }
