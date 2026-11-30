@@ -658,7 +658,7 @@ const SHAPE_QTY_SUFFIX = /\((\d{1,2})\)\s*\.?\s*$/;
 // W33 candidate: the lead count with a quoted or bracketed name between it and the noun; "(N)" directly before a plural noun
 const SHAPE_LEAD_N_QUOTED = new RegExp(`^(?:an?\\s+)?(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen)\\s+(?:["'“”‘’(][^"'“”‘’)]{1,40}["'“”‘’)]\\s+)(?:[\\w'’.-]+\\s+){0,3}?${SHAPE_NOUNS}\\b`, 'i');
 const SHAPE_QTY_MID = new RegExp(`\\((\\d{1,2})\\)\\s+(?:[\\w'’.-]+\\s+){0,3}?${SHAPE_NOUNS}\\b`, 'i');
-let SHAPE_QTY_2_ON = false;
+let SHAPE_QTY_2_ON = true;   // served since W33
 const shapeQty2 = () => SHAPE_QTY_2_ON;
 /** the engine flag set switches the candidate shape rule; the per-title cache is dropped with it */
 export function setShapeRules(r: { shapeQty2?: boolean } | null) {

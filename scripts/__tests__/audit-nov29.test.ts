@@ -105,19 +105,20 @@ test('premiums and venues', () => {
   assert.equal(routeRRLot('Apollo 11 flown mission patch'), 'space-exploration');
 });
 
-import { ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_CANDIDATE, ENGINE_VERSION, setEngineFlags } from '../../app/lib/value';
+import { ENGINE_FLAGS_CURRENT, ENGINE_FLAGS_CANDIDATE, ENGINE_FLAGS_W24, ENGINE_VERSION, setEngineFlags } from '../../app/lib/value';
 import { watchVariantConflict } from '../../app/lib/comp-purity';
 import { lotShapeOf } from '../../app/lib/comps';
-test('W33 is a candidate: the served engine is unchanged, and the candidate tells unlike objects apart', () => {
+test('W33 (promoted after its holdout comparison) tells unlike objects apart; W24 still replays as it was', () => {
   assert.equal(ENGINE_VERSION, ENGINE_FLAGS_CURRENT.version);
+  assert.equal(ENGINE_VERSION, '2026.11.29-w33');
   assert.notEqual(ENGINE_FLAGS_CANDIDATE.version, ENGINE_FLAGS_CURRENT.version);
   const ultraman = "Omega Speedmaster 'Ultraman' Ref. 145.012", plain = 'Omega Speedmaster Professional Ref. 145.012';
   const chairs = 'Four "Captain" chairs', gahr = 'David Gahr (9) Original Photographs';
   try {
-    setEngineFlags(ENGINE_FLAGS_CURRENT);
-    assert.equal(watchVariantConflict(ultraman, plain), false, 'served: as before');
+    setEngineFlags(ENGINE_FLAGS_W24);
+    assert.equal(watchVariantConflict(ultraman, plain), false, 'W24: as it was');
     assert.equal(lotShapeOf(chairs).count, 1);
-    setEngineFlags(ENGINE_FLAGS_CANDIDATE);
+    setEngineFlags(ENGINE_FLAGS_CURRENT);
     assert.equal(watchVariantConflict(ultraman, plain), true);
     assert.equal(watchVariantConflict(plain, plain), false);
     assert.equal(lotShapeOf(chairs).count, 4);
@@ -125,7 +126,7 @@ test('W33 is a candidate: the served engine is unchanged, and the candidate tell
     assert.equal(lotShapeOf('Three Musketeers first edition').count, 1, 'a title is not a count');
     assert.equal(lotShapeOf('Conoid bench').count, 1);
   } finally { setEngineFlags(null); }
-  assert.equal(lotShapeOf(chairs).count, 1, 'back on the served rules');
+  assert.equal(lotShapeOf(chairs).count, 4, 'back on the served rules');
 });
 
 import { classifySports } from '../lib/sports-crawl';

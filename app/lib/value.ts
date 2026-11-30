@@ -483,17 +483,17 @@ export const ENGINE_FLAGS_W32: EngineFlags = {
   version: '2026.10.11-w32',
   estCarry: true,
 };
-export const ENGINE_FLAGS_CURRENT: EngineFlags = ENGINE_FLAGS_W24;
+/** (Nov 29 2026, W33) COMPS THAT ARE A DIFFERENT OBJECT. An audit of the live book found 16 of the 40 largest flags
+ *  pooled unlike things — a set of four against single pieces, a nicknamed or military watch against the standard
+ *  reference. Two rules narrow what may sit in a pool: variants2 (comp-purity WATCH_VARIANTS_2) and shapeQty2 (comps
+ *  lotShapeOf). MEASURED on the holdout, the candidate forming its own pools (12,770 lots valued by both):
+ *  value error unchanged (medErr 25.7%, within 30% 55.4%, band 82.8%); flags 2,048 -> 2,022; adjusted edge
+ *  25.6 -> 25.8 pt; adjusted precision 53.8 -> 54.1%. PROMOTED. docs/ENGINE_LANES.md section 25. */
+export const ENGINE_FLAGS_W33: EngineFlags = { ...ENGINE_FLAGS_W24, version: '2026.11.29-w33', variants2: true, shapeQty2: true };
+export const ENGINE_FLAGS_CURRENT: EngineFlags = ENGINE_FLAGS_W33;
 /** The candidate under evaluation. Equal to CURRENT's flags when nothing is
  *  pending — a candidate run then reports a no-op comparison. */
-/** (Nov 29 2026, W33) THE CANDIDATE: comps that are a different OBJECT. An audit of the live book found 16 of the 40
- *  largest flags pooled unlike things — a set of four against single pieces, a nicknamed or military watch against the
- *  standard reference. Two rules, both narrowing what may sit in a pool: variants2 and shapeQty2. NOT SERVED: run it on
- *  the holdout beside the current engine (.github/workflows/engine-candidate.yml → validate-engine with
- *  RAY_ENGINE_CANDIDATE=1) and promote only on `promote: true`. */
-export const ENGINE_FLAGS_W33: EngineFlags = { ...ENGINE_FLAGS_CURRENT, version: '2026.11.29-w33', variants2: true, shapeQty2: true };
-/** The candidate under evaluation (W33 while it is pending). Set it back to CURRENT's flags when nothing is pending. */
-export const ENGINE_FLAGS_CANDIDATE: EngineFlags = ENGINE_FLAGS_W33;
+export const ENGINE_FLAGS_CANDIDATE: EngineFlags = { ...ENGINE_FLAGS_CURRENT, version: `${ENGINE_FLAGS_CURRENT.version}+cand` };
 /** THE served engine version (= ENGINE_FLAGS_CURRENT.version) */
 export const ENGINE_VERSION = ENGINE_FLAGS_CURRENT.version;
 let FLAGS: EngineFlags = ENGINE_FLAGS_CURRENT;
@@ -504,6 +504,8 @@ export function setEngineFlags(f: EngineFlags | null) {
   setShapeRules({ shapeQty2: !!FLAGS.shapeQty2 });
 }
 export function getEngineFlags(): EngineFlags { return FLAGS; }
+// the purity and shape readers start on the served set's rules
+setEngineFlags(null);
 
 /* ── THE HOUSE-BIAS INDEX (Oct 3 2026; built by indices.makeHouseBiasIndexer) ──
    Point-in-time recency-weighted median of log(realized all-in / estimate
