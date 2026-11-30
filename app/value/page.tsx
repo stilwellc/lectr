@@ -41,6 +41,49 @@ import { useUrlState, useLastVisit, passesTriage, isTriageActive, TRIAGE_DEFAULT
 import { CAT_LABEL, SUBS, MARKET_CATS } from '../lib/taxonomy';
 import { byPriority, spread, projectedCloseOf } from '../lib/priority';
 import { makerLineOf, labelLineOf } from '../lib/lot-labels';
+import { setTrail } from '../lib/lot-trail';
+import { readSignals, markLot, unmarkLot, type SignalMark } from '../lib/recs-signals';
+
+/* ── THE HUNT AS A LOOP (Nov 30). In-app lot links ride ?id= (the soft
+   navigation the lot page documents); every list records its trail on tap so
+   the lot page's Next walks this board in order. ── */
+const lotHref = (id: string): string => `/lot?id=${encodeURIComponent(id)}`;
+const hereHref = (): string => `${window.location.pathname}${window.location.search}${window.location.hash}`;
+const TRAIL_LABEL = 'The value desk';
+/** the shell's one toast: the control has already changed in place */
+function watchToast(): void {
+  try {
+    window.dispatchEvent(new CustomEvent('lectr:toast', { detail: { text: 'Watching · View on your desk', href: '/profile', hrefLabel: 'Your desk' } }));
+  } catch { /* no host */ }
+}
+/* today's triage, on this device: the flags opened (seen) and the ones set
+   aside with "Not for me" (hidden until tomorrow). Guarded; a new day starts clean. */
+const DAY_KEY = 'lectr:vd-reviewed:v1';
+interface DayMarks { day: string; seen: string[]; hidden: string[] }
+function readDayMarks(): DayMarks {
+  const day = localToday();
+  try {
+    const j = JSON.parse(window.localStorage.getItem(DAY_KEY) || 'null') as Partial<DayMarks> | null;
+    if (j && j.day === day && Array.isArray(j.seen) && Array.isArray(j.hidden)) {
+      return { day, seen: j.seen.filter(x => typeof x === 'string'), hidden: j.hidden.filter(x => typeof x === 'string') };
+    }
+  } catch { /* private mode, a hand-edited value: start clean */ }
+  return { day, seen: [], hidden: [] };
+}
+function writeDayMarks(m: DayMarks): void {
+  try { window.localStorage.setItem(DAY_KEY, JSON.stringify({ ...m, seen: m.seen.slice(-600), hidden: m.hidden.slice(-600) })); } catch { /* quota */ }
+}
+/** lots opened today anywhere on the site (the lot page and the comps view log to recs-signals) */
+function openedToday(): string[] {
+  try {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    return readSignals(undefined, Date.now(), { view: false }).ev
+      .filter(e => (e.k === 'lot' || e.k === 'comps') && e.t >= t0.getTime())
+      .map(e => e.id);
+  } catch { return []; }
+}
+/* the board to come back to: its "show more" count and scroll, keyed by the URL (which carries the rest) */
+const RETURN_KEY = 'lectr:vd-return:';
 
 /** the row's label line (app/lib/lot-labels — the home feed's words), riding
  *  the maker line as its muted inline tail: the row's own .ray-value-row-maker
@@ -185,7 +228,7 @@ function WitnessTrack({ at }: { at: number }) {
    WIRE (≤3.5d, depth ≥25%) and FORMING (3.5–8d, ≥40%). A PROJECTION product:
    neutral ink, every entry logs to the forward tape, publishes at 20 graded.
    Same ledger grammar as the Flags board — sibling boards, one language. ── */
-function GapAnnex({ rows, total, measured, validated, receipts, activeKey, play, isSaved, onToggleSave }: {
+function GapAnnex({ rows, total, measured, validated, receipts, activeKey, play, isSaved, onToggleSave, onOpen }: {
   rows: { lot: AuctionLot; g: GapRead }[];
   /** the lane before the reader's filters (an empty view must say WHICH
    *  empty it is: filtered out, or no lot clears the bar tonight) */
@@ -201,6 +244,8 @@ function GapAnnex({ rows, total, measured, validated, receipts, activeKey, play,
   play: boolean;
   isSaved: (id: string) => boolean;
   onToggleSave: (id: string, lot?: AuctionLot) => void;
+  /** a lot of this lane is being opened: record the lane, as shown, as the trail */
+  onOpen: (id: string, ids: string[]) => void;
 }) {
   const [showForming, setShowForming] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -301,7 +346,8 @@ function GapAnnex({ rows, total, measured, validated, receipts, activeKey, play,
               <span className="vd-curve-read">closes in {g.daysOut < 1 ? `${Math.round(g.daysOut * 24)}h` : `${g.daysOut.toFixed(1)}d`} · {g.shelf === 'wire' ? 'at the wire' : 'forming'}{lot.overlayAt && <> · <LiveStamp iso={lot.overlayAt} /></>}</span>
             </div>
             <div className="vd-detail-actions">
-              <Link href={`/lot/${lot.id}`} className="lx-pill lx-pill--sm" onClick={e => e.stopPropagation()}>
+              <Link href={lotHref(lot.id)} className="lx-pill lx-pill--sm lx-pill--ink"
+                onClick={e => { e.stopPropagation(); onOpen(lot.id, [...wire, ...(showForming ? forming : [])].map(r => r.lot.id)); }}>
                 Open the lot
               </Link>
               <button
@@ -309,7 +355,7 @@ function GapAnnex({ rows, total, measured, validated, receipts, activeKey, play,
                 aria-pressed={isSaved(lot.id)}
                 onClick={e => { e.stopPropagation(); onToggleSave(lot.id, lot); }}
               >
-                {isSaved(lot.id) ? 'Saved to your desk' : 'Save to your desk'}
+                {isSaved(lot.id) ? 'Watching' : 'Watch'}
               </button>
             </div>
           </div>
@@ -330,7 +376,7 @@ function GapAnnex({ rows, total, measured, validated, receipts, activeKey, play,
           its <Term k="floor">floor</Term> — at the <Term k="wire">wire</Term> inside
           3.5 days, or <Term k="forming">forming</Term> at a harder bar. Every entry logs to
           the <Term k="forward tape">forward tape</Term> and is <Term k="graded">graded</Term> at
-          the hammer. Click a row for its whole case.</>
+          the hammer. Tap a row for its whole case.</>
         }
       />
       {empty ? (
@@ -387,7 +433,7 @@ function GapAnnex({ rows, total, measured, validated, receipts, activeKey, play,
 /* ── ROOM 2d · THE SLEEPERS — "the price is right and nobody's looking":
    verified-fair lots with a dead room, closing ≤7 days. Bursty by
    construction — when empty it prints its calendar, never vanishes. ── */
-function SleepersAnnex({ rows, total, queued, receipts, activeLabel, play, isSaved, onToggleSave }: {
+function SleepersAnnex({ rows, total, queued, receipts, activeLabel, play, isSaved, onToggleSave, onOpen }: {
   rows: { lot: AuctionLot; q: SleeperRead }[];
   /** the lane before the reader's filters */
   total: number;
@@ -397,6 +443,7 @@ function SleepersAnnex({ rows, total, queued, receipts, activeLabel, play, isSav
   play: boolean;
   isSaved: (id: string) => boolean;
   onToggleSave: (id: string, lot?: AuctionLot) => void;
+  onOpen: (id: string, ids: string[]) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   if (!rows.length && !total && !queued) return null;
@@ -498,7 +545,8 @@ function SleepersAnnex({ rows, total, queued, receipts, activeLabel, play, isSav
                       </div>
                     </div>
                     <div className="vd-detail-actions">
-                      <Link href={`/lot/${lot.id}`} className="lx-pill lx-pill--sm" onClick={e => e.stopPropagation()}>
+                      <Link href={lotHref(lot.id)} className="lx-pill lx-pill--sm lx-pill--ink"
+                        onClick={e => { e.stopPropagation(); onOpen(lot.id, rows.slice(0, 6).map(r => r.lot.id)); }}>
                         Open the lot
                       </Link>
                       <button
@@ -506,7 +554,7 @@ function SleepersAnnex({ rows, total, queued, receipts, activeLabel, play, isSav
                         aria-pressed={isSaved(lot.id)}
                         onClick={e => { e.stopPropagation(); onToggleSave(lot.id, lot); }}
                       >
-                        {isSaved(lot.id) ? 'Saved to your desk' : 'Save to your desk'}
+                        {isSaved(lot.id) ? 'Watching' : 'Watch'}
                       </button>
                     </div>
                   </div>
@@ -588,11 +636,14 @@ function flagsOf(lots: AuctionLot[]) {
    figure with its words, the ask and the comps with their labels, one ink
    pill. The full ledger (the comps rows, the lectr value, the derivation)
    is one tap away behind "See the comps". ── */
-function DeskCall({ call, saved, onToggleSave, onSeeComps }: {
+function DeskCall({ call, saved, seen, onToggleSave, onSeeComps, onOpen }: {
   call: NonNullable<ReturnType<typeof pickCall>>;
   saved: boolean;
+  seen: boolean;
   onToggleSave: (id: string, lot?: AuctionLot) => void;
   onSeeComps: (lot: AuctionLot) => void;
+  /** the call is the first stop on the board's trail */
+  onOpen: (id: string) => void;
 }) {
   const { lot, signal } = call;
   const [imgOk, setImgOk] = useState(true);
@@ -603,14 +654,14 @@ function DeskCall({ call, saved, onToggleSave, onSeeComps }: {
   const dU = daysUntil(day);
   const closesToday = dU != null && dU <= 0;
   return (
-    <div className="lx-card vd-call">
-      <span className="vd-call-img" aria-hidden={!(lot.imageUrl && imgOk) || undefined}>
-        <span className="vd-thumb-letter">{(maker || title).charAt(0)}</span>
+    <div className="lx-card vd-call" data-seen={seen || undefined}>
+      <Link className="vd-call-img" href={lotHref(lot.id)} onClick={() => onOpen(lot.id)} aria-label={`Open the lot: ${title}`}>
+        <span className="vd-thumb-letter" aria-hidden>{(maker || title).charAt(0)}</span>
         {lot.imageUrl && imgOk && (
           <img src={sizedImg(httpsImg(lot.imageUrl), 640)} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
             onError={() => setImgOk(false)} />
         )}
-      </span>
+      </Link>
       <div className="vd-call-main">
         <span className="lx-kicker vd-call-kicker">Today&rsquo;s call · {confidenceMeter(signal!.confidence).word} confidence</span>
         <h2 className="vd-call-title">
@@ -641,9 +692,9 @@ function DeskCall({ call, saved, onToggleSave, onSeeComps }: {
         </dl>
         <div className="vd-call-ctas">
           <button type="button" className="lx-pill lx-pill--ink" onClick={() => onSeeComps(lot)}>See the comps</button>
-          <Link className="lx-pill" href={`/lot?id=${encodeURIComponent(lot.id)}`}>Open the lot</Link>
+          <Link className="lx-pill" href={lotHref(lot.id)} onClick={() => onOpen(lot.id)}>Open the lot</Link>
           <button type="button" className="lx-pill vd-call-save" data-save-btn aria-pressed={saved} onClick={() => onToggleSave(lot.id, lot)}>
-            {saved ? 'Saved' : 'Save'}
+            {saved ? 'Watching' : 'Watch'}
           </button>
         </div>
       </div>
@@ -705,8 +756,12 @@ function ValueDesk() {
   const modalPushed = useRef(false);
   const pendingBack = useRef(false);       // our history.back() hasn't landed yet
   const reopenedDuringBack = useRef(false); // reader reopened inside that window
+  // EVIDENCE WITHOUT LEAVING: the comps open over the board and closing them
+  // hands the keyboard back to the row they were opened from
+  const modalOpener = useRef<HTMLElement | null>(null);
   const setModalLot = useCallback((lot: AuctionLot | null) => {
     if (lot) {
+      modalOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       triggerFullLoad(); // comps depth rides the corpus — start it now
       if (pendingBack.current) {
         // close→reopen race: our entry is mid-pop — mark it; onPop re-pushes
@@ -745,6 +800,12 @@ function ValueDesk() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+  useEffect(() => {
+    if (modalLot) return;
+    const el = modalOpener.current;
+    modalOpener.current = null;
+    if (el && el.isConnected) { try { el.focus({ preventScroll: true }); } catch { /* ignore */ } }
+  }, [modalLot]);
   const [shown, setShown] = useState(ROWS_PAGE);
   // the board's orderings (Oct 8): "Matters most" (app/lib/priority — size,
   // measured edge, evidence, closing time) is the default; the engine's odds
@@ -757,8 +818,153 @@ function ValueDesk() {
   // a house's first-crawl flood is not "new" — read off the whole book, not the lanes
   const baselines = useHouseBaselines(ray);
 
+  // ── TRIAGE IN PLACE (Nov 30): what was opened today (seen), what was set
+  // aside with "Not for me" (hidden until tomorrow, Undo in its seat), and
+  // whether the reviewed rows are folded away. `touched` holds the rows
+  // acted on during THIS visit so a row never vanishes under the thumb.
+  const [seen, setSeen] = useState<Set<string>>(() => new Set());
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  const [undoable, setUndoable] = useState<Map<string, SignalMark | null>>(() => new Map());
+  const touched = useRef<Set<string>>(new Set());
+  const [hideSeen, setHideSeen] = useState(false);
+  // ── THE LANES AS TABS: one board, three lanes; the lane rides the URL
+  // (?lane=gap | sleepers — /value#gap and /value#sleepers still open theirs)
+  const [lane, setLane] = useState<'flags' | 'gap' | 'sleepers'>('flags');
+  // ── STATE IN THE URL, AND THE WAY BACK: everything that shapes the board is
+  // in the query string; the "show more" count and the scroll are kept per URL
+  // for this tab and put back when the reader returns to this history entry.
+  const [urlRead, setUrlRead] = useState(false);
+  const returning = useRef<boolean | null>(null);
+  const canSave = useRef(false);
+  const shownRef = useRef(ROWS_PAGE);
+  useEffect(() => {
+    const m = readDayMarks();
+    setSeen(new Set([...m.seen, ...openedToday()]));
+    setHidden(new Set(m.hidden));
+    const p = new URLSearchParams(window.location.search);
+    const l = p.get('lane') || window.location.hash.slice(1);
+    if (l === 'gap' || l === 'sleepers') setLane(l);
+    setHideSeen(p.get('reviewed') === 'hide');
+    if (returning.current == null) {
+      // the mark this page leaves on its own history entry: present = a return
+      returning.current = !!(window.history.state as { vdReturn?: unknown } | null)?.vdReturn;
+      try { window.history.replaceState({ ...window.history.state, vdReturn: 1 }, ''); } catch { /* ignore */ }
+    }
+    setUrlRead(true);
+  }, []);
+  useEffect(() => {
+    if (!urlRead) return;
+    const p = new URLSearchParams(window.location.search);
+    triageToParams(triage, p);
+    encodeOrder(sortMode, p);
+    if (lane === 'flags') p.delete('lane'); else p.set('lane', lane);
+    if (hideSeen) p.set('reviewed', 'hide'); else p.delete('reviewed');
+    const qs = p.toString();
+    const hash = /^#(gap|sleepers)$/.test(window.location.hash) ? '' : window.location.hash;
+    const url = `${window.location.pathname}${qs ? `?${qs}` : ''}${hash}`;
+    try { window.history.replaceState({ ...window.history.state, vdReturn: 1 }, '', url); } catch { /* ignore */ }
+    // activeKey: a market switch moves the path under the board and drops the query — put it back
+  }, [urlRead, triage, sortMode, lane, hideSeen, activeKey]);
+  const saveReturn = useCallback(() => {
+    if (!canSave.current || !window.location.pathname.startsWith('/value')) return;
+    try {
+      window.sessionStorage.setItem(
+        RETURN_KEY + window.location.pathname + window.location.search,
+        JSON.stringify({ y: Math.round(window.scrollY), shown: shownRef.current }),
+      );
+    } catch { /* private mode: Back simply lands at the top */ }
+  }, []);
+  useEffect(() => {
+    if (loading || !urlRead || canSave.current) return;
+    const done = () => { canSave.current = true; };
+    let saved: { y?: number; shown?: number } | null = null;
+    if (returning.current && !window.location.hash) {
+      try { saved = JSON.parse(window.sessionStorage.getItem(RETURN_KEY + window.location.pathname + window.location.search) || 'null'); } catch { saved = null; }
+    }
+    if (!saved) { done(); return; }
+    if (typeof saved.shown === 'number' && saved.shown > ROWS_PAGE) setShown(Math.min(saved.shown, 600));
+    const y = typeof saved.y === 'number' ? saved.y : 0;
+    if (!(y > 0)) { done(); return; }
+    let tries = 0;
+    let timer = 0;
+    // the rows arrive over a few frames: keep landing until the page is tall enough
+    const go = () => {
+      window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
+      if (Math.abs(window.scrollY - y) > 4 && tries++ < 25) timer = window.setTimeout(go, 80);
+      else done();
+    };
+    timer = window.setTimeout(go, 30);
+    return () => window.clearTimeout(timer);
+  }, [loading, urlRead]);
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; saveReturn(); }); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [saveReturn]);
+  useEffect(() => { shownRef.current = shown; saveReturn(); }, [shown, saveReturn]);
+
+  const markSeen = useCallback((id: string) => {
+    touched.current.add(id);
+    setSeen(prev => { if (prev.has(id)) return prev; const n = new Set(prev); n.add(id); return n; });
+    const m = readDayMarks();
+    if (!m.seen.includes(id)) { m.seen.push(id); writeDayMarks(m); }
+  }, []);
+  /** a lot is being opened from a list on this page: remember the place, record the trail */
+  const leaveFor = useCallback((id: string, ids: string[]) => {
+    markSeen(id);
+    saveReturn();
+    // the navigation's own scroll-to-top must not overwrite the place just saved
+    canSave.current = false;
+    window.setTimeout(() => { canSave.current = true; }, 1500);
+    setTrail(ids, TRAIL_LABEL, hereHref());
+  }, [markSeen, saveReturn]);
+  /** Watch, in place: the control flips, the shell's toast names the next step */
+  const watchToggle = useCallback((id: string, lot?: AuctionLot) => {
+    const was = isSaved(id);
+    toggle(id, lot);
+    markSeen(id);
+    if (!was) watchToast();
+  }, [isSaved, toggle, markSeen]);
+  /** "Not for me": off the board until tomorrow, and the site's own mark (recs-signals) so its kind shows less */
+  const hideLot = useCallback((lot: AuctionLot) => {
+    let prev: SignalMark | null = null;
+    try { prev = markLot('less', lot); } catch { prev = null; }
+    touched.current.add(lot.id);
+    setHidden(h => new Set(h).add(lot.id));
+    setUndoable(u => new Map(u).set(lot.id, prev));
+    const m = readDayMarks();
+    if (!m.hidden.includes(lot.id)) { m.hidden.push(lot.id); writeDayMarks(m); }
+  }, []);
+  const undoHide = useCallback((id: string) => {
+    try { unmarkLot(id, undoable.get(id) ?? null); } catch { /* the board still restores the row */ }
+    setHidden(h => { const n = new Set(h); n.delete(id); return n; });
+    setUndoable(u => { const n = new Map(u); n.delete(id); return n; });
+    const m = readDayMarks();
+    writeDayMarks({ ...m, hidden: m.hidden.filter(x => x !== id) });
+  }, [undoable]);
+  /** after a control changes the board: if the reader is down in the list, the
+   *  new list starts right under the sticky row (never a lurch to the page top) */
+  const settleBoard = useCallback(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const bar = document.getElementById('narrow');
+      const anchor = document.getElementById('board-top');
+      if (!bar || !anchor) return;
+      const stick = parseFloat(getComputedStyle(bar).top) || 0;
+      const y = anchor.getBoundingClientRect().top;
+      if (y < stick) window.scrollTo({ top: Math.max(0, window.scrollY + y - stick), behavior: 'instant' as ScrollBehavior });
+    }));
+  }, []);
+  const changeTriage = useCallback((next: TriageFilters | ((prev: TriageFilters) => TriageFilters)) => {
+    setShown(ROWS_PAGE);
+    setTriage(next);
+    settleBoard();
+  }, [setTriage, settleBoard]);
+  const changeSort = useCallback((s: BoardOrder) => { setSortMode(s); settleBoard(); }, [setSortMode, settleBoard]);
+  const changeLane = useCallback((l: 'flags' | 'gap' | 'sleepers') => { setLane(l); settleBoard(); }, [settleBoard]);
+
   // ── INPUT CRAFT — j/k walks every board row on the page, enter opens
-  // (native on the flags <button>, handled on the lane rows), s saves.
+  // (native on the flag row's link, handled on the lane rows), c opens the comps, s watches.
   // Typing surfaces and the modal keep their own keys.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -771,15 +977,15 @@ function ValueDesk() {
       if (t?.closest('[role="dialog"],[role="listbox"],[role="menu"]')) return;
       if (document.querySelector('.ray-ck-overlay, .ray-maker-sheet')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key !== 'j' && e.key !== 'k' && e.key !== 's') return;
+      if (e.key !== 'j' && e.key !== 'k' && e.key !== 's' && e.key !== 'c') return;
       const rowEls = Array.from(document.querySelectorAll<HTMLElement>('[data-nav-row]'));
       if (!rowEls.length) return;
       const cur = rowEls.indexOf(document.activeElement as HTMLElement);
-      if (e.key === 's') {
+      if (e.key === 's' || e.key === 'c') {
         if (cur < 0) return;
         e.preventDefault();
         rowEls[cur].closest('.ray-value-rowwrap, .vd-lane-item')
-          ?.querySelector<HTMLElement>('[data-save-btn]')?.click();
+          ?.querySelector<HTMLElement>(e.key === 's' ? '[data-save-btn]' : '[data-comps-btn]')?.click();
         return;
       }
       e.preventDefault();
@@ -979,9 +1185,18 @@ function ValueDesk() {
   // only on a real market FLIP — never on mount, or a shared ?cat= link
   // would be wiped the instant the URL state hydrates
   const flipKey0 = useRef(activeKey);
+  const flipPath0 = useRef<string | null>(null);
   useEffect(() => {
+    const path = window.location.pathname.replace(/\/+$/, '');
+    const samePath = flipPath0.current == null || flipPath0.current === path;
+    flipPath0.current = path;
     if (flipKey0.current === activeKey) return;
     flipKey0.current = activeKey;
+    // the bare /value path resolves to the reader's stored market a beat after
+    // mount: that is the page arriving, not a switch (a switch always moves the
+    // path) — the order, the filters and the place of a returned or shared
+    // board must survive it
+    if (samePath) return;
     setShown(ROWS_PAGE);
     setSortMode('priority');
     // sub-categories are market-scoped; window/house/value/new travel
@@ -1006,7 +1221,6 @@ function ValueDesk() {
   const gapMeasuredLots = useMemo(() => gapPool.filter(inTriage), [gapPool, inTriage]);
   const gapMeasured = gapMeasuredLots.length;
   const gapValidated = useMemo(() => gapMeasuredLots.filter(l => l.gapOk === true).length, [gapMeasuredLots]);
-  useEffect(() => { setShown(ROWS_PAGE); }, [triage]);
 
   // Today's call: the strongest deal Ray can STAND BEHIND — highest
   // confidence tier first, never low (one thin comp is not a headline).
@@ -1047,6 +1261,23 @@ function ValueDesk() {
     return spread(sorted.map(d => d.lot)).map(l => byLot.get(l)!);
   }, [crossMode, allDeals]);
   const boardDeals = crossMode ? crossDeals : gridDeals;
+  // the board as SHOWN: "Not for me" rows leave (their Undo seat stays for
+  // this visit), and "Hide reviewed" folds away what was reviewed before it
+  const visibleDeals = useMemo(
+    () => boardDeals.filter(d => (!hidden.has(d.lot.id) || undoable.has(d.lot.id))
+      && !(hideSeen && seen.has(d.lot.id) && !touched.current.has(d.lot.id))),
+    [boardDeals, hidden, undoable, hideSeen, seen]
+  );
+  // THE TRAIL: the call first, then the board exactly as filtered, sorted and shown
+  const trailIds = useMemo(
+    () => [...(callShown ? [callShown.lot.id] : []), ...visibleDeals.filter(d => !hidden.has(d.lot.id)).map(d => d.lot.id)],
+    [callShown, visibleDeals, hidden]
+  );
+  const scopeDeals = crossMode ? allDeals : deals;
+  const reviewedN = useMemo(
+    () => scopeDeals.filter(d => seen.has(d.lot.id) || hidden.has(d.lot.id)).length,
+    [scopeDeals, seen, hidden]
+  );
   // THE WAY BACK (Oct 9 r6): when the reader's filters cut every flag, each
   // active filter offers itself as a one-tap undo, with the count of flags
   // that undo would bring back — counted over the same lane, the same rule
@@ -1091,7 +1322,7 @@ function ValueDesk() {
   // ODDS ONCE: when every printed flag row carries the same calibrated odds,
   // the figure prints once in the column header instead of on each row
   const uniformOdds = useMemo(() => {
-    const rows = boardDeals.slice(0, shown);
+    const rows = visibleDeals.slice(0, shown);
     if (rows.length < 2) return null;
     let v: number | null = null;
     for (const d of rows) {
@@ -1102,7 +1333,7 @@ function ValueDesk() {
       else if (v !== r) return null;
     }
     return v;
-  }, [boardDeals, shown]);
+  }, [visibleDeals, shown]);
   const hasFlags = deals.length > 0;
   const coverage = ray.market?.markets?.[activeKey]?.n;
 
@@ -1112,7 +1343,7 @@ function ValueDesk() {
   const boardRef = useRef<HTMLDivElement | null>(null);
   const flipPos = useRef<Map<string, number>>(new Map());
   const flipTimers = useRef<number[]>([]);
-  const flipKey = boardDeals.slice(0, shown).map(d => d.lot.id).join('|');
+  const flipKey = visibleDeals.slice(0, shown).map(d => d.lot.id).join('|');
   React.useLayoutEffect(() => {
     const board = boardRef.current;
     if (!board) { flipPos.current = new Map(); return; }
@@ -1262,16 +1493,13 @@ function ValueDesk() {
   // ── THE LANES AS TABS: one board, three lanes (the Flags; the Gap and the
   // Sleepers when they have anything to say in this scope). /value#gap and
   // /value#sleepers open their lane.
-  const [lane, setLane] = useState<'flags' | 'gap' | 'sleepers'>('flags');
-  useEffect(() => {
-    const h = window.location.hash.slice(1);
-    if (h === 'gap' || h === 'sleepers') setLane(h);
-  }, []);
   const gapAvail = !partial && (gapRows.length > 0 || gapPool.length > 0);
   const slpAvail = sleeperRows.length > 0 || sleeperQueue > 0;
   const laneShown = lane === 'gap' && gapAvail ? 'gap' : lane === 'sleepers' && slpAvail ? 'sleepers' : 'flags';
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [measOpen, setMeasOpen] = useState(false);
+  const [recMeasOpen, setRecMeasOpen] = useState(false);
   // the closing-window chips' counts: the flags that pass every OTHER filter, per window
   const winCounts = useMemo(() => {
     const opts = { prevVisitDay, baselines };
@@ -1294,9 +1522,9 @@ function ValueDesk() {
   };
   const closeGroupN = useMemo(() => {
     const n = { today: 0, week: 0, later: 0 };
-    for (const d of boardDeals) n[closeGroupOf(d.lot)]++;
+    for (const d of visibleDeals) if (!hidden.has(d.lot.id)) n[closeGroupOf(d.lot)]++;
     return n;
-  }, [boardDeals]);
+  }, [visibleDeals, hidden]);
   const GROUP_WORDS = { today: 'Closing today', week: 'This week', later: 'Later' } as const;
 
   // ONE FLAG CELL (the scoped board's and the all-markets fallback's): the
@@ -1318,7 +1546,18 @@ function ValueDesk() {
     const clock = iso && ms != null && ms > 0 && ms < 24 * 3600e3;
     const estText = (d.lot.estimateLow || d.lot.estimateHigh) ? `est. ${estimateOnly(d.lot)}` : formatEstimate(d.lot);
     const group = sortMode === 'closing' && !crossMode ? closeGroupOf(d.lot) : null;
-    const prevGroup = group && i > 0 ? closeGroupOf(boardDeals[i - 1].lot) : null;
+    const prevGroup = group && i > 0 ? closeGroupOf(visibleDeals[i - 1].lot) : null;
+    const saved = isSaved(d.lot.id);
+    const wasSeen = seen.has(d.lot.id);
+    // set aside this visit: the seat says so and offers the way back
+    if (hidden.has(d.lot.id)) {
+      return (
+        <div key={d.lot.id} className="vd-seat" data-flip-id={d.lot.id}>
+          <span>Hidden for today · <b>{maker && !title.toLowerCase().includes(maker.toLowerCase()) ? `${maker} · ` : ''}{title}</b></span>
+          <button type="button" className="vd-act" onClick={() => undoHide(d.lot.id)}>Undo</button>
+        </div>
+      );
+    }
     return (
       <React.Fragment key={d.lot.id}>
       {group && group !== prevGroup && (
@@ -1326,14 +1565,13 @@ function ValueDesk() {
           <span>{GROUP_WORDS[group]}</span><i>{closeGroupN[group].toLocaleString()}</i>
         </div>
       )}
-      <div className="ray-value-rowwrap ray-enter-card" data-flip-id={d.lot.id}
+      <div className="ray-value-rowwrap ray-enter-card" data-flip-id={d.lot.id} data-seen={wasSeen || undefined}
         style={{ '--enter-delay': `${Math.min(i, 8) * 40}ms` } as React.CSSProperties}>
-        <button
-          type="button"
+        <Link
+          href={lotHref(d.lot.id)}
           className="ray-value-row"
           data-nav-row
-          onClick={() => setModalLot(d.lot)}
-          aria-haspopup="dialog"
+          onClick={() => leaveFor(d.lot.id, trailIds)}
         >
           {/* The plate — a quiet monogram always behind, the photo over it;
               on a hotlink-block the plate shows through, never a gap */}
@@ -1362,7 +1600,7 @@ function ValueDesk() {
             )}
             {/* the phone's one line of meta: the estimate against the comps */}
             <span className="vd-row-mobline">
-              {estText}{face.comps ? <> · comps {face.comps.text}</> : null}
+              {estText}{face.comps ? <> · comps {face.comps.text}</> : null}{wasSeen ? <i> · seen</i> : null}
             </span>
             {/* the phone's foot: the call as a green chip, the close on the right */}
             <span className="vd-row-mobfoot">
@@ -1405,25 +1643,25 @@ function ValueDesk() {
               ? <>comps median <b>{face.comps.text}</b> ({face.comps.sub}) against the {estimateOnly(d.lot)} estimate · <span className="up">{gap} under comps</span>{face.call?.derivation ? <> · {face.call.derivation}</> : null}{face.value ? <> · {FACE_LABEL.value} <b>{face.value.text}</b></> : null}</>
               : <><span className="up">{gap} under comps</span>{d.signal!.basis ? <> · {d.signal!.basis} sales</> : null}</>}
           </span>
-        </button>
-        {/* save — sibling of the row button (both interactive) */}
-        <button
-          type="button"
-          className="ray-value-save"
-          data-save-btn
-          data-saved={isSaved(d.lot.id)}
-          onClick={() => toggle(d.lot.id, d.lot)}
-          aria-label={isSaved(d.lot.id) ? 'Remove from saved' : 'Save lot'}
-          aria-pressed={isSaved(d.lot.id)}
-        >
-          <span className="ray-value-save-glyph">
+        </Link>
+        {/* TRIAGE IN PLACE — siblings of the row link: the evidence, the watch, the pass */}
+        <div className="vd-acts">
+          <button type="button" className="vd-act" data-comps-btn aria-haspopup="dialog"
+            aria-label="See the comps" onClick={() => { markSeen(d.lot.id); setModalLot(d.lot); }}>
+            <span className="vd-act-l">See the comps</span><span className="vd-act-s" aria-hidden="true">Comps</span>
+          </button>
+          <button type="button" className="vd-act vd-act-watch" data-save-btn aria-pressed={saved}
+            aria-label={saved ? 'Watching' : 'Watch'} title={saved ? 'Watching: tap to stop' : 'Watch'}
+            onClick={() => { toggle(d.lot.id, d.lot); markSeen(d.lot.id); if (!saved) watchToast(); }}>
             <svg width="11" height="13" viewBox="0 0 12 14" fill="none" aria-hidden="true">
-              <path d="M1.6 1.6h8.8v10.6L6 9.1l-4.4 3.1V1.6Z"
-                stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round"
-                fill={isSaved(d.lot.id) ? 'currentColor' : 'none'} />
+              <path d="M1.6 1.6h8.8v10.6L6 9.1l-4.4 3.1V1.6Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" fill={saved ? 'currentColor' : 'none'} />
             </svg>
-          </span>
-        </button>
+            <span className="vd-act-l">{saved ? 'Watching' : 'Watch'}</span>
+          </button>
+          <button type="button" className="vd-act vd-act-no" aria-label="Not for me" title="Not for me: hide it for today" onClick={() => hideLot(d.lot)}>
+            <span className="vd-act-l">Not for me</span><span className="vd-act-s" aria-hidden="true">✕</span>
+          </button>
+        </div>
       </div>
       </React.Fragment>
     );
@@ -1460,8 +1698,21 @@ function ValueDesk() {
                           </>}
                 </p>
               </div>
-              <DialStrip dials={dials} />
+              <div className="vd-head-figs">
+                <DialStrip dials={dials} />
+                <button type="button" className="vd-helpbtn vd-measbtn" aria-expanded={measOpen} aria-controls="vd-meas" onClick={() => setMeasOpen(v => !v)}>
+                  How this is measured
+                </button>
+              </div>
             </div>
+            {measOpen && (
+              <dl id="vd-meas" className="lx-note vd-meas">
+                {dials.filter(d => d.title).map(d => (
+                  <div key={d.id}><dt>{d.k}</dt><dd>{d.title}</dd></div>
+                ))}
+                <div><dt>The whole method</dt><dd><Link href="/receipts">The public record</Link> grades every call against what was paid.</dd></div>
+              </dl>
+            )}
           </section>
 
           {/* phase-2 failed: the ledger stands on the precomputed stamps —
@@ -1480,16 +1731,16 @@ function ValueDesk() {
           {(gapAvail || slpAvail) && (
             <div className="rail ray-enter vd-tabs-wrap">
               <div className="lx-tabs" role="tablist" aria-label="Lanes">
-                <button type="button" role="tab" className="lx-tab" aria-selected={laneShown === 'flags'} onClick={() => setLane('flags')}>
+                <button type="button" role="tab" className="lx-tab" aria-selected={laneShown === 'flags'} onClick={() => changeLane('flags')}>
                   Flags <i>{(crossMode ? allDeals.length : dealsView.length).toLocaleString()}</i>
                 </button>
                 {gapAvail && (
-                  <button type="button" role="tab" className="lx-tab" aria-selected={laneShown === 'gap'} onClick={() => setLane('gap')}>
+                  <button type="button" role="tab" className="lx-tab" aria-selected={laneShown === 'gap'} onClick={() => changeLane('gap')}>
                     The Gap <i>{gapRowsView.length.toLocaleString()}</i>
                   </button>
                 )}
                 {slpAvail && (
-                  <button type="button" role="tab" className="lx-tab" aria-selected={laneShown === 'sleepers'} onClick={() => setLane('sleepers')}>
+                  <button type="button" role="tab" className="lx-tab" aria-selected={laneShown === 'sleepers'} onClick={() => changeLane('sleepers')}>
                     Sleepers <i>{sleeperRowsView.length.toLocaleString()}</i>
                   </button>
                 )}
@@ -1500,49 +1751,47 @@ function ValueDesk() {
           {!crossMode && hasFlags && (
             <div id="narrow" className="vd-bar vd-room">
               <div className="rail vd-bar-in">
-                <div className="vd-chips">
-                  <span className="vd-chipgroup" role="group" aria-label="Closing window">
-                    <button type="button" className="lx-chip" aria-pressed={!triage.win} onClick={() => setTriage(t => ({ ...t, win: null }))}>
-                      All{laneShown === 'flags' ? <> <i>{winCounts.all.toLocaleString()}</i></> : null}
+                {/* built for a phone first: the closing window as four equal
+                    segments, then the order (one labelled select) and Filters */}
+                <div className="vd-ctl">
+                  <div className="vd-seg" role="group" aria-label="Closing window">
+                    <button type="button" aria-pressed={!triage.win} onClick={() => changeTriage(t => ({ ...t, win: null }))}>
+                      All{laneShown === 'flags' ? <i>{winCounts.all.toLocaleString()}</i> : null}
                     </button>
                     {WINDOWS.map(w => (
-                      <button key={w.key} type="button" className="lx-chip" aria-pressed={triage.win === w.key}
-                        onClick={() => setTriage(t => ({ ...t, win: t.win === w.key ? null : w.key }))}>
-                        <span className="vd-w-long">{w.label}</span><span className="vd-w-short">{w.key === '48h' ? '48h' : w.key === 'week' ? 'Week' : w.label}</span>{laneShown === 'flags' ? <> <i>{(winCounts[w.key] ?? 0).toLocaleString()}</i></> : null}
+                      <button key={w.key} type="button" aria-pressed={triage.win === w.key} title={w.label}
+                        onClick={() => changeTriage(t => ({ ...t, win: t.win === w.key ? null : w.key }))}>
+                        {w.key === '48h' ? '48h' : w.key === 'week' ? 'Week' : w.label}{laneShown === 'flags' ? <i>{(winCounts[w.key] ?? 0).toLocaleString()}</i> : null}
                       </button>
                     ))}
-                  </span>
-                  <span className="vd-chips-sep" aria-hidden="true" />
-                  {laneShown === 'flags' && (
-                    <>
-                      <span className="vd-sort vd-chipgroup" role="group" aria-label="Board order">
-                        <button type="button" className="lx-chip" aria-pressed={sortMode === 'priority'} onClick={() => setSortMode('priority')}>Matters most</button>
-                        <button type="button" className="lx-chip" aria-pressed={sortMode === 'odds'} onClick={() => setSortMode('odds')}>Odds</button>
-                        <button type="button" className="lx-chip" aria-pressed={sortMode === 'closing'} onClick={() => setSortMode('closing')}>Closing next</button>
-                      </span>
-                      <select className="lx-chip vd-sortsel" aria-label="Board order" value={sortMode}
-                        onChange={e => setSortMode(e.target.value as BoardOrder)}>
-                        <option value="priority">Sort: matters most</option>
-                        <option value="odds">Sort: odds</option>
-                        <option value="closing">Sort: closing next</option>
-                      </select>
-                    </>
-                  )}
-                  <button type="button" className="lx-chip vd-filterbtn" aria-expanded={filtersOpen} data-on={moreFilters > 0 || undefined}
-                    onClick={() => setFiltersOpen(v => !v)}>
-                    Filters{moreFilters > 0 ? <i>{moreFilters}</i> : null}
-                  </button>
+                  </div>
+                  <div className="vd-ctl2">
+                    {laneShown === 'flags' && (
+                      <label className="vd-order">
+                        <span>Sort</span>
+                        <select aria-label="Board order" value={sortMode} onChange={e => changeSort(e.target.value as BoardOrder)}>
+                          <option value="priority">Matters most</option>
+                          <option value="odds">Odds</option>
+                          <option value="closing">Closing next</option>
+                        </select>
+                      </label>
+                    )}
+                    <button type="button" className="vd-filt" aria-expanded={filtersOpen} aria-controls="vd-filters" data-on={moreFilters > 0 || undefined}
+                      onClick={() => setFiltersOpen(v => !v)}>
+                      Filters{moreFilters > 0 ? <i>{moreFilters}</i> : null}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           )}
           {!crossMode && hasFlags && filtersOpen && (
-            <div className="rail vd-filters">
+            <div id="vd-filters" className="rail vd-filters">
               <TriageBar
                 lots={flagLots}
                 cats={activeKey === 'all' ? undefined : MARKET_CATS[activeKey]}
                 filters={triage}
-                onChange={setTriage}
+                onChange={changeTriage}
                 prevVisitDay={prevVisitDay}
                 baselines={baselines}
                 shown={dealsView.length}
@@ -1552,6 +1801,7 @@ function ValueDesk() {
             </div>
           )}
 
+          <div id="board-top" aria-hidden="true" />
           {laneShown === 'flags' && (
           <section id="flags" className="ray-value-section rail vd-room vd-flags">
             {/* TODAY'S CALL — the first, larger card (DeskCall): pickCall's
@@ -1562,8 +1812,10 @@ function ValueDesk() {
                   key={call.lot.id}
                   call={call}
                   saved={isSaved(call.lot.id)}
-                  onToggleSave={toggle}
-                  onSeeComps={l => setModalLot(l)}
+                  seen={seen.has(call.lot.id)}
+                  onToggleSave={watchToggle}
+                  onSeeComps={l => { markSeen(l.id); setModalLot(l); }}
+                  onOpen={id => leaveFor(id, trailIds)}
                 />
               </div>
             )}
@@ -1586,8 +1838,20 @@ function ValueDesk() {
               <div className="lx-note vd-lane-help">
                 Each row is a live lot whose <Term k="comps">comps median</Term> clears its
                 estimate by at least 1.3×; the gap is that multiple. <Term k="odds">Odds</Term> are the share of
-                historical calls at that ratio which beat the high estimate. Tap a row for the full comps case;
-                j/k walk the rows, s saves.
+                historical calls at that ratio which beat the high estimate. Tap a row to open the lot, and Next on
+                the lot walks this board in order; See the comps opens the evidence here. On a keyboard j/k walk
+                the rows, c opens the comps, s watches.
+              </div>
+            )}
+            {/* the day's progress through the board, and the way to fold away what is done */}
+            {(hasFlags || crossMode) && boardDeals.length > 0 && (reviewedN > 0 || hideSeen) && (
+              <div className="vd-prog">
+                <span className="vd-prog-bar" aria-hidden="true"><span style={{ width: `${Math.round((reviewedN / scopeDeals.length) * 100)}%` }} /></span>
+                <span className="vd-prog-t"><b>{reviewedN.toLocaleString()}</b> of {scopeDeals.length.toLocaleString()} reviewed today</span>
+                <button type="button" className="lx-chip vd-prog-chip" aria-pressed={hideSeen}
+                  onClick={() => { touched.current = new Set(); setHideSeen(v => !v); }}>
+                  Hide reviewed
+                </button>
               </div>
             )}
             <div ref={boardRef} className="ray-enter vd-board">
@@ -1611,7 +1875,7 @@ function ValueDesk() {
                   </p>
                   <div className="vd-empty-links">
                     {activeKey !== 'all' && (
-                      <button type="button" className="lx-pill lx-pill--sm" onClick={() => setMarket('all')}>See all markets</button>
+                      <button type="button" className="lx-pill lx-pill--sm lx-pill--ink" onClick={() => setMarket('all')}>Switch to all markets</button>
                     )}
                     <Link href={activeKey === 'all' ? '/' : `/analytics/${activeKey}`} className="lx-pill lx-pill--sm">
                       {activeKey === 'all' ? 'Browse everything live' : `The ${activeLabel} research desk`}
@@ -1626,32 +1890,56 @@ function ValueDesk() {
                     {!isTriageActive(triage)
                       ? <>Today&rsquo;s call above is the only flag live in the {activeLabel} market.</>
                       : dealsView.length > 0
-                        ? <>Only today&rsquo;s call above passes these filters ({filterWords}). {deals.length.toLocaleString()} {deals.length === 1 ? 'flag is' : 'flags are'} live in the {activeLabel} market.</>
-                        : <>No flag passes these filters ({filterWords}). {deals.length.toLocaleString()} {deals.length === 1 ? 'is' : 'are'} live in the {activeLabel} market{soonestOutsideWindow ? <>; the soonest one that fits the other filters hammers {formatDate(soonestOutsideWindow)}</> : null}.</>}
+                        ? <>Only today&rsquo;s call passes these filters ({filterWords}).</>
+                        : <>No flag passes these filters ({filterWords}){soonestOutsideWindow ? <>; the soonest that fits the rest hammers {shortDate(soonestOutsideWindow)}</> : null}.</>}
                   </p>
                   <div className="vd-empty-links">
+                    {isTriageActive(triage) && (
+                      <button type="button" className="lx-pill lx-pill--sm lx-pill--ink" onClick={() => changeTriage(TRIAGE_DEFAULTS)}>
+                        Clear filters
+                      </button>
+                    )}
                     {relaxations.map(r => (
-                      <button key={r.k} type="button" className="lx-pill lx-pill--sm" onClick={() => setTriage(r.next)}>
+                      <button key={r.k} type="button" className="lx-pill lx-pill--sm" onClick={() => changeTriage(r.next)}>
                         {r.label} · {r.n} {r.n === 1 ? 'flag' : 'flags'}
                       </button>
                     ))}
-                    {isTriageActive(triage) && (
-                      <button type="button" className="lx-pill lx-pill--sm" onClick={() => setTriage(TRIAGE_DEFAULTS)}>
-                        Clear the filters
-                      </button>
+                    {!isTriageActive(triage) && (
+                      <Link href="/" className="lx-pill lx-pill--sm">See today&rsquo;s calls</Link>
                     )}
                   </div>
                 </div>
+              ) : visibleDeals.length === 0 ? (
+                /* every row here is already reviewed and folded away */
+                <div className="vd-empty ray-enter">
+                  <p>Every flag here is reviewed. {reviewedN.toLocaleString()} of {scopeDeals.length.toLocaleString()} done today.</p>
+                  <div className="vd-empty-links">
+                    <button type="button" className="lx-pill lx-pill--sm lx-pill--ink" onClick={() => setHideSeen(false)}>Show reviewed</button>
+                  </div>
+                </div>
               ) : (
-                boardDeals.slice(0, shown).map(flagRow)
+                visibleDeals.slice(0, shown).map(flagRow)
               )}
             </div>
-            {boardDeals.length > shown && (
+            {visibleDeals.length > shown && (
               <div className="ray-enter vd-more">
-                <button type="button" className="lx-pill" onClick={() => setShown(s => s + ROWS_PAGE)}>
-                  Show {Math.min(ROWS_PAGE, boardDeals.length - shown)} more
-                  <i>{shown.toLocaleString()} of {boardDeals.length.toLocaleString()}</i>
+                <button type="button" className="lx-pill" onClick={() => setShown(n => n + ROWS_PAGE)}>
+                  Show {Math.min(ROWS_PAGE, visibleDeals.length - shown)} more
+                  <i>{shown.toLocaleString()} of {visibleDeals.length.toLocaleString()}</i>
                 </button>
+              </div>
+            )}
+            {/* THE END OF THE BOARD is not a dead end: say it is all, offer the next step */}
+            {visibleDeals.length > 0 && visibleDeals.length <= shown && (
+              <div className="vd-end">
+                <span>That is all {(visibleDeals.filter(d => !hidden.has(d.lot.id)).length + (callShown ? 1 : 0)).toLocaleString()}</span>
+                {!crossMode && triage.win !== 'today' && (winCounts.today ?? 0) > 0
+                  ? <button type="button" className="lx-pill lx-pill--sm" onClick={() => changeTriage(t => ({ ...t, win: 'today' }))}>See what closes today</button>
+                  : !crossMode && isTriageActive(triage)
+                    ? <button type="button" className="lx-pill lx-pill--sm" onClick={() => changeTriage(TRIAGE_DEFAULTS)}>See all {deals.length.toLocaleString()} flags</button>
+                    : slpAvail && sleeperRowsView.length > 0
+                      ? <button type="button" className="lx-pill lx-pill--sm" onClick={() => changeLane('sleepers')}>See the {sleeperRowsView.length.toLocaleString()} sleepers</button>
+                      : <Link href="/" className="lx-pill lx-pill--sm">See today&rsquo;s calls</Link>}
               </div>
             )}
           </section>
@@ -1659,10 +1947,10 @@ function ValueDesk() {
 
           {/* ── THE GAP ── (its measurable inventory counts the whole live
               book: the lane waits for it) */}
-          {laneShown === 'gap' && <GapAnnex rows={gapRowsView} total={gapRows.length} measured={gapMeasured} validated={gapValidated} receipts={receipts} activeKey={activeKey} play={!ray.fromCache} isSaved={isSaved} onToggleSave={toggle} />}
+          {laneShown === 'gap' && <GapAnnex rows={gapRowsView} total={gapRows.length} measured={gapMeasured} validated={gapValidated} receipts={receipts} activeKey={activeKey} play={!ray.fromCache} isSaved={isSaved} onToggleSave={watchToggle} onOpen={leaveFor} />}
 
           {/* ── THE SLEEPERS ── */}
-          {laneShown === 'sleepers' && <SleepersAnnex rows={sleeperRowsView} total={sleeperRows.length} queued={sleeperQueue} receipts={receipts} activeLabel={activeLabel} play={!fromCache} isSaved={isSaved} onToggleSave={toggle} />}
+          {laneShown === 'sleepers' && <SleepersAnnex rows={sleeperRowsView} total={sleeperRows.length} queued={sleeperQueue} receipts={receipts} activeLabel={activeLabel} play={!fromCache} isSaved={isSaved} onToggleSave={watchToggle} onOpen={leaveFor} />}
 
           </div>
 
@@ -1686,7 +1974,17 @@ function ValueDesk() {
                       <span className="lx-stat-s">
                         n&nbsp;=&nbsp;{backtest.flagged.n.toLocaleString()} flags{rec.scope ? <> · {rec.scope}</> : null}
                       </span>
+                      <button type="button" className="vd-helpbtn vd-measbtn" aria-expanded={recMeasOpen} aria-controls="vd-recmeas" onClick={() => setRecMeasOpen(v => !v)}>
+                        How this is measured
+                      </button>
                     </div>
+                    {recMeasOpen && (
+                      <p id="vd-recmeas" className="lx-note vd-recmeas">
+                        Every flag the engine would have raised is replayed over history and scored on what the lot did next:
+                        flagged lots {fmtSignedPct(rec.f)} against unflagged lots {fmtSignedPct(rec.u)}, the median {rec.ham ? 'hammer' : 'all-in price'} vs
+                        the estimate. The edge is the difference. n&nbsp;=&nbsp;{backtest.flagged.n.toLocaleString()} flagged, {backtest.unflagged.n.toLocaleString()} unflagged.
+                      </p>
+                    )}
                     <div className="vd-record-pair">
                       {rec.ham && (
                         <div className="lx-stat" title={`Buyer's premium included: flagged ${fmtSignedPct(backtest.flagged.medianPerfPct)}, unflagged ${fmtSignedPct(backtest.unflagged.medianPerfPct)}`}>
@@ -1717,7 +2015,8 @@ function ValueDesk() {
                         {flagGraded.rows.map(r => {
                           const delta = r.ham > 0 && r.top > 0 ? Math.round((r.ham / r.top - 1) * 100) : null;
                           return (
-                            <Link key={r.id} href={`/lot/${encodeURIComponent(r.id)}`} className="vd-tape-row">
+                            <Link key={r.id} href={lotHref(r.id)} className="vd-tape-row"
+                              onClick={() => { saveReturn(); setTrail(flagGraded.rows.map(x => x.id), 'The record', hereHref()); }}>
                               <span style={{ minWidth: 0 }}>
                                 <span className="vd-tape-title">{r.t ? craftTitle(r.t) : r.id}</span>
                                 <span className="vd-tape-maker">
@@ -1747,7 +2046,8 @@ function ValueDesk() {
                         {settledByLot.map(({ id, calls }) => {
                           const s0 = calls.find(c => c.t) || calls[0];
                           return (
-                            <Link key={id} href={`/lot/${encodeURIComponent(id)}`} className="vd-tape-row">
+                            <Link key={id} href={lotHref(id)} className="vd-tape-row"
+                              onClick={() => { saveReturn(); setTrail(settledByLot.map(x => x.id), 'The record', hereHref()); }}>
                               <span style={{ minWidth: 0 }}>
                                 <span className="vd-tape-title">{s0.t ? craftTitle(s0.t) : s0.h ? `${s0.h} lot (title not on file)` : 'Untitled lot'}</span>
                                 <span className="vd-tape-maker">sold for {formatPrice(s0.r)} all-in{s0.sd ? ` · ${shortDate(s0.sd)}` : ''}{s0.h ? ` · ${s0.h}` : ''}</span>
@@ -1779,10 +2079,6 @@ function ValueDesk() {
                       <i>the worst year, the year to date, what is counted</i>
                     </summary>
                     <div className="vd-disc-in vd-honesty">
-                      <div className="vd-honesty-row">
-                        <span>The lead figure</span>
-                        <span>flagged {fmtSignedPct(rec.f)} against unflagged {fmtSignedPct(rec.u)}, median {rec.ham ? 'hammer' : 'all-in price'} vs estimate · n&nbsp;{backtest.flagged.n.toLocaleString()} flagged, {backtest.unflagged.n.toLocaleString()} unflagged</span>
-                      </div>
                       {backtest.flagged.failToSellPct != null && backtest.above.failToSellPct != null ? (
                         <div className="vd-honesty-row">
                           <span>Failed to sell</span>
@@ -1859,7 +2155,7 @@ function ValueDesk() {
               allLots={marketLots}
               onClose={() => setModalLot(null)}
               saved={isSaved(modalLot.id)}
-              onToggleSave={id => toggle(id, modalLot)}
+              onToggleSave={id => watchToggle(id, modalLot)}
             />
           )}
         </RayEntrance>
@@ -1905,6 +2201,17 @@ function ValueDesk() {
         @media (min-width: 900px) {
           .vd-head { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 48px; align-items: end; }
         }
+        .vd-head-figs { min-width: 0; display: flex; flex-direction: column; align-items: flex-end; }
+        .vd-head-figs .vd-stats { width: 100%; }
+        .vd-measbtn { padding: 10px 0 2px; min-height: 36px; font-size: 12.5px; color: var(--lx-ink-3); }
+        .vd-meas { margin: 6px 0 0; display: grid; gap: 8px; }
+        .vd-meas > div { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 4px 16px; }
+        .vd-meas dt { font-size: 13px; font-weight: 500; color: var(--lx-ink); }
+        .vd-meas dd { margin: 0; font-size: 13px; line-height: 1.5; color: var(--lx-ink-2); }
+        .vd-meas a { color: inherit; text-underline-offset: 3px; }
+        .vd-recmeas { margin: 0; font-size: 13px; line-height: 1.55; }
+        .vd-record-lead .vd-measbtn { padding: 4px 0 0; text-align: left; }
+        @media (max-width: 640px) { .vd-meas > div { grid-template-columns: minmax(0, 1fr); } }
         .vd-stats {
           display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: 0;
           border: 1px solid var(--lx-line); border-radius: var(--r-card); background: var(--lx-raised);
@@ -1936,42 +2243,67 @@ function ValueDesk() {
         /* ── ONE sticky chip row: the closing window, the order, the filters ── */
         .vd-bar {
           position: sticky; top: var(--lx-top, 64px); z-index: 30;
-          background: color-mix(in srgb, var(--lx-ground) 90%, transparent);
+          background: color-mix(in srgb, var(--lx-ground) 96%, transparent);
           -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
         }
-        .vd-bar-in { padding-block: 10px; }
-        .vd-chips { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-        .vd-chips::-webkit-scrollbar { display: none; }
-        .vd-chipgroup { display: inline-flex; gap: 6px; flex: none; }
-        .vd-chips .lx-chip { flex: none; min-height: 34px; padding: 0 13px; font-size: 13px; background: var(--lx-raised); color: var(--lx-ink); }
-        .vd-chips .lx-chip[aria-pressed="true"] { background: var(--lx-ink); color: var(--lx-ground); }
-        .vd-chips .lx-chip[aria-pressed="true"] i { opacity: 0.75; }
-        .vd-w-short { display: none; }
-        .vd-chips-sep { flex: none; width: 1px; height: 18px; margin-inline: 6px; background: var(--color-border-mid, var(--lx-line)); }
-        .vd-sortsel {
-          display: none; -webkit-appearance: none; appearance: none; padding-right: 28px !important;
-          background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
-          background-position: calc(100% - 15px) 52%, calc(100% - 11px) 52%;
-          background-size: 4px 4px, 4px 4px; background-repeat: no-repeat;
+        .vd-bar-in { padding-block: 8px; }
+        /* PHONE FIRST: two tidy rows, nothing to scroll sideways. Row one is
+           the closing window as four equal segments across the full width;
+           row two is the order (one labelled select) and Filters with its count. */
+        .vd-ctl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+        .vd-seg {
+          display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 3px;
+          border: 1px solid var(--lx-line); border-radius: 999px; background: var(--lx-raised);
         }
-        .vd-filterbtn { margin-left: auto; }
-        .vd-filterbtn[data-on], .vd-filterbtn[aria-expanded="true"] { border-color: var(--lx-ink) !important; }
+        .vd-seg button {
+          display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 40px; padding: 0 6px;
+          border: 0; border-radius: 999px; background: none; cursor: pointer; white-space: nowrap;
+          font-family: var(--font-sans), sans-serif; font-size: 13.5px; font-weight: 450; color: var(--lx-ink-2);
+          transition: background .16s ease, color .16s ease;
+        }
+        .vd-seg button i { font-style: normal; font-family: var(--font-mono), monospace; font-size: 11.5px; font-weight: 400; color: var(--lx-ink-3); font-variant-numeric: tabular-nums; }
+        .vd-seg button[aria-pressed="true"] { background: var(--lx-ink); color: var(--lx-ground); }
+        .vd-seg button[aria-pressed="true"] i { color: inherit; opacity: 0.7; }
+        .vd-seg button:focus-visible, .vd-filt:focus-visible, .vd-order select:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+        .vd-ctl2 { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+        .vd-order {
+          position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px;
+          border: 1px solid var(--lx-line); border-radius: 999px; background: var(--lx-raised);
+          font-size: 13.5px; color: var(--lx-ink-3);
+        }
+        .vd-order::after {
+          content: ''; flex: none; width: 7px; height: 7px; margin: -4px 2px 0 0;
+          border-right: 1.5px solid var(--lx-ink-2); border-bottom: 1.5px solid var(--lx-ink-2); transform: rotate(45deg); pointer-events: none;
+        }
+        .vd-order select {
+          flex: 1 1 0; min-width: 0; height: 100%; -webkit-appearance: none; appearance: none; border: 0; background: none; cursor: pointer;
+          font-family: var(--font-sans), sans-serif; font-size: 13.5px; font-weight: 450; color: var(--lx-ink); text-overflow: ellipsis;
+        }
+        .vd-filt {
+          flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; min-width: 104px; padding: 0 18px;
+          border: 1px solid var(--lx-line); border-radius: 999px; background: var(--lx-raised); cursor: pointer;
+          font-family: var(--font-sans), sans-serif; font-size: 13.5px; font-weight: 450; color: var(--lx-ink);
+        }
+        .vd-filt i {
+          display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+          background: var(--lx-ink); color: var(--lx-ground); font-style: normal; font-family: var(--font-mono), monospace; font-size: 11.5px;
+        }
+        .vd-filt[data-on], .vd-filt[aria-expanded="true"] { border-color: var(--lx-ink); }
+        .vd-ctl2 > .vd-filt:only-child { flex: 1 1 0; }
         .vd-filters { padding-top: 4px; }
         .vd-filters .ray-triagebar { margin: 0 0 6px; padding: 12px 14px; border: 1px solid var(--lx-line); border-radius: var(--r-card); background: var(--lx-raised); }
-        /* the closing-window pills live in the chip row above: not twice */
+        /* the closing-window pills live in the segments above: not twice */
         .vd-filters .ray-triagebar-row:first-of-type > button.ray-toolbar-pill:not(:has(i)) { display: none; }
-        @media (max-width: 899px) {
-          .vd-sort { display: none; }
-          .vd-sortsel { display: inline-flex; }
-          .vd-filterbtn { margin-left: 0; }
-        }
-        @media (max-width: 640px) {
-          .vd-bar-in { padding-block: 8px; }
-          .vd-chips { margin-inline: calc(var(--gutter, 16px) * -1); padding-inline: var(--gutter, 16px); }
-          .vd-chips .lx-chip { min-height: 38px; padding: 0 12px; }
-          .vd-w-long { display: none; }
-          .vd-w-short { display: inline; }
-          .vd-chips-sep { margin-inline: 2px; }
+        /* desktop: one row. The window on the left, the order and Filters on the right */
+        @media (min-width: 900px) {
+          .vd-bar-in { padding-block: 10px; }
+          .vd-ctl { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+          .vd-seg { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; }
+          .vd-seg button { height: 34px; padding: 0 16px; font-size: 13px; }
+          .vd-ctl2 { flex: none; }
+          .vd-order { flex: none; height: 42px; }
+          .vd-order select { flex: none; width: auto; padding-right: 6px; }
+          .vd-filt { height: 42px; }
         }
 
         /* ── TODAY'S CALL: the first, larger card ── */
@@ -2002,7 +2334,8 @@ function ValueDesk() {
         .vd-call-facts dd { margin: 0; font-family: var(--font-mono), monospace; font-size: 14px; color: var(--lx-ink); font-variant-numeric: tabular-nums; }
         .vd-call-facts dd i { display: block; margin-top: 2px; font-style: normal; font-family: var(--font-sans), sans-serif; font-size: 12px; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .vd-call-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-1); }
-        .vd-call-save[aria-pressed="true"] { border-color: var(--lx-ink); }
+        .vd-call-save[aria-pressed="true"] { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
+        a.vd-call-img { text-decoration: none; color: inherit; }
         @media (max-width: 899px) {
           .vd-call { grid-template-columns: 160px minmax(0, 1fr); gap: var(--s-5); }
           .vd-call-gap b { font-size: 40px; }
@@ -2033,7 +2366,6 @@ function ValueDesk() {
         .vd-lane-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
         .vd-lane-count { font-family: var(--font-mono), monospace; font-size: var(--t-ui); }
         .vd-lane-tools { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
-        .vd-sort { display: inline-flex; gap: 6px; }
         .vd-lane-help { margin: 0 0 var(--s-4); max-width: 72ch; }
         @media (max-width: 640px) {
           .vd-lane-tools .lx-chip { min-height: 40px; padding: 0 14px; }
@@ -2068,7 +2400,6 @@ function ValueDesk() {
           padding: 12px 0;
           background: transparent;
           border: none;
-          border-bottom: 1px solid var(--lx-line);
           text-align: left;
           font-family: var(--font-sans), sans-serif;
           color: var(--color-fg);
@@ -2098,7 +2429,6 @@ function ValueDesk() {
           .vd-row-mobtitle {
             display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
             font-size: 15px; font-weight: 450; line-height: 1.3; letter-spacing: -0.005em; color: var(--color-fg);
-            padding-right: 36px;
           }
           .vd-row-mobline {
             display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.4; color: var(--lx-ink-3);
@@ -2115,8 +2445,8 @@ function ValueDesk() {
         @media (min-width: 900px) {
           .ray-value-row,
           .ray-value-head {
-            grid-template-columns: 64px minmax(0, 1fr) 170px 124px 110px 60px 150px;
-            gap: 0 20px;
+            grid-template-columns: 64px minmax(0, 1fr) 150px 108px 96px 48px 140px;
+            gap: 0 16px;
           }
           .ray-value-row { padding: 10px 52px 10px 8px; }
           .ray-value-row-thumb { width: 64px; height: 64px; border-radius: 10px; }
@@ -2150,24 +2480,60 @@ function ValueDesk() {
           .vd-closecell b { display: block; font-weight: 400; color: var(--color-fg); white-space: nowrap; }
           .vd-closecell i { display: block; margin-top: 2px; font-style: normal; font-family: var(--font-sans), sans-serif; font-size: 12px; letter-spacing: 0; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         }
-        /* row save — sibling of the row button */
-        .ray-value-rowwrap { position: relative; }
-        .ray-value-save {
-          position: absolute; top: 4px; right: -10px;
-          width: 44px; height: 44px;
-          display: flex; align-items: center; justify-content: center;
-          background: none; border: none; border-radius: 100px;
-          cursor: pointer; padding: 0; z-index: 2; color: var(--lx-ink-3);
-          transition: color var(--duration-fast) var(--ease-signature);
+        /* TRIAGE IN PLACE — the row is a link to the lot; its three actions sit beside it */
+        .ray-value-rowwrap { position: relative; border-bottom: 1px solid var(--lx-line); }
+        .ray-value-rowwrap > .ray-value-row { border-bottom: 0; text-decoration: none; }
+        .vd-acts { display: flex; align-items: center; gap: 2px; margin: -4px 0 0; padding-bottom: 4px; min-width: 0; }
+        .vd-act-no { margin-left: auto; margin-right: -10px; }
+        .vd-row-mobline i { font-style: normal; }
+        .vd-act {
+          display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 999px; background: none; cursor: pointer;
+          font-family: var(--font-sans), sans-serif; font-size: 13px; font-weight: 450; color: var(--lx-ink-2); white-space: nowrap;
+          transition: color .16s ease, background .16s ease;
         }
-        .ray-value-save:hover, .ray-value-save:focus-visible { color: var(--lx-ink); }
-        .ray-value-save[data-saved="true"] { color: var(--lx-ink); }
-        .ray-value-save:active .ray-value-save-glyph { transform: scale(0.92); }
-        .ray-value-save-glyph { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 100px; }
+        .vd-acts > .vd-act:first-child { margin-left: -10px; color: var(--lx-ink); text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--lx-line)); text-underline-offset: 3px; }
+        .vd-act:active { background: var(--color-hover-item); }
+        @media (hover: hover) { .vd-act:hover { color: var(--lx-ink); background: var(--color-hover-item); } }
+        .vd-act:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: -2px; }
+        .vd-act-watch[aria-pressed="true"] { color: var(--lx-ink); font-weight: 500; }
+        .vd-act-no { color: var(--lx-ink-3); }
+        .vd-act-s { display: none; }
+        /* a reviewed row steps back quietly */
+        .ray-value-rowwrap[data-seen] .vd-row-mobtitle,
+        .ray-value-rowwrap[data-seen] .ray-value-row-maker { font-weight: 400; color: var(--lx-ink-2); }
+        .ray-value-rowwrap[data-seen] .ray-value-row-thumb { opacity: 0.72; }
+        .vd-seat {
+          display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 6px 0;
+          border-bottom: 1px solid var(--lx-line); font-size: 13px; color: var(--lx-ink-3);
+        }
+        .vd-seat > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .vd-seat b { font-weight: 450; color: var(--lx-ink-2); }
+        .vd-seat .vd-act { flex: none; color: var(--lx-ink); text-decoration: underline; text-underline-offset: 3px; }
+        /* the day's progress */
+        .vd-prog { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: var(--s-2); }
+        .vd-prog-bar { flex: none; width: 56px; height: 4px; border-radius: 4px; background: var(--lx-line); overflow: hidden; }
+        .vd-prog-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--lx-good); transition: width .3s ease; }
+        .vd-prog-t { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--lx-ink-3); font-variant-numeric: tabular-nums; }
+        .vd-prog-t b { font-weight: 500; color: var(--lx-ink); }
+        .vd-prog-chip { flex: none; min-height: 36px; padding: 0 14px; font-size: 13px; background: var(--lx-raised); color: var(--lx-ink); }
+        .vd-prog-chip[aria-pressed="true"] { background: var(--lx-ink); color: var(--lx-ground); }
+        /* the end of the board */
+        .vd-end {
+          display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: var(--s-5);
+          font-size: 13.5px; color: var(--lx-ink-3); font-variant-numeric: tabular-nums;
+        }
+        @media (max-width: 640px) { .vd-end { flex-direction: column; gap: 10px; } .vd-end .lx-pill { width: 100%; min-height: 48px; } }
         @media (min-width: 900px) {
-          .ray-value-save { top: 50%; right: 4px; transform: translateY(-50%); }
-          .ray-value-save-glyph { border: 1px solid var(--lx-line); }
-          .ray-value-save[data-saved="true"] .ray-value-save-glyph { background: var(--lx-ink); color: var(--lx-ground); border-color: transparent; }
+          .ray-value-rowwrap > .ray-value-row { padding-right: 156px; }
+          .ray-value-head { padding-right: 156px !important; }
+          .vd-act-l { display: none; }
+          .vd-act .vd-act-s { display: inline; }
+          .vd-act-watch, .vd-act-no { width: 36px; justify-content: center; padding: 0; }
+          .vd-act-watch[aria-pressed="true"] { background: var(--lx-ink); color: var(--lx-ground); }
+          .vd-acts { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); margin: 0; padding: 0; gap: 0; }
+          .vd-acts > .vd-act:first-child { margin-left: 0; }
+          .vd-act { min-height: 36px; padding: 0 9px; }
+          .vd-act-no { margin: 0; }
         }
         .ray-value-conf { font-size: 10px; letter-spacing: 0.5px; color: var(--color-text-faint); white-space: nowrap; }
         /* row-hover leader line — collapses to zero so it never shifts rest */

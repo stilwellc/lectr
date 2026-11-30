@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
+import { usePersisted } from './return-state';
 import Link from 'next/link';
 import { MarketStats, AuctionLot } from '../../types';
 import { fmtSignedPct, toneOf, overEstimatePct } from '../../utils';
@@ -79,13 +80,13 @@ function Tile({ label }: { label: string }) {
 }
 
 export default function ArtistRankingsTable({ statsByArtist, allLots, market }: Props & { market?: Market }) {
-  const [sortKey, setSortKey] = useState<SortKey>('totalRevenue');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
-  const [expanded, setExpanded] = useState(false);
+  const [sortKey, setSortKey] = usePersisted<SortKey>('an:rank:key', 'totalRevenue');
+  const [sortDir, setSortDir] = usePersisted<'asc' | 'desc'>('an:rank:dir', 'desc');
+  const [expanded, setExpanded] = usePersisted<boolean>('an:rank:all', false);
   // sports lens: rank the market by sport (default) or by the three
   // collections. Only the bid market carries the toggle.
   const isBid = market === 'sports';
-  const [lens, setLens] = useState<'sport' | 'collection'>('sport');
+  const [lens, setLens] = usePersisted<'sport' | 'collection'>('an:rank:lens', 'sport');
 
   const rows = useMemo<ArtistRow[]>(() => {
     if (isBid) return []; // the bid market renders bidRows instead

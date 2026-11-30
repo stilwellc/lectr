@@ -14,7 +14,7 @@
  * one line cannot hold. The same parts build the watch reference page
  * (components/RefPage) and the sub-market page (app/sub/SubPage).
  */
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import type { EntityDetail, EntityResultRow, EntityKind } from '../../lib/entity/model';
@@ -30,6 +30,7 @@ import { shortLens, drillSlugOf } from '../../lib/entity/lens';
 import { useMediaQuery } from '../../preview/terminal/hooks';
 import { useLotLinks } from '../../lib/lot-resolve';
 import { usesLogScale } from './DossierChart';
+import { setTrail } from '../../lib/lot-trail';
 export { shortLens, drillSlugOf };
 
 const DossierChart = dynamic(() => import('./DossierChart'), { ssr: false, loading: () => <div style={{ height: 244 }} aria-hidden /> });
@@ -37,6 +38,32 @@ const DossierChart = dynamic(() => import('./DossierChart'), { ssr: false, loadi
 type Cat = EntityDetail['cats'][number];
 
 /* ── shared bits ───────────────────────────────────────────────────── */
+
+/** (Nov 30, the flows) a choice the reader made on this page — the chart's
+ *  series, the results tab, an opened "Show all" — kept for the tab session
+ *  per address, so Back from a lot or a reference finds the page as it was
+ *  left (the scroll is app/lib/use-back-scroll's). Read once at mount: these
+ *  sections mount on the client, after their data, never in the build's HTML. */
+export function useKept<T extends string | boolean>(slot: string, initial: T): [T, (v: T) => void] {
+  const [v, setV] = useState<T>(() => {
+    if (typeof window === 'undefined') return initial;
+    try {
+      const raw = window.sessionStorage.getItem(keptKey(slot));
+      if (raw != null) { const got = JSON.parse(raw) as unknown; if (typeof got === typeof initial) return got as T; }
+    } catch { /* private mode: the default */ }
+    return initial;
+  });
+  const set = useCallback((n: T) => {
+    setV(n);
+    try { window.sessionStorage.setItem(keptKey(slot), JSON.stringify(n)); } catch { /* ignore */ }
+  }, [slot]);
+  return [v, set];
+}
+function keptKey(slot: string): string {
+  let id = '';
+  try { id = new URLSearchParams(window.location.search).get('id') || ''; } catch { /* ignore */ }
+  return `dz-kept:${window.location.pathname}${id ? `?${id}` : ''}:${slot}`;
+}
 
 /** a section's head: ONE title (a count beside it when it has one) and one grey qualifier */
 export function SectionHead({ title, count, ctx }: { title: React.ReactNode; count?: number | null; ctx?: React.ReactNode }) {
@@ -59,7 +86,9 @@ export function How({ label = 'How this is measured', bare, children }: { label?
 }
 
 /* ── the hero strip ── */
-export interface HeroTile { key: string; img: string | null | undefined; href: string | null; cap: string; fig?: string | null; good?: boolean; title?: string }
+export interface HeroTile { key: string; img: string | null | undefined; href: string | null; cap: string; fig?: string | null; good?: boolean; title?: string;
+  /** called as the tile's lot opens: the page records the list it belongs to (app/lib/lot-trail) */
+  onOpen?: () => void }
 
 /** the page's photographs: the record first (wider), then what is live or
  *  what sold. A photo that fails to load takes its tile with it; while the
@@ -93,7 +122,7 @@ export function HeroStrip({ tiles, ready, show }: { tiles: HeroTile[]; ready: bo
         );
         const cls = `dz-hero-tile${first ? ' is-lead' : ''}${ok ? '' : ' is-pending'}`;
         return t.href
-          ? <Link key={t.key} href={t.href} className={cls} title={t.title} tabIndex={ok ? undefined : -1} aria-hidden={ok ? undefined : true}>{body}</Link>
+          ? <Link key={t.key} href={t.href} className={cls} title={t.title} onClick={t.onOpen} tabIndex={ok ? undefined : -1} aria-hidden={ok ? undefined : true}>{body}</Link>
           : <span key={t.key} className={cls} title={t.title} aria-hidden={ok ? undefined : true}>{body}</span>;
       })}
       {Array.from({ length: wait }, (_, i) => <span key={`w${i}`} className={`dz-hero-tile is-wait${seen === 0 && i === 0 ? ' is-lead' : ''}`} aria-hidden />)}
@@ -104,7 +133,7 @@ export function HeroStrip({ tiles, ready, show }: { tiles: HeroTile[]; ready: bo
 /** a sale (or a live lot) as a photo cell: the plate, the price, the title on
  *  two lines, one line of meta. `initial`: the page's own name, for the plate
  *  of a row with no photo. */
-export function SaleCell({ img, price, title, meta, href, initial }: { img: string | null | undefined; price: string; title: string; meta: string; href: string | null; initial: string }) {
+export function SaleCell({ img, price, title, meta, href, initial, onOpen }: { img: string | null | undefined; price: string; title: string; meta: string; href: string | null; initial: string; onOpen?: () => void }) {
   const src = httpsImg(img ?? null);
   const body = (
     <>
@@ -118,7 +147,7 @@ export function SaleCell({ img, price, title, meta, href, initial }: { img: stri
     </>
   );
   return href
-    ? <Link href={href} className="dz-cell">{body}</Link>
+    ? <Link href={href} className="dz-cell" onClick={onOpen}>{body}</Link>
     : <span className="dz-cell">{body}</span>;
 }
 
@@ -151,8 +180,8 @@ export interface SplitRow { key: string; label: string; n: number; med: number |
 /** a split as tiles: one per lens / facet — its name, the trailing year's
  *  median, and one grey line (the sales behind it); a cut with live lots
  *  carries "N live" (a tap narrows the live book above to them) */
-function SplitTiles({ rows, onLive, noun = '' }: { rows: SplitRow[]; onLive?: (key: string) => void; noun?: string }) {
-  const [open, setOpen] = useState(false);
+function SplitTiles({ rows, onLive, noun = '', slot = 'split' }: { rows: SplitRow[]; onLive?: (key: string) => void; noun?: string; slot?: string }) {
+  const [open, setOpen] = useKept<boolean>(`all:${slot}`, false);
   return (
     <>
       <div className="dz-tiles">
@@ -185,7 +214,7 @@ function SplitTiles({ rows, onLive, noun = '' }: { rows: SplitRow[]; onLive?: (k
           );
         })}
       </div>
-      <ShowAll total={rows.length} open={open} onToggle={() => setOpen(o => !o)} noun={noun} />
+      <ShowAll total={rows.length} open={open} onToggle={() => setOpen(!open)} noun={noun} />
     </>
   );
 }
@@ -273,7 +302,7 @@ export function KindModule({ id, kind, subKind, market, slug, label, detail, mar
               {g.label}<i>{g.scope ? ` · ${shortLens(g.scope, detail.cats.find(c => c.key === g.scope)?.label || g.scope)} only` : ''}{g.basis === 'matched' ? ` · same cards at each grade${g.days ? `, past ${Math.max(1, Math.round(g.days / 365))} ${Math.round(g.days / 365) <= 1 ? 'year' : 'years'}` : ''}` : ''}</i>
             </span>
           ) : null}
-          <SplitTiles rows={g.rows.map(r => ({ key: `${g.key}:${r.key}`, label: r.label, n: r.n, med: r.med12m, n12: r.n12, matched: g.basis === 'matched', days: g.days }))} />
+          <SplitTiles slot={g.key} rows={g.rows.map(r => ({ key: `${g.key}:${r.key}`, label: r.label, n: r.n, med: r.med12m, n12: r.n12, matched: g.basis === 'matched', days: g.days }))} />
         </div>
       ))}
       {notes.length ? <How bare>{notes.map((n, i) => <p key={i}>{n}</p>)}</How> : null}
@@ -289,8 +318,8 @@ function WatchModule({ slug, label, marketData }: { slug: string; label: string;
     .sort((a, b) => b.lots - a.lots), [marketData, slug]);
   const { refs, failed, retry } = useRefs();
   const rows = useMemo(() => refsForMaker(refs, slug).filter(r => /\d/.test(r.ref)).slice(0, 12), [refs, slug]);
-  const [famOpen, setFamOpen] = useState(false);
-  const [refOpen, setRefOpen] = useState(false);
+  const [famOpen, setFamOpen] = useKept<boolean>('all:families', false);
+  const [refOpen, setRefOpen] = useKept<boolean>('all:refs', false);
   const famName = (r: SubMarketRead) => r.label.replace(new RegExp(`\\s*·?\\s*${label}$`), '');
   return (
     <>
@@ -301,12 +330,12 @@ function WatchModule({ slug, label, marketData }: { slug: string; label: string;
             <div className="dz-tiles">
               {capRows(families, famOpen).map(r => <DrillTile key={r.slug} r={r} label={famName(r)} />)}
             </div>
-            <ShowAll total={families.length} open={famOpen} onToggle={() => setFamOpen(o => !o)} noun="families" />
+            <ShowAll total={families.length} open={famOpen} onToggle={() => setFamOpen(!famOpen)} noun="families" />
             <DrillHow />
           </>
         ) : <p className="dz-empty">No model family is tracked for {label} yet.</p>}
       </section>
-      <section className="dz-sec" aria-label="References">
+      <section id="references" className="dz-sec" aria-label="References">
         <SectionHead title="References" count={rows.length || null} ctx="median of all sales" />
         {failed ? (
           <p className="dz-empty">The reference book didn&rsquo;t load. <button type="button" className="nsp-stat-act" onClick={retry}>Try again</button></p>
@@ -330,7 +359,7 @@ function WatchModule({ slug, label, marketData }: { slug: string; label: string;
                 );
               })}
             </div>
-            <ShowAll total={rows.length} open={refOpen} onToggle={() => setRefOpen(o => !o)} noun="references" />
+            <ShowAll total={rows.length} open={refOpen} onToggle={() => setRefOpen(!refOpen)} noun="references" />
           </>
         ) : <p className="dz-empty">No reference with a number on it has enough sales yet.</p>}
       </section>
@@ -382,7 +411,8 @@ export function YearlyLine({ detail, name, defaultLens }: { detail: EntityDetail
     .filter(l => l.n >= LENS_PILL_N && l.yearly.filter(y => y.med != null && !y.partial).length >= 3)
     .map(l => ({ key: l.key, label: l.label, yearly: l.yearly, n: l.n })), [detail]);
   const initial = defaultLens && lenses.some(l => l.key === defaultLens) ? defaultLens : 'all';
-  const [lens, setLens] = useState<string>(initial);
+  const [keptLens, setLens] = useKept<string>('line', initial);
+  const lens = keptLens === 'all' || lenses.some(l => l.key === keptLens) ? keptLens : initial;
   const cur = lenses.find(l => l.key === lens);
   const yearly: Year[] = cur ? cur.yearly : detail.yearly;
   const lensLabel = cur ? shortLens(cur.key, cur.label) : 'every sale';
@@ -478,8 +508,9 @@ const LENS_PILL_N = 100;
 export function Results({ detail, sold, name, onEvery }: { detail: EntityDetail; sold: number | null; name: string; onEvery?: (() => void) | null }) {
   // a lens earns its own "Top" pill with real depth (≥ LENS_PILL_N sales), three at most
   const lenses = (detail.lensSplit || []).filter(l => l.top.length > 0 && l.n >= LENS_PILL_N).slice(0, 3);
-  const [view, setView] = useState<string>('recent');
-  const [open, setOpen] = useState(false);
+  const [keptView, setView] = useKept<string>('results', 'recent');
+  const view = keptView === 'recent' || keptView === 'top' || lenses.some(l => l.key === keptView) ? keptView : 'recent';
+  const [open, setOpen] = useKept<boolean>('all:results', false);
   const first = useMediaQuery(PHONE_Q) ? 4 : RESULT_FIRST;
   const rows = useMemo(
     () => dedupeSales(view === 'recent' ? detail.recent : view === 'top' ? detail.top : (lenses.find(l => l.key === view)?.top || [])).slice(0, RESULT_ROWS),
@@ -495,6 +526,9 @@ export function Results({ detail, sold, name, onEvery }: { detail: EntityDetail;
   const lensName = shortLens(view, lenses.find(l => l.key === view)?.label || '').toLowerCase();
   // one over the opening count shows whole (a pill for one more cell costs more than the cell)
   const visible = open || sorted.length <= first + 1 ? sorted : sorted.slice(0, first);
+  // a sale opened from here: the lot page's Previous / Next walk these cells
+  const trailLabel = `${name} · ${view === 'recent' ? 'latest sales' : 'top results'}`;
+  const openFrom = () => setTrail(visible.map(r => (r.id ? linkOf(r.id) : null)).filter((x): x is string => !!x), trailLabel, `${window.location.pathname}${window.location.search}#results`);
   return (
     <section id="results" className="dz-sec" aria-label="Results">
       <SectionHead
@@ -520,6 +554,7 @@ export function Results({ detail, sold, name, onEvery }: { detail: EntityDetail;
               title={t.length >= 119 ? closeCut(t, 119) : t}
               meta={[r.h, formatDate(r.d, { month: 'short', year: 'numeric' })].filter(Boolean).join(' · ')}
               href={href ? `/lot?id=${encodeURIComponent(href)}` : null}
+              onOpen={openFrom}
             />
           );
         })}

@@ -16,6 +16,11 @@ import { cardCompsHammer } from '../lib/verdict';
 import { lotFace, fmtFace, liveSignalOf } from '../lib/lot-face';
 import { makerHref } from '../lib/entity/retired';
 import { formatEstimate } from '../lib/estimate-text';
+import { setTrail } from '../lib/lot-trail';
+import { toast } from './Toast';
+
+/** the list a card sits in, for the lot page's trail (app/lib/lot-trail) */
+export type CardTrail = { ids: string[]; label: string; href?: string };
 
 // stable empty-array identity — a fresh `[]` default each render would defeat
 // the buySignal useMemo and the memo() wrapper below.
@@ -85,7 +90,7 @@ export function closeWord(lot: AuctionLot): string | null {
   return formatDate(day, day.slice(0, 4) === today.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-/** The save mark — one bookmark, drawn once (cards, rows, the table). */
+/** The watch mark — one bookmark, drawn once (cards, rows, the table). */
 export function SaveGlyph({ on }: { on: boolean }) {
   return (
     <svg width="12" height="14" viewBox="0 0 12 14" fill="none" aria-hidden="true">
@@ -118,7 +123,7 @@ export function LotCardSkeleton() {
 /**
  * LotCard — THE photo card (Nov 30 rebuild). One face at every width:
  *   the plate   a square white ground, the photo set inside it whole
- *               (contain), the save button on its corner (44px of tap);
+ *               (contain), the watch button on its corner (44px of tap);
  *   the call    the system chip, in words, when the engine made one;
  *   the title   up to two lines, in ink;
  *   one line    the maker (a link to its book) and the house;
@@ -136,6 +141,8 @@ function LotCard({
   note,
   onNote,
   decision,
+  trail,
+  openHref,
 }: {
   lot: AuctionLot;
   showArtist?: boolean;
@@ -155,6 +162,14 @@ function LotCard({
   /** accepted and ignored: every card gives a pseudo-maker's slot to the
    *  lot's subject (maker-subjects.displayMakerOf) */
   subjectMaker?: boolean;
+  /** (Nov 30) the list this card sits in — recorded as the trail the moment
+   *  the lot is opened, so the lot page offers Previous / Next and "Back to
+   *  <label>". A function is read at the tap (a list passes one stable getter
+   *  to every card instead of a fresh object per render). */
+  trail?: CardTrail | (() => CardTrail);
+  /** the card opens this address (the lot page) instead of the comps sheet —
+   *  a phone's list goes straight to the lot */
+  openHref?: string;
 }) {
   const [modalOpen, setModalOpen] = useState(false);
   // a hotlink-blocked or dead image leaves the plate on its quiet monogram
@@ -227,10 +242,16 @@ function LotCard({
 
   // Stretched primary action — keeps save as a sibling control, not a
   // descendant.
-  const primaryAction = isUpcoming ? (
+  const leaveTrail = () => {
+    const t = typeof trail === 'function' ? trail() : trail;
+    if (t && t.ids.length) setTrail(t.ids, t.label, t.href);
+  };
+  const primaryAction = openHref ? (
+    <Link className="lx-lotcard-open" href={openHref} prefetch={false} onClick={leaveTrail} aria-label={`Open ${lot.title}`} />
+  ) : isUpcoming ? (
     <button
       className="lx-lotcard-open"
-      onClick={() => setModalOpen(true)}
+      onClick={() => { leaveTrail(); setModalOpen(true); }}
       aria-label={`View comparable sales for ${lot.title}`}
     />
   ) : safeHref(lot.url) ? (
@@ -296,10 +317,15 @@ function LotCard({
             <button
               className="ray-save-btn lx-lotcard-save"
               data-on={saved || undefined}
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggleSave(lot.id, lot); }}
-              aria-label={saved ? 'Remove from saved' : 'Save lot'}
+              onClick={(e) => {
+                e.preventDefault(); e.stopPropagation();
+                onToggleSave(lot.id, lot);
+                // the action answers at once, with its next step (components/Toast)
+                if (saved) toast('Removed from your desk'); else toast('Watching', '/profile', 'View on your desk');
+              }}
+              aria-label={saved ? 'Watching — stop watching this lot' : 'Watch this lot'}
               aria-pressed={saved}
-              data-lx-tip={saved ? 'Saved' : 'Save lot'}
+              data-lx-tip={saved ? 'Watching' : 'Watch'}
               data-lx-tip-side="left"
             >
               <span><SaveGlyph on={saved} /></span>

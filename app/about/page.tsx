@@ -502,7 +502,7 @@ function ProofMini({ c }: { c: typeof proof.cases[number] }) {
       </div>
       <div className="ab-proof-body">
         <span className="ab-proof-meta">{c.market} · {c.house} · {String(c.saleDate).slice(0, 10)}</span>
-        <h3 className="ab-proof-title">{title}</h3>
+        <h3 className="ab-proof-title"><Link href={`/lot?id=${encodeURIComponent(c.id)}`}>{title}</Link></h3>
         <p className="ab-proof-line">
           lectr value <b>${fmt(c.ourValueUsd)}</b> → sold <b>${fmt(c.realizedUsd)}</b>
         </p>
@@ -562,6 +562,16 @@ export default function AboutPage() {
                 the edge {HAM ? 'at the hammer' : 'all-in'}: lots lectr flagged against lots it didn&rsquo;t
               </span>
               <span className="ab-result-s">n&nbsp;=&nbsp;{fmt(F.n)} replayed flags{COVER_TEXT ? <> · {COVER_TEXT}</> : null}</span>
+              {/* the figure's method, opened in place; the full record is one tap further */}
+              <details className="ab-meas">
+                <summary>How this is measured</summary>
+                <p>
+                  Every flag the engine would have raised is replayed over history, using only sales dated before each lot,
+                  and scored on what the lot did next: the median {HAM ? 'hammer' : 'all-in price'} against the estimate for flagged lots,
+                  less the same median for the {fmt(U.n)} unflagged lots. The edge is the difference.{' '}
+                  <Link href="/receipts">See the public record</Link>
+                </p>
+              </details>
             </div>
             <div className="ab-cta">
               <Link href="/value" className="lx-pill lx-pill--ink">See today&rsquo;s calls</Link>
@@ -590,14 +600,18 @@ export default function AboutPage() {
             </div>
             <div className="ab-how">
               <figure className="ab-plate">
-                <span className="ab-plate-img">
-                  <span className="proof-mono" aria-hidden>{(EX_TITLE || '?').charAt(0)}</span>
-                  {EX_IMG && <PlateImg src={EX_IMG} alt={EX_TITLE} loading="lazy" referrerPolicy="no-referrer" />}
-                </span>
-                <figcaption>
-                  <b>{EX_TITLE}</b>
-                  <span>{EX.house} · {String(EX.saleDate).slice(0, 10)}</span>
-                </figcaption>
+                {/* the example is a real lot: the plate and its caption open it */}
+                <Link href={`/lot?id=${encodeURIComponent(EX.id)}`} className="ab-plate-link" aria-label={`Open the lot: ${EX_TITLE}`}>
+                  <span className="ab-plate-img">
+                    <span className="proof-mono" aria-hidden>{(EX_TITLE || '?').charAt(0)}</span>
+                    {EX_IMG && <PlateImg src={EX_IMG} alt={EX_TITLE} loading="lazy" referrerPolicy="no-referrer" />}
+                  </span>
+                  <figcaption>
+                    <b>{EX_TITLE}</b>
+                    <span>{EX.house} · {String(EX.saleDate).slice(0, 10)}</span>
+                    <i>Open this lot <span aria-hidden>›</span></i>
+                  </figcaption>
+                </Link>
               </figure>
               <ol className="ab-steps">
                 <li>
@@ -968,11 +982,15 @@ export default function AboutPage() {
               The whole market read is public and free to inspect. Nothing on this page is a
               projection — it is what {fmt(meta.totalSold)} settled results already say.
             </p>
+            {/* ONE next step; the two side doors are quiet links under it */}
             <div className="close-actions">
-              <Link href="/value" className="lx-pill lx-pill--ink">See today&rsquo;s calls</Link>
-              <Link href="/analytics" className="lx-pill">Open the research desk</Link>
-              <Link href="/blog" className="lx-pill">Read the notes</Link>
+              <Link href="/value" className="lx-pill lx-pill--ink ab-close-go">See today&rsquo;s calls</Link>
             </div>
+            <p className="ab-close-also">
+              Or <Link href="/receipts" className="deck-more">check the public record</Link>,{' '}
+              <Link href="/analytics" className="deck-more">open the research desk</Link> or{' '}
+              <Link href="/blog" className="deck-more">read the notes</Link>.
+            </p>
             <p style={{ ...caption, marginTop: 26 }}>
               Figures on this page are read from the live corpus at build time, dated{' '}
               {String(meta.lastCrawl).slice(0, 10)}. Each quarter is
@@ -1779,6 +1797,24 @@ const DECK_CSS = `
   .ab-result-v.is-good { color: var(--color-up); }
   .ab-result-w { margin-top: 8px; font-size: 19px; line-height: 1.35; color: var(--color-fg); max-width: 40ch; }
   .ab-result-s { font-size: 13px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+  .ab-meas { margin-top: 2px; max-width: 52ch; }
+  .ab-meas > summary {
+    display: inline-flex; align-items: center; min-height: 40px; cursor: pointer; list-style: none;
+    font-size: 13px; color: var(--color-text-muted);
+    text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--hairline)); text-underline-offset: 3px;
+  }
+  .ab-meas > summary::-webkit-details-marker { display: none; }
+  .ab-meas > summary:hover, .ab-meas[open] > summary { color: var(--color-fg); }
+  .ab-meas > summary:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 4px; }
+  .ab-meas > p { margin: 2px 0 0; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 12px; font-size: 13.5px; line-height: 1.55; color: var(--color-text-secondary); }
+  .ab-meas > p a { color: var(--color-fg); text-underline-offset: 3px; white-space: nowrap; }
+  .ab-plate-link { display: block; color: inherit; text-decoration: none; }
+  .ab-plate-link:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 4px; border-radius: 16px; }
+  .ab-plate figcaption i { font-style: normal; margin-top: 6px; font-size: 13.5px; color: var(--color-fg); text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--hairline)); text-underline-offset: 3px; }
+  .ab-proof-title a { color: inherit; text-decoration: none; }
+  .ab-proof-title a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .ab-close-go { min-height: 52px; padding: 0 30px; font-size: 16px; }
+  .ab-close-also { margin: 16px 0 0; font-size: 14px; line-height: 1.6; color: var(--color-text-muted); }
   .ab-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: clamp(24px, 3vw, 36px); }
   .ab-cta .lx-pill { min-height: 48px; padding: 0 26px; font-size: 15px; }
   .ab-link { font-size: 14.5px; color: var(--color-fg); text-decoration: underline; text-decoration-color: var(--color-border-mid, var(--hairline)); text-underline-offset: 4px; }

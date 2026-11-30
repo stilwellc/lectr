@@ -2,8 +2,10 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { useRouter } from 'next/navigation';
-import { MARKETS } from '../constants';
+import { useRouter, usePathname } from 'next/navigation';
+import { MARKETS, ARTIST_LABEL } from '../constants';
+import { readTrail, type LotTrail } from '../lib/lot-trail';
+import { makerHref } from '../lib/entity/retired';
 import { useMarket, MARKET_PATH } from '../lib/market';
 import CommandK, { OPEN_CK_EVENT } from './CommandK';
 import { useDialogFocus } from './useDialogFocus';
@@ -85,6 +87,34 @@ const NAV_ICONS: Record<string, React.ReactNode> = {
   </>} />,
 };
 
+/* ── NAV AWARENESS (Nov 30) ──────────────────────────────────────────────────
+   A deep page (a lot, a maker, a reference, a note) knows where it sits: the
+   tab bar keeps its room lit, and the phone's top bar shows "‹ <parent>" in
+   place of the mark. A lot's parent is the list it was opened from (the trail,
+   app/lib/lot-trail) when there is one. */
+type Room = 'home' | 'value' | 'makers' | 'desk' | 'more' | null;
+/** which room an address belongs to */
+function roomOfHref(href: string): Room {
+  const p = href.split(/[?#]/)[0];
+  if (p === '/value' || p.startsWith('/value/')) return 'value';
+  if (p === '/profile' || p.startsWith('/profile/')) return 'desk';
+  if (/^\/(makers|player|p|e|entity|ref)(\/|$)/.test(p)) return 'makers';
+  if (/^\/(analytics|receipts|blog|about)(\/|$)/.test(p)) return 'more';
+  return 'home';
+}
+const pagePart = (href: string) => href.split('#')[0].replace(/\/$/, '') || '/';
+/** the page before this one in this tab (module memory: the nav re-mounts per page) */
+let navCur: string | null = null;
+let navPrev: string | null = null;
+function lotIdFromLocation(): string | null {
+  if (typeof window === 'undefined') return null;
+  const m = /^\/lot\/([^/]+)\/?$/.exec(window.location.pathname);
+  try {
+    if (m) return decodeURIComponent(m[1]);
+    return new URLSearchParams(window.location.search).get('id');
+  } catch { return null; }
+}
+
 export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts = {} }: { activeSlug: string | null; savedCount?: number; upcomingCounts?: Record<string, number>; lastCrawl?: string }) {
   // the phone's "More" sheet (Analytics, the record, the blog, how it works, the markets)
   const [open, setOpen] = useState(false);
@@ -93,7 +123,20 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
   const unseenAlerts = useUnseenAlertCount();
   const [isMobile, setIsMobile] = useState(false);
   const router = useRouter();
+  const pathname = usePathname() || '';
   const { market } = useMarket();
+  // the list a lot was opened from — read after mount (session storage)
+  const [trail, setTrail] = useState<LotTrail | null>(null);
+  useEffect(() => {
+    // (a lot's two addresses, /lot?id=<id> and /lot/<id>, are one page)
+    const lotHere = /^\/lot(\/|$)/.test(window.location.pathname) ? lotIdFromLocation() : null;
+    const here = lotHere ? `/lot/${lotHere}` : `${window.location.pathname}${window.location.search}`;
+    if (here !== navCur) { navPrev = navCur; navCur = here; }
+    if (!/^\/lot(\/|$)/.test(pathname)) { setTrail(null); return; }
+    const t = readTrail();
+    const id = lotIdFromLocation();
+    setTrail(t && id && t.ids.includes(id) ? t : null);
+  }, [pathname]);
   // Every "home" affordance resolves to the active market's lander — the
   // watches user who bounces home never sees Picasso unless she asks.
   const homePath = MARKET_PATH[market] || '/';
@@ -197,11 +240,40 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
   // roster (its links get shared), so the nav carries the market in the path.
   const makersPath = market === 'all' ? '/makers' : `/makers/m/${market}`;
 
-  const isHome = activeSlug === null;
-  const isValue = activeSlug === 'value';
-  const isMakers = activeSlug === 'artists';
-  const isDesk = activeSlug === 'saved';
+  // WHERE THIS PAGE SITS. `parent` = the page one level up (deep pages only).
+  const makerSlug = activeSlug && activeSlug in ARTIST_LABEL ? activeSlug : null;
+  const onLot = /^\/lot(\/|$)/.test(pathname);
+  const onMakerPage = /^\/makers\/(?!m\/)[^/]+/.test(pathname);
+  const onName = onMakerPage || /^\/(player|p|e|entity)(\/|$)/.test(pathname);
+  let parent: { label: string; href: string } | null = null;
+  if (onLot) {
+    parent = trail ? { label: trail.label, href: trail.href }
+      : makerSlug ? { label: ARTIST_LABEL[makerSlug], href: makerHref(makerSlug) }
+      : { label: 'Home', href: homePath };
+  } else if (onName) parent = { label: 'Makers', href: makersPath };
+  else if (/^\/ref\/[^/]+/.test(pathname)) parent = makerSlug ? { label: ARTIST_LABEL[makerSlug], href: makerHref(makerSlug) } : { label: 'Makers', href: makersPath };
+  else if (/^\/sub\/[^/]+/.test(pathname)) parent = { label: 'Home', href: homePath };
+  else if (/^\/blog\/[^/]+/.test(pathname)) parent = { label: 'Blog', href: '/blog' };
+  const room: Room = activeSlug === null ? 'home'
+    : activeSlug === 'value' ? 'value'
+    : activeSlug === 'artists' ? 'makers'
+    : activeSlug === 'saved' ? 'desk'
+    : parent ? roomOfHref(parent.href)
+    : null;
+  const isHome = room === 'home';
+  const isValue = room === 'value';
+  const isMakers = room === 'makers';
+  const isDesk = room === 'desk';
   const moreActive = activeSlug === 'analytics' || activeSlug === 'blog' || activeSlug === 'about' || activeSlug === 'receipts';
+  /** up one level: a real Back when the parent is the page we came from (the
+   *  list returns to the same row, filters intact), else a plain visit */
+  function goUp(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (!parent || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    // (a search trail reopens the palette on its term: that is a visit, not a Back)
+    if (!parent.href.includes('#search') && navPrev && pagePart(navPrev) === pagePart(parent.href) && window.history.length > 1) window.history.back();
+    else navigate(parent.href);
+  }
 
   // THE PHONE'S TAB BAR — the four rooms a collector lives in, and search
   const tabs: { key: string; label: string; path: string; active: boolean; icon: React.ReactNode }[] = [
@@ -223,7 +295,16 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
     <>
     <div className="ray-artist-nav" data-lx-shell>
       <div className="ray-artist-nav-inner rail">
-        <a href={homePath} onClick={e => linkNav(e, homePath)} className="ray-wordmark" aria-label="lectr — home">
+        {/* PHONE, deep page: the way back up, named, in place of the mark */}
+        {parent && (
+          <a href={parent.href} onClick={goUp} className="lx-navback" aria-label={`Back to ${parent.label}`}>
+            <svg width="9" height="16" viewBox="0 0 9 16" fill="none" aria-hidden="true">
+              <path d="M7.5 1.5 1.5 8l6 6.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span>{parent.label}</span>
+          </a>
+        )}
+        <a href={homePath} onClick={e => linkNav(e, homePath)} className="ray-wordmark" data-deep={parent ? 'true' : undefined} aria-label="lectr — home">
           {/* the script mark stands alone — the mark IS the name; its upward tilt is intentional */}
           <img className={`ray-mark-r${lit ? ' lectr-on' : ''}`} src="/brand/lectr-ink-nav.png" alt="lectr" />
         </a>
@@ -256,12 +337,12 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
           </button>
         </div>
 
-        {/* the reader's own corner: the desk (My profile, for everyone — signed
+        {/* the reader's own corner: the desk (for everyone — signed
             out it is the quick start, the picks and this device's saves), then
             the one ink pill: Sign in. Signed in, the pill is the account disc. */}
         <div className="ray-nav-me">
           <a href="/profile" className="ray-nav-link ray-nav-desk" data-active={isDesk} aria-current={isDesk ? 'page' : undefined} onClick={e => linkNav(e, '/profile')} title={user?.email || undefined}>
-            My profile{savedCount > 0 && <b className="ray-nav-count" aria-label={`${savedCount} saved`}>{savedCount}</b>}
+            Desk{savedCount > 0 && <b className="ray-nav-count" aria-label={`watching ${savedCount}`}>{savedCount}</b>}
             {unseenAlerts > 0 && (
               // ink marker: "something new happened" — green stays the market's up-read
               <span className="ray-nav-dot"><span className="sr-only">, {unseenAlerts} new matches</span></span>
@@ -283,7 +364,7 @@ export default function ArtistNav({ activeSlug, savedCount = 0, upcomingCounts =
             <button type="button" className="ray-nav-signin" onClick={openLogin} aria-haspopup="dialog">Sign in</button>
           )}
           {user && (
-            <a href="/profile" className="ray-nav-avatar" onClick={e => linkNav(e, '/profile')} aria-label="My profile" title={user.email || undefined}>
+            <a href="/profile" className="ray-nav-avatar" onClick={e => linkNav(e, '/profile')} aria-label="Your desk" title={user.email || undefined}>
               {initial || NAV_ICONS.profile}
             </a>
           )}

@@ -14,16 +14,38 @@ import MarketIcon from './MarketIcon';
  *   · a desk (≥900px): a tab strip on a hairline. Icon, name, and on the door
  *     the live-lot count beside it; the chosen market is ink with an ink rule
  *     under it. No box, no cells.
- *   · a phone: a segmented row of pills that scrolls sideways. The chosen
- *     market is the one filled pill (ink), carries its live count, and is
- *     scrolled into view.
- * It was a hairline-framed band of eight fused cells (and, before that, a
- * 2 x 4 keypad on a phone) with a caption line repeating the choice under it.
+ *   · a phone: a 4 × 2 grid of eight equal cells, every market on screen at
+ *     once (a control you must scroll sideways to find is a control you do
+ *     not know exists). 40px tall, 13px names ("Culture" for Pop Culture),
+ *     the chosen one filled with ink. No counts: the page under it prints them.
+ * It was a hairline-framed band of eight fused cells, then a row of pills
+ * that scrolled sideways.
  *
  * Every tab carries ONE standardized read — the live-lot count (Collin,
  * Aug 22 2026: no % in the rail). `compact` (inner pages) is the same strip
  * without the counts.
+ *
+ * THE LAST MARKET — a choice made here on home or a market page is kept
+ * (localStorage, guarded) so the next visit to lectr opens on it; choosing
+ * Total is kept the same way, so '/' is always one tap away.
  */
+
+const HOME_MARKET_KEY = 'lectr:home-market:v1';
+const HOME_PATHS = new Set(['/', ...MARKETS.filter(m => m.key !== 'all').map(m => `/${m.key}`)]);
+
+/** the market last chosen in the switch on home / a market page, or null */
+export function readHomeMarket(): Market | null {
+  try {
+    const v = window.localStorage.getItem(HOME_MARKET_KEY);
+    return v && MARKETS.some(m => m.key === v) ? (v as Market) : null;
+  } catch { return null; }
+}
+function rememberHomeMarket(m: Market): void {
+  try {
+    const path = window.location.pathname.replace(/\.html$/, '').replace(/\/+$/, '') || '/';
+    if (HOME_PATHS.has(path)) window.localStorage.setItem(HOME_MARKET_KEY, m);
+  } catch { /* private mode: the switch still switches */ }
+}
 
 function fmtCount(n: number): string {
   return n.toLocaleString('en-US');
@@ -64,26 +86,28 @@ ${R} .ray-rail-cell:focus-visible { outline: 2px solid var(--lx-ink); outline-of
   ${R} .ray-rail-top svg { display: none; }
 }
 @media (max-width: 899px) {
+  /* the phone: eight equal cells, four to a row, nothing off screen */
   ${R} {
-    gap: 8px; padding: 2px 0; border-bottom: 0;
-    overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scroll-padding-inline: 16px;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+    width: 100%; margin-inline: 0; padding: 2px 0; border-bottom: 0; overflow: visible;
   }
   ${R} .ray-rail-cell, ${R} .ray-rail-anchor {
-    height: 40px; padding: 0 15px; border: 1px solid var(--lx-line); border-radius: 999px; background: var(--lx-raised);
-    transition: background .18s ease, border-color .18s ease;
+    width: auto; min-width: 0; height: 40px; min-height: 40px; padding: 0 4px; justify-content: center;
+    border: 1px solid var(--lx-line); border-radius: 999px; background: var(--lx-raised);
+    transition: background .18s ease, border-color .18s ease, transform .12s ease;
   }
-  /* a 40px pill with a 44px touch target */
-  ${R} .ray-rail-cell::after { content: ''; position: absolute; inset: -3px 0; }
+  /* a 40px cell with a 46px touch target (the 6px gap is shared) */
+  ${R} .ray-rail-cell::after { content: ''; position: absolute; inset: -3px; }
   ${R} .ray-rail-cell::before { display: none; }
+  ${R} .ray-rail-cell:active { transform: scale(0.97); }
+  ${R} .ray-rail-top { min-width: 0; max-width: 100%; }
   ${R} .ray-rail-top svg { display: none; }
-  ${R} .ray-rail-name { font-size: 14px; }
+  ${R} .ray-rail-name { font-size: 13px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   ${R} .ray-rail-name-full { display: none; }
   ${R} .ray-rail-name-short { display: inline; }
   ${R} .ray-rail-read { display: none; }
   ${R} .ray-rail-cell[data-active=true] { background: var(--lx-ink); border-color: var(--lx-ink); }
-  ${R} .ray-rail-cell[data-active=true] .ray-rail-name { color: var(--lx-ground); font-weight: 450; }
-  ${R} .ray-rail-cell[data-active=true] .ray-rail-read { display: inline; }
-  ${R} .ray-rail-cell[data-active=true] .ray-rail-read b { color: var(--lx-ground); opacity: 0.66; }
+  ${R} .ray-rail-cell[data-active=true] .ray-rail-name { color: var(--lx-ground); font-weight: 500; }
   ${R} .ray-rail-cell:focus-visible { outline-offset: 2px; border-radius: 999px; }
 }
 `;
@@ -149,18 +173,6 @@ export default function MarketSwitch({
 
   const door = !compact;
 
-  // the one-line phone strip scrolls sideways: keep the chosen market in
-  // view. Only the rail's own scrollLeft moves (never scrollIntoView, which
-  // would also scroll the page to the rail).
-  useEffect(() => {
-    const rail = railRef.current;
-    if (!rail || rail.scrollWidth <= rail.clientWidth) return;
-    const cell = rail.querySelector<HTMLElement>('.ray-rail-cell[data-active="true"]');
-    if (!cell) return;
-    const r = rail.getBoundingClientRect(), c = cell.getBoundingClientRect();
-    rail.scrollLeft = Math.max(0, rail.scrollLeft + (c.left - r.left) - (r.width - c.width) / 2);
-  }, [market]);
-
   /** the cell's micro-read — one grammar for all eight: "N live" */
   const readOf = (key: Market): number | '—' | null => {
     if (!door) return null;
@@ -191,7 +203,7 @@ export default function MarketSwitch({
             data-market={m.key}
             data-active={isActive}
             style={{ '--cell-i': i } as CSSProperties}
-            onClick={() => setMarket(m.key)}
+            onClick={() => { rememberHomeMarket(m.key); setMarket(m.key); }}
             onKeyDown={e => onKeys(e, i)}
           >
             <span className="ray-rail-top">

@@ -488,7 +488,16 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(8);
       if (supabase && !exists && !toldDevice.current) {
         toldDevice.current = true;
-        flash('Saved on this device — it tracks on My profile. Sign in any time to keep it on every device.');
+        // (Nov 30) one voice: the control that was tapped already confirms "Watching" in the site toast. The
+        // once-per-session device note follows it there, after that toast has gone, in the same words the rest
+        // of the site uses (Watch, your desk) — not a second banner on top of the first.
+        if (typeof window !== 'undefined') {
+          window.setTimeout(() => {
+            try {
+              window.dispatchEvent(new CustomEvent('lectr:toast', { detail: { text: 'Kept on this device. Sign in to keep your desk everywhere.', href: '/profile', hrefLabel: 'Your desk' } }));
+            } catch { /* no toast host: nothing to say */ }
+          }, 4200);
+        }
       }
       return;
     }

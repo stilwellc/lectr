@@ -28,6 +28,7 @@ import { fmtUsd, lineSearchOf, needleOf, type Row } from '../../lib/entity/ledge
 import { useRefs, refsForMaker } from '../../hooks/useRefs';
 import { readWatchKey, splitWatchRef } from '../../lib/watch-ref';
 import { refHref } from '../../lib/search-index';
+import { setTrail } from '../../lib/lot-trail';
 
 /** a live watch lot's reference key (the same reader the comps use): the
  *  stored reference, else a reference its title prints. Model-name keys
@@ -140,11 +141,13 @@ function lotSubLine(l: AuctionLot, kind: RowKind): string {
 }
 
 /** one live lot, as the panel and the compare tray print it */
-export function LiveLotRow({ l, letter, kind, note }: { l: AuctionLot; letter: string; kind: RowKind; note?: string | null }) {
+export function LiveLotRow({ l, letter, kind, note, onOpen }: { l: AuctionLot; letter: string; kind: RowKind; note?: string | null;
+  /** the list this row sits in records itself as the lot page's trail (app/lib/lot-trail) */
+  onOpen?: () => void }) {
   const t = l.saleDateTime ? Date.parse(l.saleDateTime) : NaN;
   const closeSoon = Number.isFinite(t) && t - Date.now() < 24 * 3600e3 && t > Date.now();
   return (
-    <Link href={`/lot/${l.id}`} className="mkx-lot">
+    <Link href={`/lot/${l.id}`} className="mkx-lot" onClick={onOpen}>
       <span className="mkx-lot-thumb" aria-hidden>
         <span className="mkx-lot-letter">{letter}</span>
         {l.imageUrl && (
@@ -234,7 +237,8 @@ export default function EntityPanel({
           )}
         </div>
         {/* under Matters each lot says why it ranks (app/lib/priority reasonOf) */}
-        {shown.map(l => <LiveLotRow key={l.id} l={l} letter={letter} kind={r.kind} note={liveSort === 'matters' ? reasonOf(l) : null} />)}
+        {shown.map(l => <LiveLotRow key={l.id} l={l} letter={letter} kind={r.kind} note={liveSort === 'matters' ? reasonOf(l) : null}
+          onOpen={() => setTrail(orderLive(r.liveLots, liveSort).map(x => x.id), r.label)} />)}
         {r.live > shown.length && (
           <button type="button" className="mkx-live-more" onClick={() => onSeeLots(r.id)}>
             See all {r.live.toLocaleString()} live lots <Flick size={9} style={{ marginLeft: 4 }} />

@@ -39,11 +39,11 @@ export default function GlobalError({ error, reset }: { error: Error; reset: () 
               <a href="/" aria-label="lectr — home" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, marginRight: 12 }}>
                 <img src="/brand/lectr-ink-nav.png" alt="lectr" style={{ height: 26, width: 'auto', display: 'block' }} />
               </a>
-              <a href="/" style={navLink}>Overview</a>
+              <a href="/" style={navLink}>Home</a>
               <a href="/value" style={navLink}>Value</a>
               <a href="/makers" style={navLink}>Makers</a>
               <a href="/analytics" style={navLink}>Analytics</a>
-              <a href="/profile" style={navLink}>My profile</a>
+              <a href="/profile" style={navLink}>Desk</a>
             </nav>
           </header>
           <main style={{ flex: '1 0 auto', width: '100%', maxWidth: 1200, margin: '0 auto', boxSizing: 'border-box', padding: 'clamp(56px, 14vh, 140px) 16px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 16 }}>
@@ -58,10 +58,13 @@ export default function GlobalError({ error, reset }: { error: Error; reset: () 
               <a href="/" style={quiet}>
                 Back to the market
               </a>
+              <a href="/profile" style={quiet}>
+                Your desk
+              </a>
             </div>
             <p style={{ fontSize: 14, color: ink3, margin: '24px 0 0', maxWidth: '60ch', lineHeight: 1.5 }}>
               Still stuck after a reload? Clear what lectr keeps in this browser — follows made while signed out, what it
-              learned here, your quick-start answers and view settings. Saved lots and your account are not touched.
+              learned here, your quick-start answers and view settings. Lots you are watching and your account are not touched.
             </p>
             <div>
               <button onClick={resetDevice} disabled={resetting} style={quiet}>

@@ -12,44 +12,12 @@ import YourSignals from '../../signals';
 import { useDeskInternals, type DeskInternals } from '../provider';
 import { RoomHead } from '../../head';
 import type { SectionProps, SectionMeta, DeskData } from '../types';
-import { useDesk } from '../provider';
-import { DeskRow, rowWhoOf } from '../row';
-import { fmtFace } from '../../../lib/lot-face';
+import { useAgenda, agendaIdsOf } from '../agenda';
 
-/** rows the inbox opens on, as a compact strip — the rest are one tap under History (THE DESK v4: the first screen is the point) */
-const RESULTS_OPEN = 3;
-
-/** RESULTS TO CONFIRM (Oct 20 audit) — the settled watches not yet in your
- *  collection, answered in place: "I won it" books the piece (the same toggle
- *  History's row uses); the full list stays under Collection › History.
- *  (THE DESK v4) each result is a DeskRow — the hammer is its figure. */
-function ResultsInbox() {
-  const i = useDeskInternals();
-  const { desk } = useDesk();
-  const rows = i.sold.filter(l => l.status === 'sold' && !desk.ownedIds.has(i.savedIdOf(l.id)) && !desk.ownedIds.has(l.id) && !i.metaFor(l.id)?.dismissed).slice(0, RESULTS_OPEN);
-  if (!rows.length) return null;
-  return (
-    <div id="results" className="ck-results" role="group" aria-label="Results to confirm">
-      <div className="ck-reads-head">
-        <span className="lx-kicker">Did you win? · {i.unclaimedWins}</span><i className="ck-reads-rule" />
-        {/* (Oct 28) the pile never clears one tap at a time: one tap says none were yours */}
-        <button type="button" className="ck-results-clear" onClick={i.onDismissResults}
-          title="Every result waiting here leaves the inbox; they stay under History and Record">
-          None were me{i.unclaimedWins > 1 ? ` · clear all ${i.unclaimedWins}` : ''}
-        </button>
-      </div>
-      <div className="dk-list">
-        {rows.map(l => (
-          <DeskRow key={l.id} lot={l} compact
-            sub={[rowWhoOf(l), l.auctionHouse].filter(Boolean).join(' · ')}
-            figureKind="hammer" figure={l.priceUsd ? fmtFace(l.priceUsd) : <span data-quiet>result pending</span>} figureText={l.priceUsd ? fmtFace(l.priceUsd) : 'result pending'}
-            action={<button type="button" className="ray-own-btn" onClick={() => i.onSettledOwn(i.savedIdOf(l.id))}>I won it</button>} />
-        ))}
-      </div>
-      {i.unclaimedWins > rows.length && <a href="#settled" className="ck-away-link ck-result-more">See all {i.unclaimedWins} under History</a>}
-    </div>
-  );
-}
+/* RESULTS TO CONFIRM (Oct 20 audit) moved to the top of the desk (Nov 30):
+   the agenda's "Results in" group (../agenda) is the #results landing now —
+   the same rows, "I won it" and "None were me", with each result read
+   against My max and the call. */
 
 /* ── TODAY ── */
 export function todayMeta(_desk: DeskData, i: DeskInternals): SectionMeta | null {
@@ -58,8 +26,11 @@ export function todayMeta(_desk: DeskData, i: DeskInternals): SectionMeta | null
 export function Today(_p: SectionProps) {
   const i = useDeskInternals();
   const { deal, deskView, signedOutView, closingWatches, reads, awayLine, unseenAlerts, todayTop, watchFirst, recsReady } = i;
+  const agenda = useAgenda();
+  const skip = React.useMemo(() => agendaIdsOf(agenda), [agenda]);
   if (deskView) {
-    return <TodayBand loop={deal.loop} closingWatches={closingWatches} reads={reads} away={awayLine} top={todayTop} topLoading={watchFirst && !recsReady} phoneRows={watchFirst ? 2 : 3} picksN={deal.recs.length} results={<ResultsInbox />} />;
+    // the agenda at the top of the desk lists the closing watches and the day's picks: the band leaves them to it
+    return <TodayBand skip={skip} loop={deal.loop} closingWatches={closingWatches} reads={reads} away={awayLine} top={todayTop} topLoading={watchFirst && !recsReady} phoneRows={watchFirst ? 2 : 3} picksN={deal.recs.length} />;
   }
   // signed out: no away facts; a signed-in empty desk keeps its inbox count
   return <TodayBand loop={deal.loop} closingWatches={[]} reads={[]} away={signedOutView ? null : (unseenAlerts > 0 ? awayLine : null)} picksN={deal.recs.length} />;

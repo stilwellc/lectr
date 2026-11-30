@@ -28,6 +28,7 @@ import ArtistRankingsTable from '../components/analytics/ArtistRankingsTable';
 import TopSales from '../components/analytics/TopSales';
 import { Colophon } from '../components/Terminal';
 import { DeskStyles, Fold, marketName, marketNameLc } from '../components/analytics/parts';
+import { useReturnScroll } from '../components/analytics/return-state';
 import './analytics.css';
 import { recordLead, recordScope, recordCoverage, RECORD_MIN_N } from '../lib/record-lead';
 import meta from '../../public/data/ray/meta.json';
@@ -101,6 +102,9 @@ export default function AnalyticsPage() {
     [activeKey, marketStats],
   );
 
+  // Back to the desk lands where the reader left it (the opened rows, tabs and lists restore themselves)
+  useReturnScroll(!!marketData);
+
   const cov = recordCoverage(backtest as Parameters<typeof recordCoverage>[0]);
   const all = activeKey === 'all';
 
@@ -159,7 +163,7 @@ export default function AnalyticsPage() {
               label, the same scope). Until backtest lands it abstains with an
               ink dash, never a made-up %. */}
           <div className="an-kpi" title={recordLeadNow ? recordLeadNow.sub : undefined}>
-            <dt>The record{cov.partial && cov.markets && recordLeadNow && !recordLeadNow.scope ? ` · ${cov.markets}` : ''}</dt>
+            <dt><Link href="/receipts" className="an-kpi-a">The record{cov.partial && cov.markets && recordLeadNow && !recordLeadNow.scope ? ` · ${cov.markets}` : ''}</Link></dt>
             {recordLeadNow ? (
               <dd className={`an-kpi-v ${recordLeadNow.pct >= 0 ? 'is-good' : 'is-bad'}`}>{fmtSignedPct(recordLeadNow.pct)}</dd>
             ) : (
@@ -176,7 +180,7 @@ export default function AnalyticsPage() {
             </dd>
           </div>
           <div className="an-kpi" title={`Lots on the book · ${whereLc}`}>
-            <dt>Lots on the book</dt>
+            <dt><Link href={all ? '/?tab=all#on-the-block' : `/${activeKey}?tab=all#on-the-block`} className="an-kpi-a">Lots on the book</Link></dt>
             <dd className="an-kpi-v">{all ? bookLots.toLocaleString() : scopedLots ? scopedLots.toLocaleString() : '—'}</dd>
             <dd className="an-kpi-s">
               {all
@@ -185,12 +189,12 @@ export default function AnalyticsPage() {
             </dd>
           </div>
           <div className="an-kpi" title={all ? 'Sub-markets tracked: taxonomy splits and maker reads, every vertical' : `Sub-markets tracked: taxonomy splits in ${whereLc}`}>
-            <dt>Sub-markets tracked</dt>
+            <dt><Link href={all ? '/sub' : `/sub?m=${activeKey}`} className="an-kpi-a">Sub-markets tracked</Link></dt>
             <dd className="an-kpi-v">{drillCount || '—'}</dd>
             <dd className="an-kpi-s">{all ? 'splits and maker reads' : `splits in ${whereLc}`}</dd>
           </div>
           <div className="an-kpi" title={`${all ? 'Names' : rosterNoun(activeKey)} ranked · ${whereLc}`}>
-            <dt>{all ? 'Names ranked' : `${rosterNoun(activeKey).replace(/^./, c => c.toUpperCase())} ranked`}</dt>
+            <dt><Link href={all ? '/makers' : `/makers/m/${activeKey}`} className="an-kpi-a">{all ? 'Names ranked' : `${rosterNoun(activeKey).replace(/^./, c => c.toUpperCase())} ranked`}</Link></dt>
             <dd className="an-kpi-v">{Object.keys(marketStats).length || '—'}</dd>
             <dd className="an-kpi-s">{all ? ROSTER_PHRASE : `the ${whereLc} roster`}</dd>
           </div>
@@ -285,7 +289,7 @@ export default function AnalyticsPage() {
             </div>
             <div className="ns-ledger-row">
               <span className="k">The record</span>
-              <span className="val">every flag replayed against realized results at both hammer and all-in bases — never backfilled.</span>
+              <span className="val">every flag replayed against realized results at both hammer and all-in bases — never backfilled. <Link href="/receipts" className="an-m-a">Open the record</Link></span>
             </div>
             <div className="ns-ledger-row">
               <span className="k">Calibration</span>
@@ -311,7 +315,7 @@ export default function AnalyticsPage() {
             </div>
             <div className="ns-ledger-row">
               <span className="k">Data</span>
-              <span className="val">public auction results across {bookHouses} houses.</span>
+              <span className="val">public auction results across {bookHouses} houses. <Link href="/about" className="an-m-a">How lectr works</Link></span>
             </div>
           </div>
         </Fold>

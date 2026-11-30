@@ -13,6 +13,7 @@ import { lotFace, FACE_LABEL } from '../lib/lot-face';
 import { safeHref } from '../lib/safe-href';
 import Flick from './Flick';
 import CloseClock from './CloseClock';
+import { toast } from './Toast';
 
 /**
  * Ray Terminal — what survived the restructure: the call the product stands
@@ -250,9 +251,10 @@ export function CallPlate({
   const saveBtn = onToggleSave && (
     <button
       className="ray-save-btn"
-      onClick={e => { e.preventDefault(); e.stopPropagation(); onToggleSave(lot.id, lot); }}
-      aria-label={saved ? 'Remove from saved' : 'Save lot'}
-      data-lx-tip={saved ? 'Saved' : 'Save lot'}
+      onClick={e => { e.preventDefault(); e.stopPropagation(); onToggleSave(lot.id, lot); if (saved) toast('Removed from your desk'); else toast('Watching', '/profile', 'View on your desk'); }}
+      aria-label={saved ? 'Watching — stop watching this lot' : 'Watch this lot'}
+      aria-pressed={saved}
+      data-lx-tip={saved ? 'Watching' : 'Watch'}
       data-lx-tip-side="left"
       // position/zIndex: on the full-density plate the button must ride ABOVE
       // the stretched /value link overlay (a sibling, never a descendant —
@@ -661,7 +663,7 @@ export function Colophon({ lotCount, houseCount, record, lastCrawl }: {
                 <Link href="/receipts">The record</Link>
                 <Link href="/makers">Makers</Link>
                 <Link href="/analytics">Analytics</Link>
-                <Link href="/profile">My profile</Link>
+                <Link href="/profile">Desk</Link>
                 <Link href="/about">How it works</Link>
                 <Link href="/blog">Notes from the desk</Link>
               </span>

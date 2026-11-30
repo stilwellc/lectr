@@ -25,12 +25,21 @@ import { ARTIST_LABEL, ARTIST_MARKET, MARKETS, type Market } from '../constants'
 import { subCatLabel } from '../lib/subcat-labels';
 import { drillSlugFor, type DrillRow } from '../lib/submarkets';
 import { signedPct, dirOf } from '../lib/signed';
-import { formatDate, formatPrice, getUpcomingCounts, httpsImg, sizedImg } from '../utils';
+import { formatDate, formatPrice, getUpcomingCounts, httpsImg, isOnBlock, localToday, sizedImg } from '../utils';
+import { usePersisted, useReturnScroll } from '../components/analytics/return-state';
 import '../northstar-pages.css';
 import './sub-index.css';
 
 /** tiles a market shows before "Show all" (a phone shows the first four) */
 const TOP_N = 12;
+
+/** the directory's orders. Each is one plain count or price: no order mixes two kinds of read */
+const SORTS = [
+  { key: 'lots', label: 'Biggest', title: 'Most lots tracked first' },
+  { key: 'live', label: 'Live now', title: 'Most lots on the block first' },
+  { key: 'price', label: 'Priciest', title: 'Highest typical sale first' },
+] as const;
+type SortKey = typeof SORTS[number]['key'];
 
 /** a group's printed name: a proper name, never a raw lowercase slug ("cartier") */
 const properName = (t: string): string => {
@@ -53,7 +62,7 @@ const rowName = (r: DrillRow, group: string): string => {
 interface Tile { r: DrillRow; name: string; group: string | null }
 
 /** one sub-market: photo · name · the typical sale · its clearest read */
-function SubTile({ t, img, market }: { t: Tile; img: string | undefined; market: Market }) {
+function SubTile({ t, img, market, live }: { t: Tile; img: string | undefined; market: Market; live: number }) {
   const { r } = t;
   const idx = r.readType === 'index' && r.index ? r.index : null;
   const dem = r.readType === 'demand' && r.demandNow != null ? r.demandNow : null;
@@ -69,7 +78,7 @@ function SubTile({ t, img, market }: { t: Tile; img: string | undefined; market:
     return vals.map((v, i) => `${((i / (vals.length - 1)) * 100).toFixed(1)},${(34 - ((v - lo) / span) * 28).toFixed(1)}`).join(' ');
   }, [r, idx, dem]);
   return (
-    <Link href={`/sub/${r.slug.replace(':', '/')}`} className="sbx-tile" title={`${r.label} · ${lots}`}>
+    <Link href={`/sub/${r.slug.replace(':', '/')}`} className="sbx-tile" title={`${r.label} · ${lots}${live > 0 ? ` · ${live.toLocaleString('en-US')} on the block now` : ''}`}>
       <span className="sbx-plate" aria-hidden>
         {line ? (
           <svg className="sbx-plate-line" viewBox="0 0 100 40" preserveAspectRatio="none">
@@ -82,6 +91,7 @@ function SubTile({ t, img, market }: { t: Tile; img: string | undefined; market:
             onLoad={e => { e.currentTarget.dataset.on = '1'; }}
             onError={e => e.currentTarget.remove()} />
         )}
+        {live > 0 ? <span className="sbx-live">{live.toLocaleString('en-US')} live</span> : null}
       </span>
       <span className="sbx-text">
         <span className="sbx-name">{t.name}</span>
@@ -176,10 +186,53 @@ export default function SubIndex() {
     return out;
   }, [allLots, sections]);
 
-  // the market switch: every market, or one
-  const [only, setOnly] = useState<string>('all');
-  const [openSecs, setOpenSecs] = useState<ReadonlySet<string>>(() => new Set());
+  // lots on the block now, per sub-market: where a tile leads
+  const liveBy = useMemo(() => {
+    const out = new Map<string, number>();
+    const today = localToday(), now = Date.now();
+    for (const l of allLots) {
+      const d = drillSlugFor(l);
+      if (d && isOnBlock(l, today, now)) out.set(d.slug, (out.get(d.slug) || 0) + 1);
+    }
+    return out;
+  }, [allLots]);
+
+  // THE STATE LIVES IN THE ADDRESS: /sub?m=watches&s=live is that market in that
+  // order, so Back, a reload and a shared link all show the same page. The
+  // opened "Show all" lists and the scroll position come back with Back too.
+  const [query, setQueryState] = useState<{ m: string; s: string | null }>({ m: 'all', s: null });
+  useEffect(() => {
+    const readUrl = () => {
+      const q = new URLSearchParams(window.location.search);
+      setQueryState({ m: q.get('m') || 'all', s: q.get('s') });
+    };
+    readUrl();
+    window.addEventListener('popstate', readUrl);
+    return () => window.removeEventListener('popstate', readUrl);
+  }, []);
+  const mParam = query.m;
+  const sParam = query.s;
+  const only: string = sections.some(s => s.key === mParam) ? mParam : 'all';
+  const sort: SortKey = SORTS.some(x => x.key === sParam) ? (sParam as SortKey) : 'lots';
+  const setQuery = (k: 'm' | 's', v: string | null) => {
+    const q = new URLSearchParams(window.location.search);
+    if (v) q.set(k, v); else q.delete(k);
+    const qs = q.toString();
+    // a filter is not a place: it replaces the entry, so Back leaves the page
+    window.history.replaceState(window.history.state, '', qs ? `/sub?${qs}` : '/sub');
+    setQueryState({ m: q.get('m') || 'all', s: q.get('s') });
+  };
+  const setOnly = (m: string) => setQuery('m', m === 'all' ? null : m);
+  const [openList, setOpenList] = usePersisted<string[]>('sub:open', []);
+  const openSecs = useMemo(() => new Set(openList), [openList]);
+  useReturnScroll(market !== null);
+  const order = useMemo(() => {
+    if (sort === 'live') return (a: Tile, b: Tile) => (liveBy.get(b.r.slug) || 0) - (liveBy.get(a.r.slug) || 0) || b.r.lots - a.r.lots;
+    if (sort === 'price') return (a: Tile, b: Tile) => (b.r.typicalUsd ?? -1) - (a.r.typicalUsd ?? -1) || b.r.lots - a.r.lots;
+    return null; // the book's own order: the deepest first
+  }, [sort, liveBy]);
   const shown = only === 'all' ? sections : sections.filter(s => s.key === only);
+  const liveTotal = useMemo(() => { let n = 0; liveBy.forEach(v => { n += v; }); return n; }, [liveBy]);
 
   const nav = <ArtistNav activeSlug="analytics" savedCount={savedIds.length} upcomingCounts={upcomingCounts} lastCrawl={lastCrawl ? formatDate(lastCrawl) : undefined} />;
 
@@ -190,8 +243,8 @@ export default function SubIndex() {
         <header className="sbx-head">
           <h1 className="lx-h2 sbx-h1">Sub-markets</h1>
           <p className="sbx-lede">
-            {total > 0 ? <><b>{total.toLocaleString('en-US')}</b> tracked splits. </> : null}
-            Each shows its typical sale and its clearest read.
+            {total > 0 ? <><b>{total.toLocaleString('en-US')}</b> tracked splits{liveTotal > 0 ? <>, <b>{liveTotal.toLocaleString('en-US')}</b> lots on the block in them</> : null}. </> : null}
+            Tap one for its live lots and its names.
           </p>
           <details className="sbx-how">
             <summary>How this is measured</summary>
@@ -207,11 +260,20 @@ export default function SubIndex() {
         {sections.length > 1 && (
           <div className="sbx-switch" role="group" aria-label="Which market">
             <button type="button" className="lx-chip" aria-pressed={only === 'all'} onClick={() => setOnly('all')}>
-              All <i>{total.toLocaleString('en-US')}</i>
+              <span>All</span> <i>{total.toLocaleString('en-US')}</i>
             </button>
             {sections.map(sec => (
               <button key={sec.key} type="button" className="lx-chip" aria-pressed={only === sec.key} onClick={() => setOnly(sec.key)}>
-                {sec.label} <i>{sec.n.toLocaleString('en-US')}</i>
+                <span>{sec.key === 'culture' ? 'Culture' : sec.label}</span> <i>{sec.n.toLocaleString('en-US')}</i>
+              </button>
+            ))}
+          </div>
+        )}
+        {sections.length > 0 && (
+          <div className="sbx-sort" role="group" aria-label="Order">
+            {SORTS.map(x => (
+              <button key={x.key} type="button" aria-pressed={sort === x.key} title={x.title} onClick={() => setQuery('s', x.key === 'lots' ? null : x.key)}>
+                {x.label}
               </button>
             ))}
           </div>
@@ -230,26 +292,31 @@ export default function SubIndex() {
             <section key={sec.key} id={`sub-${sec.key}`} className="sbx-sec" data-open={open || undefined} aria-label={`${sec.label} sub-markets`}>
               <div className="sbx-sec-head">
                 <span className="sbx-sec-mark" aria-hidden><MarketIcon market={sec.key} size={15} /></span>
-                <h2 className="lx-h3 sbx-h2"><Link href={`/analytics/${sec.key}`}>{sec.label}</Link></h2>
+                <h2 className="lx-h3 sbx-h2">
+                  {one
+                    ? <Link href={`/analytics/${sec.key}`}>{sec.label}</Link>
+                    : <a href={`/sub?m=${sec.key}`} onClick={e => { e.preventDefault(); setOnly(sec.key); window.scrollTo(0, 0); }}>{sec.label}</a>}
+                </h2>
                 <span className="sbx-sec-n">{sec.n}</span>
                 {!open && sec.n > 4 && (
                   <button type="button" className="sbx-sec-go" data-wide={sec.n > TOP_N || undefined}
                     aria-label={`Show all ${sec.n} ${sec.label} sub-markets`}
-                    onClick={() => setOpenSecs(s => new Set(s).add(sec.key))}>
+                    onClick={() => setOpenList(s => (s.includes(sec.key) ? s : [...s, sec.key]))}>
                     Show all {sec.n}
                   </button>
                 )}
               </div>
-              {one && sec.wells.length > 1 ? sec.wells.map(w => (
+              {one && !order && sec.wells.length > 1 ? sec.wells.map(w => (
                 <div key={w.group} className="sbx-well">
                   <h3 className="sbx-h3">{w.group}</h3>
                   <div className="sbx-grid">
-                    {w.tiles.map(t => <SubTile key={t.r.slug} t={{ ...t, group: null }} img={photos.get(t.r.slug)} market={sec.key} />)}
+                    {w.tiles.map(t => <SubTile key={t.r.slug} t={{ ...t, group: null }} img={photos.get(t.r.slug)} market={sec.key} live={liveBy.get(t.r.slug) || 0} />)}
                   </div>
                 </div>
               )) : (
                 <div className="sbx-grid">
-                  {(open ? sec.flat : sec.flat.slice(0, TOP_N)).map(t => <SubTile key={t.r.slug} t={t} img={photos.get(t.r.slug)} market={sec.key} />)}
+                  {((list: Tile[]) => (open ? list : list.slice(0, TOP_N)))(order ? sec.flat.slice().sort(order) : sec.flat)
+                    .map(t => <SubTile key={t.r.slug} t={t} img={photos.get(t.r.slug)} market={sec.key} live={liveBy.get(t.r.slug) || 0} />)}
                 </div>
               )}
             </section>
@@ -257,7 +324,7 @@ export default function SubIndex() {
         })}
 
         <div className="sbx-links">
-          <Link href="/analytics" className="lx-pill">The research desk</Link>
+          <Link href={only === 'all' ? '/analytics' : `/analytics/${only}`} className="lx-pill">{only === 'all' ? 'The research desk' : `${shown[0]?.label ?? 'This market'} in numbers`}</Link>
           <Link href="/makers" className="lx-pill">The makers roster</Link>
         </div>
       </div>

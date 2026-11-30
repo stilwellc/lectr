@@ -113,6 +113,12 @@ const EDITORIAL_CSS = `
 
 /* the end of a note — where to go next */
 .nt-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin:var(--s-5) 0 0}
+.nt-next{margin:var(--s-7) 0 0;padding-top:var(--s-5);border-top:1px solid var(--lx-line);scroll-margin-top:96px}
+.nt-next .nt-h2{margin-top:0}
+.nt-next-k{margin:0 0 10px;font-size:13.5px;line-height:1.4;color:var(--lx-ink-3)}
+.nt-next .nt-lot-v .lx-signal{font-family:var(--font-sans),sans-serif;letter-spacing:0;font-size:12.5px}
+.nt-next-pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.nt-next + .nt-nav{margin-top:var(--s-5)}
 .nt-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:var(--s-7) 0 0;padding-top:var(--s-5);border-top:1px solid var(--lx-line)}
 .nt-nav-a{display:flex;flex-direction:column;gap:8px;min-height:44px;padding:16px;border:1px solid var(--lx-line);border-radius:var(--r-card);background:var(--lx-raised);text-decoration:none;color:inherit;transition:border-color .18s ease}
 .nt-nav-a:hover{border-color:var(--color-border-mid,var(--lx-ink-3))}

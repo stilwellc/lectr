@@ -1,8 +1,11 @@
 'use client';
 
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { AuctionLot } from '../../types';
-import { closeDayOf, formatPrice, httpsImg, sizedImg, craftTitle } from '../../utils';
+import { closeDayOf, formatPrice, httpsImg, sizedImg, craftTitle, localToday } from '../../utils';
+import { setTrail } from '../../lib/lot-trail';
+import { cameBack } from '../../lib/use-back-scroll';
 import { lotFace } from '../../lib/lot-face';
 import { makerLineOf } from '../../lib/lot-labels';
 import { daysWord } from '../../components/Terminal';
@@ -74,9 +77,89 @@ export function briefOf(lot: AuctionLot, pct?: number | null): BriefLot {
   };
 }
 
+/* ── THE MORNING CHECK (Nov 30 2026) ──────────────────────────────────────
+   The calls are a path, not a shelf: the reader opens the first, decides,
+   and the lot page's Next walks the rest (app/lib/lot-trail). The briefing
+   remembers which calls were opened TODAY on this device so coming back shows
+   where they are in the row, and says so when they are through.
+
+   Storage: localStorage, one small record per day ({ d, ids }); every access
+   guarded. A lot page that walks the trail may add its own id under the same
+   key — the row re-reads it whenever the page is shown again. */
+export const SEEN_KEY = 'lectr:calls-seen:v1';
+const NONE: ReadonlySet<string> = new Set();
+
+function readSeen(): string[] {
+  try {
+    const o = JSON.parse(window.localStorage.getItem(SEEN_KEY) || 'null') as { d?: string; ids?: unknown } | null;
+    if (!o || o.d !== localToday() || !Array.isArray(o.ids)) return [];
+    return o.ids.filter((x): x is string => typeof x === 'string').slice(0, 200);
+  } catch { return []; }
+}
+
+/** the calls the reader has opened today, and the way to add one */
+export function useSeenCalls(): { seen: ReadonlySet<string>; markSeen: (id: string) => void } {
+  const [seen, setSeen] = useState<ReadonlySet<string>>(NONE);
+  useEffect(() => {
+    const sync = () => {
+      const ids = readSeen();
+      setSeen(prev => (prev.size === ids.length && ids.every(i => prev.has(i)) ? prev : new Set(ids)));
+    };
+    sync();
+    const onVis = () => { if (document.visibilityState === 'visible') sync(); };
+    window.addEventListener('pageshow', sync);
+    window.addEventListener('storage', sync);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('pageshow', sync);
+      window.removeEventListener('storage', sync);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+  const markSeen = useCallback((id: string) => {
+    const ids = readSeen();
+    if (!ids.includes(id)) ids.push(id);
+    try { window.localStorage.setItem(SEEN_KEY, JSON.stringify({ d: localToday(), ids })); } catch { /* storage blocked: no ticks, the path still works */ }
+    // the record is written now; the row re-draws a beat later — a link that
+    // re-rendered inside its own click (the path's "Next call" moving on to
+    // the following lot) would send the reader to the wrong lot
+    window.setTimeout(() => setSeen(new Set(ids)), 60);
+  }, []);
+  return { seen, markSeen };
+}
+
+/** what a calls row needs to be a path: the whole list in order (the trail),
+ *  what it is called, where it lives, and the reader's state on each call */
+export interface CallsPath {
+  /** every call, in the order shown — the lot page's Previous / Next */
+  ids: string[];
+  /** "Today's calls" / "Watches calls" */
+  label: string;
+  /** the page this row lives on ('/', '/watches') */
+  href: string;
+  seen: ReadonlySet<string>;
+  markSeen: (id: string) => void;
+  isWatching: (id: string) => boolean;
+}
+
+/** opening a call: the trail is this row, and the call is seen */
+function openCall(path: CallsPath | undefined, id: string) {
+  if (!path) return;
+  setTrail(path.ids, path.label, path.href);
+  path.markSeen(id);
+}
+
+const Tick = () => (
+  <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
+    <path d="M2.5 6.4l2.3 2.3 4.7-5.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 /** the photograph on its plate; a dead image hides itself and leaves the
  *  small monogram that sits under it */
-function Plate({ item, large, tag, eager }: { item: BriefLot; large?: boolean; tag?: string | null; eager?: boolean }) {
+function Plate({ item, large, tag, eager, seen, watching }: {
+  item: BriefLot; large?: boolean; tag?: string | null; eager?: boolean; seen?: boolean; watching?: boolean;
+}) {
   const src = large ? item.imgLarge || item.img : item.img;
   return (
     <span className={styles.bfPlate}>
@@ -92,6 +175,12 @@ function Plate({ item, large, tag, eager }: { item: BriefLot; large?: boolean; t
         />
       )}
       {tag && <span className={styles.bfTag}>{tag}</span>}
+      {(seen || watching) && (
+        <span className={styles.bfMarks}>
+          {watching && <span className={styles.bfChip} data-kind="watching">Watching</span>}
+          {seen && <span className={styles.bfChip} data-kind="seen"><Tick />Seen</span>}
+        </span>
+      )}
     </span>
   );
 }
@@ -126,10 +215,25 @@ function Facts({ item, sub }: { item: BriefLot; sub?: boolean }) {
 }
 
 /** ONE CALL — the card of the swipe row (phone) and of the 3-up (desktop) */
-export function CallCard({ item, lead, eager }: { item: BriefLot; lead?: boolean; eager?: boolean }) {
+export function CallCard({ item, lead, eager, path, place }: {
+  item: BriefLot; lead?: boolean; eager?: boolean;
+  /** the row this card belongs to — opening it starts the walk there */
+  path?: CallsPath;
+  /** "2 of 7" — the card's place on the path */
+  place?: string | null;
+}) {
+  const seen = !!path && path.seen.has(item.id);
+  const watching = !!path && path.isWatching(item.id);
   return (
-    <a className={styles.bfCall} href={item.href} data-call={lead ? 'true' : undefined}>
-      <Plate item={item} tag={lead ? 'Today’s call' : null} eager={eager} />
+    <a
+      className={styles.bfCall}
+      href={item.href}
+      data-call={lead ? 'true' : undefined}
+      data-call-id={item.id}
+      data-seen={seen ? 'true' : undefined}
+      onClick={() => openCall(path, item.id)}
+    >
+      <Plate item={item} tag={lead ? (place ? `Today’s call · ${place}` : 'Today’s call') : place} eager={eager} seen={seen} watching={watching} />
       <span className={styles.bfBody}>
         <span className={styles.bfWhoRow}>
           <span className={styles.bfWho}>{item.who}</span>
@@ -146,10 +250,26 @@ export function CallCard({ item, lead, eager }: { item: BriefLot; lead?: boolean
 /** THE FEATURE — the desktop hero's right column: one lot, its photograph
  *  large. With a call it is today's call; on a market with no call it is the
  *  lot that closes next, and says so. */
-export function FeatureCard({ item, label }: { item: BriefLot; label: string }) {
+export function FeatureCard({ item, label, path, onOpen }: {
+  item: BriefLot; label: string;
+  /** the calls row this feature leads (a call) */
+  path?: CallsPath;
+  /** a feature that is not a call (the lot closing next) records its own trail */
+  onOpen?: () => void;
+}) {
+  const onPath = !!path && path.ids.includes(item.id);
+  const seen = onPath && path!.seen.has(item.id);
+  const watching = !!path && path.isWatching(item.id);
+  const place = onPath && path!.ids.length > 1 ? `${label} · ${path!.ids.indexOf(item.id) + 1} of ${path!.ids.length}` : label;
   return (
-    <a className={styles.bfFeature} href={item.href} data-call={item.gap ? 'true' : undefined}>
-      <Plate item={item} large tag={label} eager />
+    <a
+      className={styles.bfFeature}
+      href={item.href}
+      data-call={item.gap ? 'true' : undefined}
+      data-seen={seen ? 'true' : undefined}
+      onClick={() => (onPath ? openCall(path, item.id) : onOpen?.())}
+    >
+      <Plate item={item} large tag={place} eager seen={seen} watching={watching} />
       <span className={styles.bfFeatureBody}>
         <span className={styles.bfFeatureName}>
           <span className={styles.bfWho}>{item.who}</span>
@@ -182,47 +302,139 @@ export function CallSkeleton({ feature }: { feature?: boolean }) {
   );
 }
 
+/** THE PATH BAR — under the cards: where the reader is in today's calls and
+ *  the one next step. Not started: "Review all 7 calls" opens the first.
+ *  Under way: "Next call" opens the first one not yet seen. Through: it says
+ *  so and offers the value desk. */
+function PathBar({ items, path, allHref }: { items: BriefLot[]; path: CallsPath; allHref: string }) {
+  const n = items.length;
+  if (!n) return null;
+  const seenN = items.reduce((k, it) => k + (path.seen.has(it.id) ? 1 : 0), 0);
+  const next = items.find(it => !path.seen.has(it.id)) || null;
+  return (
+    <div className={styles.bfPath} data-done={next ? undefined : 'true'}>
+      <span className={styles.bfPathRead}>
+        {n > 1 && (
+          <span className={styles.bfTicks} aria-hidden>
+            {items.map(it => <i key={it.id} data-on={path.seen.has(it.id) ? 'true' : undefined} />)}
+          </span>
+        )}
+        <span className={styles.bfPathText} aria-live="polite">
+          {!next ? 'You’re through today’s calls' : seenN === 0 ? (n === 1 ? 'One call today' : `${n} calls, strongest first`) : `${seenN} of ${n} seen`}
+        </span>
+      </span>
+      {next ? (
+        <a className={`lx-pill lx-pill--ink ${styles.bfPathGo}`} href={next.href} data-path-go="true" onClick={() => openCall(path, next.id)}>
+          {seenN === 0 ? (n === 1 ? 'Open the call' : `Review all ${n} calls`) : 'Next call'}
+        </a>
+      ) : (
+        <Link className={`lx-pill lx-pill--ink ${styles.bfPathGo}`} href={allHref}>Open the value desk</Link>
+      )}
+    </div>
+  );
+}
+
+const ROW_X = 'lectr:calls-x:';
+
 /** TODAY'S CALLS — a swipe row on a phone, three across on a desk.
  *  `skip` leaves out the leading card when the hero already carries it. */
 export function CallsRow({
-  items, pending, total, onOpenAll, noneLine, title, skip = 0, cap,
+  items, pending, total, allHref, noneLine, noneAction, title, skip = 0, cap, path,
 }: {
   items: BriefLot[];
   /** the book is still loading: hold the row's place with skeletons */
   pending: boolean;
   /** flagged lots in the live book — the head's "See all N" */
   total: number;
-  onOpenAll: () => void;
+  /** the value desk, already scoped to this market: where "See all N" goes */
+  allHref: string;
   /** what to say when the market has no call today (one honest line) */
   noneLine: string;
+  /** …and the one next step from there */
+  noneAction?: { label: string; href: string; onClick?: () => void } | null;
   title: string;
   skip?: number;
   cap: number;
+  path: CallsPath;
 }) {
   const shown = items.slice(skip, skip + cap);
   const empty = !pending && items.length === 0;
+
+  // RETURNING: Back from a lot lands the swipe row where it was left. The
+  // offset is kept per page in sessionStorage as the row settles, and put
+  // back once — only on a history traversal, never on a fresh visit.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const back = useRef<boolean | null>(null);
+  const restored = useRef(false);
+  useEffect(() => {
+    if (back.current === null) { try { back.current = cameBack(); } catch { back.current = false; } }
+    const el = rowRef.current;
+    if (!el || pending || shown.length === 0) return;
+    const slot = `${ROW_X}${window.location.pathname}`;
+    if (!restored.current) {
+      restored.current = true;
+      if (back.current) {
+        try {
+          const x = Number(window.sessionStorage.getItem(slot));
+          if (Number.isFinite(x) && x > 0) {
+            const put = () => { el.scrollLeft = x; };
+            put();
+            requestAnimationFrame(put);
+          }
+        } catch { /* storage blocked: the row starts at its first card */ }
+      }
+    }
+    let t = 0;
+    const save = () => { try { window.sessionStorage.setItem(slot, String(Math.round(el.scrollLeft))); } catch { /* blocked */ } };
+    const onScroll = () => { window.clearTimeout(t); t = window.setTimeout(save, 140); };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.clearTimeout(t); el.removeEventListener('scroll', onScroll); };
+  }, [pending, shown.length]);
+
   if (!pending && !empty && shown.length === 0) return null;
+  const n = items.length;
   return (
-    <section className={styles.bfSec} aria-label={title}>
+    <section className={styles.bfSec} aria-label={title} data-calls="true">
       {!empty && (
         <div className={styles.bfHead}>
           <h2 className="lx-h2">{title}</h2>
           {total > 0 && (
-            <button type="button" className={styles.bfMore} onClick={onOpenAll}>
+            <Link href={allHref} className={styles.bfMore}>
               See all {total.toLocaleString('en-US')}
-            </button>
+            </Link>
           )}
         </div>
       )}
       {empty ? (
-        <p className={styles.bfNone}>{noneLine}</p>
-      ) : (
-        <div className={styles.bfCalls} data-n={Math.min(3, Math.max(1, shown.length || 3))}>
-          {shown.map((it, i) => (
-            <CallCard key={it.id} item={it} lead={skip === 0 && i === 0} eager={i < 2} />
-          ))}
-          {pending && Array.from({ length: Math.max(0, Math.min(cap, 3) - shown.length) }, (_, i) => <CallSkeleton key={`sk${i}`} />)}
+        <div className={styles.bfNone}>
+          <p>{noneLine}</p>
+          {noneAction && (
+            <Link
+              href={noneAction.href}
+              className="lx-pill lx-pill--sm"
+              onClick={noneAction.onClick ? (e) => { e.preventDefault(); noneAction.onClick!(); } : undefined}
+            >
+              {noneAction.label}
+            </Link>
+          )}
         </div>
+      ) : (
+        <>
+          <div ref={rowRef} className={styles.bfCalls} data-n={Math.min(3, Math.max(1, shown.length || 3))}>
+            {shown.map((it, i) => (
+              <CallCard
+                key={it.id}
+                item={it}
+                lead={skip === 0 && i === 0}
+                eager={i < 2}
+                path={path}
+                place={n > 1 ? `${skip + i + 1} of ${n}` : null}
+              />
+            ))}
+            {pending && Array.from({ length: Math.max(0, Math.min(cap, 3) - shown.length) }, (_, i) => <CallSkeleton key={`sk${i}`} />)}
+          </div>
+          {!pending && <PathBar items={items} path={path} allHref={allHref} />}
+        </>
       )}
     </section>
   );
@@ -239,7 +451,7 @@ export function RecordLine({ edge, basis, onPersonalize }: {
 }) {
   return (
     <div className={styles.bfRecord}>
-      <Link href="/analytics" className={styles.bfRecordLink}>
+      <Link href="/receipts" className={styles.bfRecordLink}>
         <span className={styles.bfRecordFig}>+{edge} pts</span>
         <span className={styles.bfRecordText}>
           <span className={styles.bfRecordLead}>Flagged lots hammered {edge} points above unflagged ones.</span>

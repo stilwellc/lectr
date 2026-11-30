@@ -1106,7 +1106,10 @@ a.bfStat:hover, button.bfStat:hover { background: color-mix(in srgb, var(--lx-in
 .bfStatV:global(.is-good) { color: var(--lx-good); }
 .bfStatK { font-size: var(--t-cap, 12.5px); line-height: 1.3; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bfStat[data-below='true'] .bfStatK::after { content: none; }
-button.bfStat[data-below='true'] .bfStatK::after { content: ' \2192'; }
+a.bfStat[data-below='true'] .bfStatK::after { content: ' \2192'; }
+button.bfStat:disabled { cursor: default; }
+/* what is new among the flags since the reader was last here */
+.bfStatNew { margin-left: 7px; font-size: 12px; font-weight: 450; letter-spacing: 0; color: var(--lx-good); vertical-align: 0.18em; }
 
 .bfCtas { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px); margin-top: var(--s-5, 24px); }
 
@@ -1124,9 +1127,26 @@ button.bfStat[data-below='true'] .bfStatK::after { content: ' \2192'; }
 .bfMore:hover::after { transform: translateX(3px); }
 .bfMore:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 3px; border-radius: 4px; }
 .bfNone {
-  margin: 0; padding: 14px 16px; border-radius: var(--r-ctl, 10px); background: color-mix(in srgb, var(--lx-ink) 4%, transparent);
-  font-size: var(--t-body, 15px); line-height: 1.45; color: var(--lx-ink-2);
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px;
+  padding: 12px 12px 12px 16px; border-radius: var(--r-card, 16px); background: color-mix(in srgb, var(--lx-ink) 4%, transparent);
 }
+.bfNone p { flex: 1 1 220px; margin: 0; font-size: var(--t-body, 15px); line-height: 1.4; color: var(--lx-ink-2); }
+.bfNone :global(.lx-pill) { flex: none; background: var(--lx-raised); }
+.bfNone :global(.lx-pill)::after { content: '\2192'; margin-left: 6px; }
+/* a market with no call: its closing-next strip follows at once */
+.bfSec[data-calls='true']:has(.bfNone) + .bfSec { margin-top: var(--s-5, 24px); }
+
+/* ── the path under the calls: where the reader is, and the one next step ── */
+.bfPath { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: var(--s-4, 16px); }
+.bfPathRead { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.bfTicks { display: flex; gap: 4px; }
+.bfTicks i { display: block; width: 18px; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--lx-ink) 14%, transparent); transition: background 0.2s ease; }
+.bfTicks i[data-on='true'] { background: var(--lx-ink); }
+.bfPathText { font-size: var(--t-ui, 14px); line-height: 1.3; color: var(--lx-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bfPath[data-done='true'] .bfPathText { color: var(--lx-ink); }
+.bfPath[data-done='true'] .bfTicks i { background: var(--lx-good); }
+.bfPathGo { flex: none; }
+.bfPathGo::after { content: '\2192'; margin-left: 8px; }
 
 /* ── the photograph's plate: fixed aspect, never cropped ── */
 .bfPlate {
@@ -1139,7 +1159,20 @@ button.bfStat[data-below='true'] .bfStatK::after { content: ' \2192'; }
   position: absolute; z-index: 1; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px;
   font-size: 12px; font-weight: 450; line-height: 1; white-space: nowrap;
 }
-.bfTag { top: 10px; left: 10px; background: #1C1917; color: #FDFCFC; }
+.bfTag { top: 10px; left: 10px; background: #1C1917; color: #FDFCFC; font-variant-numeric: tabular-nums; }
+/* the reader's own state on a call: opened today, on their watch list */
+.bfMarks { position: absolute; z-index: 1; top: 10px; right: 10px; display: flex; gap: 6px; }
+.bfChip {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border-radius: 999px;
+  background: rgba(253, 252, 252, 0.92); box-shadow: inset 0 0 0 1px rgba(28, 25, 23, 0.14);
+  font-size: 12px; font-weight: 450; line-height: 1; color: #1C1917; white-space: nowrap;
+}
+.bfChip[data-kind='seen'] { color: rgba(28, 25, 23, 0.62); }
+/* a call already opened steps back: its place tag goes quiet, its photograph eases */
+.bfCall[data-seen='true'] .bfTag, .bfFeature[data-seen='true'] .bfTag { background: rgba(253, 252, 252, 0.92); color: rgba(28, 25, 23, 0.62); box-shadow: inset 0 0 0 1px rgba(28, 25, 23, 0.14); }
+.bfCall[data-seen='true'] .bfPlate img { opacity: 0.62; }
+.bfCall[data-seen='true'] .bfWho { font-weight: 400; color: var(--lx-ink-2); }
+.bfCall[data-seen='true'] .bfGap { opacity: 0.72; }
 
 /* ── today's calls ── */
 .bfCalls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4, 16px); }
@@ -1290,11 +1323,19 @@ a.bfFeature:hover { border-color: var(--color-border-mid, var(--lx-line)); }
   .bfHero { gap: 0; padding-top: 14px; }
   /* the day is the headline; the sentence is the quiet line under it */
   .bfDate { margin: 0; font-size: 26px; font-weight: 320; line-height: 1.12; letter-spacing: -0.02em; color: var(--lx-ink); }
+  /* (the market's sentence is the desk's headline; on a phone the switch
+     above already says which market this is, so it is read to AT only) */
   .bfTitle, .bfHero:not([data-feature='true']) .bfTitle {
-    max-width: none; margin-top: 6px; font-size: 14.5px; font-weight: 400; line-height: 1.4; letter-spacing: 0; color: var(--lx-ink-3);
-    text-wrap: pretty;
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;
   }
-  .bfStats { margin-top: 14px; border-radius: 14px; }
+  .bfStats { margin-top: 12px; border-radius: 14px; }
+  .bfStatNew { margin-left: 5px; font-size: 11.5px; vertical-align: 0.12em; }
+  .bfPath { margin-top: 12px; }
+  .bfPath :global(.lx-pill) { min-height: 44px; }
+  .bfPath[data-done='true'] { flex-wrap: wrap; }
+  .bfTicks i { width: 14px; }
+  .bfNone { padding: 14px 16px; }
+  .bfNone :global(.lx-pill) { min-height: 40px; }
   .bfStat { min-height: 62px; padding: 11px 12px 10px; justify-content: center; }
   .bfStatV { font-size: 20px; }
   .bfStatV[data-words='true'] { font-size: 17px; line-height: 1.3; letter-spacing: -0.01em; }
@@ -1345,10 +1386,6 @@ a.bfFeature:hover { border-color: var(--color-border-mid, var(--lx-line)); }
   .bfSoon:hover .bfSoonPlate img { transform: none; }
 }
 
-/* the market switch on the door: on a phone its pills run to the screen's edges */
-@media (max-width: 899px) {
-  .switchStrip :global(.ray-rail.lx-rail[role][data-variant]) { margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); }
-}
 /* the live book's head: a title and one fact on a line */
 .feedHead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4, 16px); margin-bottom: var(--s-4, 16px); }
 .feedHead :global(.lx-h2) { flex: none; font-size: 26px; line-height: 1.15; white-space: nowrap; }
@@ -1357,4 +1394,49 @@ a.bfFeature:hover { border-color: var(--color-border-mid, var(--lx-line)); }
   .feedHead { margin-bottom: 8px; }
   .feedHead :global(.lx-h2) { font-size: 21px !important; }
   .feedHead p { font-size: 13px; }
+}
+
+/* from the briefing into the live book on a phone: one hairline and a short
+   breath, not a screen of air (it was 48px over 32px over the head's own gap) */
+@media (max-width: 700px) {
+  .sec.feedSection { margin-top: 26px; padding-top: 20px; }
+  .bfPersonal { margin-top: 2px; }
+}
+
+/* ── the reader's desk, in one line under the head ── */
+.bfDesk {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: var(--s-3, 12px); padding: 0 16px;
+  border: 1px solid var(--lx-line); border-radius: var(--r-card, 16px); background: var(--lx-raised);
+  font-size: var(--t-ui, 14px); line-height: 1.3; color: var(--lx-ink); text-decoration: none; transition: border-color 0.18s ease;
+}
+.bfDesk:hover { border-color: var(--color-border-mid, var(--lx-line)); }
+.bfDesk:focus-visible { outline: 2px solid var(--lx-ink); outline-offset: 2px; }
+.bfDeskK { flex: none; font-weight: 500; }
+.bfDeskLine { flex: 1; min-width: 0; color: var(--lx-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bfDeskLine b { font-weight: 450; color: var(--lx-good); }
+.bfDeskGo { flex: none; color: var(--lx-ink-2); white-space: nowrap; }
+.bfDeskGo::after { content: ' \2192'; }
+@media (min-width: 701px) { .bfDesk { max-width: 520px; } }
+@media (max-width: 700px) {
+  .bfDesk { margin-top: 8px; padding: 0 12px; border-radius: 14px; }
+  /* the call card on a phone: a wider, shorter plate, so the card AND the
+     path's next step both sit on the first screen */
+  .bfCall .bfPlate { aspect-ratio: 7 / 4; }
+  .bfSec { margin-top: 22px; }
+  .bfHead { margin-bottom: 10px; }
+  .bfPath { margin-top: 10px; }
+}
+.bfCall[data-seen='true'] .bfPlate img { opacity: 0.7; }
+@media (max-width: 700px) {
+  .bfHero { padding-top: 8px; }
+  .bfStats { margin-top: 10px; }
+  .bfSec { margin-top: 20px; }
+  .bfBody { padding-bottom: 11px; }
+  .bfFacts { margin-top: 10px; padding-top: 9px; }
+  /* through: one line — the sentence and the door */
+  .bfPath[data-done='true'] { flex-wrap: nowrap; gap: 10px; }
+  .bfPath[data-done='true'] .bfTicks { display: none; }
+  .bfPath[data-done='true'] .bfPathText { font-size: 13px; }
+  .bfPath[data-done='true'] :global(.lx-pill) { min-height: 40px; padding: 0 14px; font-size: 13px; }
+  .bfPath[data-done='true'] .bfPathGo::after { margin-left: 5px; }
 }

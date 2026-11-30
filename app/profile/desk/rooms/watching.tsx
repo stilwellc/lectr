@@ -13,10 +13,11 @@
  * max under it. The whole row opens the lot; "Details ›" (a BUTTON —
  * aria-expanded, aria-controls; the j/k focus target) opens the same dossier
  * in place: estimate, the block, the engine read, comps / appraisal, your
- * save, the hammer, My max, Bid at the house, Open the lot, Remove watch.
+ * save, the hammer, My max, Bid at the house, Open the lot, Stop watching.
  * The Ledger / Cards toggle stays the reader's at every width.
  */
 import { MyMax } from '../mymax';
+import { sayUndo } from '../undo';
 import { safeHref } from '../../../lib/safe-href';
 import { SigPill } from '../thumb';
 import { DeskRow, rowWhoOf, bidsSubOf, priceFigureOf } from '../row';
@@ -150,7 +151,7 @@ function RowDossier({ lot, meta, sig, allLots, act, onRemove, onClose, id }: {
         {/* one action set on every live row: bid at the house · open · remove · close (Oct 20 audit; pass 4 adds the close) */}
         {safeHref(lot.url) && <a href={safeHref(lot.url)!} target="_blank" rel="noopener noreferrer">Bid at {lot.auctionHouse} ↗</a>}
         <Link href={`/lot?id=${encodeURIComponent(lot.id)}`}>Open the lot</Link>
-        <button type="button" className="quiet" onClick={onRemove}>Remove watch</button>
+        <button type="button" className="quiet" onClick={onRemove}>Stop watching</button>
         <button type="button" className="dk-dossier-close" onClick={onClose} aria-label={`Close details for ${title}`}>Close <span aria-hidden>‹</span></button>
       </div>
     </div>
@@ -269,7 +270,7 @@ export default function WatchingRoom(_p: SectionProps) {
       <div className="ns-plate" style={{ paddingTop: 18 }}>
       <RoomHead className="ray-enter" mark={<WatchMark size={17} />} title="Watching · on the block" style={{ marginBottom: 14 }}
         help={{ name: 'Watching', body: <>
-          Every bookmarked lot still on the block, soonest hammer first (the same day: flagged below
+          Every lot you watch that is still on the block, soonest hammer first (the same day: flagged below
           market, then bid momentum, then quiet). <b>vs comps</b> is the engine&rsquo;s read now; <b>since saved</b> is how far that read
           moved since you saved the lot, in points. <b>My max</b> on each row is the most you would pay — tap it to set or change it.
           The row opens the lot; <b>Details ›</b> (or Enter on a row <b>j</b>/<b>k</b> landed on) opens its dossier in place. The tag on each row says why it needs you now.
@@ -380,7 +381,15 @@ export default function WatchingRoom(_p: SectionProps) {
                   decision={<DecisionLine lot={lot} estimate={false} when={false} abstain="quiet" style={{ marginTop: 0 }} />}
                   expand={{ open, id: dossierId, onToggle: () => toggleRow(lot.id) }}>
                   <RowDossier lot={lot} meta={m} sig={sig} id={dossierId} allLots={allLots} act={act}
-                    onRemove={() => { setOpenRow(null); toggle(savedIdOf(lot.id)); }}
+                    onRemove={() => {
+                      // stop watching answers with Undo: the watch comes back with its max
+                      const id = savedIdOf(lot.id), keep = m?.maxUsd ?? null;
+                      setOpenRow(null); toggle(id);
+                      sayUndo(`Stopped watching · ${craftTitle(lot.title, lot.auctionHouse)}`, () => {
+                        toggle(id, lot);
+                        if (keep != null) window.setTimeout(() => act.setSavedFields(id, { maxUsd: keep }), 80);
+                      });
+                    }}
                     onClose={() => { setOpenRow(null); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[aria-controls="${dossierId}"]`)?.focus()); }} />
                 </DeskRow>
               );

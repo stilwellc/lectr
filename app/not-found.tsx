@@ -42,7 +42,7 @@ export default function NotFound() {
             <Link href="/art" className="lx-chip">Art</Link>
             <Link href="/sports" className="lx-chip">Sports</Link>
             <Link href="/receipts" className="lx-chip">The record</Link>
-            <Link href="/profile" className="lx-chip">My profile</Link>
+            <Link href="/profile" className="lx-chip">Desk</Link>
           </div>
         </nav>
       </div>
