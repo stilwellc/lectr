@@ -812,7 +812,11 @@ export default function LotBrowser({
         <div className="ray-feed-rekey">{youCold}</div>
       ) : effectiveView === 'table' && feed.length > 0 ? (
         <div key={feedKey} className="ray-feed-rekey ray-feedtable-scroll" style={{ overflowX: 'auto' }}>
-          <table className="ray-feedtable">
+          {/* (Nov 30) a column with nothing in it is not shown: on most pages the Signal and Bids columns were a full
+              column of dashes. They come back the moment one visible row has a flag or a bid. */}
+          <table className="ray-feedtable"
+            data-nosig={feed.slice(0, visibleUpcoming).every(l => !l.signal) ? 'true' : undefined}
+            data-nobids={feed.slice(0, visibleUpcoming).every(l => !((l.bidCount ?? 0) > 0)) ? 'true' : undefined}>
             <thead>
               <tr>
                 <th><span className="sr-only">Image</span></th>
@@ -822,7 +826,7 @@ export default function LotBrowser({
                 <th>Hammers</th>
                 <th className="num">In</th>
                 <th className="num">Bids</th>
-                <th className="num">Estimate</th>
+                <th className="num">Estimate / bid</th>
                 <th>Signal</th>
                 <th><span className="sr-only">Save</span></th>
               </tr>
