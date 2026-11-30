@@ -340,3 +340,45 @@ html:not([data-lectr-light]) :is(.terminal-shell, .ray-ck-overlay, .ray-feedshee
   :root { --lx-nav-h: 52px; --lx-top: 52px; --lx-tabbar-h: calc(56px + env(safe-area-inset-bottom, 0px)); }
   html[data-lx-nav="hidden"] { --lx-top: 0px; }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   NO SIDEWAYS SCROLL ON CONTROLS (Nov 30). The owner: "mobile categories up top
+   you have to horizontal scroll, for functional parts that's an anti pattern".
+   A control you must scroll to find is a control you do not know exists. On a
+   phone every tab, filter and sort row shows all of its options at once: the
+   eight markets as a 4 x 2 grid, every chip row wrapped. (Rows of photo cards
+   still swipe: that is content, and it shows its next card at the edge.)
+   ───────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 899px) {
+  .ray-rail.lx-rail[role][data-variant] {
+    display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px !important;
+    overflow: visible !important; margin-inline: 0 !important; padding: 2px 0 !important; width: 100% !important;
+  }
+  .ray-rail.lx-rail[role][data-variant] .ray-rail-cell,
+  .ray-rail.lx-rail[role][data-variant] .ray-rail-anchor {
+    width: auto !important; min-width: 0 !important; height: 38px !important; padding: 0 4px !important;
+    justify-content: center !important; flex: initial !important;
+  }
+  .ray-rail.lx-rail[role][data-variant] .ray-rail-top svg,
+  .ray-rail.lx-rail[role][data-variant] .ray-rail-read { display: none !important; }
+  .ray-rail.lx-rail[role][data-variant] .ray-rail-name {
+    font-size: 13px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  }
+}
+@media (max-width: 760px) {
+  .nsp-switch, .dz-pills, .mk-switch, .mkc-bar, .sbx-switch, .vd-chips, .bx-filter, .an-l-sorts,
+  .ray-toolbar-row-filters, .ray-toolbar-sorts, .ray-triagebar-subs, .ray-triagebar-row, .ray-markets-fade,
+  .ck-gauge, .dt-rooms, .dt-tabs, .dk-sbar-in, .ck-week-chips {
+    flex-wrap: wrap !important; overflow-x: visible !important; overflow: visible !important;
+    margin-inline: 0 !important; padding-inline: 0 !important; row-gap: 6px;
+    -webkit-mask-image: none !important; mask-image: none !important;
+  }
+  .ck-week-chipwrap { -webkit-mask-image: none !important; mask-image: none !important; }
+  /* the value desk shows its three orders as chips; the select that stood in for them is not needed */
+  .vd-sortsel, .vd-chips-sep { display: none !important; }
+  /* the two-week ribbon: all fourteen days visible, seven to a row */
+  .dh-days {
+    grid-auto-flow: row !important; grid-template-columns: repeat(7, minmax(0, 1fr)) !important; grid-auto-columns: auto !important;
+    overflow: visible !important; margin-inline: 0 !important; padding-inline: 0 !important;
+  }
+}
