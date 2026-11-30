@@ -1265,7 +1265,30 @@ export function signalMagnitude(label: string, pct: number): string {
  *  (the /value list, the lander's gap lens) MUST use this. */
 export function dealScore(lot: AuctionLot, signalPct: number): number {
   const br = (lot as { value?: { signal?: { beatRatePct?: number } | null } | null }).value?.signal?.beatRatePct ?? 50;
-  return br * 1000 + Math.min(signalPct, 400);
+  // (Nov 30) SIZE, between the odds and the gap. Whole houses share one measured beat-rate, so inside a tie the gap
+  // alone decided, and the largest ratios sit on the smallest lots: the front page led with a $100 photograph at
+  // 3.6x over a $6K document at 3.5x. The dollars a call is worth now break the tie, on a log scale ($100 = 0,
+  // $1K = 200, $10K = 400, capped at $100K = 600), and the capped gap follows (0-100). Odds still come first: one
+  // point of beat-rate outweighs any size.
+  const edge = callEdgeUsd(lot);
+  const size = edge > 100 ? Math.min(600, 200 * Math.log10(edge / 100)) : 0;
+  return br * 1000 + size + Math.min(signalPct, 400) / 4;
+}
+
+/** What a below-market call is worth in dollars at the hammer: the comps (as the engine adjusted them) less the ask
+ *  they were measured against. 0 when the engine printed no ratio. A ranking and headline aid only — never printed. */
+export function callEdgeUsd(lot: AuctionLot): number {
+  const v = (lot as { value?: { compAdjUsd?: number | null; compValueUsd?: number | null; flagRatio?: number | null; compRatio?: number | null } | null }).value;
+  if (!v) return 0;
+  const fr = v.flagRatio ?? v.compRatio;
+  const comps = v.compAdjUsd ?? v.compValueUsd;
+  if (!fr || !(fr > 1) || !comps || !(comps > 0)) return 0;
+  return comps * (1 - 1 / fr);
+}
+
+/** One key per "same thing offered again" (five identical signed photographs in one sale): house + normalised title. */
+export function callDupKey(lot: AuctionLot): string {
+  return `${lot.auctionHouse || ''}|${(lot.title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`;
 }
 
 /** THE FLAG A LOT WEARS (Oct 6 2026) — the ENGINE's call, never a client
