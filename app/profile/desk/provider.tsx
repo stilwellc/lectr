@@ -291,7 +291,7 @@ export function useDeskState(): DeskState {
 
   // todayKey: isPastPending reads the calendar — re-cut at midnight
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const { upcoming, sold, other } = useMemo(() => partitionSaved(savedLots), [savedLots, todayKey]);
+  const { upcoming, sold, other } = useMemo(() => partitionSaved(savedLots, now), [savedLots, todayKey, now]);
 
   /** live signals computed ONCE per data change — never in a render body
       (a corpus-resolved row without a stamped signal is an O(corpus) scan) */

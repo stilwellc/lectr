@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { AuctionLot } from '../types';
 import { Market } from '../constants';
 import { makerLineOf } from '../lib/lot-labels';
-import { craftTitle, formatDate, httpsImg, localToday, fmtSignedPct, isLiveUpcoming, trueSaleDay } from '../utils';
+import { craftTitle, formatDate, httpsImg, localToday, fmtSignedPct, isBeforeClose, trueSaleDay } from '../utils';
 import { lotSignal, confidenceMeter, formatEstimate, estimateOnly } from './LotCard';
 import { dealScore, callEdgeUsd, lotFitsMarket, signalMagnitude } from '../lib/comps';
 import { lotFace, fmtFace, FACE_LABEL } from '../lib/lot-face';
@@ -63,12 +63,8 @@ export function pickCall(lots: AuctionLot[], allLots: AuctionLot[], market: Mark
     // isLiveUpcoming judges the TRUE sale day (saleDateTime-aware), the same
     // predicate the feed uses — a lot whose crawl-string saleDate is today but
     // whose true day already passed can no longer headline as the call.
-    .filter(l => isLiveUpcoming(l, today) && !l.resultsPending
-      // ACTIONABLE means the clock hasn't run out: a timed lot that closed
-      // earlier TODAY still carries saleDate == today and slips day-level
-      // guards — when we know the close time, the call requires it to be
-      // in the future.
-      && (!l.saleDateTime || Date.parse(l.saleDateTime) > Date.now()))
+    // (D8) the one predicate (utils isBeforeClose): on the block and its close still ahead of the reader's clock
+    .filter(l => isBeforeClose(l, today))
     .filter(l => market === 'all' || lotFitsMarket(l, market))
     .map(l => ({ lot: l, signal: lotSignal(l, allLots) }))
     .filter(d => d.signal && d.signal.label === 'Below Market' && CONF_RANK[d.signal.confidence || 'low'] >= 1)

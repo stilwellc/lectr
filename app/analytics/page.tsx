@@ -382,7 +382,7 @@ function PlainPoolsBody({ activeKey, mktSet, marketStats }: {
   const { allLots, fullLoaded, fullError, fromCache, market: marketData } = useFullLots();
   const marketLots = useMemo(() => allLots.filter(l => mktSet.has(l.artist)), [allLots, mktSet]);
   if (fullError) return <PoolsError />;
-  if (!fullLoaded) return <div className="rail" style={{ paddingTop: 14, paddingBottom: 40 }}><RayLoading /></div>;
+  if (!fullLoaded) return <div className="rail" style={{ paddingTop: 14, paddingBottom: 40 }}><RayLoading shape="band" /></div>;
   return <PoolsGrid activeKey={activeKey} marketLots={marketLots} marketStats={marketStats} marketData={marketData} fromCache={fromCache} />;
 }
 
@@ -397,7 +397,7 @@ function ArchivePoolsBody({ activeKey, mktSet, marketStats }: {
   const ready = fullLoaded && archiveLoaded;
   const errored = fullError || archiveError;
   if (errored) return <PoolsError />;
-  if (!ready) return <div className="rail" style={{ paddingTop: 14, paddingBottom: 40 }}><RayLoading /></div>;
+  if (!ready) return <div className="rail" style={{ paddingTop: 14, paddingBottom: 40 }}><RayLoading shape="band" /></div>;
   return <PoolsGrid activeKey={activeKey} marketLots={marketLots} marketStats={marketStats} marketData={marketData} fromCache={fromCache} />;
 }
 

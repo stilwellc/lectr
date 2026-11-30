@@ -23,8 +23,8 @@ import { loadPageStats, type PageStats } from '../lib/page-data';
 import { ARTIST_LABEL } from '../constants';
 import { makerLineOf } from '../lib/lot-labels';
 import { encodeRefPath } from '../ref/ref-path';
-import { craftTitle, formatDate, formatPrice, getUpcomingCounts, isLiveUpcoming, isOnBlock, localToday, refLabel, trueSaleDay, houseColors } from '../utils';
-import { signalMagnitude, dealScore } from '../lib/comps';
+import { craftTitle, formatDate, formatPrice, getUpcomingCounts, isBeforeClose, isLiveUpcoming, isOnBlock, localToday, refLabel, trueSaleDay, houseColors } from '../utils';
+import { callWords, dealScore } from '../lib/comps';
 import { OPEN_CK_EVENT } from './CommandK';
 import '../northstar-pages.css';
 import { makerHref } from '../lib/entity/retired';
@@ -53,7 +53,7 @@ export default function BookIndex({ kind }: { kind: Kind }) {
     if (kind !== 'lot') return [];
     const today = localToday();
     return allLots
-      .filter(l => isLiveUpcoming(l, today) && l.signal?.label === 'Below Market')
+      .filter(l => isBeforeClose(l, today) && l.signal?.label === 'Below Market')
       .sort((a, b) => trueSaleDay(a).localeCompare(trueSaleDay(b)) || dealScore(b, b.signal!.pct) - dealScore(a, a.signal!.pct))
       .slice(0, 12);
   }, [allLots, kind]);
@@ -93,7 +93,7 @@ export default function BookIndex({ kind }: { kind: Kind }) {
                     {makerLineOf(l).name && <>{makerLineOf(l).name} · </>}<span style={{ color: houseColors[l.auctionHouse] || 'inherit', fontWeight: 600 }}>{l.auctionHouse}</span> · hammers {formatDate(trueSaleDay(l))}
                   </span>
                 </span>
-                <span className="lectr-lot-comp-p" style={{ color: 'var(--color-up)' }}>{signalMagnitude('Below Market', l.signal!.pct)}</span>
+                <span className="lectr-lot-comp-p" style={{ color: 'var(--color-up)' }}>{callWords('Below Market', l.signal!.pct)}</span>
               </Link>
             )) : <p className="nsp-note">No flagged lots are on the block right now — the board refreshes nightly.</p>
           ) : kind === 'ref' ? (

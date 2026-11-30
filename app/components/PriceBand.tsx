@@ -19,12 +19,16 @@ export default function PriceBand({
   estLow,
   estHigh,
   below,
+  basis = 'all-in',
 }: {
   prices: number[];
   median: number;
   estLow: number | null;
   estHigh: number | null;
   below: boolean | null;
+  /** which median the caller passed: the pool as buyers paid it (all-in, the default: comp prices are all-in), or
+   *  carried to the hammer (call-figures compsAtHammerUsd). The label always says which (one comps figure, D2). */
+  basis?: 'all-in' | 'hammer';
 }) {
   // last line of defense for the log axis: one undefined/NaN/≤0 price in the
   // pool would pass the lo/hi guard (NaN compares false) and emit cx="NaN%"
@@ -78,7 +82,7 @@ export default function PriceBand({
         {/* median */}
         <line x1={`${x(median)}%`} y1="26" x2={`${x(median)}%`} y2="62" stroke="var(--color-fg)" strokeWidth="1.5" />
         <text x={`${x(median)}%`} y="16" textAnchor={x(median) > 80 ? 'end' : x(median) < 20 ? 'start' : 'middle'} fill="var(--color-fg)" fontSize="11" fontWeight="500" fontFamily="var(--font-sans)">
-          comps median {fmt(median)}
+          {basis === 'hammer' ? 'comps at the hammer' : 'comps median, all-in'} {fmt(median)}
         </text>
       </svg>
     </div>

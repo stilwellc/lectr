@@ -1100,6 +1100,8 @@ export default function ComparableModal({
                 textTransform: 'none',
                 color: houseColor,
                 fontWeight: 500,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}>
                 {lot.auctionHouse}
               </span>

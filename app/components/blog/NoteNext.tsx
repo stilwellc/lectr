@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRayDataWhen } from '../../hooks/useRayData';
-import { isOnBlock, localToday, closeDayOf, craftTitle, httpsImg, sizedImg } from '../../utils';
+import { isBeforeClose, localToday, closeDayOf, craftTitle, httpsImg, sizedImg } from '../../utils';
 import { marketArtists, type Market } from '../../constants';
 import { MARKET_PATH } from '../../lib/market';
 import { liveSignalOf } from '../../lib/lot-face';
@@ -57,7 +57,7 @@ export default function NoteNext({ title, market, marketLabel, makers, links = [
     const inMarket = marketArtists(market);
     // on the block AND still open (its close instant ahead, its sale day not behind the reader's): a lot past its
     // close is never listed as "on the block now"
-    const live = ray.allLots.filter(l => l.status === 'upcoming' && inMarket.has(l.artist) && isOnBlock(l, today, now) && (closeMsOf(l) ?? Infinity) > now && !(closeDayOf(l) < today));
+    const live = ray.allLots.filter(l => l.status === 'upcoming' && inMarket.has(l.artist) && isBeforeClose(l, today, now));
     const rank = (l: (typeof live)[number]) => (named.has(l.artist) ? 0 : 2) + (liveSignalOf(l)?.label === 'Below Market' ? 0 : 1);
     return live
       .map(l => ({ l, r: rank(l), ms: closeMsOf(l) ?? Infinity }))

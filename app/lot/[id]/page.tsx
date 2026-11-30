@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { flaggedLots } from '../flagged';
 import LotPage from '../../components/LotPage';
 import { splitTitle, formatDate, httpsImg, sizedImg, formatPrice } from '../../utils';
-import { signalMagnitude } from '../../lib/comps';
+import { callWords } from '../../lib/comps';
 import { makerLineOf } from '../../lib/lot-labels';
 import JsonLd from '../../components/JsonLd';
 import { seoMeta, webPageLd, breadcrumbLd, type Ld } from '../../lib/seo';
@@ -55,7 +55,7 @@ export async function generateMetadata(props: { params: Promise<{ id: string }> 
       ? `${formatPrice((lot.estimateLow || lot.estimateHigh)!)} est.`
       : null;
   const description = [
-    `${maker || title} — flagged Below Market: comps run ${sig ? signalMagnitude(sig.label, sig.pct) : 'over'} the ask${sig?.basis ? ` across ${sig.basis} comparable sales` : ''}.`,
+    `${maker || title} — flagged ${sig ? callWords(sig.label, sig.pct) : 'under comps'}${sig?.basis ? ` across ${sig.basis} comparable sales` : ''}.`,
     est,
     `Hammers ${formatDate(houseCloseDayOf(lot) || lot.saleDate)} at ${lot.auctionHouse}${lot.lotNumber != null ? `, lot ${lot.lotNumber}` : ''}.`,
   ].filter(Boolean).join(' ');

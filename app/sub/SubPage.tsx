@@ -23,7 +23,7 @@ import { useRayData, type SubMarketRead } from '../hooks/useRayData';
 import { useSavedLots } from '../hooks/useSavedLots';
 import { ARTIST_LABEL, ARTIST_MARKET, MAKER_MARKETS, MARKETS, type Market } from '../constants';
 import { subCatLabel } from '../lib/subcat-labels';
-import { drillSlugFor } from '../lib/submarkets';
+import { lotInDrill } from '../lib/submarkets';
 import { makerHref } from '../lib/entity/retired';
 import { playerHrefOf } from '../lib/entity/aliases';
 import { setTrail } from '../lib/lot-trail';
@@ -86,6 +86,20 @@ function pickChart(row: DrillRow): SubChart | null {
     const yrs = parseInt(row.index?.horizon ?? '', 10) || 0;
     const quarterly = /Q\d/i.test(row.indexSeries[0]?.period ?? '');
     const ser = row.indexSeries;
+    // THE BUILD NAMES THE WINDOW (index.from / index.to): cut the line to exactly those periods, so it starts at the
+    // headline's start and ends ON the figure the header prints — nothing after it is drawn
+    if (row.index?.from && row.index.to) {
+      const a = ser.findIndex(p => p.period === row.index!.from), b = ser.findIndex(p => p.period === row.index!.to);
+      if (a >= 0 && b - a >= 3 && ser[a].value > 0) {
+        const src = ser.slice(a, b + 1);
+        const points = rebaseToDelta(src);
+        return {
+          points, unit: 'pct', nNoun: 'matched pairs', head: 'How it has moved',
+          title: `verified index, ${src[0].period} to ${ser[b].period}`,
+          say: `The price level of the same items sold twice, as a change from ${src[0].period} to ${ser[b].period}, the window the headline ${row.index.horizon} figure is read over: ${points.length} readings on ${sumN(points).toLocaleString()} matched pairs.`,
+        };
+      }
+    }
     let from = -1, to = -1;
     if (yrs > 0 && quarterly && row.index) {
       const want = 1 + row.index.changePct / 100;
@@ -210,7 +224,7 @@ export default function SubPage({ slug }: { slug: string }) {
     if (!row) return [];
     const today = localToday(), now = Date.now();
     return allLots
-      .filter(l => isOnBlock(l, today, now) && drillSlugFor(l)?.slug === slug)
+      .filter(l => isOnBlock(l, today, now) && lotInDrill(l, slug))
       .sort((a, b) => closeDayOf(a).localeCompare(closeDayOf(b)) || (b.estimateHigh || 0) - (a.estimateHigh || 0) || a.id.localeCompare(b.id));
   }, [allLots, row, slug]);
   const liveIds = useMemo(() => live.map(l => l.id), [live]);

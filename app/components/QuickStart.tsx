@@ -20,7 +20,7 @@ import React, { useEffect, useId, useMemo, useReducer, useRef, useState } from '
 import { createPortal } from 'react-dom';
 import type { AuctionLot } from '../types';
 import type { Market } from '../constants';
-import { isOnBlock, localToday, httpsImg, sizedImg } from '../utils';
+import { isBeforeClose, localToday, httpsImg, sizedImg } from '../utils';
 import { useFollows, followsDiff, sameFollow, type Follow } from '../lib/follows';
 import { useInterests, writeInterests } from '../lib/interests';
 import {
@@ -196,7 +196,7 @@ function QsBody({ book, sheet = false, titleId, onDone, onCancel }: {
   // the block, cut once per book
   const pool = useMemo(() => {
     const today = localToday(), now = Date.now();
-    return book.filter(l => l.status === 'upcoming' && isOnBlock(l, today, now));
+    return book.filter(l => l.status === 'upcoming' && isBeforeClose(l, today, now));
   }, [book]);
   const liveByMarket = useMemo(() => {
     const m = new Map<Market, AuctionLot[]>();

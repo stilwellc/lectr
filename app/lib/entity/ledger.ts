@@ -398,11 +398,7 @@ export function lastQuarterOf(r: Row, now = Date.now()): { q: string; v: number 
 }
 
 /** the money format the ledger prints (compact) */
-export const fmtUsd = (n: number) =>
-  n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B`
-  : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M`
-  : n >= 1e4 ? `$${Math.round(n / 1e3)}K`
-  : `$${Math.round(n).toLocaleString()}`;
+export { fmtUsd } from '../fmt-usd';
 
 /** a signed percent (true minus) */
 export const fmtPct = (p: number) => `${p >= 0 ? '+' : '−'}${Math.abs(Math.round(p))}%`;

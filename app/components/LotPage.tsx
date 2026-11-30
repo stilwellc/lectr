@@ -1826,7 +1826,7 @@ export default function LotPage({ lotId, initialLot }: {
 
   return (
     <div className="terminal-shell" data-lp-trail={trail ? '' : undefined} data-lp-shellback={shellBack == null ? undefined : shellBack ? '1' : '0'} data-lp-maxing={maxAt === 'bar' ? '' : undefined} onClickCapture={saveView}>
-      <ArtistNav activeSlug={namedMaker ? lot.artist : ''} savedCount={savedIds.length} upcomingCounts={upcomingCounts} lastCrawl={lastCrawl ? formatDate(lastCrawl) : undefined} />
+      <ArtistNav activeSlug={namedMaker ? lot.artist : ''} parentHint={parent.href === '/' ? null : parent} savedCount={savedIds.length} upcomingCounts={upcomingCounts} lastCrawl={lastCrawl ? formatDate(lastCrawl) : undefined} />
       {wantsArchive && <ArchiveProbe onState={setArchive} />}
       <div className="lectr-lot rail">
         <style dangerouslySetInnerHTML={{ __html: LOTPAGE_CSS }} />

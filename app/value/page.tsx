@@ -28,9 +28,8 @@ import FirstPaintIsland, { useFirstPaint, useFirstPaintShown } from '../componen
 import CloseClock from '../components/CloseClock';
 import PlateImg from '../components/PlateImg';
 import CountUp from '../components/CountUp';
-import { closeDayOf, getUpcomingCounts, formatPrice, formatDate, craftTitle, httpsImg, sizedImg, fmtSignedPct, localToday, isOnBlock, trueSaleDay, toneOf } from '../utils';
+import { closeDayOf, getUpcomingCounts, formatPrice, formatDate, craftTitle, httpsImg, sizedImg, fmtSignedPct, localToday, isOnBlock, isBeforeClose, trueSaleDay, toneOf } from '../utils';
 import { closeMs as closeAt } from '../lib/house-tz';
-import { stillOpen } from './still-open';
 import { callWords, compsAtHammerUsd, signalMagnitude } from '../lib/call-figures';
 import { dealScore, estUsdBand } from '../lib/comps';
 import { lotFace, FACE_LABEL, fmtFace, liveBidUsd } from '../lib/lot-face';
@@ -667,7 +666,7 @@ function flagsOf(lots: AuctionLot[]) {
   // THE ONE FLAGGED RANKING — dealScore (lib/comps): calibrated odds first,
   // then the gap capped at 400%. Same ordering as every other surface.
   const ranked = lots
-    .filter(l => isOnBlock(l, today) && stillOpen(l))
+    .filter(l => isBeforeClose(l, today))   // (D8) never a lot past its close — the one predicate (utils)
     .map(l => ({ lot: l, signal: lotSignal(l, lots) }))
     .filter(d => d.signal && d.signal.label === 'Below Market')
     .sort((a, b) => dealScore(b.lot, b.signal!.pct) - dealScore(a.lot, a.signal!.pct));
@@ -1256,16 +1255,16 @@ function ValueDesk() {
   // and the projected close is read off it here (priority.projectedCloseOf),
   // so these client reads inherit that freshness for free.
   const gapRows = useMemo(() => {
-    const now = Date.now();
+    const now = Date.now(), today = localToday();
     return liveLots
-      .filter(l => stillOpen(l, now))
+      .filter(l => isBeforeClose(l, today, now))
       .map(lot => ({ lot, g: gapRead(lot, now) }))
       .filter((x): x is { lot: AuctionLot; g: GapRead } => !!x.g);
   }, [liveLots]);
   const sleeperRows = useMemo(() => {
-    const now = Date.now();
+    const now = Date.now(), today = localToday();
     return liveLots
-      .filter(l => stillOpen(l, now))
+      .filter(l => isBeforeClose(l, today, now))
       .map(lot => ({ lot, q: sleeperRead(lot, now) }))
       .filter((x): x is { lot: AuctionLot; q: SleeperRead } => !!x.q)
       .sort((a, b) => (a.q.closes || '').localeCompare(b.q.closes || ''));

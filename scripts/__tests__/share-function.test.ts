@@ -64,7 +64,7 @@ test('a bot gets the lot\'s own preview', async () => {
   const { res, html } = await get('?id=bonhams-31994-572', BOT);
   assert.equal(res.status, 200);
   assert.match(html, /<title>Oyster Date Precision, Ref: 6066, Circa 1952 — Rolex — lectr<\/title>/);
-  assert.match(html, /og:description" content="est\. £931–£1,197 · Bonhams · lot 572 · Oct 29, 2026\./);
+  assert.match(html, /og:description" content="est\. £931–£1\.2K · Bonhams · lot 572 · Oct 29, 2026\./);
   assert.match(html, /og:image" content="https:\/\/images1\.bonhams\.com\/image\?src=[^"]+&amp;width=1200"/);
   assert.doesNotMatch(html, /og:image:width/);
   assert.match(html, /<body>shell<\/body>/);

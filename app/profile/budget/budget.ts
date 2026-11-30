@@ -63,7 +63,7 @@ import { lotAllInFactor, premiumScheduleKnown } from '../../lib/premiums';
 import { dealScore, engineFlagOf } from '../../lib/comps';
 import { taxonOf, MARKET_CATS, type CatKey } from '../../lib/taxonomy';
 import { MARKETS, marketOf, type Market } from '../../constants';
-import { closeDayOf, isOnBlock } from '../../utils';
+import { closeDayOf, isBeforeClose, isOnBlock } from '../../utils';
 import { estBandOf } from './priced';
 
 /* ── the clock's days ──────────────────────────────────────────────────── */
@@ -323,7 +323,7 @@ export function bidPlan(saved: readonly AuctionLot[], now: number, price: PriceP
   const rows: PlanRow[] = [];
   const unpriced: AuctionLot[] = [];
   for (const l of saved) {
-    if (!isOnBlock(l, today, now)) continue;
+    if (!isBeforeClose(l, today, now)) continue;   // (D8) a watch past its close is not in tonight's plan
     const r = planRowOf(l, now, maxOf(l.id));
     if (r) rows.push(r); else unpriced.push(l);
   }

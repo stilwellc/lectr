@@ -161,7 +161,9 @@ export interface SubMarketRead {
   vertical: string;                 // the parent vertical market key
   readType: 'index' | 'demand' | 'descriptive';
   /** readType 'index': the verified move (longest resolving horizon) */
-  index: { horizon: string; changePct: number; ciLoPct: number; ciHiPct: number } | null;
+  index: { horizon: string; changePct: number; ciLoPct: number; ciHiPct: number;
+    /** the periods the move is read between ("2020 Q4" → "2025 Q4"), when the build names them */
+    from?: string; to?: string } | null;
   /** how an index read was produced: 'hedonic' (makers w/ estimates) or
    *  'repeat-sale' (Bailey-Muth-Nourse, mix-immune, for card markets) */
   indexMethod?: 'hedonic' | 'repeat-sale' | null;
