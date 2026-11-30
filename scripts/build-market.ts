@@ -16,10 +16,10 @@ import { hasConditionFlag } from '../app/lib/condition';
 import * as path from 'path';
 import type { AuctionLot } from '../app/types';
 import { ARTISTS, ARTIST_LABEL } from '../app/constants';
-import { buildIdf, buildVectors } from '../app/lib/similarity';
+import { buildIdf, buildVectors, type IdfTable } from '../app/lib/similarity';
 import { groupRepeatSales, repeatSaleEligible, withVectors } from './lib/repeat-sale';
 import { buildMakerIndicesParallel } from './lib/maker-pool';
-import { buildCompCandidateIndex, compCandidates, type CompCandidateIndex, resolveComps, estimateValueEx, setCalibration, setTimeIndex, setHouseBias, setEngineFlags, getEngineFlags, noEstGateOf, buyerFields, vsBidRead, floorAtBid, pullTowardBid, isNewReleaseCard, vsBidLive, VSBID_WINDOW_DAYS, quantile, knownKey, compAllInUsd, ENGINE_VERSION, ENGINE_FLAGS_CANDIDATE, CARD_THIN, type ValueResult, type AbstainReason } from '../app/lib/value';
+import { buildCompCandidateIndex, compCandidates, type CompCandidateIndex, resolveComps, estimateValueEx, setCalibration, setTimeIndex, setHouseBias, setEngineFlags, getEngineFlags, noEstGateOf, buyerFields, vsBidRead, floorAtBid, pullTowardBid, isNewReleaseCard, vsBidLive, VSBID_WINDOW_DAYS, quantile, knownKey, compAllInUsd, ENGINE_VERSION, ENGINE_FLAGS_CANDIDATE, CARD_THIN, type ValueResult, type AbstainReason, type EngineFlags } from '../app/lib/value';
 import { fitCardCalibration, cardGate, CARD_GATE, CARD_BAND_WIDE_Q, type CardResidual, type CardCalibration } from '../app/lib/cards-gate';
 import { inferHammerUsd } from '../app/lib/premiums';
 import { playerRowTag } from '../app/lib/player-rows';
@@ -138,6 +138,28 @@ function readGz(f: string): AuctionLot[] {
   return readGzRows(path.join(CORPUS, f + '.gz')) as AuctionLot[];
 }
 
+/** THE CANDIDATE'S VALUE AS IT WOULD BE SERVED (Nov 30 2026) — the shadow row of the value tape. The shadow used to
+ *  price the SERVED engine's comps under the candidate's flags and stop there, so a candidate rule that changes what
+ *  may sit in a pool (W33 lot shape, W34 formClasses2) or that acts where a live bid meets the value (W34 bidPassed)
+ *  never showed on the tape. Now the candidate forms its own pool from the same admissible roster and its value goes
+ *  through the publish path's bid steps (pullTowardBid, floorAtBid). The lot is never touched: the bid steps read a
+ *  detached copy of its bid fields (floorAtBid withdraws a stamped signal from the object it is handed). The engine
+ *  flags in force are restored on the way out. */
+export function shadowValueOf(
+  lot: AuctionLot & { _v?: Record<string, number> }, admitted: (AuctionLot & { _v?: Record<string, number> })[], tbl: IdfTable,
+  today: string, nowMs: number, flags: EngineFlags = ENGINE_FLAGS_CANDIDATE,
+): ValueResult | null {
+  const served = getEngineFlags();
+  setEngineFlags(flags);
+  try {
+    const sv = estimateValueEx(lot, resolveComps(lot, admitted, tbl, today), tbl).value;
+    if (!sv) return null;
+    const lw = lot as AuctionLot & { saleDateTime?: string | null; buyerPremiumPct?: number | null };
+    if (!((lw.currentBid || 0) > 0)) return sv;
+    const bidLot = { currentBid: lw.currentBid, auctionHouse: lw.auctionHouse, buyerPremiumPct: lw.buyerPremiumPct, saleDate: lw.saleDate, saleDateTime: lw.saleDateTime };
+    return floorAtBid(pullTowardBid(sv, bidLot), bidLot, nowMs);
+  } finally { setEngineFlags(served); }
+}
 /** (Oct 6 2026, wave 3) The served backtest summary whose calibration is on
  *  the ENGINE's basis (backtest-core.engineBasis): `bt` itself when its
  *  calibration.basis matches (a legacy calibration carries none = all-in);
@@ -550,13 +572,11 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
   };
 
   for (const lot of upcoming) {
-    const { v, abstain, comps, gated } = hedonicValueOf(lot);
+    const { v, abstain, gated } = hedonicValueOf(lot);
     if (gated) noEstGated++;
     if (SHADOW) {
-      const served = getEngineFlags();
-      setEngineFlags(ENGINE_FLAGS_CANDIDATE);
-      const sv = estimateValueEx(lot as AuctionLot & { _v?: Record<string, number> }, comps, tbl).value;
-      setEngineFlags(served);
+      // the candidate forms its own pool and takes the publish path's bid steps (shadowValueOf)
+      const sv = shadowValueOf(lot as AuctionLot & { _v?: Record<string, number> }, admissible(lot, poolFor(lot)) as (AuctionLot & { _v?: Record<string, number> })[], tbl, TODAY, NOW_MS);
       if (sv && gateNoEst(lot, sv, ENGINE_FLAGS_CANDIDATE).pass) shadowValues.set(String(lot.id), sv);
     }
     const lotW = lot as AuctionLot & { value?: ValueResult | null; abstain?: AbstainReason | string };
