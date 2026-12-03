@@ -1,0 +1,1950 @@
+{
+ "schema": 1,
+ "month": "2026-11",
+ "window": {
+  "from": "2026-11-01",
+  "to": "2026-11-30"
+ },
+ "partial": false,
+ "generatedAt": "2026-12-03T09:16:12.774Z",
+ "basis": "HAMMER. lectr = served expectedHammerUsd (else served all-in value ÷ the lot premium factor); house = estimate midpoint (hammer); realized = the published hammer, else realized all-in ÷ the lot premium factor. Errors are log errors: med abs err = exp(median|ln(actual/pred)|)−1; ±30% = |ln(actual/pred)| ≤ ln 1.3; bias = exp(median ln(actual/pred)), >1 means lots sold ABOVE the call.",
+ "thresholds": {
+  "minShow": 10,
+  "minSolid": 30,
+  "maxBidTargetPct": 30
+ },
+ "sources": {
+  "value tape": "data/corpus/value-tape.json.gz (18505 rows)",
+  "calls ledger": "data/corpus/calls-ledger.json.gz (13662 rows)",
+  "sold corpus": "data/corpus/lots.json.gz, data/corpus/sold-archive.json.gz (1271355 rows scanned, 11640 of 12857 called lots joined)",
+  "data as of (lastCrawl)": "2026-12-03T04:40:49.092Z"
+ },
+ "tape": {
+  "counts": {
+   "rows": 18505,
+   "settledInWindow": 1454,
+   "graded": 1339,
+   "boughtIn": 37,
+   "soldBeforeCall": 1,
+   "notInCorpus": 1500,
+   "unsettled": 7443
+  },
+  "versionsOnTape": [
+   "2026.10.03-house-gate",
+   "2026.10.06-hammer-basis",
+   "2026.10.06-wave10",
+   "2026.10.06-wave3",
+   "2026.10.06-wave4",
+   "2026.10.06-wave5",
+   "2026.10.06-wave6",
+   "2026.10.06-wave7",
+   "2026.10.11-w24",
+   "2026.11.29-w33",
+   "2026.11.30-w34",
+   "2026.11.30-w35"
+  ],
+  "tapeSince": "2026-10-03",
+  "overall": {
+   "n": 1339,
+   "thin": false,
+   "lectr": {
+    "n": 1339,
+    "thin": false,
+    "medAbsErrPct": 29.8,
+    "within30Pct": 50.6,
+    "bias": 1.051
+   },
+   "house": {
+    "n": 952,
+    "thin": false,
+    "medAbsErrPct": 29.7,
+    "within30Pct": 51.2,
+    "bias": 1.04
+   },
+   "closer": {
+    "n": 952,
+    "thin": false,
+    "pct": 50.4
+   },
+   "band": {
+    "n": 1339,
+    "thin": false,
+    "pct": 78.9
+   },
+   "maxBid": {
+    "n": 1339,
+    "thin": false,
+    "pct": 30.3
+   }
+  },
+  "byMarket": {
+   "art": {
+    "n": 139,
+    "thin": false,
+    "lectr": {
+     "n": 139,
+     "thin": false,
+     "medAbsErrPct": 33,
+     "within30Pct": 41,
+     "bias": 1.071
+    },
+    "house": {
+     "n": 139,
+     "thin": false,
+     "medAbsErrPct": 41.7,
+     "within30Pct": 33.8,
+     "bias": 0.96
+    },
+    "closer": {
+     "n": 139,
+     "thin": false,
+     "pct": 55.4
+    },
+    "band": {
+     "n": 139,
+     "thin": false,
+     "pct": 79.9
+    },
+    "maxBid": {
+     "n": 139,
+     "thin": false,
+     "pct": 41
+    }
+   },
+   "culture": {
+    "n": 276,
+    "thin": false,
+    "lectr": {
+     "n": 276,
+     "thin": false,
+     "medAbsErrPct": 31.3,
+     "within30Pct": 48.9,
+     "bias": 1.134
+    },
+    "house": {
+     "n": 276,
+     "thin": false,
+     "medAbsErrPct": 28.3,
+     "within30Pct": 50.7,
+     "bias": 1.1
+    },
+    "closer": {
+     "n": 276,
+     "thin": false,
+     "pct": 41.8
+    },
+    "band": {
+     "n": 276,
+     "thin": false,
+     "pct": 83.3
+    },
+    "maxBid": {
+     "n": 276,
+     "thin": false,
+     "pct": 17.4
+    }
+   },
+   "design": {
+    "n": 2,
+    "thin": true,
+    "lectr": {
+     "n": 2,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "house": {
+     "n": 2,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "science": {
+    "n": 16,
+    "thin": true,
+    "lectr": {
+     "n": 16,
+     "thin": true,
+     "medAbsErrPct": 25.6,
+     "within30Pct": 50,
+     "bias": 1.256
+    },
+    "house": {
+     "n": 16,
+     "thin": true,
+     "medAbsErrPct": 27.4,
+     "within30Pct": 50,
+     "bias": 1.217
+    },
+    "closer": {
+     "n": 16,
+     "thin": true,
+     "pct": 50
+    },
+    "band": {
+     "n": 16,
+     "thin": true,
+     "pct": 81.3
+    },
+    "maxBid": {
+     "n": 16,
+     "thin": true,
+     "pct": 0
+    }
+   },
+   "sports": {
+    "n": 394,
+    "thin": false,
+    "lectr": {
+     "n": 394,
+     "thin": false,
+     "medAbsErrPct": 39.6,
+     "within30Pct": 42.1,
+     "bias": 0.872
+    },
+    "house": {
+     "n": 7,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 7,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 394,
+     "thin": false,
+     "pct": 69.8
+    },
+    "maxBid": {
+     "n": 394,
+     "thin": false,
+     "pct": 46.4
+    }
+   },
+   "watches": {
+    "n": 512,
+    "thin": false,
+    "lectr": {
+     "n": 512,
+     "thin": false,
+     "medAbsErrPct": 23.4,
+     "within30Pct": 60.5,
+     "bias": 1.102
+    },
+    "house": {
+     "n": 512,
+     "thin": false,
+     "medAbsErrPct": 25,
+     "within30Pct": 56.6,
+     "bias": 1
+    },
+    "closer": {
+     "n": 512,
+     "thin": false,
+     "pct": 53.7
+    },
+    "band": {
+     "n": 512,
+     "thin": false,
+     "pct": 83
+    },
+    "maxBid": {
+     "n": 512,
+     "thin": false,
+     "pct": 23
+    }
+   }
+  },
+  "byTier": {
+   "high": {
+    "n": 405,
+    "thin": false,
+    "lectr": {
+     "n": 405,
+     "thin": false,
+     "medAbsErrPct": 28.6,
+     "within30Pct": 51.9,
+     "bias": 0.996
+    },
+    "house": {
+     "n": 209,
+     "thin": false,
+     "medAbsErrPct": 22.8,
+     "within30Pct": 60.8,
+     "bias": 1
+    },
+    "closer": {
+     "n": 209,
+     "thin": false,
+     "pct": 48.1
+    },
+    "band": {
+     "n": 405,
+     "thin": false,
+     "pct": 79
+    },
+    "maxBid": {
+     "n": 405,
+     "thin": false,
+     "pct": 36.8
+    }
+   },
+   "low": {
+    "n": 485,
+    "thin": false,
+    "lectr": {
+     "n": 485,
+     "thin": false,
+     "medAbsErrPct": 33,
+     "within30Pct": 46.4,
+     "bias": 1.071
+    },
+    "house": {
+     "n": 373,
+     "thin": false,
+     "medAbsErrPct": 33.3,
+     "within30Pct": 45.8,
+     "bias": 1.082
+    },
+    "closer": {
+     "n": 373,
+     "thin": false,
+     "pct": 49.2
+    },
+    "band": {
+     "n": 485,
+     "thin": false,
+     "pct": 78.4
+    },
+    "maxBid": {
+     "n": 485,
+     "thin": false,
+     "pct": 28.5
+    }
+   },
+   "medium": {
+    "n": 449,
+    "thin": false,
+    "lectr": {
+     "n": 449,
+     "thin": false,
+     "medAbsErrPct": 28.2,
+     "within30Pct": 53.9,
+     "bias": 1.091
+    },
+    "house": {
+     "n": 370,
+     "thin": false,
+     "medAbsErrPct": 29.5,
+     "within30Pct": 51.1,
+     "bias": 1.005
+    },
+    "closer": {
+     "n": 370,
+     "thin": false,
+     "pct": 53
+    },
+    "band": {
+     "n": 449,
+     "thin": false,
+     "pct": 79.3
+    },
+    "maxBid": {
+     "n": 449,
+     "thin": false,
+     "pct": 26.5
+    }
+   }
+  },
+  "byVersion": {
+   "2026.10.03-house-gate": {
+    "n": 1,
+    "thin": true,
+    "lectr": {
+     "n": 1,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 1,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 1,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "2026.10.06-hammer-basis": {
+    "n": 2,
+    "thin": true,
+    "lectr": {
+     "n": 2,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "2026.10.06-wave10": {
+    "n": 2,
+    "thin": true,
+    "lectr": {
+     "n": 2,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "2026.10.06-wave3": {
+    "n": 2,
+    "thin": true,
+    "lectr": {
+     "n": 2,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "2026.10.06-wave4": {
+    "n": 2,
+    "thin": true,
+    "lectr": {
+     "n": 2,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "2026.10.06-wave5": {
+    "n": 2,
+    "thin": true,
+    "lectr": {
+     "n": 2,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "2026.10.06-wave6": {
+    "n": 2,
+    "thin": true,
+    "lectr": {
+     "n": 2,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "2026.10.06-wave7": {
+    "n": 2,
+    "thin": true,
+    "lectr": {
+     "n": 2,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 2,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "2026.10.11-w24": {
+    "n": 1285,
+    "thin": false,
+    "lectr": {
+     "n": 1285,
+     "thin": false,
+     "medAbsErrPct": 30,
+     "within30Pct": 50,
+     "bias": 1.061
+    },
+    "house": {
+     "n": 913,
+     "thin": false,
+     "medAbsErrPct": 28.3,
+     "within30Pct": 52.4,
+     "bias": 1.056
+    },
+    "closer": {
+     "n": 913,
+     "thin": false,
+     "pct": 49.6
+    },
+    "band": {
+     "n": 1285,
+     "thin": false,
+     "pct": 78.1
+    },
+    "maxBid": {
+     "n": 1285,
+     "thin": false,
+     "pct": 29.7
+    }
+   },
+   "2026.11.29-w33": {
+    "n": 13,
+    "thin": true,
+    "lectr": {
+     "n": 13,
+     "thin": true,
+     "medAbsErrPct": 29.9,
+     "within30Pct": 53.8,
+     "bias": 0.797
+    },
+    "house": {
+     "n": 13,
+     "thin": true,
+     "medAbsErrPct": 41.7,
+     "within30Pct": 23.1,
+     "bias": 0.733
+    },
+    "closer": {
+     "n": 13,
+     "thin": true,
+     "pct": 69.2
+    },
+    "band": {
+     "n": 13,
+     "thin": true,
+     "pct": 100
+    },
+    "maxBid": {
+     "n": 13,
+     "thin": true,
+     "pct": 61.5
+    }
+   },
+   "2026.11.30-w34": {
+    "n": 13,
+    "thin": true,
+    "lectr": {
+     "n": 13,
+     "thin": true,
+     "medAbsErrPct": 29.9,
+     "within30Pct": 53.8,
+     "bias": 0.797
+    },
+    "house": {
+     "n": 13,
+     "thin": true,
+     "medAbsErrPct": 41.7,
+     "within30Pct": 23.1,
+     "bias": 0.733
+    },
+    "closer": {
+     "n": 13,
+     "thin": true,
+     "pct": 69.2
+    },
+    "band": {
+     "n": 13,
+     "thin": true,
+     "pct": 100
+    },
+    "maxBid": {
+     "n": 13,
+     "thin": true,
+     "pct": 61.5
+    }
+   },
+   "2026.11.30-w35": {
+    "n": 13,
+    "thin": true,
+    "lectr": {
+     "n": 13,
+     "thin": true,
+     "medAbsErrPct": 29.9,
+     "within30Pct": 53.8,
+     "bias": 0.797
+    },
+    "house": {
+     "n": 13,
+     "thin": true,
+     "medAbsErrPct": 41.7,
+     "within30Pct": 23.1,
+     "bias": 0.733
+    },
+    "closer": {
+     "n": 13,
+     "thin": true,
+     "pct": 69.2
+    },
+    "band": {
+     "n": 13,
+     "thin": true,
+     "pct": 100
+    },
+    "maxBid": {
+     "n": 13,
+     "thin": true,
+     "pct": 61.5
+    }
+   }
+  },
+  "byPath": {
+   "path:c": {
+    "n": 231,
+    "thin": false,
+    "lectr": {
+     "n": 231,
+     "thin": false,
+     "medAbsErrPct": 34,
+     "within30Pct": 47.2,
+     "bias": 0.894
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 231,
+     "thin": false,
+     "pct": 74
+    },
+    "maxBid": {
+     "n": 231,
+     "thin": false,
+     "pct": 43.3
+    }
+   },
+   "path:e": {
+    "n": 952,
+    "thin": false,
+    "lectr": {
+     "n": 952,
+     "thin": false,
+     "medAbsErrPct": 27.6,
+     "within30Pct": 53.9,
+     "bias": 1.113
+    },
+    "house": {
+     "n": 952,
+     "thin": false,
+     "medAbsErrPct": 29.7,
+     "within30Pct": 51.2,
+     "bias": 1.04
+    },
+    "closer": {
+     "n": 952,
+     "thin": false,
+     "pct": 50.4
+    },
+    "band": {
+     "n": 952,
+     "thin": false,
+     "pct": 82.6
+    },
+    "maxBid": {
+     "n": 952,
+     "thin": false,
+     "pct": 23.5
+    }
+   },
+   "path:n": {
+    "n": 156,
+    "thin": false,
+    "lectr": {
+     "n": 156,
+     "thin": false,
+     "medAbsErrPct": 43.1,
+     "within30Pct": 35.3,
+     "bias": 0.814
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 156,
+     "thin": false,
+     "pct": 63.5
+    },
+    "maxBid": {
+     "n": 156,
+     "thin": false,
+     "pct": 52.6
+    }
+   }
+  },
+  "byOrigin": {
+   "value tape": {
+    "n": 1339,
+    "thin": false,
+    "lectr": {
+     "n": 1339,
+     "thin": false,
+     "medAbsErrPct": 29.8,
+     "within30Pct": 50.6,
+     "bias": 1.051
+    },
+    "house": {
+     "n": 952,
+     "thin": false,
+     "medAbsErrPct": 29.7,
+     "within30Pct": 51.2,
+     "bias": 1.04
+    },
+    "closer": {
+     "n": 952,
+     "thin": false,
+     "pct": 50.4
+    },
+    "band": {
+     "n": 1339,
+     "thin": false,
+     "pct": 78.9
+    },
+    "maxBid": {
+     "n": 1339,
+     "thin": false,
+     "pct": 30.3
+    }
+   }
+  },
+  "flags": {
+   "flagged": {
+    "n": 76,
+    "thin": false,
+    "medRealizedOverEst": 1.253,
+    "beatHighPct": 76.3
+   },
+   "unflagged": {
+    "n": 876,
+    "thin": false,
+    "medRealizedOverEst": 1,
+    "beatHighPct": 33.6
+   },
+   "above": {
+    "n": 209,
+    "thin": false,
+    "medRealizedOverEst": 0.933,
+    "beatHighPct": 21.5
+   },
+   "at": {
+    "n": 397,
+    "thin": false,
+    "medRealizedOverEst": 1.017,
+    "beatHighPct": 30.2
+   },
+   "none": {
+    "n": 270,
+    "thin": false,
+    "medRealizedOverEst": 1.111,
+    "beatHighPct": 47.8
+   },
+   "edgeRatio": 0.253,
+   "edgeBeatHighPt": 42.7
+  }
+ },
+ "calls": {
+  "counts": {
+   "rows": 13662,
+   "settledInWindow": 567,
+   "graded": 567,
+   "boughtIn": 0,
+   "soldBeforeCall": 0,
+   "notInCorpus": 11,
+   "unsettled": 0
+  },
+  "byKind": {
+   "card": {
+    "n": 251,
+    "thin": false,
+    "lectr": {
+     "n": 251,
+     "thin": false,
+     "medAbsErrPct": 40.5,
+     "within30Pct": 40.6,
+     "bias": 0.873
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "gap": {
+    "n": 3,
+    "thin": true,
+    "lectr": {
+     "n": 3,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "quiet": {
+    "n": 33,
+    "thin": false,
+    "lectr": {
+     "n": 33,
+     "thin": false,
+     "medAbsErrPct": 31.7,
+     "within30Pct": 45.5,
+     "bias": 0.764
+    },
+    "house": {
+     "n": 14,
+     "thin": true,
+     "medAbsErrPct": 0.9,
+     "within30Pct": 71.4,
+     "bias": 1
+    },
+    "closer": {
+     "n": 14,
+     "thin": true,
+     "pct": 39.3
+    },
+    "band": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    }
+   },
+   "vsbid": {
+    "n": 280,
+    "thin": false,
+    "lectr": {
+     "n": 280,
+     "thin": false,
+     "medAbsErrPct": 56.2,
+     "within30Pct": 29.6,
+     "bias": 1.34
+    },
+    "house": {
+     "n": 0,
+     "thin": true,
+     "medAbsErrPct": null,
+     "within30Pct": null,
+     "bias": null
+    },
+    "closer": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "band": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    },
+    "maxBid": {
+     "n": 0,
+     "thin": true,
+     "pct": null
+    }
+   }
+  },
+  "byKindTier": {
+   "card": {
+    "g": {
+     "n": 4,
+     "thin": true,
+     "lectr": {
+      "n": 4,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    },
+    "m": {
+     "n": 2,
+     "thin": true,
+     "lectr": {
+      "n": 2,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    },
+    "p": {
+     "n": 22,
+     "thin": true,
+     "lectr": {
+      "n": 22,
+      "thin": true,
+      "medAbsErrPct": 64.7,
+      "within30Pct": 18.2,
+      "bias": 0.958
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    },
+    "t": {
+     "n": 6,
+     "thin": true,
+     "lectr": {
+      "n": 6,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    },
+    "x": {
+     "n": 217,
+     "thin": false,
+     "lectr": {
+      "n": 217,
+      "thin": false,
+      "medAbsErrPct": 39.6,
+      "within30Pct": 42.9,
+      "bias": 0.879
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    }
+   },
+   "gap": {
+    "f": {
+     "n": 2,
+     "thin": true,
+     "lectr": {
+      "n": 2,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    },
+    "w": {
+     "n": 1,
+     "thin": true,
+     "lectr": {
+      "n": 1,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    }
+   },
+   "quiet": {
+    "e": {
+     "n": 14,
+     "thin": true,
+     "lectr": {
+      "n": 14,
+      "thin": true,
+      "medAbsErrPct": 11.8,
+      "within30Pct": 71.4,
+      "bias": 0.894
+     },
+     "house": {
+      "n": 14,
+      "thin": true,
+      "medAbsErrPct": 0.9,
+      "within30Pct": 71.4,
+      "bias": 1
+     },
+     "closer": {
+      "n": 14,
+      "thin": true,
+      "pct": 39.3
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    },
+    "v": {
+     "n": 19,
+     "thin": true,
+     "lectr": {
+      "n": 19,
+      "thin": true,
+      "medAbsErrPct": 40.7,
+      "within30Pct": 26.3,
+      "bias": 0.712
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    }
+   },
+   "vsbid": {
+    "-": {
+     "n": 15,
+     "thin": true,
+     "lectr": {
+      "n": 15,
+      "thin": true,
+      "medAbsErrPct": 136.1,
+      "within30Pct": 13.3,
+      "bias": 1.043
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    },
+    "k2": {
+     "n": 265,
+     "thin": false,
+     "lectr": {
+      "n": 265,
+      "thin": false,
+      "medAbsErrPct": 54.1,
+      "within30Pct": 30.6,
+      "bias": 1.345
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    }
+   }
+  },
+  "byKindMarket": {
+   "card": {
+    "sports": {
+     "n": 245,
+     "thin": false,
+     "lectr": {
+      "n": 245,
+      "thin": false,
+      "medAbsErrPct": 40.8,
+      "within30Pct": 40,
+      "bias": 0.879
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    },
+    "tcg": {
+     "n": 6,
+     "thin": true,
+     "lectr": {
+      "n": 6,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    }
+   },
+   "gap": {
+    "sports": {
+     "n": 2,
+     "thin": true,
+     "lectr": {
+      "n": 2,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    },
+    "tcg": {
+     "n": 1,
+     "thin": true,
+     "lectr": {
+      "n": 1,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    }
+   },
+   "quiet": {
+    "culture": {
+     "n": 14,
+     "thin": true,
+     "lectr": {
+      "n": 14,
+      "thin": true,
+      "medAbsErrPct": 11.8,
+      "within30Pct": 71.4,
+      "bias": 0.894
+     },
+     "house": {
+      "n": 14,
+      "thin": true,
+      "medAbsErrPct": 0.9,
+      "within30Pct": 71.4,
+      "bias": 1
+     },
+     "closer": {
+      "n": 14,
+      "thin": true,
+      "pct": 39.3
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    },
+    "sports": {
+     "n": 19,
+     "thin": true,
+     "lectr": {
+      "n": 19,
+      "thin": true,
+      "medAbsErrPct": 40.7,
+      "within30Pct": 26.3,
+      "bias": 0.712
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    }
+   },
+   "vsbid": {
+    "sports": {
+     "n": 278,
+     "thin": false,
+     "lectr": {
+      "n": 278,
+      "thin": false,
+      "medAbsErrPct": 56.1,
+      "within30Pct": 29.9,
+      "bias": 1.331
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    },
+    "tcg": {
+     "n": 2,
+     "thin": true,
+     "lectr": {
+      "n": 2,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "house": {
+      "n": 0,
+      "thin": true,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null
+     },
+     "closer": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "band": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     },
+     "maxBid": {
+      "n": 0,
+      "thin": true,
+      "pct": null
+     }
+    }
+   }
+  }
+ },
+ "abstention": {
+  "book": {
+   "asOf": "2026-12-03",
+   "upcoming": 14275,
+   "valued": 1858,
+   "abstained": 11251,
+   "neither": 1166,
+   "abstainPct": 78.8,
+   "reasons": {
+    "no-candidates": 2480,
+    "pool<3": 1256,
+    "pool-scale": 49,
+    "identity-less": 7,
+    "noest:gate-accuracy": 1030,
+    "tcg:pool<2": 111,
+    "no-identity": 1945,
+    "noest:uncalibrated": 7,
+    "card:gate-accuracy": 479,
+    "card:pool<2": 1934,
+    "card:stale": 1583,
+    "card:player-tier": 339,
+    "card:new-release": 31
+   }
+  },
+  "settled": {
+   "tapeSince": "2026-10-03",
+   "eligible": 10307,
+   "valued": 985,
+   "valuedPct": 9.6,
+   "byMarket": {
+    "art": {
+     "eligible": 350,
+     "valued": 100,
+     "valuedPct": 28.6
+    },
+    "culture": {
+     "eligible": 104,
+     "valued": 0,
+     "valuedPct": 0
+    },
+    "design": {
+     "eligible": 8,
+     "valued": 2,
+     "valuedPct": null
+    },
+    "science": {
+     "eligible": 18,
+     "valued": 0,
+     "valuedPct": 0
+    },
+    "sports": {
+     "eligible": 5681,
+     "valued": 371,
+     "valuedPct": 6.5
+    },
+    "tcg": {
+     "eligible": 3322,
+     "valued": 0,
+     "valuedPct": 0
+    },
+    "watches": {
+     "eligible": 824,
+     "valued": 512,
+     "valuedPct": 62.1
+    }
+   }
+  }
+ },
+ "headline": {
+  "tapeGraded": 1339,
+  "tapeMedAbsErrPct": 29.8,
+  "tapeWithin30Pct": 50.6,
+  "tapeBias": 1.051,
+  "houseMedAbsErrPct": 29.7,
+  "closerPct": 50.4,
+  "bandPct": 78.9,
+  "maxBidPct": 30.3,
+  "flagEdgeRatio": 0.253,
+  "estGraded": 952,
+  "estMedAbsErrPct": 27.6,
+  "calls": {
+   "card": {
+    "graded": 251,
+    "medAbsErrPct": 40.5,
+    "within30Pct": 40.6,
+    "bias": 0.873,
+    "closerPct": null
+   },
+   "gap": {
+    "graded": 3,
+    "medAbsErrPct": null,
+    "within30Pct": null,
+    "bias": null,
+    "closerPct": null
+   },
+   "quiet": {
+    "graded": 33,
+    "medAbsErrPct": 31.7,
+    "within30Pct": 45.5,
+    "bias": 0.764,
+    "closerPct": 39.3
+   },
+   "vsbid": {
+    "graded": 280,
+    "medAbsErrPct": 56.2,
+    "within30Pct": 29.6,
+    "bias": 1.34,
+    "closerPct": null
+   }
+  }
+ },
+ "trend": [
+  {
+   "month": "2026-10",
+   "partial": false,
+   "headline": {
+    "tapeGraded": 7736,
+    "tapeMedAbsErrPct": 27.6,
+    "tapeWithin30Pct": 53.1,
+    "tapeBias": 0.977,
+    "houseMedAbsErrPct": 33.3,
+    "closerPct": 57.7,
+    "bandPct": 72.2,
+    "maxBidPct": 38.9,
+    "flagEdgeRatio": 0.232,
+    "estGraded": 4619,
+    "estMedAbsErrPct": 28.3,
+    "calls": {
+     "card": {
+      "graded": 1761,
+      "medAbsErrPct": 65.8,
+      "within30Pct": 32,
+      "bias": 1.012,
+      "closerPct": null
+     },
+     "gap": {
+      "graded": 37,
+      "medAbsErrPct": 389.9,
+      "within30Pct": 8.1,
+      "bias": 4.899,
+      "closerPct": null
+     },
+     "quiet": {
+      "graded": 29,
+      "medAbsErrPct": 60.8,
+      "within30Pct": 31,
+      "bias": 0.789,
+      "closerPct": null
+     },
+     "vsbid": {
+      "graded": 1550,
+      "medAbsErrPct": 90,
+      "within30Pct": 20.4,
+      "bias": 0.654,
+      "closerPct": 22.7
+     }
+    }
+   }
+  },
+  {
+   "month": "2026-09",
+   "partial": false,
+   "headline": {
+    "tapeGraded": 2594,
+    "tapeMedAbsErrPct": 158.4,
+    "tapeWithin30Pct": 18,
+    "tapeBias": 1.727,
+    "houseMedAbsErrPct": 32.4,
+    "closerPct": 28,
+    "bandPct": 53.4,
+    "maxBidPct": null,
+    "flagEdgeRatio": 0.001,
+    "estGraded": 118,
+    "estMedAbsErrPct": 71.3,
+    "calls": {
+     "card": {
+      "graded": 3924,
+      "medAbsErrPct": 165.1,
+      "within30Pct": 17.1,
+      "bias": 1.452,
+      "closerPct": null
+     },
+     "gap": {
+      "graded": 254,
+      "medAbsErrPct": 179.7,
+      "within30Pct": 9.8,
+      "bias": 2.601,
+      "closerPct": null
+     },
+     "quiet": {
+      "graded": 6,
+      "medAbsErrPct": null,
+      "within30Pct": null,
+      "bias": null,
+      "closerPct": null
+     },
+     "vsbid": {
+      "graded": 2882,
+      "medAbsErrPct": 141.3,
+      "within30Pct": 15.9,
+      "bias": 1.203,
+      "closerPct": 16
+     }
+    }
+   }
+  }
+ ],
+ "notes": []
+}
