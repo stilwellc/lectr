@@ -18,7 +18,10 @@ test('saleDayOfHeading: a day, a span of days, a span across months', () => {
   assert.equal(saleDayOfHeading('coming soon'), null);
 });
 
-test('items page: every card is read with its sale, its house and its price', () => {
+test('items page: every card is read with its sale, its house and its price', (t) => {
+  // The fixture was cut on Nov 29 2026 and holds a lot from the 8 Dec 2026 sale. Read it on the day it was cut,
+  // or that lot stops being upcoming once the sale has passed and the test fails on the calendar alone.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-29T12:00:00Z') });
   assert.equal(isWrightItemsHtml(html), true);
   assert.equal(isWrightItemsHtml('<div id="app" data-page="{}"></div>'), false);
   assert.equal(lastItemsPage(html), 10);
