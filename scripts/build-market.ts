@@ -47,7 +47,7 @@ import { sportLabelOfDrill } from '../app/lib/submarkets';
 import type { MarketAnalytics } from '../app/types';
 import { CARD_WINDOW_Y, CARD_SINGLE_Y, CARD_HL_Y, cardRecordStamp } from '../app/lib/card-record';
 import { ladderRungs } from './lib/card-rungs';
-import { settledScopeOf, settledCut, settledTargets, settledValueOf, gradeSettled, cohortRatios, snapshotSettled, settledOrder, carrySettled, type SettledScope } from './lib/settled-appraisal';
+import { settledScopeOf, settledCut, settledTargets, settledValueOf, gradeSettled, cohortRatios, snapshotSettled, settledOrder, carrySettled, loadSettledReads, saveSettledReads, mergeSettledReads, type SettledScope } from './lib/settled-appraisal';
 import { eraFromYears, cardYear } from '../app/lib/player-era';
 
 // Build-time distribution aggregates over the FULL corpus for a market's lots,
@@ -263,6 +263,14 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
   // stalest rows first (lib/settled-appraisal: snapshotSettled / settledOrder
   // / carrySettled). References only — no value object is copied.
   const priorSettled = SETTLED ? snapshotSettled(all as never) : new Map<string, never>();
+  // (Dec 29 2026) …and from their own file: a corpus rebuilt from the crawl
+  // segments carries no stamps (lib/settled-appraisal: THE READS FILE)
+  if (SETTLED && !opts.evalOnly) {
+    try {
+      mergeSettledReads(priorSettled as never, loadSettledReads());
+      console.log(`[market] settled reads: ${priorSettled.size} prior reads loaded`);
+    } catch (e) { console.log(`::warning title=settled reads unreadable::${(e as Error).message} — tonight's pass starts without last night's reads`); }
+  }
   // clear any prior stamps so a re-run is idempotent (never inherits a looser
   // pass's groups)
   for (const l of all) { const t = l as AuctionLot & { repeatSaleGroupId?: unknown; value?: unknown; abstain?: unknown }; delete t.repeatSaleGroupId; delete t.value; delete t.abstain; }
@@ -1798,6 +1806,10 @@ async function runMarketEngine(opts: MarketBuildOpts): Promise<AuctionLot[]> {
         hedonic: settledStats, stampedRows: stamped.length, wireMbEstimate: bytes, grade, cohorts,
       }, null, 2));
     } catch (e) { console.log(`::warning title=settled appraisal record failed::${(e as Error).message}`); }
+    if (!opts.evalOnly) {
+      try { console.log(`[market] settled reads: ${saveSettledReads(all as never)} saved for the next build`); }
+      catch (e) { console.log(`::warning title=settled reads not saved::${(e as Error).message} — the next build re-reads from the last saved file`); }
+    }
   }
   // the point-in-time evaluation seam stops here: every upcoming lot now
   // carries the value/abstain/cardComps it would have been served
