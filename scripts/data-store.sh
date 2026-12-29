@@ -410,6 +410,10 @@ push() {
   # forward check) persists the same way: it too lived only inside the corpus
   # tar, so the segments rebuild reset it every night and G5 never graded a row
   if test -f data/corpus/value-tape.json.gz; then obj_put "latest/value-tape.json.gz" "data/corpus/value-tape.json.gz"; else echo "[data-store] no value tape to push"; fi
+  # the SETTLED READS (scripts/lib/settled-appraisal.ts): the appraisal pass
+  # reads about a quarter of the sold rows a night and carries the rest; the
+  # segments rebuild dropped them, so it started over every night until Dec 29 2026
+  if test -f data/corpus/settled-reads.json.gz && ! test -f data/corpus/.settled-reads-unreadable; then obj_put "latest/settled-reads.json.gz" "data/corpus/settled-reads.json.gz" || echo "::warning title=settled reads not stored::the next build carries the previous night's file"; else echo "[data-store] no settled reads to push"; fi
   # the LIVE ACCURACY LEDGER (scripts/accuracy-ledger.ts): it also rides the
   # served payload (data/ray/accuracy-ledger.json); this standalone copy is
   # what tomorrow's run appends its daily rows to (pull-accuracy-ledger)
@@ -1036,6 +1040,8 @@ case "${1:-}" in
     obj_get_clean "latest/backtest-state.json.gz" "data/corpus/backtest-state.json.gz" "[data-store] no prior backtest state yet (incremental will full-build)"
     obj_get_clean "latest/calls-ledger.json.gz" "data/corpus/calls-ledger.json.gz" "[data-store] no prior calls ledger yet (accrual starts tonight)"
     obj_get_clean "latest/value-tape.json.gz" "data/corpus/value-tape.json.gz" "[data-store] no prior value tape yet (accrual starts tonight)"
+    # advisory: without them the pass starts over tonight; the stored file is kept
+    obj_get_clean "latest/settled-reads.json.gz" "data/corpus/settled-reads.json.gz" "[data-store] no settled reads yet (first night)" || { rm -f data/corpus/settled-reads.json.gz; touch data/corpus/.settled-reads-unreadable; echo "::warning title=settled reads unreadable::tonight's appraisal pass starts over, and will NOT overwrite the stored reads"; }
     # advisory: an unreadable cache must never cost a night (it only re-spends)
     obj_get_clean "latest/extract-cache.json.gz" "data/corpus/extract-cache.json.gz" "[data-store] no extraction cache yet (LLM extraction off, or its first night)" || { rm -f data/corpus/extract-cache.json.gz; touch data/corpus/.extract-cache-unreadable; echo "[data-store] WARNING: extraction cache unreadable — running without it, and tonight will NOT overwrite it in R2"; }
     ;;

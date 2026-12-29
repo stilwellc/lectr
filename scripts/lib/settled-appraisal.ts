@@ -27,6 +27,9 @@
  * likely to hold). Idempotent: the build clears last night's stamps first
  * and re-reads every row in scope from tonight's corpus.
  */
+import * as fs from 'fs';
+import * as path from 'path';
+import { CORPUS_DIR, gzipNdjson, readGzRows } from '../corpus-io';
 import type { ValueResult } from '../../app/lib/value';
 import { quantile, median } from '../../app/lib/stats';
 
@@ -245,4 +248,42 @@ export function carrySettled(row: StampedRow, prior: PriorSettled | undefined, t
   else { row.value = null; if (prior.abstain) row.abstain = prior.abstain; }
   row.settledReadOn = prior.readOn;
   return true;
+}
+
+// ── THE READS FILE (Dec 29 2026) ────────────────────────────────────────────
+// The nightly rebuilds the corpus from the crawl SEGMENTS, which never carry a
+// settled stamp, so snapshotSettled found nothing to carry: every night kept 0
+// reads and re-read the same newest quarter of the scope. The reads persist on
+// their own instead — data/corpus/settled-reads.json.gz (NDJSON), stored in R2
+// as latest/settled-reads.json.gz like the calls ledger and the value tape
+// (data-store.sh push / pull-backtest). Corpus-only, never served.
+export const SETTLED_READS_FILE = path.join(CORPUS_DIR, 'settled-reads.json.gz');
+
+/** last night's reads by id; no file (the first night) = no reads. A file that
+ *  cannot be parsed throws — the caller warns and builds without it. */
+export function loadSettledReads(file = SETTLED_READS_FILE): Map<string, PriorSettled> {
+  const out = new Map<string, PriorSettled>();
+  if (!fs.existsSync(file)) return out;
+  for (const r of readGzRows(file) as unknown as (PriorSettled & { id: string })[]) {
+    if (!r.id || !r.readOn) continue;
+    const { id, ...read } = r;
+    out.set(String(id), read);
+  }
+  return out;
+}
+
+/** tonight's reads and the carried ones, each under its own day. Rewritten
+ *  whole from the rows, so a row that left the scope leaves the file. */
+export function saveSettledReads(rows: readonly StampedRow[], file = SETTLED_READS_FILE): number {
+  const reads = Array.from(snapshotSettled(rows), ([id, read]) => ({ id, ...read }));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(`${file}.tmp`, gzipNdjson(reads as unknown as Record<string, unknown>[]));
+  fs.renameSync(`${file}.tmp`, file);
+  return reads.length;
+}
+
+/** both sources of a prior read, the later one per row (`into` is updated) */
+export function mergeSettledReads(into: Map<string, PriorSettled>, more: ReadonlyMap<string, PriorSettled>): Map<string, PriorSettled> {
+  more.forEach((read, id) => { const have = into.get(id); if (!have || read.readOn > have.readOn) into.set(id, read); });
+  return into;
 }

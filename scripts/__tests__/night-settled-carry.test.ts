@@ -14,7 +14,10 @@
  */
 import { test } from 'node:test';
 import * as assert from 'assert';
-import { snapshotSettled, settledOrder, carrySettled, SETTLED_CARRY_DAYS } from '../lib/settled-appraisal';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { snapshotSettled, settledOrder, carrySettled, loadSettledReads, saveSettledReads, mergeSettledReads, SETTLED_CARRY_DAYS } from '../lib/settled-appraisal';
 
 const TODAY = '2026-11-29';
 type R = Record<string, unknown> & { id: string };
@@ -105,4 +108,38 @@ test('carrySettled never overrides tonight\'s read, never revives a row that is 
   const edge = new Date(Date.parse(TODAY) - SETTLED_CARRY_DAYS * 864e5).toISOString().slice(0, 10);
   assert.equal(carrySettled(sold('e', { value: undefined }) as never, { value: V(1), valueAsOf: edge, readOn: edge } as never, TODAY), true);
   assert.equal(carrySettled(sold('f', { value: undefined }) as never, undefined, TODAY), false);
+});
+
+test('the reads survive a corpus rebuilt from segments: a quarter-scope budget covers every row in four nights', () => {
+  // (Dec 29 2026) the segments never carry a stamp, so every night kept 0 reads
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'settled-reads-'));
+  const file = path.join(dir, 'settled-reads.json.gz');
+  const covered: number[] = [];
+  let rows: R[] = [];
+  for (const day of ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29']) {
+    rows = Array.from({ length: 12 }, (_, i) => sold(`r${i}`));   // rebuilt: no stamps at all
+    const prior = mergeSettledReads(snapshotSettled(rows as never), loadSettledReads(file));
+    const order = settledOrder(rows as never, prior) as unknown as R[];
+    order.slice(0, 3).forEach((r, i) => { r.settledReadOn = day; if (i) { r.value = V(100 + i); r.valueAsOf = day; } else { r.value = null; r.abstain = 'pool<3'; } });
+    for (const r of order.slice(3)) carrySettled(r as never, prior.get(r.id), day);
+    covered.push(saveSettledReads(rows as never, file));
+  }
+  assert.deepEqual(covered, [3, 6, 9, 12]);
+  assert.equal(rows.filter(r => r.value).length, 8);
+  assert.equal(rows.filter(r => r.value === null && r.abstain === 'pool<3').length, 4);
+  assert.deepEqual(rows.find(r => r.valueAsOf === '2026-11-26')!.value, V(101)); // the value and its own day, unchanged
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('loadSettledReads: no file is a first night, a corrupt one throws; mergeSettledReads keeps the later read', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'settled-reads-'));
+  const file = path.join(dir, 'x.json.gz');
+  assert.equal(loadSettledReads(file).size, 0);
+  fs.writeFileSync(file, 'not gzip');
+  assert.throws(() => loadSettledReads(file));
+  fs.rmSync(dir, { recursive: true, force: true });
+  const m = mergeSettledReads(
+    new Map([['a', { value: null, readOn: '2026-11-28' }], ['b', { value: null, readOn: '2026-11-20' }]]),
+    new Map([['a', { value: null, readOn: '2026-11-27' }], ['b', { value: null, readOn: '2026-11-21' }], ['c', { value: null, readOn: '2026-11-01' }]]));
+  assert.deepEqual(Array.from(m, ([k, r]) => [k, r.readOn]), [['a', '2026-11-28'], ['b', '2026-11-21'], ['c', '2026-11-01']]);
 });

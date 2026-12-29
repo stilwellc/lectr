@@ -114,3 +114,28 @@ test('push: a failed snapshot PUT still fails the push (after the pointer, as be
   assert.ok(h.keys.includes('latest/pointer.txt'));
   assert.match(h.r.stdout, /snapshot snapshots\/20261011\/corpus\.tar PUT failed/);
 });
+
+test('settled reads: push stores them, pull-backtest brings them back, a stored file that cannot be read is never overwritten', () => {
+  const h = harness();
+  const local = path.join(h.repo, 'data', 'corpus', 'settled-reads.json.gz');
+  const stored = path.join(h.r2, 'latest', 'settled-reads.json.gz');
+  const run = (cmd: string) => spawnSync('bash', [path.join(h.repo, 'scripts', 'data-store.sh'), cmd], {
+    cwd: h.repo, encoding: 'utf8', timeout: 60_000,
+    env: { ...process.env, PATH: `${path.join(h.dir, 'bin')}:${process.env.PATH}`, FAKE_R2: h.r2, CLOUDFLARE_API_TOKEN: 'fake', GITHUB_RUN_ID: '424242', GITHUB_OUTPUT: path.join(h.dir, 'gh-output') },
+  });
+  assert.ok(!fs.existsSync(stored));                    // the first night has none, and still pushed
+  const first = run('pull-backtest');
+  assert.equal(first.status, 0, first.stdout + first.stderr);
+  assert.match(first.stdout, /no settled reads yet/);
+  fs.writeFileSync(local, 'reads-night-1');
+  const push = run('push');
+  assert.equal(push.status, 0, push.stdout + push.stderr);
+  assert.equal(fs.readFileSync(stored, 'utf8'), 'reads-night-1');
+  fs.rmSync(local);                                     // the next night's fresh runner
+  assert.equal(run('pull-backtest').status, 0);
+  assert.equal(fs.readFileSync(local, 'utf8'), 'reads-night-1');
+  fs.writeFileSync(path.join(h.repo, 'data', 'corpus', '.settled-reads-unreadable'), '');
+  fs.writeFileSync(local, 'reads-from-scratch');
+  assert.equal(run('push').status, 0);
+  assert.equal(fs.readFileSync(stored, 'utf8'), 'reads-night-1');
+});
